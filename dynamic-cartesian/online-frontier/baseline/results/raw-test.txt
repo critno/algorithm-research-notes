@@ -1,0 +1,1 @@
+{"steps":80000,"rotations":14993,"double":6701,"negativeLazy":663926,"changes":44167,"pure":35833,"queries":640000,"maxTreesize":142,"fullChecks":1150,"hiddenEdits":23250}

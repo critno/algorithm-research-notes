@@ -1,0 +1,1 @@
+PASS exhaustive permutations=5040 edits_with_restore=564480 interval_comparisons=7902720 validations=5040

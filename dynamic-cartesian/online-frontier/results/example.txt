@@ -1,0 +1,8 @@
+cell (4, 2, 0) C keys [1, 2] d -
+  P colour R start 21 fragments [[1], [2]]
+cell (4, 2, 4) C keys [6] d -
+  P colour B start 21 fragments [[6]]
+cell (4, 3, 0) C keys [1, 4, 6] d 1
+  P colour B start 29 fragments [[4]]
+dyadic height [1,8] 4
+episode height [1,8] 4

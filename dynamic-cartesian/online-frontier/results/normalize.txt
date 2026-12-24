@@ -1,0 +1,2 @@
+PASS local n=6 eligible_seam_partitions=9320 retained_pairs=1800 disagree_before=1 shared_blocker_pairs=1710
+PASS local n=7 eligible_seam_partitions=136200 retained_pairs=37548 disagree_before=36 shared_blocker_pairs=34272

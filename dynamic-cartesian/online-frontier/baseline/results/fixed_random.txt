@@ -1,0 +1,1 @@
+PASS edits=37440 interval_comparisons=1591104 validations=1152 open=2373569 close=2345146 paint=12768979 pure_nodes=4161904 dual_large=58240 tier_moves=240157

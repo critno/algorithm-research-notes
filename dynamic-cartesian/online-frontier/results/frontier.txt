@@ -1,0 +1,1 @@
+PASS frontier states=1027 cached=116 adapter_sides=19196 gates=595 ports=77273 point_fragments=22105 pivot_scans=1859 edits=124 queries=64520

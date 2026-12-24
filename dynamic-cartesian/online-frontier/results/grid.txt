@@ -1,0 +1,3 @@
+PASS geometry permutations=873 point_fragment_incidents=7526
+PASS online backends=2 edits_per_backend=360 literal_tree_comparisons=27492
+PASS fixed_universe grid_states_with_cache=210

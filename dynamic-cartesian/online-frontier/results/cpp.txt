@@ -1,0 +1,5 @@
+PASS edits=37440 interval_comparisons=1591104 validations=1152 open=2373569 close=2345146 paint=12768979 pure_nodes=4161904 dual_large=58240 tier_moves=240157
+PASS exhaustive permutations=5040 edits_with_restore=564480 interval_comparisons=7902720 validations=5040
+{"steps":80000,"rotations":14993,"double":6701,"negativeLazy":663926,"changes":44167,"pure":35833,"queries":640000,"maxTreesize":142,"fullChecks":1150,"hiddenEdits":23250}
+PASS edits=18720 interval_comparisons=795552 validations=576 open=1167014 close=1152772 paint=6307023 pure_nodes=2112700 dual_large=24980 tier_moves=110578
+PASS exhaustive permutations=5040 edits_with_restore=564480 interval_comparisons=7902720 validations=5040
