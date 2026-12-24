@@ -1,30 +1,39 @@
 # 多资源路径的多项式密度流（研究稿）
 
-**2026-12-25，当前候选证明。** 理论算法稿，尚未进行完整工程实现或外部同行评审。成果来自多路线 AI 辅助研究。
+**2026-12-25，当前候选证明。** 这是理论算法稿，尚未进行完整的工程实现或外部同行评审。原始结果来自多路线 AI 辅助数学探索，当前稿合并核心推导，并保留已知限制。
 
 ## 结果
 
-给定有向图，每条边有 d 个非负有理资源消耗。若存在一条路径满足所有预算，那么对于任意固定 ε>0，期望时间 (C/ε)^O(d)·poly(input) 内可以找到一条在所有维度上至多违反预算 (1+ε) 倍的路径，返回结果可直接验算。相应 gap decision 可以确定性求解。各维有不同精度时，依赖改为 2^O(d)·∏ ε_i^−O(1)·poly(input)。
+给定有向图，每条边有 \(d\) 个非负有理权值 \(a_{e,i}\)，每一维有预算 \(B_i\)。若存在一条 \(s\)-\(t\) 路径使每个资源消耗都不超过预算，那么对于任意 \(0<\varepsilon\le 1\)，算法返回一条路径满足
 
-当 d=O(log m) 时每个固定精度下均为多项式时间。通过 rank-slot 归约，对任意单调对称范数的 MinNorm Path 得到随机 PTAS。
+$$\sum_{e\in P}a_{e,i}\le (1+\varepsilon)B_i,\qquad i=1,\ldots,d.$$
 
-## 核心想法
+期望时间 \(\operatorname{poly}(|I|)(C/\varepsilon)^{O(d)}\)，其中 \(|I|\) 是有理数二进制输入长度；返回的路径可直接验算。对应的 gap decision 可以确定性求解。若每维有不同精度 \(\varepsilon_i\)，加权总次数截断将时间依赖改为 \(\operatorname{poly}(|I|)2^{O(d)}\prod_i\varepsilon_i^{-O(1)}\)。
 
-把原本离散的高维 DP 状态换成小随机偏移形成的概率密度，用正交多项式低总次数投影编码。沿图边仅发生精确平移；非负密度与运输守恒通过优化规划表达。非负资源的单调性让每个偏移至多首次越界一次，因此误差不随路径长度累积。另有两种普通有理 LP 认证方案，不依赖 SDP。
+当 \(d=O(\log m)\) 时，每个固定精度下均为多项式时间。通过 rank-slot 归约，对任意单调对称范数的 MinNorm Path 得到随机 PTAS，而不仅仅是常数近似。
+
+## 直观思路
+
+传统 DP 对每个资源记录一个数值，维度一高，状态就爆炸。我们把一个资源状态换成很小的随机偏移形成的分布；通过 Legendre 正交多项式的低总次数投影，把整个分布编码为 \(2^{O(d)}\) 个系数。沿边移动时，分布只发生平移。使用平方和保证流密度非负，用线性系数约束保证流守恒，用首次越界的通量衡量失败。
+
+任何真正可行路径提供一组平移后的密度可行解。由于各资源累加单调，一个起始偏移在整个路径上最多首次越界一次，所以误差不随路径长度乘上额外因子。解出 SDP 后，可根据密度随机顺着实际边走，并验算原始资源消耗。
+
+构造版本还有一个只使用普通有理 LP 的变体：随机取格点限制非负，借助 VC ε-net 界控制整个盒上的负质量；裁掉负部后仍能随机提取路径。无须对 SDP 做数值近似。
+
+更新：进一步得到无需随机非负性抽样、也无需 SDP 的确定性普通有理 LP 判定构造。两种证明分别使用有限格点的正 cubature 和卷积、以及 Fourier 周期正 cubature。路径提取仍为 Las Vegas。具体见下方两个补充稿。
 
 ## 文件
+- [EXPLAIN-CN.md](EXPLAIN-CN.md)：中文直观讲解。
+- [RANDOM-LP.md](RANDOM-LP.md)：随机普通 LP 版本的完整证明。
+- [PROOF.md](PROOF.md)：从头证明直接密度流定理，含有限格点、有理数位复杂度、首次退出通量、提取。
+- [RANK-SLOT.md](RANK-SLOT.md)：一般 MinNorm Path 的 PTAS 归约。
+- [RATIONAL-LP.md](RATIONAL-LP.md)：非周期有理多项式与正 cubature 的确定性 LP 版本。
+- [FOURIER-LP.md](FOURIER-LP.md)：独立的有理 Fourier LP 版本。
+- [EXTENSIONS.md](EXTENSIONS.md)：有限状态树 DP 与表面嵌入割的推广。
+- [APPLICATIONS.md](APPLICATIONS.md)：直接推论与尚未解决的推广方向。
 
-- [中文讲解](EXPLAIN-CN.md)
-- [直接密度流完整证明](PROOF.md)
-- [随机普通 LP](RANDOM-LP.md)
-- [非周期有理多项式与正 cubature 的确定性 LP](RATIONAL-LP.md)
-- [有理 Fourier LP 独立构造](FOURIER-LP.md)
-- [MinNorm 归约](RANK-SLOT.md)
-- [应用和开放方向](APPLICATIONS.md)
-- [树形 DP 与表面嵌入割推广](EXTENSIONS.md)
+## 与前人工作的关系
 
-## 前人工作
+Chen, Li, Rabani, Zhang, [New Results on a General Class of Minimum Norm Optimization Problems](https://doi.org/10.4230/LIPIcs.ICALP.2025.50), ICALP 2025, 给出 MinNorm 和对数个预算约束的等价框架、路径问题的 \(O(\log\log m)\) 多项式时间近似，并将常数近似列为开放问题。本文研究稿使用不同的概率密度运输技术，得到更强的预算放宽和范数近似候选。不声称已有独立同行评审或正式发表。
 
-Chen, Li, Rabani, Zhang, [New Results on a General Class of Minimum Norm Optimization Problems](https://doi.org/10.4230/LIPIcs.ICALP.2025.50), ICALP 2025，给出 MinNorm 与对数预算约束的框架及 O(log log m) 多项式时间路径近似，并将常数近似列为开放问题。
-
-**限制：** 确定性 gap 判定不是精确可行性判定；当前构造路径仍用随机采样。一般匹配、任意数量资源和任意带负权资源不能直接套用。
+**限制：** SDP 确定性判定是 gap 判定，不是精确可行性判定；构造路径目前依赖随机采样；近似比不等于精确最优；任意数量的资源不是多项式；负资源、一般匹配与树形组合不能直接套用。
