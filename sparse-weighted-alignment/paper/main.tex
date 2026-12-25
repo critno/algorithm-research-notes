@@ -1,0 +1,696 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\emergencystretch=2em
+\title{Sparse Weighted Alignment: Semi-Local Cores and Rectangle Queries}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study exact alignment scores in a sparse weighted grid. The grid has $n$ columns and $m$ rows, zero vertical arcs, $M$ supplied diagonal arcs with arbitrary real rewards, and horizontal rewards described in each column by constant bands. There are $K$ band descriptors in total, and we set $N=2+n+m+M+K$.
+
+In the zero-horizontal case, alignment is weighted longest common subsequence with arbitrary real match weights. For this case we prove that each of the four natural semi-local boundary matrices has only $O(n+m+M\log(2+n+m))=O(N\log N)$ nonzero mixed differences. Condensed representations of these matrices can be constructed deterministically in $O(N\log^2N)$ time and space. The same preprocessing supports substring-versus-prefix score queries in $O(\log^2N)$ time, and the preprocessing extends to the band model within $O(N\log^2N)$.
+
+For arbitrary integer rectangles in the band model we give an exact oracle. It answers queries in $O(\log^7N)$ time after deterministic $N^{1+o(1)}$ preprocessing and space. Real rewards are only added, subtracted and compared, and nothing is rounded.
+
+The central tool is a column sweep over cap profiles. A planar crossing argument shows that the differences between cap profiles are monotone. As a consequence, every update is a single splice, even when one column holds many weighted matches.
+\end{abstract}
+
+\section{Introduction}
+
+Semi-local string comparison~\cite{tiskin} asks for the alignment scores of one string against all substrings of the other, together with all suffix--prefix combinations. In the unit-weight case all of these scores are encoded by a permutation of size $n+m$. Substring--substring queries and Monge matrices whose cores, i.e.\ sets of nonzero mixed differences, are sparse have since been studied from several directions~\cite{sakai,gkk,korogi}.
+
+Weighted matches destroy the permutation structure. Once diagonals carry arbitrary real rewards, the boundary matrices keep their Monge character, which follows from planarity, but nothing a priori prevents their cores from being dense. We show that the core size is governed by the number $M$ of supplied matches rather than by $nm$.
+
+A path in the grid collects a chain of diagonals whose coordinates increase strictly in both directions. Seen this way, the problem is a weighted two-dimensional chain problem. Akiba~\cite{guide} gives an exact almost-linear-preprocessing oracle with $O(\log^*N)$ query time for unweighted two-dimensional range LIS on permutation points; its guide strategy motivates the rectangle part of our work. Our rectangle result goes further: it admits horizontal band rewards, which arise for example in weighted staircase scoring and sparse nonuniform alignments, and it uses a simple polylogarithmic query schedule.
+
+Koo and Moschetti~\cite{km} use the same essential single-crossing splice and collapsed lazy update for weighted bichromatic dominance. We extend that primitive to multiple simultaneous diagonal choices and horizontal reward bands, count and extract the weighted semi-local cores, and extend the guide strategy of~\cite{guide} to general sparse weighted rectangles. The engine is a left-to-right sweep. For every cap height $t$, it maintains the profile of best scores from every start column to the current column, ending at height at most $t$. Two profiles with different caps cross at most once. Consequently, a column containing many diagonals can be processed by single-crossing splices, as long as every candidate is formed from the profiles of the \emph{preceding} column.
+
+\section{Model and main results}
+
+The grid has vertices $(x,y)$ with $0\le x\le n$ and $0\le y\le m$. The arcs are of three kinds.
+\begin{itemize}
+\item \emph{Vertical arcs} $(x,y)\to(x,y+1)$ have reward $0$.
+\item \emph{Horizontal arcs.} Each column $x\in\{1,\dots,n\}$ has the arcs $(x-1,h)\to(x,h)$ for all $0\le h\le m$, with reward $c_x(h)$. The function $h\mapsto c_x(h)$ is given by contiguous constant bands. $K$ counts all band descriptors, and uncovered gaps implicitly carry reward $0$, so completed partitions have $O(K+n)$ bands.
+\item \emph{Diagonal arcs.} At $M$ supplied cells there is a diagonal arc $(x-1,h)\to(x,h+1)$ with reward $d_x(h)\in\mathbb R$. Parallel copies are merged by keeping the largest reward.
+\end{itemize}
+We write $\mathrm{score}(u,v)$ for the maximum weight of a path from $u$ to $v$. Since both coordinates are monotone along a path, a path from $(l,a)$ to $(r,b)$ stays inside $[l,r]\times[a,b]$. The input consists of the arcs actually supplied, not an implicit dense matrix.
+
+In the \emph{zero-horizontal model} we have $c\equiv0$. Here we use the sweep notation $(r,z)$ for the cell entered by the diagonal $(r-1,z-1)\to(r,z)$, whose reward is $w_{r,z}=d_r(z-1)$. For strings $X=x_1\cdots x_n$ and $Y=y_1\cdots y_m$, this diagonal is a weighted admissible match of $x_r$ with $y_z$. We do not require the weight to be integral or determined by the symbols. Then $\mathrm{score}((l,a),(r,b))$ is the optimal weighted alignment of $x_{l+1}\cdots x_r$ against $y_{a+1}\cdots y_b$. A negative diagonal can be discarded in this model, because a horizontal arc followed by a vertical arc replaces it with weight $0$.
+
+\paragraph{Vertical potential.} Suppose vertical arcs at height $y$ carry a reward $v_y$ that does not depend on $x$. Put $\varphi(y)=\sum_{j<y}v_j$, replace $d_x(h)$ by $d_x(h)-v_h$, and set all vertical rewards to $0$. Every height step $j\in[a,b)$ of a path from $(l,a)$ to $(r,b)$ is taken exactly once, either vertically or by a diagonal with $h=j$. Hence every such path changes weight by exactly $\varphi(b)-\varphi(a)$, and we may assume zero vertical rewards.
+
+\paragraph{Normalization.} For each column $x$, add one constant $\sigma_x\ge0$ to all of its horizontal and diagonal arcs, chosen so that they all become nonnegative. A path from $(l,a)$ to $(r,b)$ crosses each column $l+1,\dots,r$ exactly once. Therefore its true score is the normalized score minus $\sum_{x=l+1}^r\sigma_x$.
+
+Let $R$ be the sum, over all columns, of the maximum normalized crossing reward. All normalized scores lie in $[0,R]$, and we fix $P=1+R$. These choices are global: they are also used for reflected grids and for all index cuts. No reward is ever rounded.
+
+\paragraph{Semi-local matrices.} The four natural boundary blocks are
+\begin{align*}
+S_X(l,r)&=\mathrm{score}((l,0),(r,m)), & S_Y(a,b)&=\mathrm{score}((0,a),(n,b)),\\
+S_{XY}(l,b)&=\mathrm{score}((l,0),(n,b)), & S_{YX}(a,r)&=\mathrm{score}((0,a),(r,m)).
+\end{align*}
+They give, respectively, substring of $X$ against all of $Y$, substring of $Y$ against all of $X$, and suffix--prefix comparisons in both orientations.
+
+The mixed difference of a matrix $A$ at $(i,j)$ is $A(i,j)+A(i+1,j+1)-A(i,j+1)-A(i+1,j)$, defined whenever all four entries are defined. The core of $A$ is the set of positions where this quantity is nonzero. A condensed representation lists the core with its values, together with boundary entries from which every entry is recovered by summation.
+
+\begin{theorem}\label{al:main}
+On a real RAM in which reals are only added, subtracted and compared, and indices have $O(\log N)$ bits, the following hold.
+\begin{enumerate}
+\item[(i)] \emph{(Semi-local.)} Consider the zero-horizontal model with arbitrary real diagonal rewards.
+ \begin{enumerate}
+ \item Each of $S_X,S_Y,S_{XY},S_{YX}$ has a core of size $O(n+m+M\log(2+n+m))=O(N\log N)$. The same bound holds for their union into one semi-local matrix, including the seams between blocks.
+ \item Condensed representations of all four blocks are constructible deterministically in $O(N\log^2N)$ time and space.
+ \item The same preprocessing returns $\mathrm{score}((l-1,0),(r,t))$, i.e.\ $x_l\cdots x_r$ against $y_1\cdots y_t$, for any $1\le l\le r\le n$ and $0\le t\le m$, in $O(\log^2N)$ time.
+ \end{enumerate}
+ In the band model with signed rewards, the forward sweep preprocessing runs in $O(N\log^2N)$ time and space.
+\item[(ii)] \emph{(Rectangles.)} In the band model with integer coordinates there is a deterministic structure with preprocessing time and space $N\cdot2^{O(\log N/\log\log N)}\cdot\mathrm{polylog}\,N=N^{1+o(1)}$. It returns $\mathrm{score}((l,a),(r,b))$ exactly for any $0\le l\le r\le n$ and $0\le a\le b\le m$ in $O(\log^7N)$ time.
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Scope.} When $M=\Theta(nm)$, the bounds match a dense computation only up to logarithmic factors; we claim no acceleration for dense inputs. Likewise, arbitrary dense real grid costs require their full input size. We do not treat affine gap states or arbitrary shortcut arcs. Integer coordinates may be rank-compressed when appropriate. Real query coordinates would first have to be located in the supplied grid.
+
+\paragraph{Organization.} Part~(i) follows from three ingredients:
+\begin{itemize}
+\item the forward sweep (Section~\ref{al:forward});
+\item its lazy implementation (Section~\ref{al:lazy});
+\item the core bound (Section~\ref{al:core}).
+\end{itemize}
+Part~(ii) additionally uses the backward floor profiles of Section~\ref{al:back}, in coordinates $X,a,B,t$, together with Sections~\ref{al:planar}, \ref{al:fractional} and~\ref{al:guide}. Band rewards are treated in Section~\ref{al:extensions}.
+
+\section{Forward cap profiles}\label{al:forward}
+
+Let $\Gamma$ be a grid with zero vertical arcs and arbitrary real horizontal and diagonal rewards on columns $1,\dots,r$. We allow column $r$ to contain only a subset of its diagonals. For $0\le t\le m$ and $1\le l\le n+1$ define the cap profile
+\[
+H^r_t(l)=\begin{cases}\mathrm{score}((l-1,0),(r,t)), & l\le r,\\ 0, & l>r.\end{cases}
+\]
+For $l=r+1$ the value $0$ is the score of the vertical path; for $l>r+1$ it is a convention. Because vertical arcs are free, $H^r_t$ also optimizes over all final rows $t'\le t$ followed by an ascent to the cap $t$.
+
+\begin{lemma}\label{al:forward-cross}
+For $0\le t_1<t_2\le m$, the difference $D(l)=H^r_{t_2}(l)-H^r_{t_1}(l)$ is nonnegative and nonincreasing on $\{1,\dots,n+1\}$.
+\end{lemma}
+
+\begin{proof}
+\emph{Nonnegativity.} Appending vertical arcs from $(r,t_1)$ to $(r,t_2)$ costs nothing, so $D\ge0$.
+
+\emph{Monotonicity: the main inequality.} Let $l_1<l_2$. First assume $l_2\le r$. Let $P_1$ be an optimal path from $(l_1-1,0)$ to $(r,t_1)$, and $P_2$ an optimal path from $(l_2-1,0)$ to $(r,t_2)$.
+
+For each $x\in[l_2-1,r]$, which lies in the column range of both paths, let $I_i(x)=\{y:(x,y)\in P_i\}$. This is a nonempty integer interval. The arc by which $P_i$ leaves column $x$ starts at $\max I_i(x)$ and ends at $\min I_i(x+1)\le\max I_i(x)+1$.
+
+We claim $P_1$ and $P_2$ share a vertex. Suppose not. Then for every such $x$, one of the intervals $I_1(x),I_2(x)$ lies strictly below the other.
+\begin{itemize}
+\item At $x=l_2-1$ we have $0=\min I_2(x)$, so $I_2$ lies below $I_1$.
+\item At $x=r$ we have $\max I_2(r)=t_2>t_1=\max I_1(r)$, so $I_2$ lies above $I_1$.
+\end{itemize}
+Hence some $x$ has $I_2(x)$ below $I_1(x)$ and $I_2(x+1)$ above $I_1(x+1)$. But then
+\[
+\min I_2(x+1)\le\max I_2(x)+1\le\min I_1(x)\le\max I_1(x)\le\min I_1(x+1),
+\]
+which contradicts $I_2(x+1)$ lying above $I_1(x+1)$. This argument uses only the shapes of the arcs: crossing arcs raise $y$ by at most one, and distinct diagonals occupy distinct unit cells. It is therefore valid for any subset of diagonals and any real rewards.
+
+Now split the paths at a common vertex $v$ as $P_1=A_1vB_1$ and $P_2=A_2vB_2$. Then $A_1B_2$ runs from $(l_1-1,0)$ to $(r,t_2)$, and $A_2B_1$ runs from $(l_2-1,0)$ to $(r,t_1)$. Since the exchange preserves total weight,
+\[
+H^r_{t_1}(l_1)+H^r_{t_2}(l_2)\le H^r_{t_2}(l_1)+H^r_{t_1}(l_2),
+\]
+which is $D(l_2)\le D(l_1)$.
+
+\emph{Empty suffix.} If $l_2>r$, then $D(l_2)=0\le D(l_1)$ by nonnegativity.
+\end{proof}
+
+\paragraph{Representation.} A profile $f$ is stored as an initial bias $\beta_f$ and signed jumps $\delta_f(j)$ at \emph{absolute} coordinates $2\le j\le n+1$, so that
+\[
+f(l)=\beta_f+\sum_{j\le l}\delta_f(j).
+\]
+The jumps sit in a persistent tree over a fixed balanced skeleton on $\{1,\dots,n+1\}$. Each node stores the sum of the jumps in its range, and untouched subtrees are shared.
+
+For $1\le c\le n+2$ the splice $[f\,|_c\,g]$ equals $f$ on $l<c$ and $g$ on $l\ge c$. It reuses the left subtrees of $f$ and the right subtrees of $g$, and creates one new jump $g(c)-f(c-1)$ at $c$, or none if $c\in\{1,n+2\}$.
+
+\begin{lemma}\label{al:forward-tree}
+Each of the following costs $O(\log n)$ time and creates $O(\log n)$ nodes and at most one new jump:
+\begin{itemize}
+\item a point lookup;
+\item a splice;
+\item adding a constant on a prefix, which changes only the bias and one jump;
+\item for profiles $f,g$ and an interval $[\alpha,\beta]$ on which $\{f>g\}$ is known to be a prefix or a suffix, locating its boundary.
+\end{itemize}
+In the last case, if $f=g$ outside $[\alpha,\beta]$, then $\max(f,g)$ is a single splice.
+\end{lemma}
+
+\begin{proof}
+For lookup, sum the jumps along the root path and add the bias.
+
+For boundary search, descend both trees simultaneously; their skeletons coincide. Maintain $f(p-1)$ and $g(p-1)$ for the left end $p$ of the current node range. The sums stored in the left children give the values at the midpoint, and the monotone predicate decides which half to enter. Restricting the search to $[\alpha,\beta]$ adds $O(\log n)$ nodes.
+
+Finally, on the tied region outside $[\alpha,\beta]$, either profile may be used for the maximum, so $\max(f,g)$ is the splice at the boundary found.
+\end{proof}
+
+\paragraph{One column.} From now on we work in the zero-horizontal model. Fix a column $r\ge1$ and let $O_t=H^{r-1}_t$ be the profiles of the preceding column; they stay immutable during the whole step. For each supplied cell $(r,z)$ put
+\[
+E_z(l)=\begin{cases}O_{z-1}(l)+w_{r,z}, & l\le r,\\ 0, & l>r.\end{cases}
+\]
+We have $O_{z-1}(r)=0$, which is the true score of the vertical path in column $r-1$. Hence $E_z(r)=w_{r,z}$. The profile $E_z$ arises from $O_{z-1}$ by adding $w_{r,z}$ on the prefix $[1,r]$, using that $O_{z-1}$ vanishes on $[r,n+1]$.
+
+\begin{lemma}\label{al:forward-rec}
+Let column $r$ contain any subset $Z$ of its supplied diagonals. Then for every $t$,
+\[
+H^r_t=\max\Bigl(O_t,\ \max_{z\in Z,\,z\le t}E_z\Bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+For $l>r$ all terms are $0$, so assume $l\le r$. Take any path from $(l-1,0)$ to $(r,t)$. It crosses column $r$ by exactly one arc, so it uses at most one diagonal of column $r$. There are two cases.
+\begin{itemize}
+\item The crossing arc is horizontal at some height $h\le t$. The path then has weight at most $O_h(l)\le O_t(l)$.
+\item The crossing arc is the diagonal into $(r,z)$, so $z\le t$. Its prefix ends at $(r-1,z-1)$, and the weight is at most $E_z(l)$.
+\end{itemize}
+Conversely, each term is realized by a path. For $O_t(l)$, take an optimal path to $(r-1,t)$ and extend it by a horizontal arc. For $E_z(l)$, take an optimal path to $(r-1,z-1)$, then the diagonal, then vertical arcs up to $t$. For $l=r$ these optimal paths are vertical with score $0$.
+\end{proof}
+
+Using $O_{z-1}$ rather than an already updated profile is essential. For example, two diagonals of weight $5$ at heights $1$ and $2$ of the same column must not combine into a score of $10$, since $x_r$ cannot be matched twice.
+
+Let the diagonals of column $r$ have heights $z_1<\dots<z_k$ with weights $w_i$. Let $\Gamma_j$ be the grid whose column $r$ keeps only $z_1,\dots,z_j$, and let $P^{(j)}_t$ be its true cap profiles. Thus $P^{(0)}_t=O_t$ and $P^{(k)}_t=H^r_t$. Write $G_j=\max_{i\le j}E_{z_i}$ for $j\ge1$.
+
+\begin{lemma}\label{al:forward-step}
+For $1\le j\le k$ the following hold.
+\begin{enumerate}
+\item[(a)] For $j\ge2$, the set $\{E_{z_j}>G_{j-1}\}$ is a prefix of $[1,n+1]$, so $G_j$ is one splice of $E_{z_j}$ and $G_{j-1}$.
+\item[(b)] The set $\{G_j>O_{z_j}\}\cap[1,r]$ is a suffix of $[1,r]$. Hence $g_j=\max(O_{z_j},G_j)$ is one splice of $O_{z_j}$ and $G_j$, and $g_j=P^{(j)}_{z_j}$.
+\item[(c)] For $t<z_j$ we have $P^{(j)}_t=P^{(j-1)}_t$. For $t\ge z_j$ we have $P^{(j)}_t=\max(P^{(j-1)}_t,g_j)$, and $\{P^{(j-1)}_t>g_j\}$ is a prefix of $[1,n+1]$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Let $i<j$. On $[1,r]$ we have $E_{z_j}-E_{z_i}=(O_{z_j-1}-O_{z_i-1})+(w_j-w_i)$. This is nonincreasing by Lemma~\ref{al:forward-cross}, applied to column $r-1$ with caps $z_i-1<z_j-1$. The difference $E_{z_j}-G_{j-1}$ is the minimum of these functions, so it is nonincreasing as well. On $[r+1,n+1]$ both sides are $0$. Hence strict superiority of $E_{z_j}$ holds on a prefix of $[1,r]$, and $G_j$ is the splice of $E_{z_j}$ and $G_{j-1}$ at the end of that prefix.
+
+(b) Let $i\le j$. On $[1,r]$ we have
+\[
+E_{z_i}-O_{z_j}=w_i-(O_{z_j}-O_{z_i-1}).
+\]
+Since $z_i-1<z_j$, the parenthesized difference is nonincreasing by Lemma~\ref{al:forward-cross}, so $E_{z_i}-O_{z_j}$ is nondecreasing. Taking the maximum over $i$, the difference $G_j-O_{z_j}$ is nondecreasing on $[1,r]$. Thus $\{G_j>O_{z_j}\}\cap[1,r]$ is a suffix of $[1,r]$.
+
+Let $c$ be the first point of this suffix. Since $G_j=O_{z_j}=0$ beyond $r$, we may keep $G_j$ from $c$ all the way to $n+1$. If the set is empty, then $g_j=O_{z_j}$.
+
+Finally, every $z_i$ with $i\le j$ satisfies $z_i\le z_j$. Lemma~\ref{al:forward-rec} in $\Gamma_j$ with cap $z_j$ therefore gives $P^{(j)}_{z_j}=g_j$.
+
+(c) By Lemma~\ref{al:forward-rec} in $\Gamma_{j-1}$ and $\Gamma_j$, the only new term is $E_{z_j}$, and it is admissible exactly for $t\ge z_j$. This gives the claim for $t<z_j$. For $t\ge z_j$:
+\begin{itemize}
+\item $O_{z_j}\le O_t$ by Lemma~\ref{al:forward-cross};
+\item $G_{j-1}\le P^{(j-1)}_t$, since every term of $G_{j-1}$ is admissible for cap $t$.
+\end{itemize}
+Hence
+\[
+\max(P^{(j-1)}_t,g_j)=\max(P^{(j-1)}_t,E_{z_j})=P^{(j)}_t.
+\]
+Both $P^{(j)}_t$ and $g_j$ are true profiles of $\Gamma_j$, with caps $t\ge z_j$ and $z_j$, so $\{P^{(j)}_t>g_j\}$ is a prefix by Lemma~\ref{al:forward-cross}. It remains to show that this set equals $\{P^{(j-1)}_t>g_j\}$.
+\begin{itemize}
+\item If $P^{(j-1)}_t(l)>g_j(l)$, then $P^{(j)}_t(l)\ge P^{(j-1)}_t(l)>g_j(l)$.
+\item If $P^{(j)}_t(l)>g_j(l)$, then $\max(P^{(j-1)}_t(l),g_j(l))>g_j(l)$ forces $P^{(j-1)}_t(l)>g_j(l)$.
+\end{itemize}
+\end{proof}
+
+\paragraph{Cost of one column.} Processing diagonal $j$ takes three operations of Lemma~\ref{al:forward-tree}:
+\begin{itemize}
+\item forming $E_{z_j}$ from $O_{z_j-1}$ by a prefix constant;
+\item the splice of (a);
+\item the splice of (b).
+\end{itemize}
+Each costs $O(\log n)$ and adds at most one jump. The suffix of caps $[z_j,m]$ then receives $\max(\cdot,g_j)$. By~(c), each such update is a single-crossing merge, and Section~\ref{al:lazy} applies it lazily at the extreme profiles of the nodes of an outer tree over caps.
+
+An empty column requires no profile update; we only record the next version pointer of the outer tree. Afterwards $\mathrm{score}((l-1,0),(r,t))=H^r_t(l)$ is a point lookup in version $r$.
+
+\section{Persistent collapsed updates}\label{al:lazy}
+
+We keep the coordinates of Section~\ref{al:forward}. Column $r$ carries $x_r$ for $1\le r\le n$. Cap $t$, with $0\le t\le m$, bounds the row prefix $Y[1..t]$. For $1\le l\le n+1$, $H^r_t(l)$ is the optimal score of $X[l..r]$ against $Y[1..t]$, and $H^r_t(l)=0$ for $l>r$.
+
+A profile $f$ is stored through its absolute jumps $J_f(a)=f(a)-f(a+1)$, $1\le a\le n$. These are the leaves of a persistent inner tree of fixed shape over $[1,n]$ with subtree sums, so $f(l)=\sum_{a\ge l}J_f(a)$. We use two facts from Section~\ref{al:forward}.
+\begin{itemize}
+\item[(P1)] Let $f,g$ be true profiles of caps $s\le t$ in one grid. Then $g-f$ is nonnegative and nonincreasing in $l$, so $\{l:g(l)>f(l)\}$ is a prefix.
+\item[(P2)] Inside column $r$, a supplied diagonal at height $z$ acts as the uniform update $f\mapsto\max(f,g_z)$ on all caps $t\ge z$. Here $g_z$ is spliced from the old profiles $O_{z-1},O_z$ of version $r-1$. For a true cap-$t$ profile $f$ with $t\ge z$, $\max(f,g_z)$ is one splice. After any subset of the diagonals of column $r$ has been processed, the profiles are the true profiles of the grid whose column $r$ keeps only these diagonals, so (P1) applies at every step.
+\end{itemize}
+A \emph{splice} takes $f$ on $l\le k$ and $g$ on $l>k$. It copies $O(\log n)$ inner nodes and creates one new leaf value, $J(k)=f(k)-g(k+1)$. If $\{l:f(l)>g(l)\}$ is known to be a prefix, its end $k$ is found in $O(\log n)$ time by one simultaneous descent that carries both suffix sums.
+
+\paragraph{Outer tree.} We build a balanced binary tree over the caps $0,\dots,m$. A node $u$ with cap interval $[\alpha_u,\beta_u]$ stores inner roots $\mathrm{lo}_u,\mathrm{hi}_u$, meant to be the profiles of caps $\alpha_u$ and $\beta_u$. By (P1) these are the pointwise minimum and maximum over the interval. An internal node also carries a dirty bit; its tag is not stored separately, but is $\mathrm{lo}_u$ itself. For a node $w$, let $D(w)$ be the set of its dirty strict ancestors. We maintain, pointwise for both extremes,
+\begin{equation}\label{al:lazy:inv}
+\text{true extremes of } w=\max\Bigl(\text{stored extremes of } w,\ \max_{u\in D(w)}\mathrm{lo}_u\Bigr).
+\end{equation}
+Every operation descends from the root and pushes each node before entering its children. Hence the node it acts on has $D=\emptyset$ and true stored extremes.
+
+\begin{lemma}[collapse]\label{al:lazy:collapse}
+Let $p\le q$ pointwise, let $v$ be arbitrary, and set $p'=\max(p,v)$ and $q'=\max(q,v)$. Then $q'=\max(q,p')$ and $\{l:q(l)>p'(l)\}=\{l:q'(l)>p'(l)\}$.
+\end{lemma}
+\begin{proof}
+Since $q\ge p$, we have $\max(q,p')=\max(q,p,v)=\max(q,v)=q'$. Therefore $q'(l)>p'(l)$ holds exactly when $q(l)>p'(l)$.
+\end{proof}
+
+Suppose a node has received uniform maxima $v_1,\dots,v_k$ since its descendants were last true. These compose to $x\mapsto\max(x,v)$ with $v=\max_i v_i$, applied to profiles bounded below by the node's old minimum $p$. The lemma replaces the unknown envelope $v$ by the true current minimum $p'$, which the node already stores.
+
+\paragraph{Push.} Let $u$ satisfy $D(u)=\emptyset$ and hold true extremes. Then $\mathrm{push}(u)$ does the following for each child $c$: it replaces $\mathrm{lo}_c$ and $\mathrm{hi}_c$ by their maxima with $\mathrm{lo}_u$, and marks $c$ dirty if $c$ is internal. Finally it clears $u$.
+
+\begin{lemma}\label{al:lazy:push}
+$\mathrm{push}(u)$ preserves \eqref{al:lazy:inv}, each of its four maxima is one splice, and both children afterwards hold true extremes.
+\end{lemma}
+\begin{proof}
+Since $D(c)=\{u\}$, \eqref{al:lazy:inv} shows that the new stored extremes of $c$ are true.
+
+Let $f$ be a stored extreme of $c$ and $f'=\max(f,\mathrm{lo}_u)$ its true version. Both $f'$ and $\mathrm{lo}_u$ are true profiles of the current grid, of caps $\ge\alpha_u$ and $=\alpha_u$ respectively. By (P1), $\{f'>\mathrm{lo}_u\}$ is a prefix, and it equals $\{f>\mathrm{lo}_u\}$. So $f'$ is $f$ on a prefix and $\mathrm{lo}_u$ on the suffix. The stale $f$ itself is not a true profile of the current grid, and (P1) says nothing about it directly; its single crossing is inherited from $f'$.
+
+Now let $w$ lie strictly below $c$. Then $D(w)$ loses $u$, and gains $c$ if $c$ was clean.
+\begin{itemize}
+\item If $c$ was dirty, its new $\mathrm{lo}_c$ equals $\max(\mathrm{lo}_c,\mathrm{lo}_u)$, so the right side of \eqref{al:lazy:inv} is unchanged.
+\item If $c$ was clean, the new term is the true minimum of $c$. By (P1) it is at most the true extremes of $w$, so again nothing changes.
+\end{itemize}
+\end{proof}
+
+Tags therefore never pile up. A dirty child absorbs a repeated tag into its new minimum, and a leaf child simply holds its complete profile.
+
+\paragraph{Updates and versions.} The update of (P2) on the cap suffix $[z,m]$ descends from the root and pushes before every partial recursion.
+\begin{itemize}
+\item A fully covered node $u$ sets $\mathrm{lo}_u\gets\max(\mathrm{lo}_u,g_z)$ and $\mathrm{hi}_u\gets\max(\mathrm{hi}_u,g_z)$. Each is one splice by (P2), since the results are true cap profiles. If $u$ is internal it becomes dirty.
+\item A partial node then resets $\mathrm{lo}_u$ to $\mathrm{lo}$ of its left child and $\mathrm{hi}_u$ to $\mathrm{hi}$ of its right child.
+\end{itemize}
+Invariant \eqref{al:lazy:inv} survives below a covered $u$. If $u$ was dirty, the right side becomes $\max(\cdot,g_z)$ of the old one. If $u$ was clean, Lemma~\ref{al:lazy:collapse} with $p$ the old minimum of $u$ and $v=g_z$ gives the same.
+
+The outer tree is path-copied, including every node whose children change in a push, so a saved version is never mutated. Reading cap $t$ from a saved version is one root-to-leaf descent with $O(\log m)$ pushes, costing $O(\log m\log n)$ time and transient nodes.
+
+Columns are processed as follows. Version $r-1$ is frozen. For each diagonal of column $r$, we read $O_{z-1}$ and $O_z$ from version $r-1$, form $g_z$, and update the current partial version. Since all reads use the frozen version, a match is never reused within a column. After the last diagonal, the result is saved as version $r$. An empty column saves the previous pointer, which is correct because the new coordinate has jump $J(r)=0$.
+
+\begin{theorem}[forward history]\label{al:lazy:thm}
+Sort the diagonals by column and height in $O(M\log(2+M))$ time. The versions $0,\dots,n$ are then built in $O((n+m+M)\log^2(2+n+m))$ time and persistent space.
+\begin{itemize}
+\item $O(n+M\log(2+m))$ absolute jump leaf values are created in total, plus $O(m)$ if the final version is fully synchronized.
+\item Any $H^r_t(l)$ is answered in $O(\log m\log n)$ time.
+\item $H^r_m$ is the root maximum of version $r$.
+\end{itemize}
+\end{theorem}
+\begin{proof}
+The $O(m)$ initial outer nodes share one zero inner tree, which contributes the $n$ initial leaves. Each diagonal costs two reads and one suffix update. Together these touch $O(\log m)$ outer nodes, each with $O(1)$ splices, $O(\log n)$ work and $O(1)$ new leaf values. Since $M\le nm$, we have $\log(2+M)=O(\log(2+n+m))$. Full synchronization pushes each internal node once. A query reads the cap root and sums the jumps $a\ge l$. The root has no dirty ancestor, so its $\mathrm{hi}$ is the true $H^r_m$.
+\end{proof}
+
+\paragraph{Signed band tags.} In the band model of Section~\ref{al:extensions}, a uniform operation at column $r$ is $f\mapsto\max(f+c\,\mathbf{1}[l\le r],g)$. Here $c$ is a constant, $g$ is a true lower-cap profile, and an empty $g$ makes the maximum the identity. The addition is the single leaf change $J(r)\mathrel{+}=c$, and no push is interleaved between the addition and the maximum. Compositions of such maps have the form $f\mapsto\max(f+\mu,v)$.
+
+A dirty node $u$ stores a sync version $\sigma_u$, at which its children's stored profiles were true, and the sum $U_u$ of the constants added since then. The push rests on two observations.
+\begin{itemize}
+\item Every later addition occurs at a column $r>\sigma_u$, so $\mu(l)=U_u$ for $l\le\sigma_u$. Let $p\le f$ be old extremes. Then $\mathrm{lo}_u=\max(p+U_u,v)$, and as in Lemma~\ref{al:lazy:collapse}, $\max(f+U_u,v)=\max(f+U_u,\mathrm{lo}_u)$.
+\item For $l>\sigma_u$, all stored profiles below $u$ vanish. Hence all caps of $u$ have the same true value there, namely $\mathrm{lo}_u(l)$.
+\end{itemize}
+So the push adds $U_u$ at $J(\sigma_u)$, splices in $\mathrm{lo}_u$ on $l>\sigma_u$, and takes the maximum with $\mathrm{lo}_u$. A clean child inherits $(\sigma_u,U_u)$. A dirty child keeps its own $\sigma_c\le\sigma_u$ and adds $U_u$ to $U_c$; the same two cases at $\sigma_c$ justify this. The sync bookkeeping follows the weighted construction of \cite{guide}.
+
+Caps are processed in ascending order, so every dirty node lies wholly in finalized caps or wholly in caps of the previous version. Each push therefore compares true profiles of one grid, and (P1) yields one crossing as in Lemma~\ref{al:lazy:push}. Negative constants do not enter the argument. Each of the $O(n+K+M)$ sub-bands and singletons of Section~\ref{al:extensions} costs $O(\log m\log n)$. This gives $O(N\log^2N)$ preprocessing and $O(n+(K+M)\log(2+m))$ created leaf values, plus $O(m)$ for synchronization.
+
+\section{Semi-local mixed-difference cores}\label{al:core}
+
+For a matrix $A$, let $\Delta A(i,j)=A(i,j)-A(i-1,j)-A(i,j-1)+A(i-1,j-1)$. The \emph{core} of $A$ is the list of nonzero entries of $\Delta A$ with their values. Together with a boundary row and column, the core determines $A$. Horizontal rewards are zero until the subsection on bands.
+
+\subsection{Substrings of X against Y}
+
+Let $F(a,b)=H^b_m(a+1)$ for $0\le a\le b\le n$, so $F(b,b)=0$, and let $J^b$ denote the jumps of $H^b_m$.
+
+\begin{lemma}\label{al:core:exchange}
+For $0\le a<a'\le b<b'\le n$, we have $F(a,b)+F(a',b')\ge F(a,b')+F(a',b)$.
+\end{lemma}
+\begin{proof}
+Take optimal paths $\pi$ from $(a,0)$ to $(b',m)$ and $\rho$ from $(a',0)$ to $(b,m)$. Then $\pi$ starts left of $\rho$ and ends right of it. A diagonal edge joins opposite corners of a cell whose interior no other monotone path enters, so the two paths share a vertex. Exchanging their tails there gives paths from $(a,0)$ to $(b,m)$ and from $(a',0)$ to $(b',m)$ of equal total weight. Both are admissible because $a\le b$ and $a'\le b'$.
+\end{proof}
+
+For $1\le a<b$, we have $\Delta F(a,b)=J^{b-1}(a)-J^b(a)$. This is nonnegative by Lemma~\ref{al:core:exchange} applied to $(a-1,a,b-1,b)$. Hence, for fixed $a$, the jump $J^b(a)$ behaves as follows:
+\begin{itemize}
+\item it is $0$ for $b<a$;
+\item it activates to $J^a(a)=H^a_m(a)$ at $b=a$;
+\item it is nonincreasing for $b\ge a$.
+\end{itemize}
+
+\begin{theorem}\label{al:core:sub}
+The matrix $\Delta F$ has $O(n+M\log(2+m))$ nonzero entries with $a<b$. Extend $F$ by $F(a,b)=-P(a-b)$ for $a>b$, where $P$ exceeds the sum of all positive weights. Then $\Delta F\ge0$ on the whole square, nothing is nonzero strictly below the diagonal, and the $n$ diagonal entries equal $P-J^a(a)>0$. Given Theorem~\ref{al:lazy:thm}, the core is extracted in $O((n+M\log(2+m))\log n)$ time.
+\end{theorem}
+\begin{proof}
+\emph{Counting.} Fix $a$. Each strict decrease of $J^b(a)$ for $b>a$ produces a value below all earlier ones, so the pairs $(a,J^b(a))$ at change points are pairwise distinct. Each such pair is a leaf of the saved root maximum of version $b$. It is therefore an initial zero or a created value from Theorem~\ref{al:lazy:thm}, and distinct pairs require distinct creations.
+
+\emph{Extension.} If $a-1\ge b$, all four entries of $\Delta F(a,b)$, including $F(b,b)=0$, follow the linear formula, so $\Delta F(a,b)=0$. On the diagonal, $\Delta F(a,a)=0-J^a(a)+P+0$, and $J^a(a)$ is at most the total positive weight.
+
+\emph{Extraction.} Compare the roots of $H^{b-1}_m$ and $H^b_m$ on the common valid range $[1,b-1]$. All differences $J^{b-1}(a)-J^b(a)$ there share one weak sign, so aligned subtrees with equal sums have identical leaves. Split $[1,b-1]$ into $O(\log n)$ aligned subtrees and recurse only where the sums differ, skipping shared pointers. Each changed leaf costs $O(\log n)$, plus $O(\log n)$ per row. The activation $J^b(b)$ and the boundary $F(0,b)=H^b_m(1)$ are single lookups.
+\end{proof}
+
+Transposing the grid swaps $X$ and $Y$ and keeps the same $M$ diagonals and zero rewards. This yields the block of substrings of $Y$ against $X$, with $O(m+M\log(2+n))$ off-diagonal core entries.
+
+\subsection{Suffixes against prefixes}
+
+At version $n$, push every outer node once. This costs $O(m\log n)$ time and creates $O(m)$ leaves, after which each cap root stores the true $H^n_t$. Let $G(l,t)=H^n_t(l)$, the score of $X[l..n]$ against $Y[1..t]$, and let $J_t$ denote the jumps of $H^n_t$.
+
+\begin{theorem}\label{al:core:sp}
+The mixed difference of $G$ on $\{a,a+1\}\times\{t,t+1\}$ equals $J_{t+1}(a)-J_t(a)\ge0$. This block has $O(n+m+M\log(2+m))$ nonzero mixed differences, which are extracted in $O((n+m+M\log(2+m))\log n)$ time.
+\end{theorem}
+\begin{proof}
+By (P1) in the final grid, $H^n_{t+1}-H^n_t$ is nonincreasing in $l$. Its drop from $a$ to $a+1$ is $J_{t+1}(a)-J_t(a)$. Strict increases of $J_t(a)$ in $t$ give pairwise distinct pairs, all of which are leaves of the synchronized final version. They are charged as in Theorem~\ref{al:core:sub}, now including the synchronization leaves. Consecutive cap roots are compared by the same equal-sum descent, and the boundary vectors are obtained by evaluation.
+\end{proof}
+
+Reflect both axes: reverse $X$ and $Y$ and map each diagonal $(i,j)\mapsto(n+1-i,m+1-j)$ with its weight. This sends prefixes of $X$ against suffixes of $Y$ to the block of Theorem~\ref{al:core:sp}.
+
+\begin{theorem}[semi-local cores]\label{al:core:main}
+For arbitrary real diagonal weights, consider the four natural blocks: substrings of $X$ against $Y$, substrings of $Y$ against $X$, suffixes of $X$ against prefixes of $Y$, and prefixes of $X$ against suffixes of $Y$. Their cores have total size $O(n+m+M\log(2+n+m))=O(N\log N)$ and are built in $O(N\log^2N)$ time.
+\end{theorem}
+\begin{proof}
+Apply Theorems~\ref{al:lazy:thm}, \ref{al:core:sub} and~\ref{al:core:sp} to the original, transposed and reflected sweeps.
+\end{proof}
+
+Storing the four blocks separately avoids fixing an extension convention. A standard linear extension to the full semi-local matrix adds only $O(n+m)$ seam and diagonal entries. The unit-Monge representation of size $O(n+m)$ \cite{tiskin} relies on unit or integer densities. Our count instead depends on $M$ and pays a logarithmic factor, but it is independent of the numeric weights.
+
+\subsection{Signed horizontal bands}
+
+Lemma~\ref{al:core:exchange} holds for arbitrary signed edge weights. Moreover, (P1) and the synchronized final version are available through the signed band tags of Section~\ref{al:lazy}. Hence Theorems~\ref{al:core:sub} and~\ref{al:core:sp} hold in the band model after adding $O(K\log(2+m))$ to the counts, with $O(N\log^2N)$ preprocessing. Reflection maps bands to bands, so the prefix--suffix block is covered as well. Transposition, however, would turn bands into nonseparable vertical rewards, so in the band model we make no claim for substrings of $Y$ against $X$.
+
+\subsection{Weighted edit distance}
+
+Let deleting $x_i$ cost $d_i$, inserting $y_j$ cost $p_j$, and substituting at cell $(i,j)$ cost $s_{ij}$, and set $w_{ij}=d_i+p_j-s_{ij}$. A corner-to-corner path consuming $X[l..r]$ and $Y[c..e]$ then costs
+\[
+\textstyle\sum_{i=l}^{r}d_i+\sum_{j=c}^{e}p_j-\sum w_{ij},
+\]
+where the last sum runs over the diagonals the path uses. Replacing a diagonal with $w_{ij}\le0$ by a deletion and an insertion does not increase the cost, so only the $M$ cells with positive saving matter. The minimum cost is therefore an endpoint-separable baseline, computed from prefix sums, minus the optimal sparse alignment score. Separable terms have zero mixed differences, so each edit-cost block has the negated core of Theorem~\ref{al:core:main}.
+
+This is the standard reformulation, not a size reduction: $M$ may equal $nm$, for instance when many substitutions are cheaper than a deletion plus an insertion. Affine gaps, state-dependent costs and dense scoring rules are not covered.
+
+\paragraph{Why true comparisons are needed.} Both the one-splice maxima and the equal-sum test require sign patterns that only true profiles of one grid guarantee. (P1) compares caps within one grid, and the monotonicity in $b$ or $t$ compares consecutive true versions. A stale child extreme against a fresh minimum, or a previous-column cap against a finalized one, has no such guarantee. Differences of mixed sign can also cancel inside a subtree, so equal sums would prove nothing. Hence:
+\begin{itemize}
+\item pushes compare only through the true profile $\max(f,\mathrm{lo}_u)$;
+\item the addition and maximum of a band step are never separated by a push;
+\item extraction compares only true saved roots.
+\end{itemize}
+
+\section{Arbitrary rectangles: augmented floor profiles}\label{al:planar}
+
+\paragraph{Normalization.}
+For each column $x$ we fix a known constant $\sigma_x\ge 0$. Adding $\sigma_x$ to every horizontal and supplied diagonal reward of column $x$ makes all these rewards nonnegative. A path from $(l,a)$ to $(r,b)$ crosses each column $x\in\{l+1,\dots,r\}$ by exactly one horizontal or diagonal arc, and its vertical arcs still have weight zero. Hence every path score, and therefore the optimum, increases by exactly $\sum_{x=l+1}^{r}\sigma_x$, and we subtract this sum at the end.
+
+Let $R$ be the sum, over all columns, of the maximum normalized crossing reward, and put $P=1+R$. Every path score then lies in $[0,R]$. The constants $\sigma_x$, $R$ and $P$ are global: the same values serve reflected grids and all index cuts. No real reward is rounded.
+
+\paragraph{Intersections.}
+Consider a path $p$ and a boundary $x$ that $p$ reaches. The vertices of $p$ on $\{x\}\times\mathbb Z$ form an integer interval $[\lambda_x(p),\mu_x(p)]$. Write $p\prec_x q$ if $\mu_x(p)<\lambda_x(q)$.
+
+\begin{lemma}\label{lem:cross}
+Let $p,q$ reach every boundary in $[X,B]$. Suppose $q\not\prec_X p$ and $p\not\prec_B q$. Then $p$ and $q$ share a vertex.
+\end{lemma}
+\begin{proof}
+Suppose they share no vertex. Then their intervals are disjoint on every boundary of $[X,B]$, so the hypotheses give $p\prec_X q$ and $q\prec_B p$. Let $x$ be the first boundary with $p\not\prec_x q$. Then $x>X$ and $q\prec_x p$.
+
+A crossing arc rises by at most one, so $\lambda_x(p)\le\mu_{x-1}(p)+1$ and $\lambda_x(q)\ge\mu_{x-1}(q)$. Using integrality and $p\prec_{x-1}q$,
+\[
+\mu_x(q)\ge\lambda_x(q)\ge\mu_{x-1}(q)\ge\lambda_{x-1}(q)\ge\mu_{x-1}(p)+1\ge\lambda_x(p),
+\]
+which contradicts $q\prec_x p$.
+\end{proof}
+
+Only horizontal, vertical and unit north-east arcs occur, so every intersection used below is a shared graph vertex. Exchanging suffixes at such a vertex yields two valid paths.
+
+\paragraph{Augmented profiles.}
+Fix a right boundary $B$, a left boundary $X\le B$ and a floor $a\in[0,m]$. For $a\le t\le m$ let $F_{X,a}(t)$ be the maximum score from $(X,a)$ to $(B,t)$; this is finite because the path may run horizontally at height $a$ and then climb. For the remaining caps put
+\[
+F_{X,a}(t)=F_{X,a}(a)-P(a-t),\qquad 0\le t<a .
+\]
+Every unit jump $F_{X,a}(t)-F_{X,a}(t-1)$ lies in $[0,P]$:
+\begin{itemize}
+\item For $t>a$, appending a vertical arc gives a jump of at least $0$, and since scores lie in $[0,R]$ the jump is at most $R<P$.
+\item For $t\le a$, including the junction step $a-1\to a$, the jump equals $P$ by definition.
+\end{itemize}
+
+\begin{lemma}\label{lem:floor}
+If $a<b$ are floors at the same $X$, then $F_{X,a}\ge F_{X,b}$ pointwise, and $F_{X,a}-F_{X,b}$ is nonincreasing on the entire cap domain $[0,m]$.
+\end{lemma}
+\begin{proof}
+\emph{Caps $t\ge b$.} A path from the lower floor may first climb vertically to $(X,b)$, which gives the order.
+
+Now let $b\le t_1<t_2$. Take optimal paths $p$ from $(X,a)$ to $(B,t_2)$ and $q$ from $(X,b)$ to $(B,t_1)$. Since $a<b$ we have $q\not\prec_X p$, and since $t_2>t_1$ is visited by $p$ we have $p\not\prec_B q$. By Lemma~\ref{lem:cross} the paths share a vertex. Exchanging suffixes there gives
+\[
+F_{X,a}(t_1)+F_{X,b}(t_2)\ge F_{X,a}(t_2)+F_{X,b}(t_1),
+\]
+which is exactly the decreasing-difference claim.
+
+\emph{Caps $a\le t<b$, including the junction step at $b$.} Here $F_{X,b}$ jumps by $P$ while $F_{X,a}$ jumps by at most $P$, so the difference is nonincreasing. It stays nonnegative because it dominates its value at $b$.
+
+\emph{Caps $t<a$.} Both profiles have slope $P$, so the difference is constant.
+
+No unit-weight assumption is used.
+\end{proof}
+
+For the right-side comparison of the guide (\S\ref{al:guide}, \cite{guide}) we use the normalized continuation, a constant translation of the augmented profile:
+\[
+G_{X,a}(t)=F_{X,a}(t)+Pa-F_{X,a}(a).
+\]
+For $t\le a$ this equals $Pt$. For $t\ge a$ it equals $Pa$ plus the legal score minus its diagonal-cap baseline $F_{X,a}(a)$.
+
+\begin{lemma}[planar valley]\label{lem:valley}
+Let $X'\le X\le B$ and let $a',a$ be floors. Then $D=G_{X',a'}-G_{X,a}$ is a valley on $[0,m]$: there are no $t_1<t_2<t_3$ with $D(t_2)>\max(D(t_1),D(t_3))$, equivalently every sublevel set is an interval. If $a'\ge a$, then $D$ is nondecreasing.
+\end{lemma}
+\begin{proof}
+Write $F'=F_{X',a'}$ and $F=F_{X,a}$. The translations distinguishing $G$ from $F$ are constants per profile, so they do not affect the exchange inequalities below.
+
+\emph{Common legal caps, valley.} Let $t_1<t_2<t_3$ all be at least $\max(a,a')$. Take a maximum path $P_2$ from $(X',a')$ to $(B,t_2)$, and maximum paths $Q_1,Q_3$ from $(X,a)$ to $(B,t_1)$ and $(B,t_3)$. Since $X'\le X$, the path $P_2$ reaches boundary $X$, where its interval contains some height that is at most $a$ or at least $a$.
+
+If $\lambda_X(P_2)\le a=\lambda_X(Q_1)$, then $Q_1\not\prec_X P_2$. Also $P_2$ visits $t_2>t_1=\mu_B(Q_1)$, so $P_2\not\prec_B Q_1$. Lemma~\ref{lem:cross} gives a shared vertex, and exchanging suffixes gives
+\[
+F'(t_1)+F(t_2)\ge F'(t_2)+F(t_1),\quad\text{that is,}\quad D(t_2)\le D(t_1).
+\]
+
+Otherwise $\mu_X(P_2)\ge a$, so $P_2\not\prec_X Q_3$. Since $Q_3$ ends at $t_3>t_2=\mu_B(P_2)$, $Q_3\not\prec_B P_2$. Apply the intersection lemma with the paths in the opposite order. The exchange now gives $D(t_2)\le D(t_3)$.
+
+\emph{Common legal caps, monotone case.} Let $a'\ge a$ and $t_1<t_2$ be common legal caps. Take a maximum path $P_1$ from $(X',a')$ to $(B,t_1)$ and $Q_2$ from $(X,a)$ to $(B,t_2)$. At boundary $X$ the path $P_1$ lies at heights at least $a'\ge a=\lambda_X(Q_2)$, so $P_1\not\prec_X Q_2$. The terminal order is reversed, so $Q_2\not\prec_B P_1$. Apply the intersection lemma with $p=Q_2$ and $q=P_1$. Splicing gives $D(t_1)\le D(t_2)$.
+
+Degenerate situations, such as the same column or a shared endpoint, are harmless.
+
+\emph{Remaining caps.} Below $\min(a,a')$ both continuations equal $Pt$, so $D=0$.
+\begin{itemize}
+\item If $a'<a$: on $a'\le t\le a$ we have $D(t)=Pa'+F'(t)-F'(a')-Pt$. The jumps of $F'$ are at most $P$, so this is nonincreasing, and it starts from $D(a')=0$. Thus $D$ is nonincreasing on $[0,a]$ and a valley on $[a,m]$. The concatenation is a valley: for $t_1<a\le t_2<t_3$,
+\[
+D(t_2)\le\max(D(a),D(t_3))\le\max(D(t_1),D(t_3)).
+\]
+\item If $a'>a$: on $a\le t\le a'$ the difference $Pt-Pa-F(t)+F(a)$ is nondecreasing because jumps lie in $[0,P]$. It joins the nondecreasing common-domain part, so $D$ is nondecreasing on $[0,m]$.
+\item Equal floors are covered by the previous cases.
+\end{itemize}
+\end{proof}
+
+The same proofs apply after $x/y$ reversal of a block, which reflects geometric coordinates and reverses paths. Vertical arcs remain zero, and horizontal bands and supplied diagonal weights reflect without expansion.
+
+\subsection{Backward floor-profile histories}\label{al:back}
+
+Forward cap profiles (\S\ref{al:forward}) would need a first-event description of horizontal bands. We instead store backward floor profiles, so that every floor can be read from stored profile components.
+
+Fix $B$. Let $O_h=F_{X,h}$ for $0\le h\le m$ be the augmented profiles of columns $X+1,\dots,B$. Prepending column $X$ yields $H_a=F_{X-1,a}$. Write $c=c_X$ and $d=d_X$.
+
+\begin{lemma}\label{lem:rec}
+For every floor $a$ and every cap $t\in[0,m]$,
+\[
+H_a(t)=\max_{h\ge a}\max\{c(h)+O_h(t),\;d(h)+O_{h+1}(t)\},
+\]
+where absent diagonals are omitted and diagonal terms require $h<m$.
+\end{lemma}
+\begin{proof}
+Consider a term whose destination height is $g\in\{h,h+1\}$, so $g\ge a$. If $g\le t$, the term is the score of a legal path that climbs vertically to its crossing height, crosses, and continues optimally. If $g>t$, the term equals $s-P(g-t)$, where $s\in[0,R]$ is the score of a path ending at $(B,g)$.
+
+\emph{Case $t\ge a$.} The terms with $g\le t$ cover all paths from $(X-1,a)$ to $(B,t)$, because such a path moves vertically before its one crossing arc. Their maximum is therefore the legal score, and it is nonnegative (take $h=a$ horizontal). Every term with $g>t$ is at most $R-P<0$ and cannot win.
+
+\emph{Case $t<a$.} Destination $g=a$ arises only from the horizontal arc at $h=a$, giving $c(a)+O_a(a)-P(a-t)$. A path from $(X-1,a)$ to $(B,a)$ never rises, so $c(a)+O_a(a)=F_{X-1,a}(a)$, and this term is the intended value. Every term with $g\ge a+1$ is at most
+\[
+R-P(a+1-t)<-P(a-t),
+\]
+which is below the intended value. Hence the recurrence is exact on the entire augmented domain.
+\end{proof}
+
+\begin{lemma}\label{lem:splice}
+Let $\varphi=k+O_e$ and $\psi=\max_j(k_j+O_{e_j})$ with constants $k,k_j$ and floors $e_j\ge e$. Then $\varphi-\psi$ is nonincreasing. Consequently $\max(\varphi,\psi)$ equals $\varphi$ on a prefix $\{\varphi>\psi\}$ and equals $\psi$ on the complementary suffix; ties may be assigned arbitrarily.
+\end{lemma}
+\begin{proof}
+We have $\varphi-\psi=\min_j(k-k_j+O_e-O_{e_j})$. Each term is nonincreasing by Lemma~\ref{lem:floor}, or constant when $e_j=e$, and a minimum of nonincreasing functions is nonincreasing.
+\end{proof}
+
+\paragraph{Band and singleton updates.}
+We split the horizontal partition of column $X$ at the singleton diagonal sources. This yields $O(K+n+M)$ bands and singletons over the whole grid. Floors are processed in descending order, reading the immutable previous column $O$.
+
+\emph{Bands.} Consider a band $[l,r]$ of constant reward $c$ without diagonal sources. Since $O_h\le O_a$ for $h\ge a$, Lemma~\ref{lem:rec} gives, for every $a\in[l,r]$,
+\[
+H_a=\max(O_a+c,\;g),\qquad g=H_{r+1},
+\]
+with $g$ omitted when $r=m$.
+
+\emph{Singletons.} For a singleton source $a$ carrying a diagonal $d$, first form $g=\max(H_{a+1},O_{a+1}+d)$ and then $H_a=\max(O_a+c(a),g)$; a missing $H_{a+1}$ at the top is omitted.
+
+By Lemma~\ref{lem:rec}, $H_{a+1}$ is a maximum of terms with destinations at least $a+1$. Hence every maximum above is a one-crossing prefix/suffix splice by Lemma~\ref{lem:splice}. Every updated profile is its true $H_a$, never a temporary competing state.
+
+\paragraph{3.1 Inner persistent jump trees.}
+Let $H=\lceil\log_2(N+1)\rceil$. A nondecreasing profile with jumps in $[0,P]$ is stored as its base value $F(0)$ together with a persistent complete binary tree over jump positions $1..2^H\supseteq 1..m$, padded with zero jumps. Each node stores its mass (the sum of its jumps) and the handles of its two children.
+
+Nodes are interned in deterministic balanced dictionaries: leaves by their exact real jump, and internal nodes by their pair of child handles. By induction on height, two subtrees carry equal jump sequences if and only if their handles are equal. An absolute label is a pair (cap interval, handle); additive profile constants are not part of the label. The value at a cap is the base plus a prefix mass, read in $O(H)$.
+
+\emph{Uniform add} changes only the base.
+
+\emph{One-crossing maximum.} Suppose $f$ wins strictly on the prefix $[0,\tau]$ and $g$ wins on the suffix. We locate $\tau$ by a single descent, comparing values at aligned subtree endpoints using masses and offsets. The result reuses $f$'s subtrees on jumps $1..\tau$ and $g$'s subtrees on jumps $\tau+2..m$, at their original locations. Its jump at position $\tau+1$ is $g(\tau+1)-f(\tau)$. This jump lies in $[0,P]$, because
+\[
+f(\tau)\le f(\tau+1)\le g(\tau+1)\quad\text{and}\quad g(\tau+1)-f(\tau)<g(\tau+1)-g(\tau)\le P.
+\]
+The operation uses $O(H)$ operations and new nodes. The cases where the profiles are fully equal, where one profile wins everywhere, or where there is a single cap reuse a root or the base.
+
+\emph{First differing jump.} On a suffix interval we can find the first differing jump in $O(H)$: clip the boundary, skip canonical nodes with equal handles, and descend into the first mismatch.
+
+\paragraph{3.2 Outer persistent floor tree and collapsed lazy update.}
+We use a complete segment tree over floors $0..m$, padded with duplicates of floor $m$; its depth is at most $H$. For each node we store:
+\begin{itemize}
+\item its current actual extreme profiles, namely $\max_v$ for its lowest floor and $\min_v$ for its highest floor;
+\item a pending constant $U_v$.
+\end{itemize}
+The children of $v$ may be stale relative to the last synchronization of $v$.
+
+A sequence of uniform band operations acts pointwise as $f\mapsto\max(f+U,V)$, because
+\[
+\max(\max(f+u_1,w_1)+u_2,w_2)=\max(f+u_1+u_2,\max(w_1+u_2,w_2)).
+\]
+Let $m_0$ be the minimum at the last synchronization. The map is monotone, so the current actual minimum is $m^*=\max(m_0+U,V)$, and for every stale member $f\ge m_0$
+\[
+\max(f+U,V)=\max(f+U,m_0+U,V)=\max(f+U,m^*).
+\]
+It therefore suffices to store $U$ and $m^*=\min_v$, with no separate $V$. Pure adds are a special case. With no pending operation we have $U=0$ and $m^*=m_0$, which is the identity on members.
+
+\emph{Full cover.} A node fully covered by $f\mapsto\max(f+c,g)$ computes its true new extremes $\max(\max_v+c,g)$ and $\max(\min_v+c,g)$ by one-crossing splices (Lemma~\ref{lem:splice}). It then sets $U_v\gets U_v+c$; composition shows that the new minimum is the correct new tag profile.
+
+\emph{Partial cover.} Before a partial update the collapsed map is pushed to the children. Let $f$ be a stale child extreme. Its final value $f_{\rm new}=\max(f+U,m^*)$ is an actual current floor profile whose floor is no higher than that of $m^*$. By Lemma~\ref{lem:floor}, $f_{\rm new}-m^*$ is nonnegative and nonincreasing. Moreover, $f+U>m^*$ holds exactly where $f_{\rm new}>m^*$, which is a prefix. So the push is a one-crossing splice, even where stale comparisons would be troublesome on ties.
+
+The child then adds $U$ to its own pending constant and takes the computed actual minimum as its new minimum; composition confirms that this is its correct new tag. The parent's tag is reset, its extremes are reassembled from the children, and every modified node is path-copied for persistence.
+
+\emph{Mixture invariant.} During a column, the processed floors hold $H$ profiles and the unprocessed floors hold $O$ profiles. This mixture need not satisfy Lemma~\ref{lem:floor} across the boundary, and we never compare across it.
+\begin{itemize}
+\item Every full-node update lies wholly in an unprocessed band. It compares old extremes with $g$, a genuine higher-floor candidate of the completed column.
+\item Every pending tag refers to the node's last uniform operation. At that time the node's floor interval lay inside one band and was therefore homogeneous in processed status. The node has not been touched since, so its interval is still homogeneous, and the push argument above applies within one column state.
+\item Bands of a column are disjoint, so a node lying inside an earlier band of the same column is never partially covered later in that column.
+\item A node covering both processed and unprocessed floors is touched only as a partial ancestor. It is pushed before the first partial update and its tag stays reset, so later pushes of it are identities and are skipped.
+\end{itemize}
+Extremes are stored by floor index even in the mixture. They are used as pointwise minima and maxima only for homogeneous or tagged nodes and in completed snapshots, where all floors hold $H$. No chronological update creates a floor-order inversion, because each processed floor receives exactly its final $H_a$.
+
+\emph{Costs.} One band operation touches $O(H)$ canonical nodes and ancestors, and costs $O(H^2)$ elementary operations and new inner nodes. Extracting an explicit profile, such as $O_a$, $O_{a+1}$ from the immutable old root or $g$ from the current root, applies at most $H$ collapsed tags bottom-up, each in $O(H)$. Its temporary exact inner roots are included in this bound. The outer root of every completed column is stored.
+
+\paragraph{3.3 Extraction without new labels.}
+To read floor $a$ from a snapshot, follow the root-to-leaf path $v_1,\dots,v_k$ of floor $a$, with tags $(U_i,m_i)$. Composing the tags with the stored leaf profile $f$ gives exactly
+\[
+F_a=\max\Bigl(f+\sum_{i=1}^{k}U_i,\;\max_{i}\bigl(m_i+\sum_{j<i}U_j\bigr)\Bigr).
+\]
+That is, each stored $m_i$ receives only the constants pending above it, and the leaf receives all of them. Identity tags may be omitted: their term is dominated, because the argument of an identity tag is a member of the node and hence at least $m_i$.
+
+This is a maximum of at most $H+1$ stored roots with scalar offsets. It is assembled in $O(H)$ reading and offset work and allocates no new inner labels. This is why the guide's preprocessing counts stored history labels rather than all pairs $(x,\text{floor})$.
+
+When a right profile needs explicit jump comparison, the tags are applied bottom-up to the actual stale child profile. Each completed synchronization state satisfies the true comparison with the historical node minimum, so each splice costs $O(H)$ and the total is $O(H^2)$. The normalization to $G$ is a scalar translation only; the jump root is unchanged.
+
+\paragraph{3.4 Shared baseline.}
+For the empty word, $F_a(t)=-P(a-t)_+$ at all caps, independently of $B$. Its jumps are $P$ at positions $1..a$ and $0$ afterwards. All $m+1$ baseline inner roots and one outer tree are built once globally, in $O(mH)$ work and space. All cut histories share this structure persistently; it is never rebuilt or scanned per cut.
+
+\emph{Contests with baseline labels.} A baseline label, or any subtree of one, has at most one transition $P\to0$, and needs no prebuilt guide. Add it to a reflected right $G$, whose reversed increments lie in $[-P,0]$. The contest score then has increments in $[0,P]$ through the $P$-jump part and in $[-P,0]$ through the zero part. It is therefore nondecreasing up to the breakpoint and nonincreasing afterwards, so the maximum is attained at the breakpoint. The smallest maximizer is found by binary search in the first monotone part. With $O(H)$ cap reads this costs $O(H^2)$. The all-$0$ and all-$P$ labels are included, and the rule applies to every such label regardless of origin.
+
+\emph{Label count.} Every newly allocated nontrivial label of a history has all its descendants either allocated earlier or in the shared baseline. Hence the number of labels at absolute locations is $O((\text{events}+1)H^2)$ per history, not $O(m)$ per cut.
+\section{Fractional floors and guide queries}\label{al:fractional}
+
+The guide construction needs more than a single crossing between two integer floors: it needs to rule out the later revival of a site skipped when the floor increases by one. With arbitrary real weights, increasing a floor can change scores by more than one. The following continuous interpolation supplies the missing argument without expanding a weighted arc into unit copies.
+
+Fix $X$ and neighboring floors $y,y+1$. Write $G_0=G_{X,y}$, $G_1=G_{X,y+1}$. Lemma~\ref{lem:valley} shows that $G_1-G_0$ is nonnegative and nondecreasing, and it is zero on $[0,y]$. Let $D=(G_1-G_0)(m)$. If $D=0$ the two profiles agree. Otherwise define, for $0\le\theta\le D$,
+\[
+ G_\theta(t)=\max\{G_0(t),G_1(t)-D+\theta\}.
+\]
+This is a conceptual interpolation, not a data structure operation. At the two endpoints it yields $G_0$ and $G_1$.
+
+\begin{lemma}[Fractional valley]\label{al:fractvalley}
+For any earlier or equal start column $X'\le X$ and integer floor $y'$, the difference $G_{X',y'}-G_\theta$ is a valley. If $y'\ge y+1$ this difference is nondecreasing.
+\end{lemma}
+\begin{proof}
+For $y'\ge y+1$, the difference is the minimum of two nondecreasing functions, by Lemma~\ref{lem:valley}. Suppose instead $y'\le y$.
+
+On caps $t\ge y$, the interpolant maximizes two physical path scores, from floors $y$ and $y+1$, with distinct constant starting bonuses. The upper-floor option at $t=y$ is artificial and never improves the lower-floor option, since its continuation is $Py-D+\theta\le Py$. Thus the maximizers on this legal region always have a physical path representation.
+
+Take $y\le t_1<t_2<t_3$. Let $Q_1,Q_3$ be optimal paths with bonuses for the interpolant at the outer caps, and $P_2$ an optimal path for the later history at cap $t_2$. The two paths $Q_1,Q_3$ may start at different floors, but both heights are in $\{y,y+1\}$. On the common boundary $X$, the path $P_2$ has an integer vertex. If its lowest vertex is at height at most $y$, it starts below or intersects $Q_1$, and ends above $Q_1$; hence it intersects $Q_1$. Otherwise it starts at height at least $y+1$ and ends below $Q_3$, and intersects $Q_3$. Exchanging tails preserves the individual starting bonuses. Exactly as in the planar valley proof, the difference at $t_2$ is no greater than at one of the outer caps.
+
+Below $y$ the interpolant is $Pt$. The difference is zero below $y'$ and nonincreasing up to $y$, since the future profile has jumps at most $P$. Joining this prefix to the valley on $[y,m]$ yields the claim.
+\end{proof}
+
+\paragraph{Contests and skipped sites.}
+Let $I$ be a consecutive interval of split sites and $f$ a fixed left-profile contribution. We choose the smallest maximizer of
+\[
+ f(t)+G_{X,y}(m-t),\qquad t\in I.
+\]
+Reverse cap order is important. The smallest winner is nonincreasing separately as the history grows (the start column moves earlier) and as the integer floor increases; this follows from the planar exchange and the monotone-difference case when the floor is unchanged or increases. More generally a valley difference across time has the following consequence. For sites $i<j<k$, if at a current floor the score of $j$ is at most the score of $i$ and strictly less than the score of $k$, then at any future row $j$ cannot be the smallest winner. Indeed, to become that winner it would need to gain strictly more than both $i$ and $k$, contrary to the valley property. This consequence also holds at a fractional floor by Lemma~\ref{al:fractvalley}.
+
+Suppose the smallest winner passes from $k$ to $i<k$ at two adjacent integer floors. A site $j$ strictly between them cannot win in any equal or later row. In the interpolation its score, and that of each other site, is of the form $\max(A_t,B_t+\theta)$. Let $A=\max_t A_t$ and $B=\max_t B_t$. A change of winner from $k$ to $i<k$ means the smallest constant-branch winner is $k$, the smallest increasing-branch winner is $i$, and their crossing $\theta^*=A-B$ is in $(0,D]$. At $\theta=0$ the score of $j$ is strictly below $A$, so $A_j<A$.
+
+If $B_j<B$, at $\theta^*$ site $j$ loses strictly to both $i$ and $k$. If $B_j=B$, choose $\theta<\theta^*$ sufficiently near $\theta^*$ so $B+\theta>A_j$. Then $j$ is no better than $i$, which has the same increasing branch, and strictly worse than $k$, which retains its constant branch $A$. Both cases satisfy the forbidden bracket above. This proves no revival of skipped sites, including ties, without imposing any bound on real weights.
+
+\subsection{The guide index}\label{al:guide}
+
+Build a balanced binary tree on columns. For each cut $X$, construct histories for the suffix of columns ending at $X$ and the reflected prefixes beginning there (reverse both coordinates). These are exactly the backward floor-profile histories of Section~\ref{al:back}. The total number of events over cuts is $O((n+M+K)H)$ for $H=O(\log N)$; the baseline structures are shared.
+
+For a nonempty rectangle, take a separating cut $X$ between its end columns. Every path splits at a vertex of height $t\in[a,b]$, and any two optimal pieces concatenate. Hence its optimum is
+\[
+  \max_{a\le t\le b}\bigl(F_{\rm left,a}(t)+F_{\rm right,m-b}(m-t)\bigr).
+\]
+The right profile can be translated to $G$ without changing any winner. By the extraction representation of Section~\ref{al:back}, the left profile is a maximum of $O(H)$ stored components plus scalar offsets. For each component, decompose the legal sites in $[a,b]\cap[1,m]$ into $O(H)$ aligned inner-tree nodes; each is one fixed absolute jump label with an additive base. Handle site $0$ explicitly when legal. On a label with fixed sites $I=[s,e]$, its normalized prefix sum is $f(t)$, and its contest is exactly the one above, allowing any integer right-floor query during construction. At query time the sites considered are all legal. This avoids introducing new left-label guides when extracting a profile.
+
+\paragraph{Activity intervals.}
+A consecutive block $J=[u,v]\subseteq I$ is active at a history row $x$ if some integer floor has its full-contest winner in $J$. Its active rows form an interval. Find the first candidate row $e$ for which the winner at floor $m$ is at most $v$, using monotonicity in row. For a row $x\ge e$, find the first floor with winner at most $v$. The block is active precisely when this winner is at least $u$. If it fails at floor zero, row monotonicity rules out later revival. If it fails at a positive floor, the consecutive floor winners skip every site of $J$; the preceding no-revival lemma again rules out any future revival. Binary searches therefore locate the active interval $[e,f)$ using $O(H^2)$ exact winner probes. Store a witness site $t\in J$ and floor $y'$ at the last active row $x'=f-1$.
+
+\paragraph{Witness direction.}
+At an active query row $x\le x'$, let $g'=G_{x',y'}$ and $g=G_{x,y}$; set $D=g'-g$ and $s_0=m-t$. This difference is a valley. Inspect its first nonzero jump strictly after $s_0$. If it is negative, some cap to the right of $s_0$ has a smaller value, so all caps $\le s_0$ have $D\ge D(s_0)$. Thus sites right of $t$ gained at least as much as $t$ by the witness row and did not beat it there; none can beat $t$ at the query (tie-breaking favors $t$). The current winner is at most $t$. Otherwise the first change is positive or none exists, and the valley implies $D\ge D(s_0)$ on all caps $\ge s_0$. Sites smaller than $t$ gained at least as much as $t$ and lost strictly at the witness, so lose at the query. The winner is at least $t$. Interned exact jump handles locate the first difference in $O(H)$ time; scores are read in $O(H)$ time. Extract the current right profile once in $O(H^2)$ and retain witness roots.
+
+\paragraph{Grouped guide recursion.}
+For an absolute nontrivial label of height $d$, expose the first $h$ levels of its binary subtree, stopping at trivial labels if encountered. Each exposed node stores the activity interval for its sites in the original contest on $I$. Terminal nodes refer to their own smaller solvers and have a witness when active. Immediate child solvers were constructed first (in increasing absolute label height); winner probes for $I$ during guide construction query both immediate children and compare their winners. Thus construction is acyclic.
+
+For lookup maintain the current guide node and one pending smaller solver, initially the singleton first site. The invariant is that a full-contest winner lies either in the current interval or equals the smallest winner of the pending solver, whose sites do not extend past the current interval. If the left child is inactive descend right. Otherwise find the rightmost active left terminal by activity tests. Apply its witness direction. If the direction is left, descend left and retain pending: all sites to the right of the witness are excluded. If it is right, descend right and replace pending by that terminal's solver. Every later left terminal is inactive, and all earlier left terminals are strictly before the witness, so cannot contain the winner; only that terminal needs to be retained. If the overall winner belongs to the terminal, it is also its local smallest winner. Equality at the witness is preserved by the pending solver. At a final terminal invoke its own solver and pending, then compare the two results. This needs at most two recursive smaller calls and $O(H^2)$ other work, following the guide strategy of~\cite{guide}.
+
+A guide exposes $O(2^h)$ nodes. Each activity/witness construction uses $O(H^2)$ probes, each preparing a right profile in $O(H^2)$ and invoking two already-built immediate children of cost at most $Q_{\rm child}$. Thus extra construction costs $O(2^h H^2(H^2+Q_{\rm child}))$. Trivial baseline labels instead use the direct $O(H^2)$ lookup.
+
+Set $q=\lceil\log_2(H+2)\rceil$, $k=\lceil H/q\rceil+q$. Partition heights bottom-up into at most $q$ groups of lengths $k,k-1,\ldots$, truncating the last. A label in group $j$ exposes $k-j$ levels (or all remaining levels when fewer remain), reaching earlier groups or trivial labels. The recurrence
+\[
+ Q_j\le 2 Q_{j-1}+O(H^2)
+\]
+gives $Q_j=O(H^2 2^j)=O(H^3)$. Immediate children in the same group are already available by increasing height. Per-guide construction is $O(2^k H^5)$, or a further polynomial factor for exact interning. The nontrivial absolute left labels across cuts number $O((n+M+K)H^3)$. All baseline labels are handled directly; new ancestors reuse descendants rather than allocate unseen copies. The total construction time and space is $N 2^{O(H/\log(H+2))}\operatorname{poly}(H)=N^{1+o(1)}$.
+
+A query obtains $O(H)$ left components and $O(H)$ canonical labels for each. It extracts the right profile once, queries the labels, restores their offsets and the right normalization and column shifts, and takes the best legal site. Including exact dictionaries and scratch reclamation, the cost is $O(H^7)$. No new guide is constructed in a query. A witness path follows optimal split heights recursively; a single column chooses its best horizontal or diagonal crossing by a static range maximum. The value query thus reports a split height as well, and path reconstruction takes $O((r-l+1)\operatorname{polylog}N)$ plus the number of vertical arcs reported. In the zero-horizontal model, subrectangles of score zero need no positive-match output, yielding $O((k+1)\operatorname{polylog}N)$ time for the list of $k$ chosen positive diagonals.
+
+\section{Sparse vertical rewards and obstacles}\label{al:extensions}
+
+Let vertical reward $v_x(h)$ be given by $m$ base values $v_0(h)$ and $L$ nonzero pointwise changes $\Delta_x(h)=v_x(h)-v_{x-1}(h)$. Put $\phi(x,y)=\sum_{h<y}v_x(h)$ and reweight $u\to v$ by $w'(u,v)=w(u,v)+\phi(u)-\phi(v)$. Vertical rewards vanish. The resulting horizontal reward is
+\[
+ c'_x(h)=c_x(h)-\sum_{z<h}\Delta_x(z).
+\]
+Its constant bands have at most the original band boundaries plus the change events. Hence the total number of descriptors is $O(K+n+L)$. The supplied diagonals reweight at their endpoints without changing their number. Offline sweep and Fenwick prefix sums compute those potentials in $O((n+m+M+L)\log N)$, and a two-dimensional orthogonal prefix-sum structure over the changes gives query endpoint potentials in $O(\log^2 N)$. The original score is the transformed optimum plus $\phi(v)-\phi(u)$. The preceding rectangle theorem therefore holds for $N=2+n+m+M+K+L$, with the same asymptotic exponents.
+
+This also handles sparse missing horizontal or vertical arcs: insert them with reward $-Q$ where $Q>2R_0$ and $R_0$ bounds the absolute sum of genuine rewards on any monotone path. A feasible path has reward at least $-R_0$; a path using a missing arc has reward at most $R_0-Q<-R_0$. Each missing horizontal arc adds only two band boundaries, and each missing vertical arc only pointwise vertical changes. Sparse forbidden vertices reduce to deleting their incident edges and checking endpoints. Negating genuine costs gives a shortest-path oracle, with the same missing-edge penalty in the maximization formulation. This is a sparse monotone-grid oracle, not an oracle for unrestricted planar graphs.
+
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical arguments and preparing the manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{tiskin} Alexander Tiskin.
+Semi-local string comparison: algorithmic techniques and applications.
+Mathematics in Computer Science 1, 571--603, 2008.
+\href{https://doi.org/10.1007/s11786-007-0033-3}{DOI:10.1007/s11786-007-0033-3}.
+\bibitem{sakai} Yoshifumi Sakai.
+A data structure for substring-substring LCS length queries.
+Theoretical Computer Science 911, 41--54, 2022.
+\href{https://doi.org/10.1016/j.tcs.2022.02.004}{DOI:10.1016/j.tcs.2022.02.004}.
+\bibitem{gkk} Pawe\l{} Gawrychowski, Egor Gorbachev, and Tomasz Kociumaka.
+Core-sparse Monge matrix multiplication: improved algorithm and applications.
+ESA 2025. \href{https://arxiv.org/abs/2408.04613}{arXiv:2408.04613}.
+\bibitem{korogi} Keisuke Korogi.
+Near-linear preprocessing for range weighted longest increasing subsequence queries.
+\href{https://arxiv.org/abs/2610.20983}{arXiv:2610.20983}, 2026.
+\bibitem{km} Jaehyun Koo and Dario Moschetti.
+Near-linear time maximum weight clique for objects inscribed in a circle.
+\href{https://arxiv.org/abs/2611.37563v1}{arXiv:2611.37563v1}, 2026.
+\bibitem{guide} Takuya Akiba.
+Exact two-dimensional range LIS lengths in almost-linear time.
+\href{https://hexagonmath.org/2612.06589v1}{Hexagon preprint 2612.06589v1}, 2026.
+\end{thebibliography}
+\end{document}
