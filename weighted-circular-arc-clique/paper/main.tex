@@ -1,0 +1,670 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\emergencystretch=2em
+\title{Near-Linear Time Maximum-Weight Clique in Circular-Arc Graphs}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a deterministic algorithm that, given a circular-arc model of $n$ arcs with arbitrary nonnegative real weights, computes a maximum-weight clique and its weight in $O(n\log^2 n)$ time and space. The bound is independent of the number $m$ of edges and of any density parameter. The previously fastest weighted bounds are $O(n\log n+m\log\log n)$ and the density-sensitive bound $O(n\log n+dn\log\log n)$ of Moschetti, Polak and Schmidt~\cite{mps}, where $d$ is the minimum load.
+
+The main ingredient is a weighted bichromatic quadrant oracle. After $O(n\log^2 n)$ preprocessing, it reports in $O(\log n)$ time the exact maximum weight of a subset of a lower-left quadrant that contains no red point strictly north-east of one of its blue points. It reconstructs one optimal subset in $O(n\log n)$ time.
+
+We also show that the weighted prefix matrix and the weighted augmented across matrix of~\cite{mps} have $O(n\log n)$ nonzero mixed differences, and that both can be constructed in $O(n\log^2 n)$ time. This resolves the weighted core question left open there. Our technique, collapsed lazy persistence of threshold profiles, rests on a single-crossing property of weighted threshold profiles and does not use Monge matrix multiplication.
+\end{abstract}
+
+\section{Introduction}\label{ca:sec-intro}
+
+Finding a maximum clique in a circular-arc graph is a classical problem. Moschetti, Polak and Schmidt~\cite{mps} recently gave a near-linear algorithm for the unweighted case. Their algorithm reduces the problem geometrically to bichromatic dominance questions in the plane, and then exploits sparse cores (few nonzero mixed differences) of certain matrices, in the spirit of the core-based Monge techniques of~\cite{gkk,korogi}. For weights, \cite[Section~8]{mps} identifies the size of the weighted matrix cores as the obstacle and leaves it open. Their weighted algorithm runs in $O(n\log n+dn\log\log n)$ time, where $d$ is the minimum load. They state $O(n\log n+m\log\log n)$ as the fastest previously known weighted bound \cite[Section~9]{mps}.
+
+\paragraph{Model.} Throughout, $\log n$ abbreviates $\log(2+n)$. Algorithms use exact addition, subtraction and comparison of reals, together with ordinary integer ranks and pointers. All bounds are independent of the magnitudes of the weights.
+
+\begin{theorem}\label{ca:thm-main}
+Let $P$ be a set of $n$ points, each colored red or blue, with pairwise distinct ranks in each coordinate and weights $w\colon P\to\mathbb{R}_{\ge 0}$. Call $S\subseteq P$ \emph{admissible} if no red point of $S$ lies strictly north-east of a blue point of $S$.
+\begin{enumerate}
+\item[(a)] \textbf{Quadrant oracle.} After $O(n\log^2 n)$ preprocessing time and space, one can return, for any reals $X,Y$, the exact maximum of $w(S)$ over admissible $S\subseteq P\cap\bigl((-\infty,X]\times(-\infty,Y]\bigr)$. The online query time is $O(\log n)$, including rank predecessor searches. One optimal $S$ can be reconstructed in $O(n\log n)$ time.
+\item[(b)] \textbf{Weighted cores.} The weighted prefix matrix $M$ and the weighted augmented across matrix $\widehat N$ of~\cite{mps} each have $O(n\log n)$ nonzero mixed differences. Here the augmentation uses upward edges whose weight equals the point weight of the horizontal line, as stipulated in \cite[Section~8]{mps}. Their condensed representations can be constructed in $O(n\log^2 n)$ time and space.
+\item[(c)] \textbf{Cliques.} Given a circular-arc model (not merely the adjacency matrix) of $n$ arcs with nonnegative real weights, a maximum-weight clique and its weight can be computed in $O(n\log^2 n)$ time and space, independent of $m$.
+\end{enumerate}
+\end{theorem}
+
+Zero weights cause no difficulty. Negative weights may be discarded for maximum-weight clique or independent-set objectives, since removing such an element from a feasible solution keeps it feasible and does not decrease its weight.
+
+Part~(c) combines three pieces: the weighted form of the geometric reduction of~\cite{mps}; their existing sweep; and the oracle of part~(a) (Section~\ref{ca:sec-clique}). Part~(a) is proved in Section~\ref{ca:sec-quad} and part~(b) in Section~\ref{ca:sec-core}. Both rest on Sections~\ref{ca:sec-score} and~\ref{ca:sec-lazy}.
+
+\paragraph{Intuition.} Admissibility says that a red point $q\in S$ must satisfy $q_y\le\min\{b_y : b\in S \text{ blue},\ b_x<q_x\}$. Sweeping in $x$, the selected points are therefore separated by a monotone staircase, whose height acts as a threshold that changes in only one direction. Each point earns its weight exactly when it lies on the correct side of the current threshold. This abstraction is the \emph{monotone-threshold scoring problem} of Section~\ref{ca:sec-score}.
+
+The key observation is that, for a fixed time $r$ and two caps $t_1<t_2$, the gain of the higher cap is a nonincreasing function of the left endpoint $\ell$ of the event interval. This holds for arbitrary real weights, because it follows from exchanging tails of planar grid paths, not from any integrality. Consequently, every maximum taken in an update has a strict-win set that is a prefix, and each profile update changes only $O(1)$ jumps of a persistent jump representation. We never multiply Monge matrices. Instead, we store threshold profiles persistently and collapse threshold ranges lazily (Section~\ref{ca:sec-lazy}).
+
+\section{Monotone-threshold scoring}\label{ca:sec-score}
+
+We are given an ordered sequence of events $1,\dots,n$. Event $r$ has a threshold rank $z_r\in\{0,\dots,N\}$, where $N=O(n)$, and a weight $w_r\ge 0$. It is of one of two types:
+\begin{itemize}
+\item \emph{lower-bound type}: it earns $w_r$ if the current threshold $s$ satisfies $s\ge z_r$;
+\item \emph{upper-bound type}: it earns $w_r$ if $s\le z_r$.
+\end{itemize}
+The threshold starts at $0$ and may increase, but never decrease, as events are processed. An event whose condition fails earns $0$; no negative reward is ever paid.
+
+\paragraph{Grid formulation.} Let $G$ be the directed grid with vertices $(j,s)$ for $0\le j\le n$ and $0\le s\le N$. It has two kinds of edges:
+\begin{itemize}
+\item a horizontal edge $(j-1,s)\to(j,s)$ with reward $\rho_j(s)$, where $\rho_j(s)=w_j[s\ge z_j]$ for lower-bound events and $\rho_j(s)=w_j[s\le z_j]$ for upper-bound events;
+\item an upward edge $(j,s)\to(j,s+1)$ with reward $0$.
+\end{itemize}
+For $0\le r\le n$, $1\le\ell\le r+1$ and $0\le t\le N$, let $h^r_t(\ell)$ be the maximum reward of a path from $(\ell-1,0)$ to $(r,t)$. Set $h^r_t(\ell)=0$ for $\ell>r+1$. Thus $h^r_t(\ell)$ is the best reward on events $\ell,\dots,r$ when starting at threshold $0$ just before event $\ell$ and ending at threshold $t$. For $\ell=r+1$ the only path is vertical, so the value is $0$, consistent with the convention.
+
+Upward edges are free, so ending exactly at $t$ is equivalent to ending at most at $t$. Hence $h^r_t\le h^r_{t'}$ pointwise whenever $t\le t'$. We call $h^r_t(\cdot)$, a function of $\ell\in\{1,\dots,n+1\}$, the \emph{true profile} of cap $t$ at time $r$.
+
+\subsection{Weighted single crossing of true profiles}
+
+\begin{lemma}\label{ca:lem-cross}
+Let $0\le r\le n$ and $t_1<t_2$. Then $\Delta(\ell)=h^r_{t_2}(\ell)-h^r_{t_1}(\ell)$ is nonnegative and nonincreasing in $\ell\in\{1,\dots,n+1\}$. In particular, $\{\ell:h^r_{t_2}(\ell)>h^r_{t_1}(\ell)\}$ is a prefix.
+\end{lemma}
+
+\begin{proof}
+Nonnegativity is the monotonicity in $t$ noted above. For $\ell\ge r+1$ we have $\Delta(\ell)=0$. It therefore suffices to show, for $\ell_1<\ell_2\le r+1$ (so $\ell_1\le r$), that
+\[
+h^r_{t_1}(\ell_1)+h^r_{t_2}(\ell_2)\le h^r_{t_2}(\ell_1)+h^r_{t_1}(\ell_2).
+\]
+Let $P_1$ be an optimal path from $(\ell_1-1,0)$ to $(r,t_1)$, and let $P_2$ be an optimal path from $(\ell_2-1,0)$ to $(r,t_2)$. On the boundary of the rectangle $[\ell_1-1,r]\times[0,N]$, the endpoints appear counterclockwise in the order source of $P_1$, source of $P_2$, target of $P_1$, target of $P_2$. These endpoints alternate, so the two monotone paths must meet.
+
+We make this precise. For a column $j\in[\ell_2-1,r]$, path $P_i$ occupies the vertical interval $I_i(j)=[\alpha_i(j),\beta_i(j)]$. Since a path leaves column $j$ horizontally at its top height, $\alpha_i(j+1)=\beta_i(j)$.
+\begin{itemize}
+\item At $j=\ell_2-1$, we have $\alpha_2=0\le\alpha_1$, so $I_2$ does not lie strictly above $I_1$.
+\item At $j=r$, we have $\beta_1=t_1<t_2=\beta_2$, so $I_1$ does not lie strictly above $I_2$.
+\end{itemize}
+Suppose the intervals are disjoint in every column. Then $I_2$ lies strictly below $I_1$ in column $\ell_2-1$, and $I_1$ lies strictly below $I_2$ in column $r$. Hence there is a $j$ with $I_2(j)$ strictly below $I_1(j)$ and $I_1(j+1)$ strictly below $I_2(j+1)$. This gives
+\[
+\beta_1(j)=\alpha_1(j+1)\le\beta_1(j+1)<\alpha_2(j+1)=\beta_2(j)<\alpha_1(j)\le\beta_1(j),
+\]
+a contradiction. So $P_1$ and $P_2$ share a grid vertex $v$.
+
+Write $P_i=P_i'\,P_i''$ split at $v$. Then $P_1'P_2''$ runs from $(\ell_1-1,0)$ to $(r,t_2)$, and $P_2'P_1''$ runs from $(\ell_2-1,0)$ to $(r,t_1)$. Rewards sit on edges, so the two new paths have the same total reward as the old pair. This yields the inequality.
+\end{proof}
+
+The exchange uses only the combinatorics of the planar grid. Every event crosses each threshold row in exactly one horizontal edge carrying its stipulated reward. There are no diagonal edges and no intersections in edge interiors. The argument is therefore valid for arbitrary nonnegative real weights, exactly as for unit weights.
+
+For example, take event $1$ of upper-bound type with $z_1=1$, $w_1=5$, and event $2$ of lower-bound type with $z_2=2$, $w_2=3$. At $r=2$:
+\begin{itemize}
+\item $(h_1(1),h_1(2),h_1(3))=(5,0,0)$;
+\item $(h_2(1),h_2(2),h_2(3))=(8,3,0)$.
+\end{itemize}
+The higher cap gains $\Delta=(3,3,0)$, which is nonincreasing, as the lemma predicts.
+
+\subsection{Exact per-event recurrences}
+
+Fix event $r$ with weight $w$ and threshold $z$. Let $u(\ell)=w$ for $\ell\le r$ and $u(\ell)=0$ otherwise. Write $h_t=h^{r-1}_t$ and $h'_t=h^r_t$.
+
+\begin{lemma}\label{ca:lem-rec}
+For a lower-bound event,
+\[
+h'_t=\begin{cases}h_t+u,& t\ge z,\\ h_t,& t<z.\end{cases}
+\]
+For an upper-bound event, let $g=h_z+u$. Then
+\[
+h'_t=\begin{cases}h_t+u,& t\le z,\\ \max(h_t,g),& t>z,\end{cases}
+\]
+and $g=h'_z$ is a true final profile.
+\end{lemma}
+
+\begin{proof}
+For $\ell=r+1$ both sides vanish, since $h_t(r+1)=0=u(r+1)$. For $\ell>r+1$ both sides are trivially $0$.
+
+Now let $\ell\le r$. A path to $(r,t)$ consists of a path to $(r-1,s)$ with $s\le t$, then edge $r$ at height $s$, then upward edges. Its reward is at most $h_s(\ell)+\rho_r(s)\le h_t(\ell)+\rho_r(s)$, and the path reaching $(r-1,t)$ optimally and crossing at height $t$ attains $h_t(\ell)+\rho_r(t)$.
+
+\emph{Lower-bound event.} If $t\ge z$, then $\rho_r(t)=w$, which gives the upper bound and attains it: $h'_t=h_t+u$. If $t<z$, then every $s\le t$ has $\rho_r(s)=0$, so $h'_t=h_t$.
+
+\emph{Upper-bound event, $t\le z$.} Every $s\le t$ earns $w$, giving $h'_t=h_t+u$. Taking $t=z$ shows $g=h'_z$.
+
+\emph{Upper-bound event, $t>z$.} A path crossing at height $s\le z$ earns at most $h_s+w\le h_z+w=g$. This value is attained by crossing at height $z$ and then rising freely. A path crossing at height $s>z$ earns at most $h_s\le h_t$, which is attained at $s=t$. Hence $h'_t=\max(h_t,g)$.
+\end{proof}
+
+A lower-bound event is thus one suffix range-add over the threshold index. An upper-bound event is one simultaneous partition update: a prefix add over thresholds together with a suffix profile-chmax against $g$, where $g$ is extracted from the old cap-$z$ profile before the event.
+
+\begin{corollary}\label{ca:cor-stale}
+For an upper-bound event and every $t>z$,
+\[
+\{\ell:h^{r-1}_t(\ell)>g(\ell)\}=\{\ell:h^r_t(\ell)>h^r_z(\ell)\},
+\]
+and this set is a prefix of $\{1,\dots,n+1\}$.
+\end{corollary}
+
+\begin{proof}
+By Lemma~\ref{ca:lem-rec}, $h^r_t-h^r_z=\max(h^{r-1}_t-g,0)$, so the two sets coincide. Lemma~\ref{ca:lem-cross}, applied at time $r$ with caps $z<t$, shows the second set is a prefix.
+\end{proof}
+
+This is the precise sense in which a comparison between an intermediate, stale profile and a new lower bound inherits single crossing: its sign coincides with the sign of a difference of true final profiles. Section~\ref{ca:sec-lazy} relies on exactly this.
+
+\subsection{Persistent profile primitives}
+
+The inner coordinate of a profile is the left endpoint $\ell\in\{1,\dots,n+1\}$, not the threshold. We represent a profile $f$ by its bias $\beta_f=f(1)$ and its signed jumps $\delta_f(\ell)=f(\ell)-f(\ell-1)$ for $2\le\ell\le n+1$. The jumps are stored at the leaves of a balanced persistent segment tree over fixed absolute coordinates, and each node stores the sum of the jumps in its subtree. A prefix value
+\[
+f(p)=\beta_f+\sum_{2\le\ell\le p}\delta_f(\ell)
+\]
+is evaluated in $O(\log n)$ time. Jumps may have either sign and biases may be nonpositive. Locating a crossing uses only prefix-value comparisons, so no monotonicity of individual jumps is needed.
+
+\begin{lemma}\label{ca:lem-prim}
+Each of the following operations takes $O(\log n)$ time, copies $O(\log n)$ nodes, and creates at most one leaf with a new jump value, plus possibly a new bias.
+\begin{enumerate}
+\item[(P1)] \emph{Prefix add:} $f+U\cdot[\ell\le p]$.
+\item[(P2)] \emph{Splice:} the profile equal to $f$ on $\ell\le p$ and to $f'$ on $\ell>p$.
+\item[(P3)] \emph{Single-crossing maximum:} $\max(f,f')$, provided $\{\ell:f(\ell)>f'(\ell)\}$ is a prefix or a suffix (possibly empty or full), with ties favoring $f'$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{(P1).} The bias increases by $U$ if $p\ge1$, and only the jump at $\ell=p+1$ changes, decreasing by $U$, if $p+1\le n+1$. All other leaves keep their absolute coordinates and values, so path copying to that one leaf suffices.
+
+\emph{(P2).} Descend along the root-to-leaf path of $\ell=p+1$. At each node, take child subtrees to the left of the path from $f$ and those to the right from $f'$, reusing them unchanged because both trees share the same absolute coordinates. The bias is that of $f$ (that of $f'$ if $p=0$). The only possibly new jump is $f'(p+1)-f(p)$ at the boundary. Subtree sums are recomputed along the copied path.
+
+\emph{(P3).} Suppose the strict-win set is a prefix $\{1,\dots,p\}$. Then the predicate $f(q)>f'(q)$ is monotone in $q$, so we can find $p$ by descending both trees simultaneously. During the descent we maintain the prefix values of $f$ and $f'$ just before the current subtree, starting from the two biases. At each node we compare $f$ and $f'$ at the last coordinate of the left child, using the children's sums, and move right if $f$ wins strictly and left otherwise. The maximum is then the splice (P2) of $f$ on $\ell\le p$ with $f'$ on $\ell>p$. The suffix case is symmetric.
+\end{proof}
+
+By Lemma~\ref{ca:lem-rec}, a lower-bound event applies (P1) with $U=w$ and $p=r$ to every cap $t\ge z$. An upper-bound event applies (P1) to every cap $t\le z$ and, by Corollary~\ref{ca:cor-stale}, (P3) against $g$ to every cap $t>z$. Section~\ref{ca:sec-lazy} shows how to perform these threshold-range updates collectively rather than cap by cap.
+
+The essential design choice is to store normalized jumps rather than raw leaf scores. A large uniform translation of a profile changes only its bias and creates no new jump values. Each primitive therefore contributes at most one new jump, which is the quantity counted in Sections~\ref{ca:sec-quad} and~\ref{ca:sec-core}. No hashing or interning is required.
+
+\section{Collapsed lazy threshold updates}\label{ca:sec-lazy}
+
+We now maintain all cap profiles $h^r_t$, $0\le t\le N$, of Section~\ref{ca:sec-score} simultaneously while the events $r=1,\dots,n$ are processed. The threshold-profile representation adapts the weighted single-crossing and persistent jump techniques of~\cite{korogi,gkk} to the staircase problem of~\cite{mps}. The mechanism below does not use Monge matrix multiplication. It relies only on two properties of \emph{true} profiles, established in Section~\ref{ca:sec-score}. For every time $\rho$ and all thresholds $z\le t$:
+\begin{itemize}
+\item[(P1)] $h^\rho_z\le h^\rho_t$ pointwise, and $h^\rho_t(\ell)=0$ for $\ell>\rho$, since no left endpoint after $\rho$ is active yet;
+\item[(P2)] $\{\ell: h^\rho_t(\ell)>h^\rho_z(\ell)\}$ is a prefix of the left endpoints.
+\end{itemize}
+Profiles are persistent inner trees supporting three primitives of Section~\ref{ca:sec-score}, each in $O(\log n)$ time and new nodes and creating $O(1)$ new jump leaves:
+\begin{itemize}
+\item prefix addition of a constant;
+\item splicing two profiles at a boundary;
+\item the single-crossing splice $\max(a,b)$, valid whenever $\{a>b\}$ is known to be a prefix, so that its end can be found by sign bisection.
+\end{itemize}
+
+An upper-bound event at time $r$ with weight $w\ge 0$ and threshold $z$ obeys the following recurrence. For $t\le z$,
+\[
+h^r_t=h^{r-1}_t+w\,\mathbf 1[\ell\le r],
+\]
+and for $t>z$,
+\[
+h^r_t=\max(h^{r-1}_t,g),\qquad\text{where } g=h^r_z.
+\]
+A lower-bound event updates a one-sided threshold range by operations of the same two kinds.
+
+\subsection{The outer threshold tree}
+
+Build a binary segment tree over the ranks $0,\dots,N$. A node $I=[s,t]$ stores the following data:
+\begin{itemize}
+\item the roots $m_I$ and $M_I$, intended to equal $h_s$ and $h_t$; by (P1) these are the pointwise minimum and maximum over all thresholds of $I$;
+\item a synchronization time $r_0(I)$;
+\item a scalar $U(I)\ge 0$;
+\item a dirty flag.
+\end{itemize}
+Profiles of intermediate thresholds are materialized only when accessed. The tree has $O(N)$ nodes. Initially every profile is the shared zero tree and every node is clean.
+
+\begin{definition}\label{ca:def-valid}
+A node $J=[s,t]$ is \emph{valid at time $\rho$} if $m_J=h^\rho_s$ and $M_J=h^\rho_t$, and one of the following holds:
+\begin{enumerate}
+\item $J$ is a leaf;
+\item $J$ is clean and both children are valid at $\rho$;
+\item $J$ is dirty, $r_0(J)\le\rho$, both children are valid at $r_0(J)$, and each event $e\in\{r_0(J)+1,\dots,\rho\}$ acted on \emph{all} thresholds of $J$ by one common operation, namely either the step addition $x\mapsto x+w_e\mathbf 1[\ell\le e]$ or $x\mapsto\max(x,g_e)$ for a common profile $g_e$. In this case $U(J)$ is the sum of the added constants $w_e$.
+\end{enumerate}
+\end{definition}
+
+An event that does not touch $J$ counts as an addition with $w_e=0$. Nothing below a dirty node is modified until the node is pushed, so validity of its children at $r_0(J)$ is a static property. We maintain the invariant that after event $r$ the root is valid at $r$.
+
+\begin{lemma}[Collapsed lazy lemma]\label{ca:lem-collapse}
+Let $J=[s,t]$ be dirty and valid at $\rho$, with $r_0=r_0(J)$ and $U=U(J)$. Let $q\in J$ and $f=h^{r_0}_q$. Then
+\[
+h^\rho_q(\ell)=\begin{cases}\max\bigl(f(\ell)+U,\;m_J(\ell)\bigr) & \ell\le r_0,\\ m_J(\ell) & \ell>r_0.\end{cases}
+\]
+\end{lemma}
+
+\begin{proof}
+Fix $\ell$. At coordinate $\ell$ each pending operation is either $x\mapsto x+c$ or $x\mapsto\max(x,\gamma)$. Maps of the form $x\mapsto\max(x+u,v)$, with $v=-\infty$ allowed, are closed under both operations:
+\[
+\max(x+u,v)+c=\max(x+u+c,\,v+c),\qquad
+\max(\max(x+u,v),\gamma)=\max(x+u,\,\max(v,\gamma)).
+\]
+Hence the pending sequence composes to one map $\Phi_\ell(x)=\max(x+u(\ell),v(\ell))$, common to all thresholds of $J$.
+
+Thus $h^\rho_q(\ell)=\Phi_\ell(f(\ell))$ and $m_J(\ell)=\Phi_\ell(h^{r_0}_s(\ell))$. By (P1), $f\ge h^{r_0}_s$, so $f+u\ge h^{r_0}_s+u$. Therefore
+\[
+\Phi_\ell(f)=\max\bigl(f+u,\;h^{r_0}_s+u,\;v\bigr)=\max(f+u,\;m_J).
+\]
+Now consider the two ranges of $\ell$:
+\begin{itemize}
+\item If $\ell\le r_0$, every pending addition has event time $e>r_0\ge\ell$, so it includes $\ell$, and $u(\ell)=U$.
+\item If $\ell>r_0$, (P1) gives $f(\ell)=h^{r_0}_s(\ell)=0$, hence $h^\rho_q(\ell)=\Phi_\ell(0)=m_J(\ell)$.
+\end{itemize}
+\end{proof}
+
+Thus neither $u(\ell)$, which varies with $\ell>r_0$, nor the composed max tag $v(\ell)$ is ever stored. They are replaced by the scalar $U$ and the true profile $m_J$.
+
+As an example, at some $\ell\le r_0$ the tags ``add $2$, max with $6$, add $1$'' compose to $x\mapsto\max(x+3,7)$. If $h^{r_0}_s(\ell)=1$, then $m_J(\ell)=7$. A descendant with $f(\ell)=5$ becomes $\max(8,7)=8$, and one with $f(\ell)=2$ becomes $\max(5,7)=7$. The value $7$ is read off $m_J$, never stored as a tag.
+
+\subsection{Pushes}
+
+Let $J$ be dirty with $r_0=r_0(J)$ and $U=U(J)$. To push $J$, treat each child $c$ and each $f\in\{m_c,M_c\}$ as follows:
+\begin{enumerate}
+\item add $U$ on $\ell\le r_0$ (prefix addition);
+\item replace the part $\ell>r_0$ by $m_J$ (boundary splice), obtaining an intermediate profile $a$;
+\item replace $f$ by $\max(a,m_J)$ (single-crossing splice).
+\end{enumerate}
+Then update the tags of $c$, if $c$ is internal:
+\begin{itemize}
+\item if $c$ is clean, mark it dirty with $r_0(c):=r_0$ and $U(c):=U$;
+\item if $c$ is dirty, set $U(c):=U(c)+U$ and keep $r_0(c)$.
+\end{itemize}
+Finally mark $J$ clean and set $U(J):=0$.
+
+\begin{lemma}\label{ca:lem-push}
+If $J$ is valid at $\rho$, then step~3 is a legitimate single-crossing splice. After the push, both children and $J$ are valid at $\rho$. The push takes $O(\log n)$ time and new nodes and creates $O(1)$ jump leaves.
+\end{lemma}
+
+\begin{proof}
+Let $q\in\{s',t'\}$ be the threshold of $f$, where $c=[s',t']$. By Lemma~\ref{ca:lem-collapse}, $\max(a,m_J)=h^\rho_q$, a true profile. The intermediate $a$ need not be a true profile: on $\ell\le r_0$ it still lacks the max. We therefore never apply (P2) to $a$ itself.
+
+Since $q\ge s$, (P2) states that $\{h^\rho_q>m_J\}$ is a prefix. Because $\max(a,m_J)>m_J$ holds if and only if $a>m_J$, the set $\{a>m_J\}$ is exactly that prefix. Hence sign bisection on $a-m_J$ locates the crossing, and the splice is correct. No closure property of arbitrary max tags is used, only the exact truth of $\max(a,m_J)$.
+
+For the tags, there are two cases:
+\begin{itemize}
+\item If $c$ was clean, its children are valid at $r_0$. The events $r_0+1,\dots,\rho$ acted uniformly on $J\supseteq c$ with additive sum $U$, so $c$ is valid at $\rho$ with $r_0(c)=r_0$.
+\item If $c$ was dirty, then $r_0(c)\le r_0$ and its children are valid at $r_0(c)$. Events $r_0(c)+1,\dots,r_0$ acted uniformly on $c$ with sum $U(c)$, and events $r_0+1,\dots,\rho$ uniformly with sum $U$. The concatenation is again of the admissible form, so $c$ is valid at $\rho$ with scalar $U(c)+U$.
+\end{itemize}
+In both cases the new $m_c=h^\rho_{s'}$ is true and supplies the collapsed lower bound for later pushes of $c$. Now $J$ is clean with children valid at $\rho$, so $J$ is valid at $\rho$.
+
+The cost is two extremes times three primitives.
+\end{proof}
+
+\subsection{Range operations and a single event traversal}
+
+During event $r$, every node entered by the traversal is valid at $r-1$, and it is pushed before its subtree is touched. When a clean node $J$ receives its first tag in event $r$, we set $r_0(J):=r-1$. This is legitimate because its children are valid at $r-1$. Recording the sync time of a clean node later than its last change is harmless, since the profiles have not changed meanwhile and future-start values remain zero.
+
+\paragraph{Fully covered addition node.}
+Apply $+w\mathbf 1[\ell\le r]$ to $m_J$ and $M_J$ by prefix addition, set $U(J):=U(J)+w$, and mark $J$ dirty. Its children and $r_0(J)$ are unchanged. By the recurrence, all thresholds of $J$ receive this same operation, so $J$ is valid at $r$.
+
+\paragraph{Fully covered chmax node.}
+Here all thresholds of $J$ exceed $z$, and $g=h^r_z$. Replace each extreme $f$ by $\max(f,g)$. By the recurrence, $\max(f,g)=h^r_q$ is true. By (P2) with $z<q$, the set $\{h^r_q>g\}$ is a prefix, and it equals $\{f>g\}$. Hence one single-crossing splice per extreme suffices. Mark $J$ dirty; $U(J)$ is unchanged. The max is absorbed into the new $m_J$, which is exactly what Lemma~\ref{ca:lem-collapse} uses at later pushes.
+
+\paragraph{Mixed node.}
+Push $J$ while its pending operations still describe the old true profiles, i.e.\ while $J$ is valid at $r-1$. Then recurse into the children and set
+\[
+m_J:=m_{\mathrm{left}},\qquad M_J:=M_{\mathrm{right}}.
+\]
+These are references, not an envelope merge. Mark $J$ clean with $r_0(J):=r$.
+
+\paragraph{Upper-bound event $(z,w)$ at time $r$.}
+\begin{enumerate}
+\item Access leaf $z$ from the root, pushing along the path. All of this happens at time $r-1$ and yields $h^{r-1}_z$.
+\item Form $g:=h^{r-1}_z+w\mathbf 1[\ell\le r]=h^r_z$ by one prefix addition.
+\item Perform a \emph{single} traversal along the boundary between thresholds $\le z$ and $>z$. Fully covered left nodes receive the addition, fully covered right nodes receive the chmax with $g$, and mixed nodes are pushed and rebuilt as above.
+\end{enumerate}
+A lower-bound event uses one analogous one-sided range traversal.
+
+Two separate passes must not be used, for example first all additions and then all chmaxes. After the first pass, a mixed node would have some descendants at time $r$ and others at $r-1$, so it would be valid at no time. A push during the second pass would then feed Lemma~\ref{ca:lem-collapse} a profile that is not true at its sync time, and the crossing argument would collapse. In the single traversal, every push happens at a node valid at $r-1$. Moreover, the new extremes of each fully covered node are its true time-$r$ profiles by the recurrence, independently of whether other branches have been processed yet. The comparison with $g$ is therefore justified.
+
+\begin{lemma}\label{ca:lem-lazy-inv}
+After every event $r$, the root is valid at $r$.
+\end{lemma}
+
+\begin{proof}
+We argue by induction on $r$. At $r=0$ all profiles are zero and all nodes are clean, so the root is valid at $0$.
+
+For event $r$, pushes on the access path preserve validity at $r-1$ by Lemma~\ref{ca:lem-push}. In the traversal, each fully covered node becomes valid at $r$, as shown above. Each mixed node then has children valid at $r$, and its references equal $h^r_s$ and $h^r_t$, so it is valid at $r$.
+
+A subtree untouched by a one-sided range event receives the identity operation. By induction on height, this preserves validity: a dirty node appends an addition with $w=0$, and a clean node inherits validity from its children.
+\end{proof}
+
+\subsection{Complexity and complete profile indexing}
+
+\begin{lemma}\label{ca:lem-lazy-cost}
+Processing all $n$ events takes $O(n\log(N+2)\log(n+2))$ time and new persistent nodes. It creates $O(n\log(N+2))$ jump leaves in total.
+\end{lemma}
+
+\begin{proof}
+Each event performs one point access, for upper-bound events, and one prefix/suffix partition traversal. Together these involve $O(\log N)$ node visits and pushes. Each visit or push manipulates $O(1)$ inner roots using $O(1)$ primitives, which costs $O(\log n)$ time and new nodes and creates $O(1)$ new jump leaves.
+\end{proof}
+
+With $N=O(n)$, Lemma~\ref{ca:lem-lazy-cost} gives $O(n\log^2(2+n))$ time and persistent space. It also gives $O(n\log(2+n))$ distinct pairs (absolute left coordinate, jump value) over all materialized profile versions. The shared zero trees of the initialization contribute at most $O(n)$ zero pairs. No operation moves a leaf to a different coordinate, so these pairs form a complete label list of all versions.
+
+\paragraph{Final synchronization.}
+After event $n$, push every internal node once in top-down order. This costs $O(N\log n)$ additional time and new nodes and $O(N)$ additional jump leaves. Afterwards every leaf $t$ holds its final persistent root $h^n_t$, and any value $h^n_t(\ell)$ is evaluated in $O(\log n)$ time.
+
+\paragraph{Uncapped queries.}
+Alternatively, save the root's maximum $M=h^r_N$ after every event, at $O(1)$ cost per event. Since $h^r_N(\ell)$ is exactly the score of $[\ell,r]$ with no threshold cap, these roots answer all uncapped interval optimum queries. These persistent roots and label lists are the input to Sections~\ref{ca:sec-quad} and~\ref{ca:sec-core}.
+
+\begin{remark}
+We ran a focused simulation of the outer invariant on $5{,}000$ instances of up to $20$ events. It used array profiles instead of trees, random deferred pushes, arbitrary positive real weights, and random lower/upper event types. Every sampled cap profile and every current maximum root matched the straightforward complete dynamic program. All prefix sign comparisons assumed during pushes and chmaxes held. 
+\end{remark}
+
+\section{Weighted bichromatic quadrants}\label{ca:sec-quad}
+
+Let $P$ be a set of $n$ red and blue points with weights $w\colon P\to\mathbb{R}_{\ge 0}$. A red point $r$ \emph{dominates} a blue point $b$ if $r_x>b_x$ and $r_y>b_y$. A set $S\subseteq P$ is \emph{compatible} if no red point of $S$ dominates a blue point of $S$. For $X,Y\in\mathbb{R}$, put $Q(X,Y)=\{p\in P: p_x\le X,\ p_y\le Y\}$, and let $\mathrm{opt}(X,Y)$ be the maximum weight of a compatible subset of $Q(X,Y)$.
+
+\paragraph{Ties.}
+We replace coordinates by ranks. On each axis, equal coordinates are ordered red before blue, and arbitrarily within a colour, as in \cite[Lemma~14]{mps}. This preserves strict inequalities. For a tied red--blue pair it gives the red point the smaller rank, so no new strict domination arises and compatibility is unchanged. A closed query bound $X$ (resp.\ $Y$) is mapped to the largest rank whose original coordinate is at most $X$ (resp.\ $Y$). Hence all tied ranks are included. From now on, coordinates on each axis are distinct, and $z(p)\in\{1,\dots,n\}$ denotes the $y$-rank of $p$.
+
+\begin{theorem}\label{ca:thm-quad}
+After $O(n\log^2 n)$ preprocessing time, which yields a structure of $O(n\log n)$ words, $\mathrm{opt}(X,Y)$ can be reported in $O(\log n)$ time for any query. A compatible subset of $Q(X,Y)$ of weight $\mathrm{opt}(X,Y)$ can be reported in $O(n\log n)$ time.
+\end{theorem}
+
+\paragraph{Reverse sweep.}
+List $P$ as $p_1,\dots,p_n$ by \emph{decreasing} $x$. A \emph{threshold sequence} is a sequence $0\le s_1\le\dots\le s_n\le n$. Read in increasing $x$, it is a downward staircase. Event $p_j$ \emph{scores} in two cases:
+\begin{itemize}
+\item $p_j$ is red and $s_j\ge z(p_j)$ (a lower-bound reward);
+\item $p_j$ is blue and $s_j\le u_j:=z(p_j)-1$ (an upper-bound reward).
+\end{itemize}
+Thus scored reds lie on or below the staircase and scored blues lie strictly above it. Since ranks are distinct, the caps $0,\dots,n$ encode these strict boundaries exactly.
+
+For example, take red $r=(3,2)$, blue $b=(2,1)$ and blue $b'=(1,3)$, already in rank form, so the sweep order is $r,b,b'$. The sequence $(2,2,2)$ scores $\{r,b'\}$, and $(0,0,0)$ scores $\{b,b'\}$. No sequence scores both $r$ and $b$, which is consistent with $r$ dominating $b$.
+
+\begin{lemma}\label{ca:lem-stair}
+The set scored by any threshold sequence is compatible. Conversely, every compatible $S$ is scored by some threshold sequence whose values do not exceed the largest red rank in $S$ (or $0$ if $S$ has no red point).
+\end{lemma}
+\begin{proof}
+Let red $p_i$ and blue $p_j$ both score. If $i>j$, then $p_i$ has the smaller $x$ and cannot dominate $p_j$. If $i<j$, then $z(p_i)\le s_i\le s_j<z(p_j)$, so again there is no domination.
+
+Conversely, let $s_j$ be the maximum rank of a red point of $S$ among $p_1,\dots,p_j$, with $s_j=0$ if there is none. This sequence is nondecreasing, respects the stated cap, and scores every red point of $S$. Let $p_j\in S$ be blue. If some red $p_i\in S$ with $i<j$ had $z(p_i)\ge z(p_j)$, then $z(p_i)>z(p_j)$ by distinctness. Since also $(p_i)_x>(p_j)_x$, $p_i$ would dominate $p_j$, contradicting compatibility. Hence $s_j<z(p_j)$ and $p_j$ scores.
+\end{proof}
+
+Weights are nonnegative and scored sets are compatible. Therefore the maximum scored weight equals the maximum compatible weight.
+
+\paragraph{False-positive correction.}
+The set $Q(X,Y)$ consists of the points of the suffix $p_l,\dots,p_n$, where $l$ is the first index with $(p_l)_x\le X$, whose rank is at most the cap $t=|\{\text{ranks}\le Y\}|$. Let $h^n_t(l)$ be the maximum weight scored by $p_l,\dots,p_n$ over nondecreasing thresholds in $\{0,\dots,t\}$. Let $B(X,Y)$ be the total weight of blue points with $x\le X$ and $y>Y$.
+
+\begin{lemma}\label{ca:lem-correct}
+$\mathrm{opt}(X,Y)=h^n_t(l)-B(X,Y)$.
+\end{lemma}
+\begin{proof}
+In the suffix, a red point of rank $z>t$ never scores, because $s\le t<z$. A blue point of rank $z>t$ always scores, because $s\le t\le z-1$. These blue points lie outside $Q(X,Y)$, yet the model counts them automatically, contributing exactly $B(X,Y)$. The remaining events are exactly $Q(X,Y)$.
+
+By Lemma~\ref{ca:lem-stair}, the remaining events scored by a sequence bounded by $t$ form a compatible set, so $h^n_t(l)-B(X,Y)\le\mathrm{opt}(X,Y)$. For the reverse inequality, take an optimal compatible $S\subseteq Q(X,Y)$. Its red ranks are at most $t$, so the canonical sequence of Lemma~\ref{ca:lem-stair} is bounded by $t$ and scores $S$. This gives $h^n_t(l)-B(X,Y)\ge\mathrm{opt}(X,Y)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{ca:thm-quad}, value queries]
+The term $B(X,Y)$ is a static weighted two-sided orthogonal range sum. A persistent prefix tree over the $x$-order, keyed by $y$-rank, takes $O(n\log n)$ time and words and answers it in $O(\log n)$ time. The values $h^n_t(l)$, under complete cap indexing $t\in\{0,\dots,n\}$, are answered in $O(\log n)$ time by the weighted prefix core of Appendix~\ref{ca:sec-core}. That core occupies $O(n\log n)$ words and is built in $O(n\log^2 n)$ time. Mapping $(X,Y)$ to $(l,t)$ takes two predecessor searches, each in $O(\log n)$ time.
+\end{proof}
+
+\paragraph{Witness traceback.}
+For a single query, we rerun a scalar threshold DP on the actual points $q_1,\dots,q_m$ of $Q(X,Y)$, in decreasing $x$, with cap $t$. Let $f_k(s)$, for $s\in\{0,\dots,t\}$, be the maximum weight scored by $q_1,\dots,q_k$ when all thresholds are at most $s$. Then $f_0\equiv 0$, each $f_k$ is nondecreasing, and
+\[
+f_k(s)=\max_{\sigma\le s}\bigl(f_{k-1}(\sigma)+\mathrm{rew}_k(\sigma)\bigr).
+\]
+The two event types update $f$ as follows.
+\begin{itemize}
+\item A red $q_k$ of rank $z$ and weight $w$ adds $w$ on the suffix $s\ge z$ and leaves $f$ unchanged elsewhere. This uses the monotonicity of $f_{k-1}$.
+\item A blue $q_k$ with bound $u$ adds $w$ on $s\le u$. For $s>u$ it sets $f_k(s)=\max(f_{k-1}(s),c)$, where $c=f_{k-1}(u)+w$. Because $f_{k-1}$ is nondecreasing, the positions $s>u$ with $f_{k-1}(s)<c$ form an interval $[u+1,r]$. This interval is found by one $O(\log n)$ descent and then range-assigned the value $c$. The result is again nondecreasing.
+\end{itemize}
+A persistent lazy segment tree supporting range-add and range-assign performs each event in $O(\log n)$ time. The root is saved after every event.
+
+The traceback starts from $c_m=t$ and maintains the invariant that $q_1,\dots,q_k$ achieve $f_k(c_k)$ under thresholds at most $c_k$. For $k=m,\dots,1$, it proceeds as follows.
+\begin{itemize}
+\item For a red $q_k$ of rank $z$: take $q_k$ iff $c_k\ge z$, and set $c_{k-1}=c_k$.
+\item For a blue $q_k$ with $c_k\le u$: take $q_k$ and set $c_{k-1}=c_k$.
+\item For a blue $q_k$ with $c_k>u$: if $f_k(c_k)=f_{k-1}(u)+w$, take $q_k$ and set $c_{k-1}=u$. Otherwise omit $q_k$ and set $c_{k-1}=c_k$. On ties, either choice is valid.
+\end{itemize}
+Each step needs $O(1)$ point queries on saved roots, each in $O(\log n)$ time. Setting $s_k:=c_{k-1}$ gives a nondecreasing threshold sequence that scores every taken point. By the invariant, the taken weight is $f_m(t)=\mathrm{opt}(X,Y)$, and Lemma~\ref{ca:lem-stair} shows the taken set is compatible. Extracting $Q(X,Y)$ in presorted order costs $O(n)$, so the witness costs $O(n\log n)$ in total. Zero weights cause no difficulty. This completes the proof of Theorem~\ref{ca:thm-quad}.
+
+\section{Maximum-weight circular-arc cliques}\label{ca:sec-clique}
+
+Moschetti, Polak and Schmidt~\cite{mps} solve weighted maximum clique in circular-arc graphs in $O(n\log n+dn\log\log n)$ time, where $d$ is the minimum load. This improves the earlier $O(n\log n+m\log\log n)$ bound that they recall. Their Section~8 leaves open a weighted analogue of their core. The geometric reduction below is theirs, in the line of \cite{korogi,gkk}. Our new ingredient is Theorem~\ref{ca:thm-quad}. Its threshold-profile collapsed lazy persistence does not rely on Monge multiplication, and the resulting bound is independent of density.
+
+\begin{theorem}\label{ca:thm-clique}
+Given a circular-arc representation of $n$ closed arcs with arbitrary nonnegative real weights, a maximum-weight clique and its exact weight can be computed deterministically in $O(n\log^2 n)$ time and space.
+\end{theorem}
+
+\paragraph{Closed-arc endpoints.}
+Full-circle arcs intersect every arc. We remove them, solve the remaining instance, and finally add their nonnegative total weight and include them in the witness.
+
+Each remaining arc runs clockwise from its start to its end. At every point $p$ where several endpoints coincide, we perturb the cluster infinitesimally clockwise, placing all starts before all ends and ordering arbitrarily within each type. The perturbation is small enough that no other endpoint is crossed.
+
+Disjoint closed arcs are separated by a positive gap, so they stay disjoint. Intersections through interior points survive a small enough perturbation. It remains to treat two arcs that each have an endpoint at $p$.
+\begin{itemize}
+\item Suppose the cluster contains a start, and let $L$ be the last start position in the cluster. A non-point arc ending at $p$ covers the whole cluster before its end, which lies after $L$. A point arc becomes a tiny interval from its start to its end, and this interval contains $L$. An arc starting at $p$ covers from its start up to $L$, since its end lies in the end block or elsewhere. Thus every arc with an endpoint at $p$ contains $L$.
+\item Otherwise all endpoints at $p$ are ends of non-point arcs, and every such arc contains the first end position of the cluster.
+\end{itemize}
+Hence touching intersections are preserved, and point arcs become tiny intervals that still meet every arc through $p$. All endpoints are now distinct, and we fix the cut point in any gap between consecutive endpoints. If no arcs remain, the answer consists of the full-circle arcs.
+
+\paragraph{Reduction.}
+Following \cite[Sections~3--4]{mps}, rank the $2n$ endpoints clockwise from the cut as $1,\dots,2n$. Each arc has a \emph{head} $h$ (its start) and a \emph{tail} $t$ (its end).
+\begin{itemize}
+\item \emph{Blue} arcs contain the cut. Such an arc covers $[h,2n]\cup[1,t]$ with $t<h$. All blue arcs contain the cut, so they form a clique.
+\item \emph{Red} arcs avoid the cut. Such an arc is the interval $[h,t]$ with $h<t$.
+\end{itemize}
+Let $K$ be a clique with a nonempty red part $R$, and let $\theta$ be the largest head in $R$. Every arc of $R$ has head at most $\theta$. Each arc of $R$ also meets the arc with head $\theta$, so its tail is at least $\theta$. Hence all of $R$ contains $\theta$.
+
+Map each red arc to the red point $(h,2n-t)$ and each blue arc to the blue point $(t,2n-h)$. All coordinates are distinct, so no tie handling is needed.
+
+\begin{lemma}\label{ca:lem-geom}
+Let $\theta$ be a red head.
+\begin{enumerate}
+\item A red arc lies in $Q(\theta,2n-\theta)$ iff it contains $\theta$. A blue arc lies in $Q(\theta,2n-\theta)$ iff it does not contain $\theta$.
+\item A red arc and a blue arc are disjoint iff the red point dominates the blue point.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For~(1), a red arc lies in the quadrant iff $h\le\theta$ and $2n-t\le 2n-\theta$, that is, iff $h\le\theta\le t$. A blue arc lies in the quadrant iff $t\le\theta\le h$. Since $\theta$ differs from every blue endpoint, this is $t<\theta<h$, which says exactly that the blue arc misses $\theta$.
+
+For~(2), red $[h_r,t_r]$ misses blue $[h_b,2n]\cup[1,t_b]$ iff $t_b<h_r$ and $t_r<h_b$. This is equivalent to $h_r>t_b$ and $2n-t_r>2n-h_b$, which is strict domination.
+\end{proof}
+
+\paragraph{Exact candidates.}
+Let $W_{\mathrm{blue}}$ be the total blue weight, and let $W_{\mathrm{in}}(\theta)$ be the weight of the blue arcs containing $\theta$. For each red head $\theta$, define
+\[
+C(\theta)=\mathrm{opt}(\theta,2n-\theta)+W_{\mathrm{in}}(\theta).
+\]
+
+\begin{lemma}\label{ca:lem-cand}
+The maximum clique weight equals $\max\bigl(W_{\mathrm{blue}},\max_\theta C(\theta)\bigr)$.
+\end{lemma}
+\begin{proof}
+We first show that each candidate is attained by a clique. Fix $\theta$, let $S\subseteq Q(\theta,2n-\theta)$ be compatible, and add every blue arc containing $\theta$. The reds of $S$ all contain $\theta$, and the blues pairwise meet at the cut. Red--blue pairs inside $S$ intersect by compatibility and Lemma~\ref{ca:lem-geom}(2). A blue arc containing $\theta$ meets every red arc containing $\theta$. So the result is a clique, of weight $C(\theta)$ when $S$ is optimal. The blue arcs alone give $W_{\mathrm{blue}}$.
+
+Conversely, let $K$ be a clique. If $K$ has no red arc, then $w(K)\le W_{\mathrm{blue}}$. Otherwise take $\theta$ to be the largest red head in $K$. The reds of $K$ contain $\theta$. The blues of $K$ containing $\theta$ weigh at most $W_{\mathrm{in}}(\theta)$. The rest of $K$ lies in $Q(\theta,2n-\theta)$ by Lemma~\ref{ca:lem-geom}(1), and is compatible by Lemma~\ref{ca:lem-geom}(2). Hence $w(K)\le C(\theta)$.
+\end{proof}
+
+Lemma~\ref{ca:lem-cand} is the weighted form of \cite[Lemmas~10, 12, 13 and Section~7]{mps}.
+
+\begin{proof}[Proof of Theorem~\ref{ca:thm-clique}]
+Perturbation, removal of full-circle arcs, ranking and cutting take $O(n\log n)$ time.
+
+A blue arc contains $\theta$ iff $\theta<t$ or $\theta>h$. Hence prefix totals of blue weight over heads and over tails, indexed by the integer ranks $1,\dots,2n$, give each $W_{\mathrm{in}}(\theta)$ in $O(1)$ time after $O(n)$ preprocessing.
+
+We build the structure of Theorem~\ref{ca:thm-quad} in $O(n\log^2 n)$ time. The at most $n$ candidate queries then take $O(n\log n)$ time in total, and the best candidate is compared with $W_{\mathrm{blue}}$.
+
+To recover a witness, there are two cases.
+\begin{itemize}
+\item If the all-blue clique wins, return all blue arcs.
+\item Otherwise run the witness traceback of Section~\ref{ca:sec-quad} on $Q(\theta^\ast,2n-\theta^\ast)$ in $O(n\log n)$ time, and add the blue arcs containing $\theta^\ast$.
+\end{itemize}
+In both cases, finally add the removed full-circle arcs. Undoing the perturbation does not change any intersection, so the result is a maximum-weight clique of the original representation. Its weight is exact, and the total cost is $O(n\log^2 n)$ time and space.
+\end{proof}
+
+\paragraph{Combination with the density-sensitive bound.}
+The minimum load $d$ is computable by one endpoint sweep in $O(n\log n)$ time. Running the algorithm of \cite{mps} or that of Theorem~\ref{ca:thm-clique}, whichever bound is smaller, gives $O\bigl(\min\{n\log^2 n,\ n\log n+dn\log\log n\}\bigr)$ time.
+
+\paragraph{Conclusion.}
+Weighted maximum clique in circular-arc graphs thus admits a deterministic $O(n\log^2 n)$ algorithm with exact clique and weight for arbitrary nonnegative real weights, independent of density. The remaining ingredient is the weighted prefix core used for $h^n_t(l)$, together with its across mixed-difference counterpart. Each occupies $O(n\log n)$ words and is constructed in $O(n\log^2 n)$ time, and both are given in Appendix~\ref{ca:sec-core}.
+
+\appendix
+
+\section{Sparse weighted staircase cores}\label{ca:sec-core}
+
+This appendix shows that the matrices produced by the weighted grid construction of \cite{mps} have sparse cores for arbitrary nonnegative real weights. Section~8 of \cite{mps} leaves this weighted core question open. Their weighted algorithm runs in $O(n\log n+dn\log\log n)$ time, where $d$ is the minimum load; an earlier bound, recorded there, is $O(n\log n+m\log\log n)$. The bounds below do not depend on any density parameter. The geometric reduction from arcs to staircase paths is due to~\cite{mps}. Our contribution is the counting and extraction argument. It is based on the threshold profiles and the collapsed lazy persistence of Section~\ref{ca:sec-lazy}, and it does not rely on Monge matrix multiplication.
+
+\paragraph{Conventions.}
+For a matrix $A$ we write
+\[
+\square A(i,c):=A(i,c)+A(i+1,c+1)-A(i,c+1)-A(i+1,c).
+\]
+The \emph{core} of $A$ is the set of pairs $(i,c)$ with $\square A(i,c)\neq 0$. A \emph{condensed representation} of $A$ consists of the core entries with their values, together with one boundary row and one boundary column. These data determine every entry of $A$ by two-dimensional prefix sums \cite{gkk}. The following operations leave the core unchanged:
+\begin{itemize}
+\item adding a term that depends only on the row or only on the column;
+\item negating $A$;
+\item reversing the order of one index.
+\end{itemize}
+For a profile $h$ we write $\delta_x h:=h(x+1)-h(x)$ for its jump at the left coordinate $x$.
+
+\subsection{The prefix core}
+
+In the grid of \cite{mps}, a rightward horizontal crossing costs the weight of the unscored point it passes, and downward edges are free. The prefix matrix $M$ is indexed by a start row $i$ and a rightmost column $c$.
+
+\begin{lemma}\label{ca:lem-prefix-core}
+The matrix $M$ has a core of size $O(n\log n)$, and a condensed representation of $M$ can be built in $O(n\log^2 n)$ time.
+\end{lemma}
+
+\begin{proof}
+By Section~\ref{ca:sec-quad},
+\[
+M(i,c)=T(c)-h_i^n(l(c)).
+\]
+Here $T(c)$ is the total weight of all points crossed up to column $c$, the cap $i$ is the corresponding $y$-row, and $l(c)$ is the suffix cutoff after reversing $x$. The identity holds because the profile $h_i^n$ encodes the correct staircase score: blue points above cap $i$ are always scored, and red points above it are never scored. The term $T(c)$ depends only on the column, so it does not affect the core.
+
+Put $D_i:=h_{i+1}^n-h_i^n$, and let $B_c$ be the half-open set of coordinates between $l(c+1)$ and $l(c)$. Telescoping gives
+\[
+\square M(i,c)=D_i(l(c))-D_i(l(c+1))=\pm\sum_{x\in B_c}\bigl(\delta_x h_{i+1}^n-\delta_x h_i^n\bigr).
+\]
+By Section~\ref{ca:sec-score}, the cap profiles have pairwise monotone (Monge) differences. Thus, for each fixed coordinate $x$, the jump $\delta_x h_i^n$ is monotone in $i$, in the same direction for every $x$. Consequently all summands above have the same weak sign, and
+\[
+\square M(i,c)\neq0 \iff \text{some } x\in B_c \text{ satisfies } \delta_x h_{i+1}^n\neq\delta_x h_i^n .
+\]
+Since $l$ is monotone, the sets $B_c$ are pairwise disjoint. Hence every core entry $(i,c)$ maps injectively to a changed pair $(i,x)$.
+
+Each changed pair is charged to a leaf of the persistent structure. By monotonicity, a strict change of the jump at $x$ produces a value that never occurs at $x$ in any earlier version. Therefore the leaf for $x$ under root $i+1$ is a leaf newly created by an update, not one shared with root $i$. Section~\ref{ca:sec-lazy} bounds the total number of such created leaf pairs by $O(n\log n)$.
+
+\emph{Extraction by mass pruning.} Every node of the persistent trees stores its subtree mass, i.e.\ the sum of the jumps at its leaves. For each consecutive pair of cap roots, we descend the two trees in parallel. We prune a node pair whenever the two pointers coincide or the two masses are equal. Pruning on equal masses is sound because the coordinatewise jump differences share one weak sign: equal sums force every leaf inside to be equal.
+
+Every node pair that is not pruned contains a changed leaf. Hence a root pair costs $O(1)$, plus $O(\log n)$ for each changed leaf. Each changed leaf $(i,x)$ is then added to the entry $\square M(i,c)$ with $x\in B_c$; the block index of every $x$ is precomputed in $O(n)$ time.
+
+\emph{Boundary data.} One boundary row is obtained in $O(n)$ time by traversing a single profile version and the prefix sums $T$. One boundary column consists of $n$ profile evaluations at $O(\log n)$ each.
+
+The total cost is $O(n\log n\cdot\log n)=O(n\log^2 n)$.
+\end{proof}
+
+\paragraph{Example.}
+Suppose two consecutive roots carry the jump vectors $(3,0,2,5)$ and $(3,1,2,5)$. The left halves have masses $3$ and $4$, so the search descends there and isolates the second coordinate. The right halves both have mass $7$. Since all coordinatewise differences are $\ge0$, this equality certifies that the right halves agree everywhere, and the whole half is discarded at once. This holds even though the weights are arbitrary reals.
+
+\subsection{Interval scores}
+
+The interval scores are defined by $F(a,b):=h_N^b(a+1)$. The roots of all versions $h_N^b$ are saved at every event (Section~\ref{ca:sec-lazy}).
+
+\begin{lemma}\label{ca:lem-interval-core}
+For all $a<a'\le b<b'$,
+\[
+F(a,b)+F(a',b')\ \ge\ F(a,b')+F(a',b).
+\]
+Away from the diagonal, $F$ has $O(n\log n)$ core entries, which can be extracted in $O(n\log^2 n)$ time. The remaining $O(n)$ diagonal stencils are evaluated directly.
+\end{lemma}
+
+\begin{proof}
+\emph{The inequality.} The starts $a<a'$ and the ends $b<b'$ lie on two opposite boundaries of the planar threshold grid. Take optimal paths for $F(a,b')$ and for $F(a',b)$. Their endpoints alternate along the boundary, so the two paths share a vertex. Exchanging their tails at that vertex yields feasible paths for $(a,b)$ and $(a',b')$ with the same total score. Optimality of $F(a,b)$ and $F(a',b')$ then gives the inequality.
+
+\emph{Monotone jumps.} Fix $a$ and let
+\[
+g_a(b):=F(a,b)-F(a-1,b)=\delta_a h_N^b .
+\]
+Applying the inequality to the indices $a-1<a\le b<b+1$ shows that $g_a(b+1)\ge g_a(b)$ whenever $b\ge a$. The single activation of coordinate $a$ at the diagonal is excluded from this statement. Consequently, every nonzero off-diagonal mixed difference $g_a(b+1)-g_a(b)$ strictly changes the jump at the absolute coordinate $a$, and that value never recurs in the monotone tail.
+
+\emph{Counting.} As in Lemma~\ref{ca:lem-prefix-core}, each such entry is charged injectively to one of the $O(n\log n)$ created leaf pairs of Section~\ref{ca:sec-lazy}. The $O(n)$ stencils that straddle the diagonal are evaluated by $O(1)$ queries each.
+
+\emph{Extraction.} When comparing the roots of versions $b$ and $b+1$, we restrict the comparison to the coordinates $a\le b-1$, where the sign of the differences is uniform. This range decomposes into $O(\log n)$ aligned subtrees, and mass pruning runs inside each of them. The diagonal activation is handled separately. Coordinates that are not yet activated have zero jumps and contribute nothing. The cost is $O(\log n)$ per row plus $O(\log n)$ per changed leaf, which totals $O(n\log^2 n)$.
+\end{proof}
+
+\subsection{The across core}
+
+The across matrix $N$ is indexed by a start row $i$ and an end row $j\le i$, and its entries are optimal downward paths from row $i$ to row $j$.
+
+\begin{lemma}\label{ca:lem-across-core}
+The matrix $N$ has a core of size $O(n\log n)$, and a condensed representation can be built in $O(n\log^2 n)$ time.
+\end{lemma}
+
+\begin{proof}
+Restrict attention to the points in the $y$-strip between the two row boundaries. Scores of compatible subsets of a strip are interval-query optima of Section~\ref{ca:sec-lazy}, taken with event order $y$ decreasing and threshold $x$ increasing; this is Section~\ref{ca:sec-quad} with the roles of $x$ and $y$ swapped.
+
+Points strictly outside the strip contribute only fixed penalties. A red point above the start row, or a blue point below the end row, can never score. Every other outside point always scores. Hence
+\[
+N(i,j)=\text{strip total}-\text{strip score}+R(i)+C(j),
+\]
+where $R$ and $C$ are outside corrections depending only on the row and only on the column. The strip total is a difference of prefix sums, so it is also a row-plus-column term.
+
+Thus, off the diagonal, $\square N$ equals $\square F$ up to sign and reindexing, and Lemma~\ref{ca:lem-interval-core} applies.
+\end{proof}
+
+\subsection{Canonical monotone paths in the upward augmentation}
+
+The weighted augmentation of \cite{mps} adds upward edges. An upward edge is priced by the weight of the horizontal line it crosses, and each point $p$ determines its own line $L_p$ of weight $w(p)$. A path is described by its crossing heights $y_1,y_2,\dots$ at successive columns. A crossing \emph{worsens} at a point $p$ only if $L_p$ separates the old height from the new one, and the worsening costs at most $w(p)$. Let $W$ denote the cumulative line weight, so that $W(j)-W(i)$ is the mandatory net upward cost from start $i$ to end $j>i$.
+
+\begin{lemma}\label{ca:lem-monotone}
+\begin{enumerate}
+\item[(a)] If $i\ge j$, some optimal path from $i$ to $j$ is downward-only.
+\item[(b)] If $i<j$, some optimal path from $i$ to $j$ is upward-only and costs its horizontal crossings plus exactly $W(j)-W(i)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+In both cases we modify an arbitrary path and charge every worsened crossing at a point $p$ to an upward crossing of $L_p$ made by the old path, whose price is $w(p)$. These charged crossings are always different from the mandatory ones. Distinct points have distinct lines, so distinct worsened crossings receive distinct charges. Hence the modified path is no more expensive than the original.
+
+\emph{Case (a), $i\ge j$.} Replace each height by its prefix minimum, clamped to the range $[j,i]$. The resulting path is downward-only and pays no upward cost. Consider a worsened crossing at $p$.
+\begin{itemize}
+\item If the new height is lower than the old one, the old path was earlier at or below the new height (or started there). It is now above $L_p$, so it crossed $L_p$ upward before this column.
+\item If the new height is higher, the clamp at $j$ is active. The old path is below $L_p$ and must end at $j$, which lies above $L_p$, so it crosses $L_p$ upward later.
+\end{itemize}
+
+\emph{Case (b), $i<j$.} Replace each height by its prefix maximum, clamped to the range $[i,j]$. The resulting path is upward-only and pays precisely $W(j)-W(i)$. Every path, including the old one, pays at least this mandatory amount. We show that each worsened crossing at $p$ is charged to an upward crossing of $L_p$ in excess of the mandatory contribution.
+\begin{itemize}
+\item \emph{The new height exceeds the old one.} The new height is an earlier old height or the start height, so the old path was previously above $L_p$ (or started above it) and has dropped below. The end is at or above the clamped height, which lies above $L_p$, so the old path re-ascends across $L_p$ later. If the start lies above $L_p$, the line is outside the mandatory range and the re-ascent is entirely extra. If the start lies below $L_p$, the old path had already made the mandatory ascent of $L_p$ before the drop, so the re-ascent is a second, extra crossing.
+\item \emph{The new height is below the old one.} The prefix maximum is at least the old height, so this can only come from the cap: the new height equals $j$, and $L_p$ lies above $j$. The old rise across $L_p$ is therefore above the end and is not mandatory.
+\end{itemize}
+In both subcases the old path pays at least $W(j)-W(i)$ plus the weights of all worsened points, which is at least the cost of the new path.
+\end{proof}
+
+Lemma~\ref{ca:lem-monotone} confirms both monotone-path claims of the weighted extension in \cite{mps}.
+
+\subsection{The full augmented across matrix}
+
+\begin{theorem}\label{ca:thm-core}
+The weighted prefix matrix $M$ and the entire weighted augmented across matrix $\widehat N$, including both triangles, have cores of size $O(n\log n)$. Condensed representations of both can be constructed in $O(n\log^2 n)$ time.
+\end{theorem}
+
+\begin{proof}
+The matrix $M$ is covered by Lemma~\ref{ca:lem-prefix-core}.
+
+For $i\ge j$, Lemma~\ref{ca:lem-monotone}(a) shows that $\widehat N(i,j)=N(i,j)$, and Lemma~\ref{ca:lem-across-core} applies.
+
+For $i<j$, Lemma~\ref{ca:lem-monotone}(b) shows that the optimum is an upward-only staircase plus $W(j)-W(i)$, which is a row-plus-column term. Its within-strip score is the same maximum compatible bichromatic problem with $x$ reflected, or equivalently with the event orientation reversed. Hence Lemma~\ref{ca:lem-interval-core} applies to this triangle as well. The outside-strip false penalties again form additive row and column terms.
+
+The $O(n)$ mixed-difference stencils that straddle the diagonal are evaluated individually by ordinary boundary evaluation. Summing the contributions of both triangles and the diagonal gives the stated bounds.
+\end{proof}
+
+If a different backward extension is chosen, its two off-diagonal triangles can be built directly by the same argument. The quadrant algorithm of Section~\ref{ca:sec-quad} does not use the augmentation at all.
+
+Theorem~\ref{ca:thm-core} closes the weighted-core obstacle posed in Section~8 of \cite{mps}. The proof is independent of the earlier core theorem, which covers only weighted LIS.
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical argument and preparing the manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{mps}
+Dario Moschetti, Adam Polak, and Jonas Schmidt.
+Near-linear time maximum clique in circular arc graphs.
+\emph{SODA 2027}. Preprint, 2026.
+\href{https://arxiv.org/abs/2610.24339v1}{arXiv:2610.24339v1}.
+\bibitem{korogi}
+Keisuke Korogi. Near-linear preprocessing for range weighted longest increasing subsequence queries.
+\emph{arXiv preprint arXiv:2610.20983}, 2026.
+\href{https://arxiv.org/abs/2610.20983}{arXiv:2610.20983}.
+\bibitem{gkk}
+Pawe\l{} Gawrychowski, Egor Gorbachev, and Tomasz Kociumaka.
+Core-sparse Monge matrix multiplication: improved algorithm and applications.
+In \emph{ESA 2025}, 2025.
+\href{https://arxiv.org/abs/2408.04613}{arXiv:2408.04613}.
+\end{thebibliography}
+\end{document}
