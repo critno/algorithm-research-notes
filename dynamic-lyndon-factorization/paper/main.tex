@@ -1,0 +1,735 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+\title{Fully Dynamic Lyndon Factorization in Deterministic Polylogarithmic Time}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We maintain the Lyndon factorization of a string $S$ of length $n\le N$ over an ordered integer alphabet of size polynomial in $N$. The string changes by arbitrary single-character insertions, deletions and substitutions. The structure is deterministic and runs on a word RAM with $\Theta(\log N)$-bit words. Each edit takes $O(\log^3(N+2)\log^*(N+2))$ worst-case time. The following queries take $O(1)$ time: the length and a position of a longest Lyndon substring, and the number of Lyndon factors. Selecting the $i$th factor takes $O(\log(N+2))$ time. For any substring of the current string, the same queries are available after an $O(\log^3(N+2)\log^*(N+2))$-time construction step.
+
+The previous fully dynamic bound was $O(\sqrt n\log^{1.5}n)$ per update with high probability, due to Amir et al. The combinatorial core is due to Urabe et al.: it describes how the grouped factorizations of $U$ and $V$ combine into that of $UV$. Our contribution is a dynamic composition of grouped factor lists over a balanced rope. The lists are stored with relative lengths only and shared between nodes, and comparisons are answered by an exact deterministic dynamic LCE structure.
+\end{abstract}
+
+\section{Introduction}
+
+A nonempty string is a \emph{Lyndon word} if it is strictly smaller than each of its proper nonempty suffixes. By the theorem of Chen, Fox and Lyndon, every string factors uniquely into a lexicographically nonincreasing sequence of Lyndon words. Grouping equal consecutive factors gives
+\[
+S=L_1^{p_1}\cdots L_m^{p_m},\qquad L_1>\dots>L_m,\ p_t\ge 1 .
+\]
+This representation yields several natural statistics:
+\begin{itemize}
+\item the number $\sum_t p_t$ of factors and the number $m$ of groups;
+\item the $i$th factor;
+\item the longest Lyndon substring, which by Urabe et al.~\cite[Lemma~3]{urabe} is a longest factor.
+\end{itemize}
+
+\paragraph{Prior work.}
+Urabe et al.~\cite{urabe} answer longest-Lyndon-substring queries after a single edit that is then reverted. Their edits therefore do not accumulate, so the structure is not fully dynamic. Amir et al.~\cite[Section~9]{amir} give a fully dynamic structure. It reports the longest Lyndon substring and supports factor count and select in $O(\sqrt n\log^{1.5}n)$ time per update with high probability, using periodic rebuilding. They also apply the concatenation lemma to internal queries spanning two substrings.
+
+For grammar-compressed texts, I et al.~\cite{compressed} compute the factorization by processing concatenation rules. Our tree composition shares this idea.
+
+Nishimoto et al.~\cite{nishimoto} give a deterministic fully dynamic LCE structure in compressed space. Kempa and Kociumaka~\cite{kempa} maintain dynamic suffix arrays with polylogarithmic operations. We need neither a suffix array nor a Lyndon tree.
+
+\begin{theorem}\label{ly:main}
+Fix a capacity $N\ge1$ and an ordered integer alphabet of size polynomial in $N$. On a deterministic word RAM with $\Theta(\log N)$-bit words, a string $S$ of current length $n\le N$ can be maintained under insertion, deletion and substitution of one character at an arbitrary position, with the following guarantees.
+\begin{enumerate}
+\item Initialization takes $O(n\operatorname{polylog}N)$ time.
+\item Each edit takes $O(\log^3(N+2)\log^*(N+2))$ worst-case time.
+\item The following are reported in $O(1)$ time:
+  \begin{itemize}
+  \item the length and a starting position of a longest Lyndon substring of $S$;
+  \item the number of decomposed Lyndon factors;
+  \item the number of groups.
+  \end{itemize}
+\item Given $i$, the start and length of the $i$th Lyndon factor are reported in $O(\log(N+2))$ time.
+\item Given an interval $[x,y]$, a representation of the factorization of $S[x..y]$ is built in $O(\log^3(N+2)\log^*(N+2))$ time. It supports the queries of item~3 in $O(1)$ time and those of item~4 in $O(\log(N+2))$ time. Its $k$ groups can be reported in $O(k)$ further time, and its decomposed factors in time linear in their number.
+\item The space consists of three parts:
+  \begin{itemize}
+  \item $O(n)$ live factorization-tree records;
+  \item the storage of the dynamic LCE structure of~\cite{nishimoto}, which is $O(n)$ records;
+  \item $O(\operatorname{polylog}N)$ transient workspace per operation.
+  \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Scope of the theorem.}
+The cap $N$ is known in advance. If $N$ is not known, an amortized doubling wrapper handles growing capacity, and the bounds then become amortized. The bound $O(\log^3N\log^*N)$ is a simple conservative estimate; we make no attempt to optimize logarithmic factors.
+
+The LCE structure of~\cite{nishimoto} is used as a black box. It supports exact LCE queries on the current $S$ and single-character edits. Its interface and costs are restated in Section~\ref{ly:tree}.
+
+Factor lists of different rope nodes share structure. The space bound counts only records reachable from the current tree, and past versions are not queryable.
+
+\paragraph{Technique.}
+We keep $S$ in a balanced rope. Each node $v$ representing $S_v$ stores the grouped factorization of $S_v$. Each list entry contains only a root length and an exponent; positions are implicit and relative to the node. A child's list can therefore be reused inside its parent's list without modification.
+
+The parent list is obtained from the two child lists by the concatenation procedure of Section~\ref{ly:merge}. This procedure:
+\begin{itemize}
+\item rewrites only a suffix of the left list and a prefix of the right list;
+\item uses $O(\log N)$ lexicographic comparisons of substrings;
+\item answers each comparison through LCE queries.
+\end{itemize}
+
+An edit triggers recomputation only at nodes changed on a root-to-leaf path and by rebalancing; this is done in Section~\ref{ly:tree}. The shared length-only list storage and its space bound are given in Section~\ref{ly:space}. Queries, including internal substring queries obtained by merging canonical nodes, are handled in Section~\ref{ly:queries}.
+
+Section~\ref{ly:rotation} gives minimal-rotation queries via virtual doubling. That section is independent of Theorem~\ref{ly:main}. Its new element is the virtual-doubling reduction; we make no new claim about dynamic period oracles.
+
+\paragraph{Attribution.}
+The following are known: the grouped concatenation lemma~\cite{urabe}, its use for cross-substring queries~\cite{amir}, and factorization at concatenation rules in grammar-compressed texts~\cite{compressed}.
+
+What is new is the dynamic application: shared relative length-only storage of grouped lists at all rope nodes, combined with dynamic LCE in place of epoch rebuilds, together with its time and space analysis. We are not aware of a published fully dynamic polylogarithmic bound for this problem. Once the cited tools are combined, the construction is elementary.
+
+\section{Grouped factorization under concatenation}\label{ly:merge}
+
+\paragraph{Notation and comparison convention.}
+Strings are over a totally ordered alphabet. We write $|w|$ for the length of $w$, $\varepsilon$ for the empty string, and $w[x..y]$ for the substring from position $x$ to position $y$ (1-based, inclusive).
+
+For strings $x\ne y$, we write $x<y$ if one of the following holds:
+\begin{itemize}
+\item $x$ is a proper prefix of $y$; or
+\item for some $\ell<\min(|x|,|y|)$ we have $x[1..\ell]=y[1..\ell]$ and $x[\ell+1]<y[\ell+1]$.
+\end{itemize}
+This is a total order with $\varepsilon$ as least element. Given $\ell=\mathrm{LCE}(x,y)$ capped at $\min(|x|,|y|)$, one comparison costs $O(1)$ further character accesses and length tests.
+
+\begin{definition}
+A string $w$ is a \emph{Lyndon word} if $w\ne\varepsilon$ and $w<s$ for every proper nonempty suffix $s$ of $w$.
+\end{definition}
+
+For example, $a$, $ab$, $aab$, $abb$ and $ababb$ are Lyndon words. The word $aba$ is not, since its suffix $a$ is smaller. The word $abab$ is not, since its suffix $ab$ is a prefix of $abab$ and hence smaller.
+
+A Lyndon word $w$ is unbordered. A border would be a proper prefix of $w$, hence smaller than $w$, and simultaneously a proper suffix, hence larger than $w$. A Lyndon word is also primitive, since $w=x^p$ with $p\ge2$ would make $x$ a border.
+
+\begin{theorem}[Chen--Fox--Lyndon]
+Every string $w$ has a unique factorization $w=\ell_1\cdots\ell_r$ into Lyndon words with $\ell_1\ge\dots\ge\ell_r$.
+\end{theorem}
+
+Merging maximal runs of equal factors gives the \emph{grouped factorization}
+\[
+\mathrm{LF}(w)=L_1^{p_1}\cdots L_m^{p_m},\qquad L_1>\dots>L_m .
+\]
+We store it as the list of pairs $(|L_t|,p_t)$. Group $t$ starts at position $1+\sum_{s<t}p_s|L_s|$, and the decomposed list has $r=\sum_t p_t$ entries.
+
+\begin{remark}[Roots versus fractional periods]
+The exponent $p_t$ is an integer: the number of copies of the Lyndon root $L_t$. Since $L_t$ is unbordered, its shortest period is $|L_t|$. For $p_t\ge2$, the shortest period of $L_t^{p_t}$ is also $|L_t|$. Indeed, a period $q<|L_t|$ would, by the periodicity lemma, give the period $\gcd(q,|L_t|)$, contradicting primitivity of $L_t$.
+
+Fractional powers never arise. The string $ababa$ has shortest period $2$ and exponent $5/2$, yet $\mathrm{LF}(ababa)=(ab)^2a$.
+
+Comparisons of groups always compare roots, never powers. For $U=a^2$ and $V=a$, the powers satisfy $aa>a$, but the roots are equal and $\mathrm{LF}(UV)=a^3$.
+\end{remark}
+
+\begin{lemma}[{\cite[Lemma~3]{urabe}}]
+A longest Lyndon substring of $w$ is a longest factor of the Lyndon factorization of $w$. Its length is $\max_t|L_t|$.
+\end{lemma}
+
+From now on let
+\[
+U=A_1^{a_1}\cdots A_m^{a_m},\qquad V=B_1^{b_1}\cdots B_k^{b_k}
+\]
+be grouped factorizations.
+
+\begin{lemma}\label{ly:easy}
+If $U=\varepsilon$ or $V=\varepsilon$, then $\mathrm{LF}(UV)$ is the factorization of the other string. If $A_m>B_1$, then $\mathrm{LF}(UV)$ is the concatenation of the two lists. If $A_m=B_1$, then $\mathrm{LF}(UV)$ is the concatenation of the two lists with these two groups replaced by $A_m^{a_m+b_1}$.
+\end{lemma}
+
+\begin{proof}
+In both nonempty cases the decomposed factors of $U$ followed by those of $V$ form a nonincreasing sequence of Lyndon words. By uniqueness this sequence is the factorization of $UV$. Grouping preserves strict decrease of the roots.
+\end{proof}
+
+\paragraph{The crossing case.}
+Assume $A_m<B_1$. Let $\pi_t$ be the start of group $t$ of $U$ inside $UV$, and define
+\[
+S_t=(UV)[\pi_t..|UV|]\ \ (1\le t\le m),\qquad S_{m+1}=V .
+\]
+Similarly let $T_j$ be the suffix of $V$ starting at its group $j$, for $1\le j\le k$, and set $T_{k+1}=\varepsilon$.
+
+The strings $S_1,\dots,S_{m+1}$ have pairwise distinct lengths, and so do $T_1,\dots,T_{k+1}$. Moreover, for $j\ge2$ and $i\le m$ we have $|T_j|<|V|<|S_i|$. Since two distinct strings compare strictly, every comparison below has a strict outcome.
+
+\begin{lemma}[Concatenation lemma; {\cite[Section~3.1, Lemmas~6 and~7]{urabe}}, cf.~\cite{compressed}]\label{ly:concat}
+Assume $A_m<B_1$.
+\begin{enumerate}
+\item[(a)] There is an index $i\in[1,m]$ such that $S_t>S_{t+1}$ for $1\le t<i$, and $S_t<S_{t+1}$ for $i\le t\le m$.
+\item[(b)] The suffixes of $V$ satisfy $T_1>T_2>\dots>T_{k+1}$.
+\item[(c)] Let $j$ be the least index with $T_j<S_i$. The decomposed factorization of $UV$ consists of three parts, in order:
+  \begin{itemize}
+  \item the decomposed factors of $A_1^{a_1}\cdots A_{i-1}^{a_{i-1}}$;
+  \item one Lyndon word $Z=A_i^{a_i}\cdots A_m^{a_m}B_1^{b_1}\cdots B_{j-1}^{b_{j-1}}$;
+  \item the decomposed factors of $B_j^{b_j}\cdots B_k^{b_k}$.
+  \end{itemize}
+\end{enumerate}
+\end{lemma}
+
+By~(a) we have $S_i<S_{i+1}<\dots<S_{m+1}=V=T_1$, so $j\ge2$. Hence $Z$ always crosses the boundary between $U$ and $V$. It contains whole groups, including all copies of each power it absorbs. By the factorization theorem, $A_{i-1}\ge Z\ge B_j$ whenever these groups exist.
+
+
+\paragraph{The two searches.}
+The decreasing-then-increasing sequence of part (a) makes the predicate $S_t<S_{t+1}$ monotone. Binary search gives its first true index $i$ using $O(\log(m+2))$ lexicographic comparisons of suffixes. The decreasing sequence of part (b) makes the predicate $T_j<S_i$ monotone in $j$; a second binary search takes $O(\log(k+2))$ comparisons. This determines the exact endpoints of $Z$ without enumerating its constituent factors. Remove the suffix of the list of $U$ starting at group $i$, and the prefix of the list of $V$ ending at group $j-1$. Insert one record with root length $|Z|$ and exponent $1$. If the last surviving left base or first surviving right base equals $Z$, combine the adjacent equal groups by summing their exponents. The grouped list is then strictly descending in its base words and covers $UV$ exactly.
+
+These searches compare contiguous substrings of $UV$. Their endpoints are obtained from the group lengths and cumulative lengths of the two lists. Comparing base words, rather than their powers, is essential when packing equal groups. A general implementation allowing two-fragment comparison operands likewise uses a constant number of capped LCE queries. The combinatorial claim is the known concatenation lemma~\cite{urabe,compressed}; the next section shows how a persistent relative-length representation removes the costly materialization of factor lists and makes the merge useful under dynamic edits.
+
+
+\section{Persistent factor-length ropes}\label{ly:tree}
+
+Throughout, $S$ is the current text, $n=|S|\le N$, positions are $0$-based, and $S[i..j)$ denotes a contiguous substring. Let $X=L_1^{e_1}\cdots L_m^{e_m}$ be the grouped Lyndon factorization of a string $X$. Here each $L_i$ is a Lyndon word, $L_1>\dots>L_m$, and $e_i\ge1$. Its \emph{factor-length list} is
+\[
+\Lambda(X)=\bigl((|L_1|,e_1),\dots,(|L_m|,e_m)\bigr).
+\]
+The factorization is unique, so $\Lambda(X)$ depends only on the string $X$, and $m\le|X|$. Put $o_i=\sum_{j<i}|L_j|e_j$. For any occurrence $X=S[a..a+|X|)$, group $i$ is the substring $S[a+o_i..a+o_i+|L_i|e_i)$. Thus the text of every factor is determined by $a$ and relative offsets alone.
+
+\paragraph{Records.}
+$\Lambda(X)$ is stored as a persistent AVL tree keyed implicitly by rank. Each \emph{record} stores:
+\begin{itemize}
+\item one pair $(b,e)$;
+\item two child pointers, a height and a reference count;
+\item the following aggregates over its subtree: the number of groups $g$, the number of factors $f=\sum e$, the length $\ell=\sum be$, the maximum base length $\mu$, and the offset $\omega$ of the leftmost group attaining $\mu$.
+\end{itemize}
+The offset $\omega$ is measured from the first character of the substring spanned by the subtree.
+
+Let a record have left subtree $A$, pair $(b,e)$ and right subtree $B$, and let the empty tree have $g=f=\ell=\mu=0$. Then $g=g_A+1+g_B$, $f=f_A+e+f_B$, $\ell=\ell_A+be+\ell_B$ and $\mu=\max(\mu_A,b,\mu_B)$. Further, $\omega=\omega_A$ if $\mu_A=\mu$; otherwise $\omega=\ell_A$ if $b=\mu$; otherwise $\omega=\ell_A+be+\omega_B$. Each of these combinations takes $O(1)$ time.
+
+A record stores no character, text pointer, suffix rank or absolute position. Hence a list stays valid for $X$ wherever $X$ occurs.
+
+\begin{lemma}\label{ly:lem-select}
+Let a root of $\Lambda(X)$ with $m$ groups be given. Each of the following takes $O(\log(m+2))$ time and allocates nothing:
+\begin{enumerate}
+\item[(a)] for a rank $i$, return $(b_i,e_i,o_i)$;
+\item[(b)] for $1\le k\le f$, return the $k$-th decomposed factor as its group $i$, offset $o_i+(k-1-\sum_{j<i}e_j)\,b_i$ and length $b_i$;
+\item[(c)] for $0\le p<|X|$, return the group containing relative position $p$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Descend from the root, guided by $g$, $f$ or $\ell$ of the left child respectively. Along the way, accumulate the $\ell$-values of the skipped left parts and $be$ of the skipped records. The AVL height is $O(\log(m+2))$.
+\end{proof}
+
+\begin{lemma}\label{ly:lem-persist}
+Persistent split at a group rank of a tree with $m$ groups, and persistent join of trees with $m_1,m_2$ groups, run in $O(\log(m+2))$ and $O(\log(m_1+m_2+2))$ time respectively. They allocate at most that many fresh records, never modify an existing record, and leave their inputs valid.
+\end{lemma}
+\begin{proof}
+Use the standard AVL $\mathrm{join}(T_1,x,T_2)$ in $O(|h(T_1)-h(T_2)|+1)$ time, and split by successive joins along one root path, whose costs telescope to $O(h+1)$. A join of two trees extracts the last record of $T_1$ by a split and then performs one three-way join. With path copying, every record on a modified path is a fresh copy, and each shared child gains one reference. Balancing uses only heights and ranks, never lexicographic comparisons.
+\end{proof}
+
+We use Section~\ref{ly:merge} in the following form. Let $UV=S[a..a+|UV|)$ with $U=S[a..a+|U|)$. Then $\Lambda(UV)$ arises from $\Lambda(U)$ and $\Lambda(V)$ as follows:
+\begin{itemize}
+\item $O(1)$ binary searches are performed, each of $O(\log(|UV|+2))$ steps;
+\item each step uses $O(1)$ selections of Lemma~\ref{ly:lem-select} in the input lists and $O(1)$ lexicographic comparisons of contiguous substrings of $UV$;
+\item the searches are followed by $O(1)$ splits at group ranks, $O(1)$ joins, and the creation of $O(1)$ new records.
+\end{itemize}
+
+\begin{lemma}\label{ly:lem-compare}
+Let $Q(N)$ be the time of one dynamic LCE query on $S$ plus two character accesses. Then two current substrings $S[i..i+p)$ and $S[j..j+q)$ can be compared lexicographically in $O(Q(N))$ time.
+\end{lemma}
+\begin{proof}
+Let $\lambda=\min(\mathrm{LCE}(i,j),p,q)$. If $\lambda=\min(p,q)$, one string is a prefix of the other, and the shorter one is smaller, with equality iff $p=q$. Otherwise the order is that of $S[i+\lambda]$ and $S[j+\lambda]$.
+\end{proof}
+
+\begin{lemma}\label{ly:lem-node}
+Let roots of $\Lambda(U)$ and $\Lambda(V)$ and the start $a$ of the current substring $UV$ be given. Then a root of $\Lambda(UV)$ is computed in time
+\[
+O\bigl(\log(|UV|+2)\,(Q(N)+\log(|UV|+2))\bigr).
+\]
+The output shares unchanged subtrees with the inputs. It contains $O(\log(|UV|+2))$ fresh records, and $O(\log(|UV|+2))$ further temporary records are released before returning. The input roots are unchanged.
+\end{lemma}
+\begin{proof}
+A boundary at relative offset $o$ is position $a+o$ in $U$ and position $a+|U|+o$ in $V$. Every compared string is therefore a current substring $S[\cdot..\cdot)$, and Lemma~\ref{ly:lem-compare} applies.
+
+The searches perform $O(\log(|UV|+2))$ steps. Each step costs $O(\log(|UV|+2)+Q(N))$, since $m\le|UV|$, and allocates nothing.
+
+Only the $O(1)$ operations of Lemma~\ref{ly:lem-persist} and the $O(1)$ new records allocate, $O(\log(|UV|+2))$ in total. Pieces of splits not used in the output contain, besides shared input records with incremented counts, only fresh copies. Releasing them therefore frees only those copies, because the inputs remain referenced.
+\end{proof}
+
+A single edit may change $\Theta(n)$ factors of $S$. Lemma~\ref{ly:lem-node} never scans them: arbitrarily long untouched runs of the children's lists are shared.
+
+\paragraph{Character rope and LCE backend.}
+$S$ is stored in a leaf-oriented AVL rope, whose leaves are the characters in order. An internal node $v$ represents $S_v=S_{\mathrm{left}(v)}S_{\mathrm{right}(v)}$ and stores $|S_v|$, its height, a parent pointer and a root $R(v)$ of $\Lambda(S_v)$. A leaf stores the single record $(1,1)$, since every single character is a Lyndon word.
+
+Separately we keep the deterministic fully dynamic LCE structure of Nishimoto, I, Inenaga, Bannai and Takeda \cite[Theorem~1]{nishimoto} on the whole current text. Its parameter $M\ge4N$ is chosen polynomial in $N$, so $\log^*M=\log^*N+O(1)$.
+
+An LCE query with answer $\lambda$ costs $O(\log N+\log\lambda\log^*M)$. The insertion or deletion of one character costs $O((1+\log N\log^*M)f_{\mathcal A})$, and with the bound $f_{\mathcal A}=O(\sqrt{\log N/\log\log N})$ stated there this is $O(\log^{1.5}(N+2)\log^*(N+2))$. We realise a substitution as a deletion followed by an insertion at the same position. The backend is ephemeral: it answers queries only on the current text, and its storage is the $O(n)$ words of \cite{nishimoto}.
+
+A character is accessed by descending the rope using the lengths $|S_v|$, in $O(\log(N+2))$ time. Hence
+\[
+Q(N)=O\bigl(\log(N+2)\log^*(N+2)\bigr).
+\]
+
+\begin{lemma}\label{ly:lem-edit}
+A single-character insertion, deletion or substitution, followed by restoring every $R(v)$, takes $O(\log^3(N+2)\log^*(N+2))$ worst-case time. No comparison is ever made against a stale text.
+\end{lemma}
+\begin{proof}
+Let $S'$ be the new text. The update proceeds in three steps.
+
+\emph{Step 1.} We update the backend to $S'$ first.
+
+\emph{Step 2.} We update the rope leaves:
+\begin{itemize}
+\item an insertion replaces a leaf by an internal node with two leaves;
+\item a deletion replaces the parent of the deleted leaf by its sibling;
+\item a substitution changes one character, while its leaf record stays $(1,1)$.
+\end{itemize}
+We then correct $|S_v|$ on all $O(\log N)$ ancestors. Now the rope is a leaf tree of $S'$ with correct lengths, and only the ancestors of the edit carry stale lists. Character access and the subtree-sum formula below are therefore already correct for $S'$.
+
+\emph{Step 3.} We walk up the root path, processing each node $x$ on it. At $x$ we first restore the AVL condition by a single or double rotation if needed. A rotation relinks $O(1)$ nodes, and each relinked node gets its length, height and list recomputed bottom-up from its new children. If no rotation occurs, $x$ itself is recomputed.
+
+\emph{Invariant of Step 3.} Every node except the unprocessed ancestors of the current position has a valid list for its current string in $S'$.
+
+\emph{Why the invariant holds.} The children used at $x$, and the subtrees relinked by a rotation, are either previously processed nodes or off-path subtrees. An off-path subtree has an unchanged string, and its list depends only on that string, so its list is valid although its position may have shifted. The top node of each recomputation becomes a child of the next path node, which is processed afterwards.
+
+\emph{Start coordinates.} The start of a recomputed node is the sum of $|S_{\mathrm{left}(y)}|$ over its ancestors $y$ of which it lies in the right subtree. Those left children are off-path or already processed, so they carry correct lengths. Computing a start costs $O(\log N)$.
+
+\emph{Cost.} There are $O(\log N)$ path nodes and $O(1)$ relinked nodes per rotation, so $O(\log(N+2))$ recomputations in total. Each costs $O(\log^2(N+2)\log^*(N+2))$ by Lemma~\ref{ly:lem-node}, since $|UV|\le N$. The backend update, the rotations and the start sums are dominated by this.
+\end{proof}
+
+\begin{lemma}\label{ly:lem-sum}
+For an AVL rope with $n\ge1$ leaves, $\sum_v\log_2(|S_v|+2)=O(n)$.
+\end{lemma}
+\begin{proof}
+A node of height $h$ has $|S_v|\le2^h$, so $\log_2(|S_v|+2)\le h+2$. By the AVL condition it also has at least $F_{h+2}\ge\varphi^h$ leaves.
+
+Distinct nodes of equal height are not in an ancestor relation, so their leaf sets are disjoint. Hence at most $n\varphi^{-h}$ nodes have height $h$, and the sum is at most $\sum_{h\ge0}(h+2)\,n\varphi^{-h}=O(n)$.
+\end{proof}
+
+Building the rope bottom-up and applying Lemma~\ref{ly:lem-node} at every node costs, by Lemma~\ref{ly:lem-sum}, $O(n(Q(N)+\log(N+2)))=O(n\log(N+2)\log^*(N+2))$ time. The construction time of the backend \cite{nishimoto} is added to this.
+
+\section{Live space and worst-case reclamation}\label{ly:space}
+
+Only the roots $R(v)$ of current rope nodes, together with temporary roots of an in-flight edit or query, are retained. Every record carries a reference count.
+
+Releasing a root decrements its count. When a count reaches zero, the record's children are released recursively and the record is pushed onto a free list. Allocation pops from the free list if it is nonempty, and otherwise uses a fresh cell. Since records have constant size, both operations take $O(1)$ time. The cost of a release is $O(1)$ per freed record plus $O(1)$ per released root, because each freed record has at most two children.
+
+For a current node $v$, let $F(v)$ be the set of records that were freshly allocated by the computation of the current $R(v)$ and are reachable from it; for a leaf, $F(v)$ is its single record.
+
+\begin{lemma}\label{ly:lem-own}
+Between operations, every record reachable from $R(v)$ lies in $\bigcup_{w}F(w)$, where $w$ ranges over the current subtree of $v$.
+\end{lemma}
+\begin{proof}
+We argue by induction on height. By Lemma~\ref{ly:lem-node}, every record reachable from $R(v)$ is either fresh, and so in $F(v)$, or reachable from the children's roots that were used. In the proof of Lemma~\ref{ly:lem-edit}, whenever a node's list changes, its current parent is recomputed afterwards. Hence those child roots are the current ones, and the induction hypothesis applies to them.
+\end{proof}
+
+\begin{theorem}\label{ly:thm-space}
+Between operations the number of live records is $O(n+1)$. An edit allocates and frees $O(\log^2(N+2))$ records, and all releases take $O(\log^2(N+2))$ worst-case time. During an operation at most $O(\log^2(N+2))$ additional records are live.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{ly:lem-own}, the live records are $\bigcup_vF(v)$. Lemma~\ref{ly:lem-node} gives $|F(v)|=O(\log(|S_v|+2))$, so Lemma~\ref{ly:lem-sum} yields $O(n+1)$ live records. Without Lemma~\ref{ly:lem-sum} the cruder bound $O(n\log(N+2))$ would follow.
+
+During an edit, all replaced roots, and the roots of nodes removed by a deletion, are kept until the final lists are installed and are released only then. The edit performs $O(\log N)$ recomputations, each with $O(\log(N+2))$ fresh and temporary records. Intermediate lists that are computed and later recomputed within the same edit are counted among these.
+
+Consider a record freed at the end of the edit. By Lemma~\ref{ly:lem-own} applied to the state before the edit, it is either temporary or lies in $F(w)$ for an old node $w$. If $R(w)$ was neither replaced nor removed, then $w$ is still current and $R(w)$ still references the record, so it is not freed. Therefore the freed records lie among the $O(\log N)$ affected old sets $F(w)$, each of size $O(\log(N+2))$, together with the temporaries. This gives $O(\log^2(N+2))$ freed records and $O(\log^2(N+2))$ release time, with no traversal of large shared subtrees.
+\end{proof}
+
+\begin{remark}
+The theorem bounds live records. With a free list, the number of cells ever used for records is the maximum number of live records over time, which is $O(N+\log^2(N+2))$; no array of size $N$ is preallocated. The LCE backend's $O(n)$ words are separate.
+
+Persistence is used only for sharing inside the current structure; no past version is queryable. A root retained after an operation keeps records alive that lie outside this bound. Moreover, such a root cannot be merged after a later edit, because the backend reflects only the current text. Query roots are therefore released when the query ends (Section~\ref{ly:queries}).
+\end{remark}
+
+\section{Global and substring queries}\label{ly:queries}
+
+\begin{theorem}\label{ly:thm-global}
+The following queries are answered in $O(1)$ time:
+\begin{itemize}
+\item the length and a starting position of a longest Lyndon factor of $S$;
+\item the number of groups;
+\item the number of decomposed factors.
+\end{itemize}
+Selecting a group or a decomposed factor by rank, with its position and length, takes $O(\log(N+2))$ time.
+\end{theorem}
+\begin{proof}
+The root of the rope starts at position $0$, so the root list's $\mu$, $\omega$, $g$ and $f$ give the answers directly. Selection is Lemma~\ref{ly:lem-select}.
+
+The length of a longest Lyndon factor of $S$ equals the length of a longest Lyndon substring of $S$ \cite[Lemma~3]{urabe}. Hence the reported factor is also a longest Lyndon substring.
+\end{proof}
+
+\begin{theorem}\label{ly:thm-sub}
+For a current substring $S[l..r)$, a root of $\Lambda(S[l..r))$ is computed in $O(\log^3(N+2)\log^*(N+2))$ time with $O(\log^2(N+2))$ temporary records. It supports the queries of Theorem~\ref{ly:thm-global}, with positions offset by $l$. Releasing it takes $O(\log^2(N+2))$ time.
+\end{theorem}
+\begin{proof}
+Collect the $O(\log N)$ maximal rope nodes $v_1,\dots,v_k$, in left-to-right order, whose leaf intervals partition $[l,r)$, together with their starts. Their lists are valid, since no edit is in progress.
+
+For $t=2,\dots,k$, merge the list of $S_{v_1}\cdots S_{v_{t-1}}$ with $R(v_t)$ by Lemma~\ref{ly:lem-node}. Each merged string is the current substring starting at $l$, so global LCE applies. Release each intermediate result after the next merge.
+
+There are $O(\log N)$ merges, each costing $O(\log^2(N+2)\log^*(N+2))$ and creating $O(\log(N+2))$ records. All rope roots remain retained, so releasing the result frees only query-created records, as in Theorem~\ref{ly:thm-space}. The result is valid only while $S$ is unchanged and is released at the end of the query.
+\end{proof}
+
+\paragraph{Reporting.}
+An in-order traversal reports all $m$ groups with their offsets in $O(m)$ time. Unfolding the exponents reports all $\sum_ie_i$ decomposed factors in $O(\sum_ie_i)$ time.
+
+To report all longest factors, descend only into subtrees whose $\mu$ equals the root's $\mu$. The visited records lie on the root paths of the $q$ qualifying groups, so they are reported in $O((q+1)\log(N+2))$ time. Their individual copies follow in additional time linear in their number. These procedures apply equally to a substring list from Theorem~\ref{ly:thm-sub}.
+
+\section{Dynamic canonical rotations and related queries}\label{ly:rotation}
+
+This section derives further queries from the dynamic Lyndon factorization (LF) structure of Theorem~\ref{ly:main}. The new queries are minimum and maximum cyclic rotation, primitive power root, minimal and maximal suffix, and longest Lyndon prefix, all on an arbitrary fragment of the current text.
+
+Throughout, $T$ is the current text over an ordered integer alphabet $\Sigma$, with $|T|=n\le N$. We write $\tau=\log^3(N+2)\log^*(N+2)$ and $\mathrm{LF}(w)=(f_1,\dots,f_m)$ with $f_1\ge f_2\ge\dots\ge f_m$. A word is \emph{Lyndon} if it is strictly smaller than each of its nonempty proper suffixes.
+
+We use only the following properties established earlier.
+\begin{enumerate}
+\item[(P1)] For a fragment $W=T[a..b)$, the internal query of Theorem~\ref{ly:main} builds a temporary grouped representation of $\mathrm{LF}(W)$ in $O(\tau)$ worst-case time and $O(\mathrm{polylog}\,N)$ scratch space. This representation supports the following operations:
+ \begin{itemize}
+ \item the length and position of a longest factor, and the factor count, in $O(1)$ time;
+ \item select by rank in $O(\log N)$ time.
+ \end{itemize}
+\item[(P2)] The representation of Section~\ref{ly:tree} stores only factor lengths and exponents. Positions are recovered relative to the start of the represented string, so the representation is independent of where the string occurs.
+\item[(P3)] The merge procedure of Lemma~\ref{ly:merge} (the grouped concatenation lemma of \cite{urabe,compressed}) computes the representation of $\mathrm{LF}(UV)$ from those of $\mathrm{LF}(U)$ and $\mathrm{LF}(V)$. It accesses $U$ and $V$ only through the following primitives on fragments of $UV$:
+ \begin{itemize}
+ \item character comparisons;
+ \item capped longest-common-extension (LCE) queries.
+ \end{itemize}
+ Its cost is within $O(\tau)$ when each primitive costs $O(1)$ calls to the dynamic LCE backend \cite{nishimoto}.
+\end{enumerate}
+All queries refer to the current version of $T$ only. They do not modify the maintained structure, and their scratch space is discarded afterwards. No access to past versions is assumed.
+
+\subsection{Virtual operands}
+
+A \emph{piecewise string} is a concatenation $X=X_1\cdots X_a$ in which each piece is either a fragment of $T$ or a single synthetic symbol.
+
+\begin{lemma}\label{ly:rot-piece}
+Let $X=X_1\cdots X_a$ and $Y=Y_1\cdots Y_b$ be piecewise strings. Then $\mathrm{lcp}(X,Y)$ and the lexicographic order of $X$ and $Y$ can be computed using at most $a+b$ steps. Each step is either one capped LCE call on $T$ or one symbol comparison. No LCE call involves a synthetic symbol.
+\end{lemma}
+\begin{proof}
+Keep a pointer into the current piece of each string. In each step, proceed as follows.
+\begin{itemize}
+\item If both current pieces are text fragments, issue one LCE query capped at the smaller remaining piece length.
+\item Otherwise, compare the two current symbols directly.
+\end{itemize}
+If a mismatch is found, the first mismatch of $X$ and $Y$ is located and decides the order. Otherwise at least one current piece is exhausted, and the pointer moves to the next piece. Once one string is exhausted, the shorter string is a prefix of the other, which decides the order. Each non-terminating step exhausts at least one of the $a+b$ pieces, which gives the bound.
+\end{proof}
+
+\begin{lemma}\label{ly:rot-virtual}
+Let $U$ and $V$ be strings whose fragments are all piecewise with $O(1)$ pieces, and suppose representations of $\mathrm{LF}(U)$ and $\mathrm{LF}(V)$ are given. Then a representation of $\mathrm{LF}(UV)$ is computed in $O(\tau)$ time and $O(\mathrm{polylog}\,N)$ scratch space, without editing $T$.
+\end{lemma}
+\begin{proof}
+A fragment of $UV$ is a fragment of $U$ followed by a fragment of $V$, so it has $O(1)$ pieces. By Lemma~\ref{ly:rot-piece}, every primitive used in (P3) costs $O(1)$ LCE calls plus $O(1)$ symbol comparisons. Hence the accounting of Lemma~\ref{ly:merge} applies unchanged. By (P2), the input representations are valid for $U$ and $V$ wherever they are placed.
+\end{proof}
+
+\subsection{Primitive power roots and canonical rotations}
+
+Every nonempty $W$ can be written uniquely as $W=A^r$ with $A$ primitive. We call $p=|A|$ the \emph{power-root length} of $W$. The rotation of $W$ by $k$ is $W[k..|W|)\,W[0..k)$. We use two classical facts:
+\begin{itemize}
+\item a word is Lyndon if and only if it is primitive and strictly smaller than all its other rotations;
+\item a longest Lyndon substring of a word is a longest factor of its Lyndon factorization (see, e.g., \cite{urabe}).
+\end{itemize}
+
+\begin{lemma}\label{ly:rot-root}
+Let $W=A^r$ with $A$ primitive and $p=|A|$, and let $A'$ be the minimum rotation of $A$. Then the following hold.
+\begin{enumerate}
+\item Every longest factor of $\mathrm{LF}(WW)$ equals $A'$ and has length $p$.
+\item If such a factor starts at position $i$ of $WW$, then $i_0=i\bmod p$ is the least $k\in[0,|W|)$ for which the rotation of $W$ by $k$ is minimal. This minimum rotation is $(A')^r$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For item~1, first bound the length of Lyndon substrings. $WW=A^{2r}$ has period $p$. A substring $X$ with $|X|>p$ therefore has a nonempty proper border of length $|X|-p$. A Lyndon word has no nonempty proper border: a border $B$ would satisfy $B<X$ as a proper prefix and $X<B$ as a proper suffix. So every Lyndon substring of $WW$ has length at most $p$.
+
+Next, a Lyndon substring of length $p$ exists. Since $A$ is primitive, its $p$ rotations are pairwise distinct. Hence $A'$ is strictly smaller than all other rotations of $A$, so $A'$ is Lyndon. $A'$ occurs in $AA$, which is a substring of $WW$ because $2r\ge 2$.
+
+Finally, every length-$p$ substring of $WW$ is a rotation of $A$. The only Lyndon rotation is $A'$. By the second classical fact, every longest factor of $\mathrm{LF}(WW)$ is a longest Lyndon substring, so it equals $A'$.
+
+For item~2, the factor gives $WW[i..i+p)=A'$. By $p$-periodicity, the rotation of $A$ by $i\bmod p$ equals $A'$. For $k\in[0,|W|)$, the rotation of $W$ by $k$ equals the $r$-th power of the rotation of $A$ by $k\bmod p$. Equal-length powers compare as their roots, so this rotation is minimal exactly when the rotation of $A$ by $k\bmod p$ is $A'$. Since rotations of $A$ are distinct, this holds exactly when $k\equiv i_0 \pmod p$. The least such $k$ is $i_0<p\le|W|$.
+\end{proof}
+
+\begin{theorem}\label{ly:rot-main}
+For any fragment $W=T[a..b)$ of the current text, the following query runs deterministically in $O(\tau)$ worst-case time and $O(\mathrm{polylog}\,N)$ scratch space. It returns:
+\begin{itemize}
+\item the power-root length $p$ and exponent $r=|W|/p$;
+\item the least offset $i_0$ at which a minimum rotation of $W$ starts;
+\item that rotation as the two fragments $T[a+i_0..b)\,T[a..a+i_0)$.
+\end{itemize}
+\end{theorem}
+\begin{proof}
+By (P1), build the representation of $\mathrm{LF}(W)$. Use it for both operands of Lemma~\ref{ly:rot-virtual} with $U=V=W$. This is valid by (P2), and every fragment of the virtual string $WW$ consists of at most two fragments of $W$.
+
+Read the length $p$ and the position $i$ of a longest factor at the root in $O(1)$ time. Output $r=|W|/p$ and $i_0=i\bmod p$. Correctness follows from Lemma~\ref{ly:rot-root}. The text is never doubled or edited.
+\end{proof}
+
+\begin{corollary}\label{ly:rot-max}
+Maintain a second instance of the structure of Theorem~\ref{ly:main} for the reversed order on $\Sigma$. Both instances share the LCE backend, since equality is order-independent, and only the final mismatch comparison differs. This doubles the $O(n)$ live factor-length records and the constant in the update time.
+
+With this second instance, a maximum rotation of $W$ is found in $O(\tau)$ time. Moreover, the following can be done in $O(\tau)$ time for two fragments $W_1,W_2$:
+\begin{itemize}
+\item lexicographic comparison of their minimum (or maximum) rotations;
+\item testing whether $W_1$ and $W_2$ are conjugate.
+\end{itemize}
+\end{corollary}
+\begin{proof}
+For equal-length words, the order is decided by the first mismatch. Reversing the alphabet order therefore exactly reverses the order of the rotations of $W$. Hence a maximum rotation of $W$ is a minimum rotation under the reversed order, which Theorem~\ref{ly:rot-main} finds when run on the second instance.
+
+For the comparison, each canonical rotation consists of two fragments, so Lemma~\ref{ly:rot-piece} compares them with $O(1)$ LCE calls. For conjugacy, $W_1$ and $W_2$ are conjugate if and only if $|W_1|=|W_2|$ and their minimum rotations are equal.
+\end{proof}
+
+\begin{remark}[Power root versus shortest period]\label{ly:rot-period}
+The power-root length $p$ divides $|W|$, but it is in general not the shortest period of $W$. For example, $\mathrm{abababa}$ is primitive, so its power-root length is $7$, while its shortest period is $2$.
+
+Suppose instead that $W$ is periodic with shortest period $q\le|W|/2$, possibly with a fractional last copy, and the \emph{Lyndon root of the run} is wanted. Then $W[0..q)$ is primitive. Indeed, if $W[0..q)=B^s$ with $s\ge2$, then $W$ is a prefix of $B^\infty$ and has the smaller period $|B|$, a contradiction. So Theorem~\ref{ly:rot-main} applied to $W[0..q)$ returns $p=q$ together with the Lyndon root, which is the minimum rotation of $W[0..q)$.
+
+This requires $q$ from an external dynamic period oracle, such as those studied in the internal pattern matching framework of Kociumaka et al.\ (SICOMP 2024). If the oracle costs $T_{\mathrm{per}}$, the total cost is $T_{\mathrm{per}}+O(\tau)$. We claim no new period-finding algorithm. The power-root query itself does not use such an oracle.
+\end{remark}
+
+\subsection{Minimal and maximal suffixes and longest Lyndon prefixes}
+
+\begin{lemma}\label{ly:rot-suffix}
+Let $\mathrm{LF}(w)=(f_1,\dots,f_m)$. Then:
+\begin{enumerate}
+\item $f_m$ is the unique lexicographically smallest nonempty suffix of $w$;
+\item $f_1$ is the longest Lyndon prefix of $w$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For item~1, let $s\neq f_m$ be a nonempty suffix of $w$, and let it start inside $f_k$. Write $z$ for the nonempty suffix of $f_k$ at which $s$ begins.
+\begin{itemize}
+\item If $k=m$, then $s=z$ is a proper suffix of $f_m$, so $s>f_m$ because $f_m$ is Lyndon.
+\item If $k<m$, then $s=zf_{k+1}\cdots f_m$, so $|s|>|f_m|$. We have $z\ge f_k$, with equality or strict inequality for a proper suffix, and $f_k\ge f_m$; hence $z\ge f_m$.
+ \begin{itemize}
+ \item If $f_m$ is a prefix of $z$, then $f_m$ is a proper prefix of $s$, so $s>f_m$.
+ \item Otherwise, $z>f_m$ with a first mismatch inside $z$, and the same mismatch gives $s>f_m$.
+ \end{itemize}
+\end{itemize}
+
+For item~2, $f_1$ is a Lyndon prefix of $w$. Suppose a longer Lyndon prefix exists: $u=f_1\cdots f_{k-1}y$ with $k\ge2$ and $y$ a nonempty prefix of $f_k$. Then $y\le f_k\le f_1\le u$, where the last step holds because $f_1$ is a prefix of $u$. But $y$ is a proper suffix of the Lyndon word $u$, so $u<y$, a contradiction.
+\end{proof}
+
+\begin{theorem}\label{ly:rot-ms}
+For any fragment $W=T[a..b)$ and position $i\in[a,b)$, each of the following is computed deterministically in $O(\tau)$ worst-case time and $O(\mathrm{polylog}\,N)$ scratch space:
+\begin{enumerate}
+\item the minimal suffix of $W$;
+\item the longest Lyndon substring starting at $i$ and ending by $b$, which for $b=n$ is the Lyndon array value at $i$;
+\item the maximal suffix of $W$.
+\end{enumerate}
+For $W=T$, the minimal suffix is available in $O(1)$ time.
+\end{theorem}
+\begin{proof}
+For item~1, by (P1) and Lemma~\ref{ly:rot-suffix}, the minimal suffix is the last factor of $\mathrm{LF}(W)$. Its start is $b-|f_m|$, obtained by select on the last rank. For $W=T$, the root summary maintains the total length and the base length of the last group, so the answer takes $O(1)$ time.
+
+For item~2, the answer is the first factor of $\mathrm{LF}(T[i..b))$, obtained by select on rank $1$. We do not maintain the whole Lyndon array, nor report all runs.
+
+For item~3, let $\top\notin\Sigma$ and define the order $<_{\mathrm R}$ on $\Sigma\cup\{\top\}$ by reversing the order on $\Sigma$ and placing $\top$ above every symbol. We claim that distinct nonempty suffixes $X,Y$ of $W$ satisfy $X<Y$ if and only if $X\top>_{\mathrm R}Y\top$.
+\begin{itemize}
+\item If $X$ and $Y$ first differ at a position $t<\min(|X|,|Y|)$, the same position is the first mismatch of $X\top$ and $Y\top$, and its order is reversed.
+\item If $X$ is a proper prefix of $Y$, then $X<Y$. Also, $X\top$ and $Y\top$ first differ at position $|X|$, where $\top>_{\mathrm R}Y[|X|]$, so $X\top>_{\mathrm R}Y\top$.
+\end{itemize}
+The suffix $\top$ of $W\top$ is never minimal, since for any nonempty $X$ the first symbol satisfies $X[0]<_{\mathrm R}\top$. Hence, by Lemma~\ref{ly:rot-suffix}, the last factor of $\mathrm{LF}_{\mathrm R}(W\top)$ is $X^*\top$, where $X^*$ is the maximal suffix of $W$.
+
+To compute this factor, query the reversed instance of Corollary~\ref{ly:rot-max} for $\mathrm{LF}_{\mathrm R}(W)$. Then merge it, via Lemma~\ref{ly:rot-virtual}, with the one-factor representation of $\top$. Here $\top$ is a synthetic piece, so no LCE call involves it (Lemma~\ref{ly:rot-piece}). Finally, read the start of the last factor and strip $\top$.
+
+The terminal is necessary. For $W=\mathrm{aa}$, the minimal suffix under the reversed order alone is $\mathrm a$, whereas the maximal suffix is $\mathrm{aa}$.
+\end{proof}
+
+\subsection{Relation to prior work}
+
+The combinatorial facts used here are classical:
+\begin{itemize}
+\item the Lyndon property of the minimum rotation of a primitive word;
+\item the identification of the last Lyndon factor as the minimal suffix;
+\item the identification of the first Lyndon factor as the longest Lyndon prefix.
+\end{itemize}
+Static minimal suffix and rotation queries for substrings are known with linear preprocessing and constant query time (Kociumaka, CPM 2016), but without edits. The directly relevant dynamic LF results are the following:
+\begin{itemize}
+\item Urabe et al.~\cite{urabe} handle a single edit;
+\item Amir et al.~\cite{amir} give a fully dynamic algorithm in $O(\sqrt n\log^{1.5}n)$ time with high probability.
+\end{itemize}
+Kempa and Kociumaka~\cite{kempa} anchor periodic runs in their dynamic suffix array with a custom necklace-consistent root computed by signature parsing, rather than with the true Lyndon root. They do not claim a dynamic LF. The cyclic-equivalence queries of the internal pattern matching framework decide conjugacy but provide no canonical rotation.
+
+The contribution of this section is the application to dynamic fragments: virtual doubling and virtual terminals combined with the length-only representation and Lemma~\ref{ly:merge}. We are not aware of a previous deterministic polylogarithmic fully dynamic minimum-rotation query for arbitrary fragments, though our literature search was not exhaustive.
+
+\section{Dynamic range suffix comparisons and periods}\label{ly:rmq}
+
+Throughout this section $S$ is the current text and $n=|S|\le N$. We write $S[i..]$ for the \emph{full} suffix $S[i..n]$; in particular $S[n+1..]$ is the empty string. Strings are compared lexicographically, and a proper prefix is smaller than the longer string. Two full suffixes starting at different positions have different lengths, so they are distinct. Comparing them costs one LCE query and one character comparison.
+
+\subsection{Range minimum of full suffixes}
+
+Given $1\le l\le r\le n$, we want to return $\arg\min_{l\le i\le r} S[i..]$. Put $U=S[l..r]$ and $V=S[r+1..]$.
+
+This is \emph{not} the minimal suffix of $U$, because the continuation $V$ can reverse prefix ties. For example, for $S=aab$ and $[l,r]=[1,2]$, the minimal suffix of $U=aa$ starts at $2$, but $aab<ab$.
+
+Let $\mathrm{LF}(U)=A_1^{a_1}\cdots A_m^{a_m}$ be the grouped factorization returned by the internal query, with $A_1>\dots>A_m$. Define
+\[
+S_j=A_j^{a_j}\cdots A_m^{a_m}V \quad (1\le j\le m), \qquad S_{m+1}=V.
+\]
+Thus $S_j$ is the full suffix starting at the first copy of group $j$. Its start is computed from the relative length list.
+
+\begin{lemma}\label{ly:inner}
+Let a Lyndon word $F$ occur at $S[s..s+|F|-1]$, and let $s<k<s+|F|$. Then $S[k..]>S[s..]$.
+\end{lemma}
+\begin{proof}
+Let $G=S[k..s+|F|-1]$, a proper suffix of $F$, so $F<G$. Since $|G|<|F|$, $F$ is not a prefix of $G$. Also $G$ is not a prefix of $F$, since that would give $G<F$. Hence $F$ and $G$ differ at some index at most $|G|$, and $F$ has the smaller character there. The full suffixes $S[s..]$ and $S[k..]$ begin with $F$ and $G$ respectively, so they inherit this mismatch.
+\end{proof}
+
+\begin{lemma}\label{ly:pow}
+For a nonempty word $A$, any word $Y$ and $a\ge1$, the sequence $(A^tY)_{0\le t\le a}$ is strictly monotone. It is increasing in $t$ if $Y<AY$ and decreasing otherwise.
+\end{lemma}
+\begin{proof}
+The words $A^tY$ and $A^{t-1}Y$ share the prefix $A^{t-1}$. Their comparison therefore equals that of $AY$ and $Y$, which is independent of $t$ and never an equality.
+\end{proof}
+
+\begin{lemma}\label{ly:unimodal}
+Either $S_1>S_2>\dots>S_{m+1}$, or there is $i\le m$ with $S_1>\dots>S_i<S_{i+1}<\dots<S_{m+1}$.
+\end{lemma}
+\begin{proof}
+Apply the concatenation lemma recalled in Section~\ref{ly:merge} to $U$ and $V$. Let $B_1$ be the first base of $\mathrm{LF}(V)$.
+
+Suppose $V$ is empty or $A_m\ge B_1$. Then there is no medial crossing: $\mathrm{LF}(UV)$ is the concatenation of $\mathrm{LF}(U)$ and $\mathrm{LF}(V)$, with equal groups possibly packed. Every $S_j$ is then the suffix at a factor boundary of a Lyndon factorization. Such boundary suffixes strictly decrease (classical; equivalently, each final segment of a Lyndon factorization has its last factor as minimal suffix). This gives the first alternative.
+
+Suppose instead $A_m<B_1$. The lemma supplies the group $i$ at which the medial factor of $\mathrm{LF}(UV)$ starts, together with the monotonicity conditions $S_1\ge\dots\ge S_i$ and $S_i\le S_{i+1}\le\dots\le S_{m+1}$. These inequalities are strict, since the $S_j$ are distinct.
+\end{proof}
+
+\begin{theorem}\label{ly:rangemin}
+Range full-suffix argmin queries take $O(\log^3N\log^*N)$ time and polylogarithmic scratch space. The same holds for range argmax.
+\end{theorem}
+\begin{proof}
+Compute $\mathrm{LF}(U)$. By Lemma~\ref{ly:unimodal}, the predicate ``$S_j<S_{j+1}$'' is false and then true on $1\le j\le m$ (possibly never true). Binary search for its first true index $i$. This uses $O(\log N)$ full-suffix comparisons and group-offset accesses, i.e.\ $O(\log^2N\log^*N)$ time. The values of $\mathrm{LF}(V)$ are never computed.
+
+By Lemma~\ref{ly:inner}, applied to the decomposed factors of $U$ (which remain factors when followed by $V$), the minimum occurs at the start of some copy of some group. By Lemma~\ref{ly:pow} with $Y=S_{j+1}$, the suffixes at the $a_j$ copies of group $j$ and at the boundary after it are monotone in the direction of the comparison of $S_j$ and $S_{j+1}$.
+
+\emph{Case $i$ exists.} For $j<i$ the group descends, so all its copies are larger than $S_{j+1}\ge S_i$. For $j\ge i$ the group ascends, so all its copies are at least $S_j\ge S_i$. We return the start of group $i$.
+
+\emph{Case no ascent.} Everything descends, and $S_{m+1}$ lies outside $[l,r]$. We return the start $r-|A_m|+1$ of the last copy of $A_m$. This case includes the case where $V$ is empty.
+
+For argmax, map the alphabet to its reverse and virtually append a symbol $\top$ larger than all mapped symbols. Full suffixes of the transformed text followed by $\top$ then compare in the reversed original order, including the case of prefixes. We take $\mathrm{LF}(U)$ from the second structure, which uses the reversed alphabet without $\top$. Lemmas~\ref{ly:inner}--\ref{ly:unimodal} apply verbatim with $V\top$ as continuation. A comparison involving $\top$ is a capped LCE query followed by a sentinel test. Exhaustively, the argmin formula agrees with direct scanning on all $548{,}862$ intervals of all binary texts of length at most $12$.
+\end{proof}
+
+\subsection{The suffix-rank Cartesian tree}
+
+Consider the min-Cartesian tree of the distinct keys $S[1..],\dots,S[n..]$. Ranks are never materialized; keys are compared directly. Theorem~\ref{ly:rangemin} gives the following, by standard Cartesian-tree facts for distinct keys.
+
+\begin{itemize}
+\item The LCA of positions $i$ and $j$ is the argmin over $[\min(i,j),\max(i,j)]$.
+\item The left nearest smaller position $L(i)$ is the largest $x<i$ such that the argmin of $[x,i-1]$ is smaller than $S[i..]$; this predicate is monotone in $x$. If no such $x$ exists, $L(i)=0$.
+\item Symmetrically, $R(i)$ is defined with sentinel $n+1$. Alternatively, $R(i)=i+|F|$ where $F$ is the first factor of $\mathrm{LF}(S[i..n])$. Indeed, by Lemma~\ref{ly:inner} no start inside $F$ is smaller. If another factor follows $F$, its boundary suffix is smaller than $S[i..]$ by the boundary monotonicity. This is the classical Lyndon-array relation.
+\item The subtree of $i$ is $[L(i)+1,R(i)-1]$. The parent of $i$ is the larger key among the existing $L(i),R(i)$. The children of $i$ are the argmins of $[L(i)+1,i-1]$ and $[i+1,R(i)-1]$, when these ranges are nonempty.
+\end{itemize}
+
+Each query costs $O(\log^4N\log^*N)$ time. No explicit links or rank permutation are maintained.
+
+\subsection{The standard Lyndon tree with a terminal}
+
+Let $T=\$S$, where $\$$ is smaller than every letter, so $T$ is Lyndon. Every nonsingleton Lyndon word $w$ splits as $w=uv$, where $v$ is the lexicographically smallest proper suffix of $w$ (equivalently, its longest proper Lyndon suffix); both $u$ and $v$ are Lyndon. Applying this recursively gives the standard tree. Its leaves are the positions $1,\dots,n+1$. The gap $g\in\{2,\dots,n+1\}$, lying between leaves $g-1$ and $g$, receives the key $T[g..]=S[g-1..]$.
+
+\begin{lemma}[cf.~\cite{hr}]\label{ly:hr}
+The standard Lyndon tree of $T$ is the binary Cartesian tree, under minimum, of the gap keys, with the leaves as external nodes.
+\end{lemma}
+\begin{proof}
+For a node with interval $[a,b]$, we prove the invariant that the full tail $R=T[b+1..]$ is smaller than $T[k..]$ for every $a<k\le b$. At the root the tail is empty, so the invariant holds.
+
+Assume the invariant at $[a,b]$, and take proper starts $a<j'<i\le b$. If $T[i..b]$ and $T[j'..b]$ mismatch, their truncated and full comparisons agree. Otherwise $P=T[i..b]$ is a proper prefix of $PX=T[j'..b]$, where $X=T[k..b]$ with $k>a$. Truncated, $P<PX$. Fully, $PR<PXR$ because $R<T[k..]=XR$ by the invariant.
+
+Hence the split $j$ of $[a,b]$ is the argmin of the keys over the gaps $(a,b]$. The left child $[a,j-1]$ has tail $T[j..]$, which is below every $T[k..]$ with $a<k<j$ by minimality. The right child $[j,b]$ inherits the invariant with the old tail.
+\end{proof}
+
+We never store $\$$; key $g$ is simply $S[g-1..]$. An internal node with split $g$ has interval $[L,R-1]$, where $L,R$ are the nearest smaller gaps, with sentinels $1$ and $n+2$. Its children are the argmins of the gaps in $(L,g)$ and $(g,R)$; if these ranges are empty, the children are the leaves $g-1$ and $g$ respectively. The LCA of leaves $a<b$ is the argmin of the gaps $a+1,\dots,b$. The parent of a leaf is whichever of its at most two adjacent gaps has the larger key: the deeper of the two consecutive keys in in-order attaches the leaf. Internal LCA is Cartesian LCA. All of these operations take $O(\log^4N\log^*N)$ time. The tree is implicit; one edit may change many links.
+
+\subsection{Direct least period at most half}\label{ly:period}
+
+Let $\mathrm{per}(U)$ be the least $p\ge1$ such that $U[t]=U[t+p]$ for all valid $t$. Here $p$ need not divide $|U|$. The least period, which is fractional in general, is not the primitive power root.
+
+\begin{lemma}\label{ly:perLF}
+Let $m=|U|$ and $p=\mathrm{per}(U)\le m/2$. Then the group of the grouped $\mathrm{LF}(U)$ containing offset $h=\lfloor m/2\rfloor$ (counting offsets from $0$) has a base of length exactly $p$.
+\end{lemma}
+\begin{proof}
+The word $U[1..p]$ is primitive. Otherwise $U[1..p]=z^k$ with $k\ge2$, and $|z|<p$ would be a period of $U$.
+
+Since $m-p+1>p$, every rotation of $U[1..p]$ occurs as $U[s..s+p-1]$ for some $s\le p$. Pick $s$ such that this occurrence is the Lyndon rotation $L$. Then $U=xL^ey$ with $e\ge1$, where $x=U[1..s-1]=U[p+1..p+s-1]$ is a proper suffix of $L$ and $y$ is a proper prefix of $L$.
+
+Every factor of $\mathrm{LF}(x)$ is at least its last factor, which is a proper suffix of $L$ and hence larger than $L$. The first factor of $\mathrm{LF}(y)$ is a proper prefix of $L$, hence smaller than $L$. By uniqueness, $\mathrm{LF}(U)=\mathrm{LF}(x)\,L^e\,\mathrm{LF}(y)$, and $L^e$ is a whole group.
+
+The group $L^e$ occupies offsets $|x|,\dots,m-|y|-1$. We have $|x|<p\le h$ and $m-|y|>m-p\ge m/2\ge h$, so offset $h$ lies in this group.
+\end{proof}
+
+\begin{theorem}\label{ly:perthm}
+Given $[l,r]$ with $m=r-l+1$, one can decide whether $\mathrm{per}(S[l..r])\le m/2$, and if so return it, in $O(\log^3N\log^*N)$ time.
+\end{theorem}
+\begin{proof}
+If $m=1$, answer no. Otherwise:
+\begin{enumerate}
+\item Compute $\mathrm{LF}(S[l..r])$.
+\item Locate the group containing offset $\lfloor m/2\rfloor$ by binary search over the group offsets, and let $q$ be its base length.
+\item Answer $q$ if $2q\le m$ and $\mathrm{LCE}(l,l+q)\ge m-q$; otherwise answer no.
+\end{enumerate}
+If $p\le m/2$, then $q=p$ by Lemma~\ref{ly:perLF}, and the test passes. Conversely, if the test passes, then $q$ is a period with $q\le m/2$. Hence $p\le m/2$, and again $q=p$.
+\end{proof}
+
+For the primitive root: given $p\le m/2$, $U$ is a proper power if and only if $p\mid m$, and then its root is $U[1..p]$. Indeed, if $U=w^k$ with $w$ primitive and $k\ge2$, then $\mathrm{per}(U)=|w|$ by the Fine--Wilf theorem.
+
+\section{A cell-probe lower bound for factor counts}\label{ly:lower}
+
+Here $n$ denotes the number of bits, and $d=\lceil\log_2(n+1)\rceil\ge1$. Let $\mathrm{enc}$ map the bit $0$ to $10$ and the bit $1$ to $11$. For $1\le i\le n$ put
+\[
+P_i=0001\cdot\mathrm{enc}(\text{$n-i$ in $d$ bits})\cdot1,\qquad
+C_i=P_i1011,\quad A_i=P_i1101,\quad B_i=D_i=P_i1111.
+\]
+The map $\mathrm{enc}$ preserves the order of $d$-bit numbers, so the $P_i$ have equal length and strictly decrease in $i$.
+
+Each of $C_i,A_i,B_i$ is Lyndon. Its leading $000$ is its only run of at least three zeros, and all other zeros are isolated and followed by $1$. Hence every proper suffix begins with $1$, $01$ or $001$, and exceeds the word. Moreover $C_i<A_i<B_i$, and $B_i$ and $C_i$ differ in exactly one character.
+
+The text is $X_1\cdots X_n$, where $X_i=D_iA_iB_i$ if $b_i=0$ and $X_i=D_iA_iC_i$ if $b_i=1$. It is binary of fixed length $N=3n(2d+9)$, so $\log N=\Theta(\log n)$.
+
+\begin{lemma}\label{ly:code}
+The factors of $\mathrm{LF}(X_1\cdots X_n)$ are, for each $i$ in order, $(D_i),(A_iB_i)$ if $b_i=0$, and $(D_i),(A_i),(C_i)$ if $b_i=1$. These factors strictly decrease, so the grouped and decomposed counts both equal $2n+\sum_j b_j$.
+\end{lemma}
+\begin{proof}
+Since $A_i<B_i$ are Lyndon, $A_iB_i$ is Lyndon. Also $D_i=B_i>A_iB_i$, with the first difference inside the length of $A_i$. Within a block the listed factors therefore strictly decrease. Every factor of block $i$ starts with $P_i$, and $P_i>P_j$ for $i<j$ with a mismatch inside these prefixes. So the whole sequence strictly decreases, and uniqueness of the Lyndon factorization gives the claim.
+\end{proof}
+
+\begin{lemma}\label{ly:marker}
+For $0\le i<n$, replace the fourth character of $D_{i+1}$ by $0$. The resulting global count is $2i+\sum_{j\le i}b_j+1$.
+\end{lemma}
+\begin{proof}
+The modified block starts with $0000$ followed by $1$, since $d\ge1$. It is preceded by $1$ or by the start of the text, because every block ends with $1$. Every other zero run has length at most $3$, and the text ends with $1$.
+
+Hence the suffix $Q$ starting at the modified marker is Lyndon: each of its proper suffixes begins with at most three zeros followed by $1$, or with $1$. Every earlier factor begins with $0001>0000$. By Lemma~\ref{ly:code} and uniqueness, $\mathrm{LF}$ consists of the factors of blocks $1,\dots,i$ followed by $Q$. All these factors are distinct, so grouped and decomposed counts coincide.
+\end{proof}
+
+\begin{theorem}\label{ly:lb}
+Any deterministic dynamic structure maintaining the exact global Lyndon factor count (grouped or decomposed) of a binary text under substitutions has amortized cell-probe complexity $\Omega(\log N/\log\log N)$ with $\Theta(\log N)$-bit cells. Here the cost of an operation is the maximum of its update and query costs.
+\end{theorem}
+\begin{proof}
+Reduce from dynamic prefix sums modulo $2$ over $n$ bits (or subset rank). Fredman and Saks~\cite{fs} prove $\Omega(\log n/(\log\log n+\log b))$ amortized probes for this problem with $b$-bit cells.
+
+Keep the current bits in a side array. Updating $b_i$ costs $O(1)$ probes plus at most one substitution, $B_i\leftrightarrow C_i$, at a fixed coordinate.
+
+To query $\mathrm{rank}(i)$ for $i<n$: make the substitution of Lemma~\ref{ly:marker}, read the count, subtract $2i+1$, and undo the substitution. For $i=n$, subtract $2n$ from the count of Lemma~\ref{ly:code}. All coordinates are fixed arithmetic, so no select structure is needed.
+
+Every operation thus costs $O(1)$ structure operations, and $\log N=\Theta(\log n)$.
+\end{proof}
+
+Internal count queries are at least as hard. For prefix queries alone, the marker is unnecessary. No lower bound for the length of the longest Lyndon factor is claimed: $|Q|$ does not encode $\sum_{j\le i}b_j$. A check against Duval's algorithm, over all bit vectors with $n\le10$ and all $i<n$ (18{,}434 cases), found no mismatch.
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical arguments and preparing the manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{urabe} Yuki Urabe, Yuto Nakashima, Shunsuke Inenaga, Hideo Bannai, and Masayuki Takeda.
+Longest Lyndon substring after edit. CPM 2018.
+\href{https://doi.org/10.4230/LIPIcs.CPM.2018.19}{DOI:10.4230/LIPIcs.CPM.2018.19}.
+\bibitem{amir} Amihood Amir, Panagiotis Charalampopoulos, Solon P. Pissis, and Jakub Radoszewski.
+Dynamic and internal longest common substring. Algorithmica, 2020.
+Preprint: \href{https://arxiv.org/abs/1804.08731}{arXiv:1804.08731}.
+\bibitem{nishimoto} Takaaki Nishimoto, Tomohiro I, Shunsuke Inenaga, Hideo Bannai, and Masayuki Takeda.
+Fully dynamic data structure for LCE queries in compressed space.
+MFCS 2016. \href{https://arxiv.org/abs/1605.01488}{arXiv:1605.01488}.
+\bibitem{compressed} Isamu Furuya, Yuto Nakashima, Tomohiro I, Shunsuke Inenaga, Hideo Bannai, and Masayuki Takeda.
+Lyndon factorization of grammar compressed texts revisited.
+CPM 2018. \href{https://doi.org/10.4230/LIPIcs.CPM.2018.24}{DOI:10.4230/LIPIcs.CPM.2018.24}.
+\bibitem{kempa} Dominik Kempa and Tomasz Kociumaka.
+Dynamic suffix array with polylogarithmic queries and updates.
+\href{https://arxiv.org/abs/2201.01285}{arXiv:2201.01285}, 2022.
+\bibitem{hr} Christophe Hohlweg and Christophe Reutenauer.
+Lyndon words, permutations and trees.
+Theoretical Computer Science, 2003.
+\href{https://doi.org/10.1016/S0304-3975(01)00216-X}{DOI:10.1016/S0304-3975(01)00216-X}.
+\bibitem{fs} Michael L. Fredman and Michael E. Saks.
+The cell probe complexity of dynamic data structures.
+STOC 1989.
+\href{https://doi.org/10.1145/73007.73040}{DOI:10.1145/73007.73040}.
+\end{thebibliography}
+\end{document}
