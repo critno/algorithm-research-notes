@@ -10,5 +10,7 @@
 | 有向树形图 Gray Code | [摘要与引言](directed-arborescence/README.md) | [组合证明](directed-arborescence/PROOF.md) · [线性总时间](directed-arborescence/LINEAR-TOTAL-TIME-CANDIDATE.md) |
 | 无向生成树严格共端点换边 | [摘要与构造概述](undirected-strict-pivot/README.md) | [完整证明](undirected-strict-pivot/PROOF.md) · [复验](undirected-strict-pivot/reproduction/README.md) |
 | 完全动态闭线段上包络 | [摘要与引言](dynamic-segments/README.md) | [单对数证明及技术依赖](dynamic-segments/proof/README.md) |
+| 确定性线性时间素数枚举 | [摘要与引言](prime-enumeration/README.md) | [arXiv:2612.05929](https://arxiv.org/abs/2612.05929) |
+| 确定性实矩阵乘法检验 | [摘要与引言](matrix-product-verification/README.md) | [arXiv:2611.34814](https://arxiv.org/abs/2611.34814) |
 
 历史链接入口：[minnorm-path](minnorm-path/README.md)。
