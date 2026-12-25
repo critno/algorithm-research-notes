@@ -10,3 +10,8 @@
 - [C++ reference prototype](dynamic_lyndon_demo.cpp) (Monte Carlo hash-based implementation, not the deterministic LCE backend; see the reproduction README in proof-notes).
 
 The deterministic single-character theorem is the main manuscript. The block-edit and faster randomized-handle variants have distinct model and space assumptions and are recorded as companion proofs.
+
+
+## Faster deterministic alternative (December 26 update)
+
+Section 9 of the revised 32-page manuscript gives exact block edits and internal queries in deterministic log^(2+o(1)) N worst-case time, with fixed-capacity O(N polylog N) space. It uses full-string order comparisons and a deterministic dictionary. The original point-edit theorem and O(n) live LF-record bound remain intact; the faster bound has a different space guarantee. Complete supporting proofs are in the proofs directory.

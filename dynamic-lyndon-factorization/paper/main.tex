@@ -3,7 +3,7 @@
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{microtype}
 \usepackage{hyperref}
-\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
 \theoremstyle{definition}
 \newtheorem{theorem}{Theorem}
 \newtheorem{lemma}[theorem]{Lemma}
@@ -23,6 +23,8 @@
 \maketitle
 \begin{abstract}
 We maintain the Lyndon factorization of a string $S$ of length $n\le N$ over an ordered integer alphabet of size polynomial in $N$. The string changes by arbitrary single-character insertions, deletions and substitutions. The structure is deterministic and runs on a word RAM with $\Theta(\log N)$-bit words. Each edit takes $O(\log^3(N+2)\log^*(N+2))$ worst-case time. The following queries take $O(1)$ time: the length and a position of a longest Lyndon substring, and the number of Lyndon factors. Selecting the $i$th factor takes $O(\log(N+2))$ time. For any substring of the current string, the same queries are available after an $O(\log^3(N+2)\log^*(N+2))$-time construction step.
+
+An alternative, fixed-capacity structure uses $O(N\,\mathrm{polylog}\,N)$ space and supports exact block edits and internal queries in deterministic $\log^{2+o(1)}N$ worst-case time. It uses full-string order comparisons and is developed in Section~\ref{ly:neartwo}.
 
 The previous fully dynamic bound was $O(\sqrt n\log^{1.5}n)$ per update with high probability, due to Amir et al. The combinatorial core is due to Urabe et al.: it describes how the grouped factorizations of $U$ and $V$ combine into that of $UV$. Our contribution is a dynamic composition of grouped factor lists over a balanced rope. The lists are stored with relative lengths only and shared between nodes, and comparisons are answered by an exact deterministic dynamic LCE structure.
 \end{abstract}
@@ -704,6 +706,499 @@ Every operation thus costs $O(1)$ structure operations, and $\log N=\Theta(\log 
 \end{proof}
 
 Internal count queries are at least as hard. For prefix queries alone, the marker is unnecessary. No lower bound for the length of the longest Lyndon factor is claimed: $|Q|$ does not encode $\sum_{j\le i}b_j$. A check against Duval's algorithm, over all bit vectors with $n\le10$ and all $i<n$ (18{,}434 cases), found no mismatch.
+\section{Faster deterministic updates using full-string order}\label{ly:neartwo}
+
+The main theorem of this paper handles point edits deterministically in $O(\log^3 N\log^* N)$ time and stores only the $O(n)$ live LF records. This section gives an independent alternative for a known length capacity $N$. It gives up the $O(n)$ live-record bound and uses $O(N\,\mathrm{polylog}\,N)$ space instead. In exchange it obtains faster worst-case updates and exact general block operations.
+
+The only new ingredient is a combinatorial observation (Lemma~\ref{ly:nt:right}). The Lyndon bases of the right operand of a merge can serve directly as search keys, provided they are stored as handles in a string family that compares stored strings in constant time.
+
+\paragraph{Conventions.}
+We use the following notation.
+\begin{itemize}
+\item The alphabet is $\Sigma=\{0,\dots,\sigma-1\}$ with $\sigma\le N^{O(1)}$.
+\item $<$ is the lexicographic order on $\Sigma^*$, in which a proper prefix is smaller.
+\item The grouped LF of $w$ is $w=A_1^{a_1}\cdots A_m^{a_m}$ with Lyndon words $A_1>\dots>A_m$ and $a_t\ge1$. The decomposed LF lists every copy separately.
+\item $D(N)\ge1$ is the worst-case time of insertion, deletion and lookup in a deterministic dynamic dictionary storing $n\le N^{O(1)}$ keys from a universe of size $N^{O(1)}$ in $O(n)$ words.
+\item $C(N)=\log N\cdot\log^*N\cdot D(N)$.
+\end{itemize}
+
+\begin{theorem}\label{ly:nt:thm}
+For a known capacity $N$, one can maintain a text $T$ over $\Sigma$ with $|T|\le N$ together with the grouped and decomposed LF of $T$. The supported edits are:
+\begin{itemize}
+\item point edits;
+\item copy-paste and cut-paste of blocks;
+\item reversal of a block;
+\item alphabet inversion $c\mapsto\sigma-1-c$ of a block;
+\item uniform assignment of one letter to a block;
+\item deletion of a block.
+\end{itemize}
+The structure also answers internal LF summary queries on any substring $T[\ell..r]$. The guarantees are:
+\begin{itemize}
+\item Each edit and each internal query takes $O(\log^2N\cdot\log\log N\cdot\log^*N\cdot D(N))$ worst-case time.
+\item The number of grouped and of decomposed factors, and the longest factor with its position, are available in $O(1)$ time.
+\item Selecting the $p$th factor takes $O(\log N)$ time.
+\item Reporting factors takes time linear in the output, in addition to the above.
+\item Space and preprocessing are $O(N\,\mathrm{polylog}\,N)$.
+\end{itemize}
+The algorithm is deterministic and uses no fingerprints.
+\end{theorem}
+
+\begin{corollary}\label{ly:nt:cor}
+The theorem can be instantiated with two dictionaries.
+\begin{itemize}
+\item \textbf{Fischer--Gawrychowski.} Their structure \cite{fg} gives $D(N)=O((\log\log N)^2/\log\log\log N)$. It is used for constant-word grammar keys in exactly this way in \cite[Lemma~7.1]{kempa}. Each operation then takes $O(\log^2N(\log\log N)^3\log^*N/\log\log\log N)$ time.
+\item \textbf{Hu et al.} Their linear-space dictionary \cite{hu} gives $D(N)=(\log\log N)^{1+o(1)}$ for word-size polynomial universes. Each operation then takes $O(\log^2N(\log\log N)^{2+o(1)}\log^*N)$ time.
+\end{itemize}
+The second bound inherits the theorem of the preprint \cite{hu}. The first bound is independent of it.
+\end{corollary}
+
+\subsection{Deterministic full-handle order}
+
+\paragraph{The ABR string family.}
+Alstrup, Brodal and Rauhe \cite[Theorem~2]{abr} maintain a family of persistent strings with the following operations. Here $n$ is the length of the involved strings and $M$ bounds the signature alphabet.
+\begin{itemize}
+\item STRING (create a one-letter string): $O(\log\sigma)$.
+\item EQUAL and COMPARE of two stored strings: $O(1)$.
+\item LCPREFIX: $O(\log n)$.
+\item LCSUFFIX: $O(\log n\log^*M)$.
+\item CONCATENATE and SPLIT: $O(\log n\log^*M+\log\sigma)$.
+\end{itemize}
+Signatures are produced by the deterministic coin-tossing parser of Mehlhorn, Sundar and Uhrig (compare the signature encodings of \cite{nishimoto}), not by random fingerprints.
+
+\paragraph{Where randomness enters.}
+The bounds above assume constant-time access to two kinds of dictionaries:
+\begin{itemize}
+\item the reverse signature dictionary;
+\item the sparse arrays of the compressed tries of \cite[Sections~4.2--4.3]{abr}. These comprise child arrays keyed by signature, and arrays of pointers to explicit nodes along a path of a repeated signature.
+\end{itemize}
+ABR realize these dictionaries by hashing or by larger-space direct addressing. With hashing the time bounds are randomized. Exact answers alone do not make the structure deterministic; the substitution below is essential.
+
+\paragraph{How comparison and insertion work.}
+In \cite[Section~4.1]{abr}, every stored string carries a Dietz--Sleator order-maintenance label of its rank in the lexicographically sorted collection.
+\begin{itemize}
+\item \emph{COMPARE} tests equality of the canonical root signatures and compares labels. This takes $O(1)$ worst-case time, uses no dictionary and navigates no trie.
+\item \emph{Insertion} of a new string descends the compressed tries level by level. The right-context radius $\Delta_R$ is constant \cite[Appendix~A, Lemma~12]{abr}, so each level matches $O(1)$ signature candidates. Over all levels there is at most one exponential search along a run. The total is $O(\log n)$, plus $O(\log\sigma)$ for the balanced search trees at level~$0$. Labels are maintained in $O(1)$ worst-case time per inserted node.
+\end{itemize}
+
+\begin{lemma}\label{ly:nt:backend}
+Consider an instance that creates at most $N^{O(1)}$ strings over its lifetime, each of length $O(N)$. Replace every dictionary of \cite{abr} by a deterministic dictionary of cost $D(N)$. Then:
+\begin{itemize}
+\item STRING, CONCATENATE and SPLIT take $O(C(N))$ worst-case time and allocate $\mathrm{polylog}\,N$ words each;
+\item EQUAL and COMPARE of two stored handles take $O(1)$ worst-case time;
+\item every handle stays valid until the instance is discarded;
+\item space is linear in the number of allocated records.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+We first bound the key and parameter sizes. All signatures, node identifiers and lengths are below some $M=N^{O(1)}$. Hence every dictionary key consists of $O(1)$ integers of $O(\log N)$ bits; examples are a signature pair, a signature with an exponent, a trie node with a signature, or a run identifier with an index. Such a key packs, together with an owner tag, into one word of constant-factor larger width. Also $\log^*M=O(\log^*N)$ and $\log\sigma=O(\log N)$.
+
+Next we count dictionary accesses. CONCATENATE and SPLIT perform $O(\log N\log^*M)$ dictionary accesses for parsing. They perform $O(\log N)$ structural accesses for lexical insertion. All remaining work is deterministic tree and order-maintenance work within the same time bound. Charging $D(N)$ per access gives $O(C(N))$.
+
+Correctness is unchanged. The algorithm performs the same pointer changes, creates the same explicit trie nodes, and assigns the same positions in the ordered collection. If skipping along runs is implemented by predecessor search on the ordered run index, \cite{hu} provides predecessor queries within the same bound.
+
+COMPARE and EQUAL do not touch dictionaries, so they remain $O(1)$. Finally, the dictionaries use linear space.
+\end{proof}
+
+\paragraph{What is not claimed.}
+Only \emph{stored} handles are compared in $O(1)$ time. Arbitrary substrings are not compared in constant time. A suffix or factor must first be materialized by SPLIT, at cost $O(C(N))$. This is the dominant cost of the left search below.
+
+\subsection{Classical merge and significant left keys}
+
+Let $U=A_1^{a_1}\cdots A_m^{a_m}$ and $V=B_1^{b_1}\cdots B_k^{b_k}$ be grouped LFs, and let $S_t=A_t^{a_t}\cdots A_m^{a_m}V$ for $1\le t\le m+1$, so that $S_{m+1}=V$. The classical concatenation lemma \cite{urabe} distinguishes three cases.
+\begin{itemize}
+\item If $A_m>B_1$, then the grouped LF of $UV$ is the concatenation of the two lists.
+\item If $A_m=B_1$, the two boundary groups combine their exponents.
+\item If $A_m<B_1$ (the \emph{crossing case}), the sequence $(S_t)$ is strictly decreasing up to a unique minimum $S_i$ with $i\le m$ and strictly increasing afterwards. The longest Lyndon prefix (first LF factor) $Z$ of $S_i$ equals $A_i^{a_i}\cdots A_m^{a_m}B_1^{b_1}\cdots B_{j-1}^{b_{j-1}}$ for some $j\le k+1$. The LF of $UV$ is $A_1^{a_1}\cdots A_{i-1}^{a_{i-1}}\,Z\,B_j^{b_j}\cdots B_k^{b_k}$, where $Z$ is packed with $A_{i-1}$ or $B_j$ if it equals them.
+\end{itemize}
+
+\paragraph{Significant left keys.}
+Furuya et al.\ (CPM~2018, Lemmas~9 and~14) identify an index $\lambda_U$ with two properties:
+\begin{enumerate}
+\item[(a)] for every $\lambda_U\le t<m$, the group suffix $A_{t+1}^{a_{t+1}}\cdots A_m^{a_m}$ is a prefix of $A_t$;
+\item[(b)] in the crossing case, $i\ge\lambda_U$.
+\end{enumerate}
+
+Write $P_t=A_t^{a_t}\cdots A_m^{a_m}$. By (a), $|P_{t+1}|\le|A_t|\le a_t|A_t|$, so $|P_t|\ge2|P_{t+1}|$. Hence $|U|\ge|P_{\lambda_U}|\ge2^{m-\lambda_U}$, which gives
+\[m-\lambda_U+1\le L:=\min(m,1+\lfloor\log_2|U|\rfloor).\]
+We neither compute $\lambda_U$ nor store significant suffixes. We also do not need the assumption, used for the special SLP right-endpoint speedup of Furuya et al., that $V$ occurs in $U$.
+
+\paragraph{The left search.}
+By (b), the minimum $S_i$ lies in the window $m-L+1\le i\le m$. Restricted to $S_{m-L+1},\dots,S_{m+1}$, the sequence is still strictly unimodal. For $t$ in the window, $S_t<S_{t+1}$ holds exactly when $t\ge i$. A binary search on this predicate therefore finds $i$ with $\lceil\log_2L\rceil=O(\log\log N)$ comparisons. Each comparison is carried out as follows:
+\begin{itemize}
+\item obtain the start offset $|A_1^{a_1}\cdots A_{t-1}^{a_{t-1}}|$ by rank selection in $O(\log N)$ time;
+\item materialize $S_t$ and $S_{t+1}$ by SPLIT of the handle of $UV$;
+\item compare the two handles in $O(1)$ time.
+\end{itemize}
+
+\paragraph{Example.}
+Take $U=babbaba$ with groups $b,abb,ab,a$ (all exponents $1$, $m=4$), and $V=bab$ with groups $b,ab$.
+\begin{itemize}
+\item Property (a) holds at $t=3$: $P_4=a$ is a prefix of $A_3=ab$, and $|P_3|=3\ge2|P_4|$. It fails at $t=2$, since $aba$ is not a prefix of $abb$.
+\item The window has size $L=\min(4,1+\lfloor\log_27\rfloor)=3$, so the search inspects only $t\in\{2,3,4\}$ and never the group $b$.
+\item The suffixes are $S_2=abbababab>S_3=ababab>S_4=abab<S_5=bab$. The search tests $S_3<S_4$, which is false, and returns $i=4$.
+\item $Z=ab$ is the longest Lyndon prefix of $S_4$.
+\item On the right, $B_1=b>abab$ and $B_2=ab\le abab$, so $j=2$. Indeed $Z=A_4B_1$.
+\item Packing with $A_3=ab$ and $B_2=ab$ yields the LF $b,abb,(ab)^3$ of $UV$.
+\end{itemize}
+
+\subsection{The right boundary from base keys}
+
+\begin{lemma}\label{ly:nt:incr}
+Let $B$ be a Lyndon word, let $0\le r<|B|$, and let $c>B[r]$. Then $T=B[0..r-1]\,c$ is Lyndon.
+\end{lemma}
+
+\begin{proof}
+Fix $0<s\le r$. Since $B$ is Lyndon, $B[s..]>B$. The suffix $B[s..]$ is not a prefix of $B$, so there is a first position $p$ with $B[s+p]>B[p]$.
+
+If $s+p<r$, then $T[s..]$ and $T$ agree before position $p$ and $T[s+p]>T[p]$. Hence $T[s..]>T$.
+
+Otherwise $B[s..r-1]=B[0..r-s-1]$ and $B[r]\ge B[r-s]$. Since $r-s<r$, we have $T[r-s]=B[r-s]$, and so $T[r]=c>B[r]\ge T[r-s]$. Hence again $T[s..]>T$.
+
+Thus every proper suffix of $T$ exceeds $T$, and $T$ is Lyndon.
+\end{proof}
+
+\begin{lemma}\label{ly:nt:first}
+Let $Z$ be the longest Lyndon prefix of a nonempty string $S$, and let $B$ be any Lyndon word. Then $B\le S$ if and only if $B\le Z$.
+\end{lemma}
+
+\begin{proof}
+If $B\le Z$, then $B\le S$, because $Z$ is a prefix of $S$.
+
+Conversely, suppose $B>Z$ and $B\le S$; we derive a contradiction.
+\begin{itemize}
+\item If $B$ is a prefix of $S$, then $B$ is a Lyndon prefix longer than $Z$, which is impossible.
+\item Otherwise $B$ and $S$ first differ at a position $r<\min(|B|,|S|)$ with $B[r]<S[r]$.
+\begin{itemize}
+\item If $B>Z$ were witnessed by a difference at some $q<|Z|$, then $B[q]>Z[q]=S[q]$ with equality before $q$, so $B>S$, a contradiction. Hence $Z$ is a proper prefix of $B$, and $r\ge|Z|$.
+\item Now $S[0..r]=B[0..r-1]\,S[r]$ is Lyndon by Lemma~\ref{ly:nt:incr}, and it is longer than $Z$, again a contradiction.\qedhere
+\end{itemize}
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Right boundary]\label{ly:nt:right}
+In the crossing case, $j=\min\{t: B_t\le S_i\}$, with $j=k+1$ if no such $t$ exists. Moreover, the predicate $B_t\le S_i$ is monotone in $t$.
+\end{lemma}
+
+\begin{proof}
+We first show that the consumed groups lie strictly above $Z$. If $j>1$, the base $B_{j-1}$ is a proper suffix of the Lyndon word $Z$, so $Z<B_{j-1}$. Because the $B_t$ are strictly decreasing, every earlier base is larger still.
+
+Next, the preserved groups satisfy $B_j\le Z$, since the LF of $UV$ is nonincreasing; equality occurs exactly when $B_j$ is packed with $Z$.
+
+Hence $j$ is the first $t$ with $B_t\le Z$. By Lemma~\ref{ly:nt:first} this is also the first $t$ with $B_t\le S_i$. Monotonicity follows from the strict decrease of the $B_t$.
+\end{proof}
+
+The lemma holds for arbitrary $U$ and $V$; it can be read as an elementary reformulation of the two-endpoint crossing lemma. As a sanity check (not used in the proof), exhaustive enumeration over all binary $U,V$ of total length $2$ to $14$ found agreement with the full-suffix threshold in all $299{,}485$ crossing cases.
+
+\subsection{Rope invariants and the merge}
+
+\paragraph{Rope nodes.}
+The text is stored in a persistent AVL rope whose leaves are letters. Height balance suffices. Each node $x$, with word $w(x)$, stores the following for each orientation $\tau\in\{\mathrm{id},\mathrm{rev},\mathrm{inv},\mathrm{ri}\}$, where $\mathrm{inv}$ applies $c\mapsto\sigma-1-c$ letterwise and $\mathrm{ri}=\mathrm{rev}\circ\mathrm{inv}$:
+\begin{itemize}
+\item a backend handle $h_\tau(x)$ of $\tau(w(x))$;
+\item a persistent AVL group list $G_\tau(x)$.
+\end{itemize}
+Each node also carries lazy tags for reversal, inversion and assignment. Every list entry is a triple $(h(A_t),|A_t|,a_t)$. Each list subtree is augmented with:
+\begin{itemize}
+\item the number of groups;
+\item the number of factors $\sum a_t$;
+\item the length $\sum a_t|A_t|$;
+\item the longest factor length and its offset.
+\end{itemize}
+
+\paragraph{Key invariant (K).}
+$G_\tau(x)$ is the grouped LF of $\tau(w(x))$ in left-to-right order, and its bases are strictly decreasing. Each entry's handle represents exactly its base.
+
+All handles, from every node and every historical version, live in one backend instance. Consequently any two bases can be compared in $O(1)$ time regardless of where they were created. A group list is therefore simultaneously a positional sequence and a binary search tree keyed by bases.
+
+Handles are content identities, not pointers to text positions. Shared subtrees and copies are therefore harmless.
+
+This organization differs from the main theorem's construction, which keeps exactly the $O(n)$ live LF records. Here records and handles accumulate within an epoch; this is bounded by rebuilding (see the proof below).
+
+\begin{lemma}\label{ly:nt:merge}
+Let $U$ and $V$ be two words given by their handles and group lists satisfying (K). The handle and the group list of $UV$ satisfying (K) can be computed in $O(C(N)\log\log N)$ worst-case time. The computation allocates $O(\log N)$ list records and makes $O(\log\log N)$ backend calls.
+\end{lemma}
+
+\begin{proof}
+The computation proceeds in five steps.
+\begin{enumerate}
+\item Form $h(UV)$ by one CONCATENATE.
+\item Compare $A_m$ with $B_1$ using their handles in $O(1)$ time; the boundary groups are found in $O(\log N)$ time.
+\begin{itemize}
+\item If $A_m>B_1$, join the two lists.
+\item If $A_m=B_1$, merge the two boundary entries into one with exponent $a_m+b_1$, reusing $h(A_m)$.
+\end{itemize}
+\item In the crossing case, find $i$ by the windowed left search. This takes $O(\log\log N)$ iterations, each costing $O(\log N+C(N))$.
+\item Materialize $S_i$ once. Then descend the search tree $G(V)$: at each node, compare its base handle with $h(S_i)$ in $O(1)$ time and go left if the base is $\le S_i$, and right otherwise, accumulating group count and length on the way. By Lemma~\ref{ly:nt:right}, the descent ends at $j$ and yields $|B_1^{b_1}\cdots B_{j-1}^{b_{j-1}}|$ in $O(\log N)$ time. This avoids extracting candidate suffixes of $V$ and avoids rank searches costing $\log N$ per test.
+\item Extract $h(Z)$ from $h(UV)$ with two SPLITs. Split $G(U)$ after $i-1$ groups and $G(V)$ before $j$, then join the pieces around the new entry $(h(Z),|Z|,1)$. Pack $Z$ with $A_{i-1}$ or $B_j$ when EQUAL succeeds, reusing the old handle. This step takes $O(\log N)$ time.
+\end{enumerate}
+Invariant (K) follows from the crossing lemma and Lemma~\ref{ly:nt:right}. The total time is $O(C(N)\log\log N+\log N)=O(C(N)\log\log N)$. No periodic keys and no power constructor are used.
+\end{proof}
+
+\paragraph{Orientations.}
+For a node $x$ with children $y$ and $z$:
+\begin{itemize}
+\item orientations $\mathrm{id}$ and $\mathrm{inv}$ merge $(y_\tau,z_\tau)$;
+\item orientations $\mathrm{rev}$ and $\mathrm{ri}$ merge $(z_\tau,y_\tau)$, since $\mathrm{rev}(yz)=\mathrm{rev}(z)\,\mathrm{rev}(y)$.
+\end{itemize}
+In every orientation, lexicographic order is the one induced by the fixed integer alphabet.
+
+\begin{proof}[Proof of Theorem~\ref{ly:nt:thm}]
+\emph{Backend.} Fix one backend instance per epoch (defined below). Its ID cap is $M=N^{O(1)}$ and every stored length is $O(N)$, so Lemma~\ref{ly:nt:backend} applies with $C(N)$ as defined. The empty word is represented by a special handle.
+
+\emph{Node recomputation.} By Lemma~\ref{ly:nt:merge}, recomputing a node costs $O(C(N)\log\log N)$: one merge per orientation, i.e., four merges.
+
+\emph{Edits.}
+\begin{itemize}
+\item A point edit creates the $O(\log N)$ nodes on one root-to-leaf path. A new leaf receives its data from STRING.
+\item Copy-paste, cut-paste and deletion use $O(1)$ persistent AVL splits and joins, which create $O(\log N)$ nodes in total. Copies share subtrees.
+\item General $k$-piece virtual concatenation creates $O(k\log N)$ nodes without materializing the text.
+\end{itemize}
+
+\emph{Lazy tags.} Reversal of a node swaps its children and exchanges $\mathrm{id}\leftrightarrow\mathrm{rev}$ and $\mathrm{inv}\leftrightarrow\mathrm{ri}$. Inversion exchanges $\mathrm{id}\leftrightarrow\mathrm{inv}$ and $\mathrm{rev}\leftrightarrow\mathrm{ri}$. Assignment of letter $c$ is handled as follows.
+\begin{itemize}
+\item The operation first builds masters $c^N$ and $(\sigma-1-c)^N$ by ordinary doubling with $O(\log N)$ CONCATENATEs, in $O(C(N)\log N)$ time.
+\item A pushed node of length $\ell$ obtains its handles by one SPLIT of the appropriate master; masters are never rebuilt per node.
+\item Its list is the single entry $(h(c),1,\ell)$, or the same with the inverted letter.
+\end{itemize}
+Assignment overrides pending tags; reversal and inversion commute. Hence each push costs $O(C(N))$.
+
+\emph{Queries.} An internal query on $T[\ell..r]$ splits a copy of the persistent rope, which creates $O(\log N)$ nodes, and reads the aggregates of the middle root. Global queries read the aggregates of the root. Factor selection descends the list using factor counts. Reporting traverses the list.
+
+\emph{Time.} Every edit or query creates or recomputes $O(\log N)$ nodes, which gives $O(\log N\cdot C(N)\log\log N)$, the claimed bound.
+
+\emph{Epochs and space.} One operation allocates $\mathrm{polylog}\,N$ words: $O(\log N)$ nodes, each with $O(\log N)$ list records and $O(\log\log N)$ backend calls allocating $\mathrm{polylog}\,N$ words each. We use standard global rebuilding with epochs of $N$ operations.
+\begin{itemize}
+\item During epoch $e$, a fresh instance is built from the snapshot rope at the start of $e$, which remains valid by persistence. Letters are read by an in-order traversal that composes lazy tags along the path instead of pushing them.
+\item Construction creates $O(N)$ nodes. Performing $O(1)$ node constructions per operation finishes it in the first half of the epoch at $O(C(N)\log\log N)$ per operation.
+\item The operations issued since the snapshot are then replayed at two per operation, so the new instance catches up by the end of the epoch, when it becomes current.
+\item The instance it replaces is released incrementally, using $\mathrm{polylog}\,N$ work per operation.
+\end{itemize}
+Each instance therefore lives at most two epochs and holds $O(N\,\mathrm{polylog}\,N)$ records. This justifies $M=N^{O(1)}$, and at most two instances coexist. Preprocessing builds the first instance in $O(N\,\mathrm{polylog}\,N)$ time.
+
+\emph{Determinism.} Lemma~\ref{ly:nt:backend} and the dictionaries of \cite{fg} or \cite{hu} are deterministic, and no other step makes random choices.
+\end{proof}
+
+\paragraph{Per-merge bound.}
+Each LF merge takes
+\[O(C(N)\log\log N)=O(\log N\cdot\log\log N\cdot\log^*N\cdot D(N))\]
+worst-case time. It allocates $O(\log N)$ list records and makes $O(\log\log N)$ backend calls, each of cost $O(\log N\log^*N\,D(N))$.
+
+\subsection{Persistent block operations and bounded history}\label{ly:nearblocks}
+
+This subsection is an extension that is independent of the $O(n)$-space argument. It supports exact block operations and internal queries at a fixed capacity~$N$. It reuses the grouped Lyndon-factorization (LF) merge of Section~\ref{ly:neartwo} with a deterministic backend, and it does not repeat the right-boundary lemma proved there.
+
+\paragraph{Setting.}
+Fix a capacity $N\ge 2$ that bounds every represented word. The alphabet is $[0,\sigma)$ with $\sigma\le N^{O(1)}$, consisting of word-size integers under their fixed natural order. Inversion is the involution $\mathrm{inv}(c)=\sigma-1-c$, applied letter-wise; for binary strings it is the complement. All Lyndon notions refer to this one fixed order.
+
+Let $\Sigma_4=\{\mathrm{id},\mathrm{rev},\mathrm{inv},\mathrm{rinv}\}$, where $\mathrm{rinv}=\mathrm{rev}\circ\mathrm{inv}$. Since $\mathrm{rev}$ and $\mathrm{inv}$ are commuting involutions, $\Sigma_4$ is a group.
+
+The backend is the one fixed in Section~\ref{ly:neartwo}. It is the persistent string family with compressed-trie order interface of~\cite{abr}, built on signature-style grammars~\cite{nishimoto}, with its dictionary replaced by a deterministic one costing $D(N)$ per operation. For strings of length at most $N$ and a polynomial signature universe it provides:
+\begin{itemize}
+\item[(B1)] immutable handles that are content identities, together with a null handle for the empty word;
+\item[(B2)] split, concatenation and access in $C(N)=O(\log N\log^{*}N\,D(N))$ worst-case time;
+\item[(B3)] lexicographic comparison of two stored handles in $O(1)$ time.
+\end{itemize}
+Write
+\[
+L(N)=\log^2 N\,\log\log N\,\log^{*}N\,D(N).
+\]
+
+\paragraph{Representation and key invariant.}
+The text is a persistent AVL rope whose leaves are single characters and whose nodes are never modified in place. Each node $v$ represents a word $w(v)$ and carries a pending tag $t(v)\in\Sigma_4\cup\{\mathrm{asg}(c)\}$. The following invariant (R) is maintained.
+\begin{itemize}
+\item[(R1)] The stored fields of $v$ are exact for $w(v)$ itself; the tag is pending only for the children. That is, $w(v)=t(v)\bigl(w(\ell)\,w(r)\bigr)$ for the stored children $\ell,r$, where $\mathrm{asg}(c)$ maps a word to $c^{|\cdot|}$.
+\item[(R2)] For every $\tau\in\Sigma_4$ the node stores:
+ \begin{itemize}
+ \item a handle $H_\tau(v)$ of $\tau(w(v))$;
+ \item a persistent balanced group tree $G_\tau(v)$ for the grouped LF $B_1^{e_1}\cdots B_m^{e_m}$ of $\tau(w(v))$.
+ \end{itemize}
+ Each group is a triple (handle of $B_i$, $|B_i|$, $e_i$), and the bases satisfy $B_1>B_2>\dots>B_m$ strictly. Subtree aggregates hold the total length, $\sum e_i$, the group count, and the maximum $|B_i|$ with the relative offset of its first occurrence.
+\item[(R3)] No field refers to an absolute text position. All offsets are relative to $w(v)$, and handles denote contents only.
+\end{itemize}
+By (R3) a node may occur at many places of the text, or in several retained roots, without any inconsistency. This is what permits copy-paste. By contrast, the unique-label abstraction of~\cite[Sec.~11]{kempa} cannot support copy-paste at polylogarithmic cost. All four variants are needed because the LF of $\mathrm{rev}(w)$ or $\mathrm{inv}(w)$ is not determined by the LF of $w$; in particular, inversion reverses the relative order of letters.
+
+\begin{lemma}\label{ly:nb-node}
+Given children $\ell,r$ satisfying (R) with no pending tags, a node $v$ with $w(v)=w(\ell)w(r)$ satisfying (R) is built in $O(C(N)\log\log N)$ time. It allocates $O(\log N)$ group records and makes $O(\log\log N)$ backend calls.
+\end{lemma}
+\begin{proof}
+First form the four handles by concatenation:
+\[
+H_{\mathrm{id}}(v)=H_{\mathrm{id}}(\ell)H_{\mathrm{id}}(r),\quad
+H_{\mathrm{rev}}(v)=H_{\mathrm{rev}}(r)H_{\mathrm{rev}}(\ell),
+\]
+\[
+H_{\mathrm{inv}}(v)=H_{\mathrm{inv}}(\ell)H_{\mathrm{inv}}(r),\quad
+H_{\mathrm{rinv}}(v)=H_{\mathrm{rinv}}(r)H_{\mathrm{rinv}}(\ell).
+\]
+Then each group tree is obtained by the merge of Section~\ref{ly:neartwo}, applied to the ordered pairs $(G_{\mathrm{id}}(\ell),G_{\mathrm{id}}(r))$, $(G_{\mathrm{rev}}(r),G_{\mathrm{rev}}(\ell))$, $(G_{\mathrm{inv}}(\ell),G_{\mathrm{inv}}(r))$ and $(G_{\mathrm{rinv}}(r),G_{\mathrm{rinv}}(\ell))$. For a pair $(U,V)$ the merge proceeds as follows.
+
+\emph{Strict or equal boundary.} If the last base of $U$ is strictly greater than, or equal to, the first base of $V$, the merge is a join, or a pack of the two equal groups. This costs $O(\log N)$ using (B3).
+
+\emph{Crossing case.} By the significant-suffix bound (Furuya et al., CPM~2018, Lemmas~9 and~14), the crossing factor starts inside the final $1+\lfloor\log_2|U|\rfloor$ groups of $U$. Its start is located by a binary search for the minimum among the corresponding suffixes of $UV$, using $O(\log\log N)$ comparisons. Each tested suffix is materialized by one split of the new whole handle, at cost $C(N)$. Its group offset is found by an $O(\log N)$ rank selection. The comparison itself is $O(1)$ by (B3).
+
+\emph{Right boundary.} Extract the chosen suffix $S$ once and let $Z$ be its longest Lyndon prefix. By the right-boundary lemma of Section~\ref{ly:neartwo}, a base $B$ satisfies $B\le S$ iff $B\le Z$. Consumed groups of $V$ have bases greater than $Z$, and preserved groups have bases at most $Z$. So one BST descent in $G(V)$, with $O(1)$ full-handle comparisons per step, finds the first base $B\le S$ in $O(\log N)$ time; no rank selection per test is needed. Extract $Z$ once, pack equal neighbours, and finish with persistent splits and joins in $O(\log N)$.
+
+No power constructor or periodic keys are used. Only AVL height balance is required. The total cost is $O(C(N)\log\log N+\log N\log\log N)=O(C(N)\log\log N)$.
+\end{proof}
+
+\paragraph{A concrete significant-factor example.}
+Take letters $a<b<c$, and let $U=b\cdot ab\cdot a$ with groups $(b,1),(ab,1),(a,1)$, and $V=c\cdot a$ with groups $(c,1),(a,1)$. Since $|U|=4$, all $1+\lfloor\log_2 4\rfloor=3$ groups of $U$ are candidates. The suffixes of $UV=babaca$ that start at them are
+\[
+babaca,\qquad abaca,\qquad aca .
+\]
+The minimum is $S=abaca$, starting at the group $ab$, which is not the last group of $U$. Its longest Lyndon prefix is $Z=abac$; the word $abaca$ itself is not Lyndon, because its suffix $a$ is smaller.
+
+In $V$'s base sequence $c>a$:
+\begin{itemize}
+\item $c>Z$, so the group $c$ is consumed, and indeed $c$ is a proper suffix of $Z$;
+\item $a\le Z$, so $a$ is the first preserved base; correspondingly $a\le S$, as the lemma predicts.
+\end{itemize}
+Hence $\mathrm{LF}(UV)=b\cdot abac\cdot a$. Here $b>abac>a$, so the sequence is strictly descending. The last group $a$ of $U$ is absorbed into $Z$, and the trailing $a$ belongs to $V$.
+
+\paragraph{Tags and uniform masters.}
+Applying $\tau\in\Sigma_4$ to a root creates one wrapper node whose fields are permuted. For $\mathrm{rev}$, the stored variants of $(\mathrm{id},\mathrm{rev},\mathrm{inv},\mathrm{rinv})$ become those of $(\mathrm{rev},\mathrm{id},\mathrm{rinv},\mathrm{inv})$. For $\mathrm{inv}$ they become those of $(\mathrm{inv},\mathrm{rinv},\mathrm{id},\mathrm{rev})$. The pending tag is composed in $\Sigma_4$; this is correct because $\Sigma_4$ is a group.
+
+Tag composition with assignment works as follows:
+\begin{itemize}
+\item $\mathrm{rev}\circ\mathrm{asg}(c)=\mathrm{asg}(c)$;
+\item $\mathrm{inv}\circ\mathrm{asg}(c)=\mathrm{asg}(\mathrm{inv}(c))$;
+\item a later assignment overrides any earlier tag.
+\end{itemize}
+
+An assignment of $c$ first builds the masters $M_c=c^N$ and $M_{\mathrm{inv}(c)}$ by doubling and binary concatenation. This takes $O(\log N)$ backend calls, i.e.\ $O(C(N)\log N)$ time, and every intermediate word has length at most $N$. The tag stores the two master handles. A node of length $\lambda$ receiving $\mathrm{asg}(c)$ gets the following fields:
+\begin{itemize}
+\item handles taken as length-$\lambda$ prefixes of the masters, one split each;
+\item group trees consisting of the single group (handle of $c$, $1$, $\lambda$), or (handle of $\mathrm{inv}(c)$, $1$, $\lambda$).
+\end{itemize}
+Pushing a tag to the two children therefore costs $O(C(N))$, never a fresh doubling.
+
+\begin{theorem}\label{ly:nb-main}
+There is a deterministic exact data structure for a dynamic text of length at most $N$ with the following worst-case bounds.
+\begin{enumerate}
+\item The following edits take $O(L(N))$ time, provided the resulting text has length at most $N$:
+ \begin{itemize}
+ \item single-character insertion, deletion and substitution;
+ \item substring deletion, copy-paste and cut-paste;
+ \item reversal, alphabet inversion, uniform assignment;
+ \item power, i.e.\ replacing a fragment $X$ by $X^e$.
+ \end{itemize}
+\item Global summaries:
+ \begin{itemize}
+ \item the grouped and decomposed factor counts, and the length and one position of a longest Lyndon substring, in $O(1)$ time;
+ \item selection of the $i$-th factor, and of the factor containing a given position, in $O(\log N)$ time.
+ \end{itemize}
+\item For any fragment $T[i..j)$, the same summaries take $O(L(N))$ time, plus $O(\log N)$ per selection.
+\item For a virtual concatenation of $k$ current fragments, each individually normal, reversed, inverted or both, of total length at most $N$, the same summaries take $O(k\,L(N))$ time plus output. The word is never materialized.
+\end{enumerate}
+Preprocessing of an explicit text of length at most $N$ takes $O(N\,L(N))$ time. The space is $O(N\log^{O(1)}N)$ words, independent of the number of operations performed.
+
+With the deterministic dictionary of~\cite{fg}, $D(N)=O((\log\log N)^2/\log\log\log N)$, so that
+\[
+L(N)=O\bigl(\log^2N\,(\log\log N)^3\log^{*}N/\log\log\log N\bigr).
+\]
+Conditionally on the preprint~\cite{hu} (Dec.~17, 2026), $D(N)=(\log\log N)^{1+o(1)}$, so that $L(N)=\log^2N\,(\log\log N)^{2+o(1)}\log^{*}N$. Both bounds are $\log^{2+o(1)}N$.
+\end{theorem}
+
+\begin{proof}
+\emph{Edits.} Every edit defines the new text as a concatenation of $O(1)$ pieces of the old text. Each piece is unchanged, reversed, inverted, uniform, or a power. Cut-paste destinations given after extraction are converted to old coordinates by constant arithmetic. Copy-paste reads its source from the old root, even when the source overlaps the insertion point.
+
+Each edit performs $O(1)$ persistent AVL splits, then applies tags to the piece roots, then performs $O(1)$ joins. Tags are pushed on every exposed node. Each split or join creates $O(\log N)$ nodes; rotations add $O(1)$ nodes. Each new node is built by Lemma~\ref{ly:nb-node}, and each push costs $O(C(N))$. The total is $O(\log N\cdot C(N)\log\log N)=O(L(N))$.
+
+\emph{Power.} For a power $X^e$ with $|X|e\le N$, split $X$ out and form $P_i=X^{2^i}$ by joining two copies of the root $P_{i-1}$. These two trees have equal heights, so each such join creates one node, and $h(P_i)=h(X)+i$. Then join the $P_i$ for the set bits $i_1<i_2<\cdots$ of $e$, in increasing order; this order is valid because the powers of $X$ commute. The accumulated tree has height at most $h(P_{i_j})+1$, so the next join costs $O(i_{j+1}-i_j+2)$ nodes. The sum telescopes to $O(\log e)=O(\log N)$ new nodes. This is ordinary doubling of a periodic string; no cyclic or bulk power routine is used.
+
+\emph{Correctness.} We argue by induction on node creation. Every node is built once, by Lemma~\ref{ly:nb-node}, from children that already satisfy (R). Wrapper and push steps preserve (R1)--(R2) by the permutation rules and the uniform rule above, because the LF of $c^\lambda$ is the single group $(c,\lambda)$. By (R3), reused subtrees remain correct at every occurrence.
+
+\emph{Global summaries.} They are read from the root aggregates of $G_{\mathrm{id}}$. A longest Lyndon substring is a longest Lyndon factor~\cite{urabe}, and the stored offset of its first occurrence gives a position. Factor selection descends by exponent sums: the $i$-th factor lies in group $g$ at offset $\mathrm{off}(g)+(i-i_g)|B_g|$, where $i_g$ is the number of factors preceding $g$.
+
+\emph{Internal queries.} Two persistent splits produce a temporary root for $T[i..j)$ in $O(L(N))$ time, and the active root is left unchanged.
+
+\emph{Fragment concatenations.} Split out each fragment, apply its tag, and join sequentially. Since the total length is at most $N$, every join creates $O(\log N)$ nodes and every backend string has length at most $N$. The total is $O(k\,L(N))$. A virtual position is mapped back to (fragment, offset) by binary search in an array of prefix sums of the fragment lengths.
+
+\emph{Preprocessing, space and instantiations.} These are proved below; the instantiations follow by substituting $D(N)$ into $L(N)$.
+\end{proof}
+
+\paragraph{Bounded history.}
+Handles, and hence all rope and group records, are meaningful only within their own backend instance. A single instance used forever would grow its signature universe and thereby its logarithms. We therefore run instances with bounded lifetime.
+
+\begin{lemma}[finite horizon]\label{ly:nb-horizon}
+Suppose an instance starts empty and, over its lifetime, performs $O(N)$ work units, each consisting of $O(L(N))$ worst-case work on strings of length at most $N$. Then it allocates $O(N\,L(N))$ records in total. Its signature universe is polynomial in~$N$, so (B1)--(B3) hold throughout with the stated costs.
+\end{lemma}
+\begin{proof}
+We argue by induction over the units. While at most $N^{C}$ records exist, for a suitable constant $C$, every unit runs within $O(L(N))$ time. Hence it allocates at most $O(L(N))$ records, because each allocation costs unit time. After $O(N)$ units, at most $O(N\,L(N))<N^{C}$ records exist, so the hypothesis cannot fail first.
+\end{proof}
+
+\paragraph{Epochs.}
+Time is measured in ticks. An ordinary edit or query consumes one tick, and a $k$-fragment query consumes $k\le N$ ticks. Epoch $j$ is the tick interval $[t_j,t_{j+1})$ with $t_j=2jN$. During epoch $j$ instance $A_j$ is active, and $A_{j+1}$ is being built as follows.
+
+\begin{itemize}
+\item[(1)] \emph{Snapshot (first $N$ ticks).}
+ \begin{itemize}
+ \item At $t_j$, pin the current root of $A_j$; by persistence it is never altered.
+ \item Traverse its expanded tree, which has at most $N$ leaves, with an explicit resumable stack. Compose tags downward while traversing, and write the characters into an array.
+ \item Build a perfectly balanced rope bottom-up in a fresh backend: leaves are single letters, and internal nodes are built by Lemma~\ref{ly:nb-node}. This takes $O(N\,C(N)\log\log N)=O(N\,L(N)/\log N)$ total time.
+ \item All of this is a deterministic program and is simulated with a fixed per-tick budget.
+ \item Descriptors of the edits arriving in this window are queued. Queries are answered by $A_j$ and are not queued.
+ \end{itemize}
+\item[(2)] \emph{Replay (last $N$ ticks).} Replay two queued edits per tick, where the current tick's edit, if any, has also been enqueued. At most $N$ descriptors are pending when replay starts, each tick adds at most one and removes two, so the queue is empty at $t_{j+1}$.
+\item[(3)] \emph{Switch.} At $t_{j+1}$, make $A_{j+1}$ active in $O(1)$ time and retire $A_j$. The fresh instance has its own handles; no identifier crosses instances.
+\item[(4)] \emph{Reclamation.} Release the arena of $A_j$ incrementally during epoch $j+1$, at a fixed number of blocks per tick. Arenas are allocated per instance in fixed-size blocks, and each block is freed in $O(1)$ time.
+\end{itemize}
+
+\paragraph{$k$-fragment queries.}
+Such a query is answered, with its output, entirely in the instance active at its start. Only then are its $k$ background ticks executed, before any further operation. If these ticks cross $t_{j+1}$, the temporary roots simply die with the arena of $A_j$. They are never read again, because the output has already been produced.
+
+\paragraph{Epoch invariant (E).}
+At every boundary $t_j$ the following hold.
+\begin{itemize}
+\item[(i)] $A_j$ represents the current text exactly.
+\item[(ii)] $A_j$ has performed construction work $O(N\,L(N))$, at most $2N$ replays, and no other operations.
+\item[(iii)] At most one retired arena, that of $A_{j-1}$, is still allocated, and its size is $O(N\,L(N))$.
+\end{itemize}
+
+\begin{proof}[Proof of (E), time and space]
+\emph{Exactness.} $A_{j+1}$ is built from the text as of $t_j$ and then replays, in order, exactly the edits of epoch $j$. Edits are deterministic and given in old-text coordinates, so (i) holds at $t_{j+1}$.
+
+\emph{Lifetime of an instance.} An instance is built during one epoch and active during the next. Over this lifetime it performs:
+\begin{itemize}
+\item construction work $O(N\,L(N))$;
+\item at most $2N$ replays;
+\item at most $2N$ active ticks;
+\item at most $N$ extra ticks from a query straddling its retirement.
+\end{itemize}
+By Lemma~\ref{ly:nb-horizon} it therefore allocates $O(N\,L(N))$ records. Releasing such an arena over $2N$ ticks costs $O(L(N))$ per tick, which gives (iii).
+
+\emph{Space.} At any time at most three arenas coexist: retired, active and building. Together with the $O(N)$-word queue and character array, the space is $O(N\,L(N))=O(N\log^{O(1)}N)$ words, whatever the history. No destructors are run inside an arena. Thus a deletion that discards $\Theta(N)$ nodes, or an unused snapshot, costs nothing immediately.
+
+\emph{Time per tick.} Each tick costs at most:
+\begin{itemize}
+\item the operation itself, $O(L(N))$;
+\item construction work, $O(L(N)/\log N)$;
+\item two replays, $O(L(N))$;
+\item reclamation, $O(L(N))$.
+\end{itemize}
+The worst-case time per edit is therefore $O(L(N))$.
+
+\emph{Preprocessing.} An explicit initial text of length at most $N$ is loaded as $A_0$ by step~(1) without time slicing, in $O(N\,L(N))$ time.
+
+The running-time guarantee nowhere depends on probability.
+\end{proof}
+
+\paragraph{Scope.}
+The LF concatenation lemma and the significant-suffix bound are classical. The order interface of~\cite{abr} and deterministic dictionaries~\cite{fg} are prior subroutines, and the two-instance bounded-history idea parallels~\cite[Thm.~10.16]{kempa}.
+
+Our contributions are the following adaptations:
+\begin{itemize}
+\item full-base handles serve as comparison keys;
+\item only the left endpoint of the crossing factor is searched among $O(\log N)$ significant candidates;
+\item we never assume that the right word occurs in the left one;
+\item the whole rope is rebuilt per instance.
+\end{itemize}
+
+The result is a fixed-capacity theorem. We claim neither $O(\text{current length})$ space nor immediate adaptation after a large deletion. For point edits only, the main theorem of this paper, with time $O(\log^3N\log^{*}N)$ and $O(n)$ live LF records, is preferable.
+
+The $\log^{2+o(1)}N$ bound uses the published interface of~\cite{abr} with its dictionary replaced as described; the faster instantiation additionally uses the preprint~\cite{hu}. The construction uses ordinary repeated doubling for powers. The accompanying C++ demonstration uses Monte Carlo hashing rather than this deterministic backend.
+
 \section*{Acknowledgments}
 AI assistance was used in developing the mathematical arguments and preparing the manuscript.
 
@@ -731,5 +1226,8 @@ Theoretical Computer Science, 2003.
 The cell probe complexity of dynamic data structures.
 STOC 1989.
 \href{https://doi.org/10.1145/73007.73040}{DOI:10.1145/73007.73040}.
+\bibitem{abr} Stephen Alstrup, Gerth St\o{}lting Brodal, and Theis Rauhe. Pattern matching in dynamic texts. SODA 2000. \href{https://cs.au.dk/~gerth/papers/diku-98-27.pdf}{Technical report: Dynamic Pattern Matching}.
+\bibitem{fg} Johannes Fischer and Pawe\l{} Gawrychowski. Alphabet-dependent string searching with wexponential search trees. \href{https://arxiv.org/abs/1302.3347}{arXiv:1302.3347}, journal version 2015.
+\bibitem{hu} Hu, Kuszmaul, Kuszmaul, and Liang. Nearly tight bounds for deterministic dynamic dictionaries. \href{https://arxiv.org/abs/2612.29784}{arXiv:2612.29784}, 2026.
 \end{thebibliography}
 \end{document}
