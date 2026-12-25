@@ -1,0 +1,1200 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+\title{Dynamic Matching with Fixed Cardinality in Forests}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study maximum-weight matchings of a prescribed cardinality in fully dynamic forests. Let $F$ be a forest on a fixed set of $n$ vertices with arbitrary real edge weights, and let $K$ be a target cardinality fixed at initialization. We give a deterministic data structure with three guarantees:
+\begin{itemize}
+\item it supports linking two trees, cutting an edge, and changing a single edge weight, each in worst-case $O(\log n)$ time;
+\item after every update it holds the exact maximum weight of a matching with exactly $K$ edges (or at most $K$ edges, or at least $K$ edges), and returns it in $O(1)$ time;
+\item it reports an optimal matching in $O((K+1)\log n)$ time.
+\end{itemize}
+The structure keeps an \emph{actual} optimal matching, stored implicitly as lazily flipped edge labels in a top tree. It also keeps a Lagrange penalty that supports the cardinality--value function at $K$. After each external update, a constant number of optimal alternating-path exchanges, localized at the changed edge, restore both.
+
+The core tools are two. First, constant-size alternating-path summaries for clusters with at most two boundary vertices, whose endpoint-feasibility tests at boundary vertices are deferred. This lets a path of any length be flipped in $O(\log n)$ time. Second, an $O(\log n)$ lookup of the best alternating path through a prescribed edge.
+
+The method extends to two further problems:
+\begin{itemize}
+\item vertex $b$-matching with unit edge capacities, under $\pm1$ capacity changes;
+\item choosing exactly (or at most) $K$ nonempty, pairwise disjoint, possibly adjacent subarrays of a signed array under point updates, via a matching on $2n$ events.
+\end{itemize}
+Conversely, under the OMv conjecture, update time $n^{p}$ and query time $n^{q}$ require $p+q\ge 1$ in two settings: when the cardinality is part of the query, and for fixed $K$ with range-restricted queries. This holds even if every update increments a single weight by one.
+\end{abstract}
+
+\section{Introduction}
+
+Let $F=(V,E)$ be a forest with $|V|=n$ and weights $w\colon E\to\mathbb{R}$. Weights may be negative. Let $r=\nu(F)$ be the maximum cardinality of a matching. For $0\le k\le r$ let
+\[
+\mathrm{OPT}_k(F)=\max\{w(M): M\subseteq E \text{ a matching},\ |M|=k\},
+\]
+and set $\mathrm{OPT}_k(F)=-\infty$ for $k>r$. We also use
+\[
+\mathrm{OPT}_{\le K}=\max_{0\le k\le \min\{K,r\}}\mathrm{OPT}_k,
+\qquad
+\mathrm{OPT}_{\ge K}=\max_{K\le k\le r}\mathrm{OPT}_k .
+\]
+Throughout, $K$ is a target fixed when the structure is built, $k$ is a cardinality supplied with a query, $n$ is the number of vertices, and $r$ is the current maximum matching cardinality.
+
+Unconstrained maximum-weight matching in a dynamic tree is routine: a constant-state boundary dynamic program over top trees maintains its value. A cardinality constraint destroys this locality. The optimum with exactly $K$ edges is a global object, and a single reweighting may change it along a long alternating path. Our approach does not maintain dynamic-programming tables indexed by cardinality. Instead it maintains an actual optimal matching, together with a supporting penalty, and repairs both by augmenting-path exchanges.
+
+\subsection{Results}
+
+\begin{theorem}[Main theorem]\label{fm:main}
+Fix an integer $K\ge 0$. Consider a forest on a fixed vertex set of size $n$, with real edge weights, initially given with all its edges. It is subject to three operations:
+\begin{itemize}
+\item $\mathrm{link}(u,v,x)$ for $u,v$ in different trees, which adds edge $uv$ of weight $x$;
+\item $\mathrm{cut}(e)$, which removes an edge;
+\item $\mathrm{reweight}(e,x)$, which changes the weight of one edge.
+\end{itemize}
+There is a deterministic data structure with the following properties.
+\begin{enumerate}
+\item Initialization takes $O(n\log n)$ time, and the space is $O(n)$.
+\item Each update takes worst-case $O(\log n)$ time.
+\item After each update, $\mathrm{OPT}_K(F)$ is available in $O(1)$ time. The same holds for $\mathrm{OPT}_{\le K}(F)$ and for $\mathrm{OPT}_{\ge K}(F)$ (each with its own instance). When $K>r$, the value $-\infty$ is reported for the exact and lower-bound versions.
+\item A matching attaining the value can be reported in $O(\log n)$ time per edge. This is $O((K+1)\log n)$ for the exact and at-most versions.
+\item An optimal matching is maintained \emph{implicitly}, as edge labels with lazy path complementation.
+\item Only exact addition, subtraction and comparison of reals are used.
+\end{enumerate}
+\end{theorem}
+
+The proof is given in Sections~\ref{fm:dynamic} and~\ref{fm:fixed}. It rests on the path machinery of Section~\ref{fm:paths}. The same machinery yields an oracle for arbitrary query cardinalities, which is fast near either extreme:
+
+\begin{theorem}[Implicit matching oracle]\label{fm:thm-oracle}
+A forest as in Theorem~\ref{fm:main} can be maintained with the following costs:
+\begin{itemize}
+\item $O(\log n)$ worst-case time per link, cut or reweighting;
+\item $O((1+\min\{k,r-k\})\log n)$ time to answer, for any $0\le k\le r$, the value $\mathrm{OPT}_k$ of the whole forest or of one component (using that component's $r$);
+\item additional $O((k+1)\log n)$ time to report an optimal matching;
+\item $O(n\log n)$ initialization, $O(n)$ space, and an $O(\min\{k,r-k\})$ temporary undo stack per query.
+\end{itemize}
+\end{theorem}
+
+The query part is proved in Corollary~\ref{fm:cor-query} below. The maintenance of its baseline matching is proved in Section~\ref{fm:dynamic}. Further consequences are listed below.
+
+\begin{itemize}
+\item \emph{$b$-matching} (Section~\ref{fm:bmatching}). Each vertex has a capacity $b(v)\in\mathbb{Z}_{\ge0}$, and each edge is used at most once. The bounds of Theorem~\ref{fm:main} extend to this setting. Updates may additionally change one capacity by $\pm1$ in $O(\log n)$ time.
+\item \emph{Disjoint subarrays} (Section~\ref{fm:subarrays}). For a signed array $a_1,\dots,a_n$ under point updates, we maintain the maximum total sum of exactly $K$ (or at most $K$) nonempty, pairwise disjoint subarrays. Adjacent subarrays are permitted. Each point update costs $O(\log n)$, the value is returned in $O(1)$, and a witness in $O((K+1)\log n)$. The reduction is to a matching problem on $2n$ events. Only the whole array and a fixed $K$ are supported.
+\item \emph{Lower bound} (Section~\ref{fm:lower}). Assume the OMv conjecture. Consider any algorithm with polynomial preprocessing, update time $O(n^{p})$ and query time $O(n^{q})$. It must have $p+q\ge1$ in either of two settings: the cardinality $k$ is part of the query, or $K$ is fixed but queries are restricted to a range. This holds even if every update increments one weight by one.
+\end{itemize}
+We do not claim polylogarithmic bounds for arbitrary $k$ or for arbitrary intervals; the lower bound explains why.
+
+\subsection{Techniques}
+
+The first ingredient is the classical augmenting-neighbor property (Lemma~\ref{fm:lem-neighbor}). An optimal $k$-matching becomes an optimal $(k\pm1)$-matching after flipping one best augmenting or decrementing alternating path. This holds in forests with arbitrary real weights.
+
+The second ingredient is a top-tree representation of alternating paths. A cluster stores, for each of a constant number of endpoint patterns, the best gain of an alternating path in the cluster. The feasibility test at an endpoint (an endpoint whose path edge is unmatched must be unmatched in $M$) is \emph{deferred} at boundary vertices. Since the endpoints of a flipped path are exposed, they are boundary vertices of every cluster containing them. Hence a flip changes no stored summary except through a lazy complementation of the root spine. This removes the difficulty that a path endpoint may have high degree.
+
+The third ingredient finds the best alternating path through a given edge in $O(\log n)$ time, by a temporary cut. This is the local repair primitive used after external updates.
+
+For fixed $K$ we keep a multiplier $\lambda$ supporting $k\mapsto \mathrm{OPT}_k$ at $K$. A constant number of optimal adjacent exchanges restores its support after each update (Section~\ref{fm:fixed}).
+
+\subsection{Related work}
+
+\par\smallskip\noindent\textbf{Dynamic trees and dynamic tree matching.}\quad 
+Alstrup, Holm, de Lichtenberg and Thorup~\cite{top}, \emph{Maintaining information in fully dynamic trees with top trees}, ACM Trans.\ Algorithms 1(2):243--264, 2005 , provide the topology interface we use. Gupta and Sharma~\cite{gs}, \emph{An $O(\log n)$ fully dynamic algorithm for maximum matching in a tree} (\textup{arXiv:0901.2900}, preprint), maintain the \emph{unweighted} maximum matching cardinality of a dynamic tree with three bounds:
+\begin{itemize}
+\item $O(n\log n)$ initialization;
+\item $O(\log n)$ update;
+\item $O(1)$ cardinality query and $O(\log n)$ matched-edge membership.
+\end{itemize}
+They neither optimize real weights nor enforce a target cardinality. Unconstrained weighted values follow from boundary dynamic programming. That approach maintains neither a fixed-cardinality optimum nor its supporting multiplier.
+
+\par\smallskip\noindent\textbf{Maximum-scoring segments.}\quad 
+Cs\H{u}r\"os~\cite{cs}, \emph{Maximum-scoring segment sets}, IEEE/ACM TCBB 1(4):139--150, 2004 , gives a static $O(n\log n)$ algorithm based on exchanges between optimal cardinalities. It is the segment analogue of alternating-path augmentation. Bengtsson and Chen~\cite{bc,bc2} gave static almost-linear (COCOON 2006, LNCS 4112, 255--264) and worst-case linear (Lule\aa{} Univ.\ of Technology, Research Report 2007:03) algorithms. Gawrychowski and Nicholson~\cite{gn}, \emph{Encodings of range maximum-sum segment queries and applications}, CPM 2015 , report a full-array $k$-cover in $O(k)$ time after $O(n)$ static preprocessing, using local augment/split exchanges. Their range conventions partly allow empty intervals. These results concern the static segment problem; we use the dynamic whole-array version.
+
+\par\smallskip\noindent\textbf{Lower bounds.}\quad 
+Henzinger, Krinninger, Nanongkai and Saranurak~\cite{hkns} (STOC 2015, \textup{arXiv:1511.06773}) introduced the OMv conjecture and its rectangular consequences. Henzinger, Paz and Schmid~\cite{hps} (IFIP Networking 2021, \textup{arXiv:2105.13172}) give conditional lower bounds for weight-dynamic problems, including weighted matching in general dense bipartite graphs. Their setting is different: our lower bounds concern forests (indeed arrays), and are triggered only by query-supplied cardinalities or range restrictions.
+
+To our knowledge, based on a targeted (not exhaustive) search, no prior work gives logarithmic updates with constant-time exact fixed-$K$ values for weighted forest matching or for dynamic disjoint segments. We do not claim top trees or alternating paths as new. Our contribution is their combination: an implicit actual matching with deferred endpoint flags, edge-localized optimal repair, and a retained supporting penalty.
+
+\section{Alternating paths and top-tree summaries}\label{fm:paths}
+
+\subsection{Alternating paths and optimal neighbors}
+
+Fix a matching $M$ of $F$. Write $\sigma(e)=1$ if $e\in M$ and $\sigma(e)=0$ otherwise. Write $m(x)=1$ if vertex $x$ is covered by $M$ and $m(x)=0$ otherwise.
+
+\begin{definition}
+A nonempty simple path $P$ is \emph{flippable} for $M$ if two conditions hold:
+\begin{enumerate}
+\item the labels of successive edges of $P$ alternate;
+\item every endpoint $x$ of $P$ whose incident $P$-edge has label $0$ satisfies $m(x)=0$.
+\end{enumerate}
+Endpoints whose incident $P$-edge has label $1$ need no condition. The \emph{gain} of $P$ is
+\[
+g(P)=\sum_{e\in P,\,\sigma(e)=0}w(e)-\sum_{e\in P,\,\sigma(e)=1}w(e).
+\]
+We call $P$ \emph{augmenting} if both endpoint labels are $0$, \emph{decrementing} if both are $1$, and a \emph{replacement} path otherwise.
+\end{definition}
+
+\begin{lemma}\label{fm:lem-flip}
+If $P$ is flippable, then $M\triangle P$ is a matching with weight $w(M)+g(P)$. Its cardinality is $|M|+1$, $|M|-1$ or $|M|$ according to whether $P$ is augmenting, decrementing or a replacement path. Moreover, $P$ is flippable for $M\triangle P$.
+\end{lemma}
+
+\begin{proof}
+Vertices off $P$ are unaffected. An interior vertex of $P$ meets one matched and one unmatched path edge. Its matched edge is its unique $M$-edge, so after the flip it again has exactly one matched edge.
+
+Consider an endpoint $x$. If its path edge has label $1$, that edge is its $M$-edge, and $x$ becomes unmatched. If the label is $0$, then $m(x)=0$, and $x$ becomes matched by the path edge only.
+
+The weight and cardinality claims are immediate from the definition of the gain and the endpoint labels.
+
+After the flip, the labels on $P$ still alternate. An endpoint whose new label is $0$ previously had label $1$, and is now unmatched. Hence $P$ is flippable for $M\triangle P$.
+\end{proof}
+
+\begin{lemma}[Optimal neighbors]\label{fm:lem-neighbor}
+Let $M$ maximize $w$ among matchings of $F$ of size $k$.
+\begin{enumerate}
+\item If $k<r$, a maximum-gain augmenting flippable path $P^+$ exists, and $M\triangle P^+$ is optimal among matchings of size $k+1$.
+\item If $k>0$, a maximum-gain decrementing path $P^-$ exists, and $M\triangle P^-$ is optimal among matchings of size $k-1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), let $Q$ be an optimal matching of size $k+1$. Every vertex has degree at most $2$ in $M\triangle Q$, and $F$ has no cycles. So the components $C_1,\dots,C_t$ of $M\triangle Q$ are vertex-disjoint alternating paths.
+
+Each $C_i$ is flippable. Let $x$ be an endpoint whose $C_i$-edge lies in $Q\setminus M$, and suppose $x$ is covered by some $f\in M$. Then $f\notin Q$, since $x$ already meets a $Q$-edge. Hence $f\in M\triangle Q$, so $x$ has degree $2$ there, contradicting that $x$ is an endpoint. Also $g(C_i)=w(C_i\cap Q)-w(C_i\cap M)$.
+
+The cardinality changes $\delta_i=|C_i\cap Q|-|C_i\cap M|$ lie in $\{-1,0,1\}$ and sum to $1$. Pair each component with $\delta_i=-1$ with a distinct component with $\delta_j=+1$. Exactly one $+1$ component $C^\ast$ remains unpaired.
+
+Let $S$ be a union of components of $M\triangle Q$; we claim $M\triangle S$ is a matching. At a vertex of $S$, the edges of $M\triangle S$ all lie in $Q$. At a vertex outside $S$, they all lie in $M$.
+
+Now take $S$ to be a single component with $\delta=0$, or a pair as above. Then $|M\triangle S|=k$, and the optimality of $M$ gives $g(S)\le 0$. Summing over all components,
+\[
+w(Q)-w(M)=\sum_i g(C_i)\le g(C^\ast).
+\]
+The path $C^\ast$ is augmenting and flippable. Hence $P^+$ exists and $g(P^+)\ge g(C^\ast)$. By Lemma~\ref{fm:lem-flip}, $M\triangle P^+$ is a matching of size $k+1$ with weight at least $w(Q)$, so it is optimal.
+
+Part (2) is symmetric: take $Q$ optimal of size $k-1$, so that the $\delta_i$ sum to $-1$. Pair each $+1$ component with a distinct $-1$ component; one decrementing component remains.
+\end{proof}
+
+The proof uses no sign assumption on the weights. In graphs with cycles, $M\triangle Q$ may contain alternating cycles, and the path lookups below no longer split at an edge. The forest structure is therefore essential.
+
+\subsection{Top trees}
+
+We use the worst-case top trees of Alstrup et al.
+
+A \emph{cluster} $C$ is a connected edge set with a boundary $\partial C$ of at most two vertices. A vertex of $C$ belongs to $\partial C$ if it is incident to an edge outside $C$, or if it is globally exposed. Consequently, a non-boundary vertex of $C$ has all its incident edges in $C$.
+
+Leaves of the top tree are single edges. An internal node is the join $C=A\cup B$ of two children with disjoint edge sets and $V(A)\cap V(B)=\{x\}$, where $x\in\partial A\cap\partial B$. We have $\partial C\subseteq \partial A\cup\partial B$, and $\partial C\cap V(A)\subseteq\partial A$.
+
+$\mathrm{link}$, $\mathrm{cut}$ and $\mathrm{expose}(u)$ or $\mathrm{expose}(u,v)$ each destroy and create $O(\log n)$ clusters, and the tree height is $O(\log n)$. Pending lazy information is pushed to the children before a cluster is destroyed. New clusters are computed bottom-up by joins.
+
+After $\mathrm{expose}(u,v)$ for distinct $u,v$ in one tree, $u$ and $v$ are boundary vertices of every cluster containing them. The root cluster of that tree has boundary $\{u,v\}$, and its \emph{spine} is the tree path from $u$ to $v$.
+
+In general, the spine $\pi(C)$ of a cluster is the path between its two boundary vertices, and is empty if $|\partial C|<2$. A reweighting is performed by updating the leaf and recomputing its $O(\log n)$ ancestors. The component roots are kept in a balanced search tree keyed by their best gains. This tree also stores per-component matched counts and weights.
+
+\subsection{Constant-boundary alternating summaries}
+
+Each leaf stores $w(e)$ and $\sigma(e)$. Each vertex $x$ stores a global flag $m(x)$.
+
+\begin{definition}
+Let $C$ be a cluster. An \emph{endpoint type} is a pair $(\tau,\ell)$:
+\begin{itemize}
+\item $\tau$ is either a named vertex of $\partial C$ or the symbol $\circ$ (an arbitrary vertex of $V(C)\setminus\partial C$);
+\item $\ell\in\{0,1\}$ is the label of the path edge at that endpoint.
+\end{itemize}
+A path $P\subseteq C$ is \emph{admissible} for $C$ if three conditions hold:
+\begin{enumerate}
+\item it is nonempty, simple and alternating;
+\item every endpoint $y\notin\partial C$ with label $0$ has $m(y)=0$ (closed endpoints);
+\item no condition is imposed at endpoints in $\partial C$ (open endpoints).
+\end{enumerate}
+The summary $S_C$ maps each unordered pair of endpoint types to the maximum gain of an admissible path of that pattern, together with its two endpoints. It is $-\infty$ if no such path exists.
+\end{definition}
+
+There are $O(1)$ patterns. Moreover, $S_C$ depends on the flags $m(y)$ only for $y\in V(C)\setminus\partial C$. A leaf summary is computed directly.
+
+\begin{lemma}\label{fm:lem-join}
+$S_{A\cup B}$ can be computed from $S_A$, $S_B$ and the flags of $\partial A\cup\partial B$ in $O(1)$ time.
+\end{lemma}
+
+\begin{proof}
+Let $C=A\cup B$ with $A\cap B=\{x\}$, and let $P$ be admissible for $C$.
+
+\emph{Case 1: $P$ lies in one child, say $A$.} An endpoint $y\notin\partial A$ of $P$ satisfies $y\notin\partial C$ and was already closed in $A$. An endpoint $y\in\partial A\setminus\partial C$ becomes a $\circ$-endpoint of $C$. We test it: if its label is $0$, we require $m(y)=0$. Endpoints in $\partial C$ remain named and open. Thus each entry of $S_A$ is renamed, and either kept or discarded by a constant-time test.
+
+\emph{Case 2: $P$ meets both children.} The passage from an $A$-edge to a $B$-edge occurs at a common vertex, which must be $x$. A simple path visits $x$ once. So $P=P_A\cup P_B$ with $P_A\subseteq A$ and $P_B\subseteq B$ nonempty and ending at $x$, and their labels at $x$ differ. The vertex $x$ is interior to $P$, so no condition at $x$ is needed. The far endpoints are renamed and tested as in Case 1.
+
+Conversely, any such combination is a simple path, since $V(A)\cap V(B)=\{x\}$. It is also alternating and admissible for $C$, with gain $g(P_A)+g(P_B)$.
+
+Maximizing over the constant number of compatible entry pairs gives $S_C$. The stored endpoints are carried along. Every pattern needed is present, because every vertex of $\partial C$ inside $A$ lies in $\partial A$ and is therefore recorded by name in $S_A$.
+\end{proof}
+
+At the root $R$ of a tree $T$, the open endpoints in $\partial R$ are finally tested against their flags. The best entries with endpoint labels $(0,0)$, $(1,1)$ and unequal labels are then the best augmenting, decrementing and replacement paths of $T$.
+
+The stored endpoints identify the path, since it is the unique tree path between them. The root record and the global search tree are refreshed in $O(\log n)$ time per change.
+
+\subsection{Lazy spine complementation}
+
+Let $\overline{S}_C$ be the summary of $C$ computed with all labels on $\pi(C)$ complemented. The scores change with the labels. The flags are unchanged and still used only at non-boundary vertices. This labeling need not be a matching, but the summary is defined for arbitrary labels and flags. If $\pi(C)=\emptyset$, then $\overline{S}_C=S_C$.
+
+\begin{lemma}\label{fm:lem-spine}
+Let $C=A\cup B$. Then $\pi(C)\cap A$ is either $\pi(A)$ or empty, and likewise for $B$.
+\end{lemma}
+
+\begin{proof}
+Suppose $\pi(C)\cap A\neq\emptyset$. Then $\pi(C)$ passes through $x$ at most once. So $\pi(C)\cap A$ is a subpath whose two distinct endpoints each lie in $\partial C\cap V(A)\subseteq\partial A$ or equal $x\in\partial A$. Hence these endpoints are the two vertices of $\partial A$, and the subpath is the tree path between them, namely $\pi(A)$.
+\end{proof}
+
+Consequently $\overline{S}_C$ is obtained in $O(1)$ time by Lemma~\ref{fm:lem-join}. We join $\overline{S}$ of each child whose spine lies on $\pi(C)$ with $S$ of the other child.
+
+Each cluster also stores four aggregates: the number and weight of its matched edges, the same two quantities restricted to its spine, and the spine's length and total weight. These combine along child spines in the obvious way.
+
+A \emph{toggle} of $C$ performs four steps:
+\begin{enumerate}
+\item it swaps $S_C$ and $\overline{S}_C$;
+\item it replaces the spine's matched count $c$ and weight $\omega$ by (spine length $-\,c$) and (spine weight $-\,\omega$);
+\item it adjusts the cluster totals accordingly;
+\item it flips a lazy bit.
+\end{enumerate}
+When a cluster is split, a set lazy bit is pushed by toggling exactly those children whose spines lie on $\pi(C)$, by Lemma~\ref{fm:lem-spine}. At a leaf on the spine, a toggle complements $\sigma(e)$.
+
+\begin{lemma}[Path flip]\label{fm:lem-pathflip}
+Given the endpoints $u,v$ of a flippable path $P$, the matching can be replaced by $M\triangle P$ in $O(\log n)$ time, with all summaries and aggregates correct afterwards.
+\end{lemma}
+
+\begin{proof}
+Call $\mathrm{expose}(u,v)$; the root spine is now $P$. Toggle the root. For each endpoint, set its flag to $1$ if its path label was $0$, and to $0$ otherwise.
+
+By Lemma~\ref{fm:lem-flip}, interior vertices of $P$ remain matched, and vertices off $P$ are unchanged. So all flags are now correct.
+
+No stored summary depends on $m(u)$ or $m(v)$, since $u,v$ are boundary vertices of every cluster containing them. Every other flag is unchanged. Hence the complemented summaries are exactly the summaries of the new labeling. Later structural changes that make $u$ or $v$ interior read their updated flags during joins.
+
+Only the root record needs re-evaluation, which takes $O(1)$ time, plus $O(\log n)$ for exposure and the update of the global search tree. This holds regardless of $|P|$ or of the degrees of $u$ and $v$.
+\end{proof}
+
+\subsection{Best alternating path through a given edge}
+
+\begin{lemma}[Edge-containing lookup]\label{fm:lem-edge}
+Let $e=uv\in E$ have label $\sigma$. For a prescribed category (augmenting, decrementing or replacement), the maximum-gain flippable path of that category containing $e$, together with its endpoints, can be found in $O(\log n)$ time. The forest and matching are left unchanged.
+\end{lemma}
+
+\begin{proof}
+\emph{Setup.} Temporarily cut $e$, keeping all labels and flags. Then call $\mathrm{expose}(u)$ in the tree $T_u\ni u$ and $\mathrm{expose}(v)$ in $T_v\ni v$. In the root of $T_u$, read the best \emph{fragment} for each $\ell\in\{0,1\}$. A fragment is an admissible path that starts at the open endpoint $u$ with label $1-\sigma$ and ends at a closed $\circ$-endpoint with label $\ell$. If $T_u$ has no edges, there is no nonempty fragment.
+
+\emph{Empty fragment.} We also allow the empty fragment at $u$. It has gain $0$, and its eventual endpoint is $u$ with label $\sigma$. It is feasible if and only if $\sigma=1$ or $m(u)=0$. The same is done for $v$.
+
+\emph{Combination.} Choose one fragment on each side and add $\pm w(e)$ according to $\sigma$: the sign is $+$ if $\sigma=0$ and $-$ if $\sigma=1$. The labels alternate at $u$ and $v$ by the choice of start labels, and the far endpoints satisfy flippability. Since $T_u$ and $T_v$ are disjoint, the result is a simple path containing $e$. Conversely, deleting $e$ from a flippable path through $e$ leaves exactly one such fragment on each side. We maximize over the $O(1)$ combinations whose external endpoint labels match the category. Then we record the endpoints and relink $e$ with its weight and label.
+
+\emph{Flags.} If $\sigma=1$, the flags $m(u)=m(v)=1$ are temporarily inconsistent with $F-e$. This is harmless, for three reasons:
+\begin{itemize}
+\item summaries are defined for arbitrary labels and flags;
+\item after exposure, $u$ and $v$ are open in every cluster containing them, so the values read do not depend on their flags;
+\item the empty-fragment test reads $m(u)$ only when $\sigma=0$, in which case $m(u)$ is correct.
+\end{itemize}
+All other flags are correct. Hence the result is the exact optimum for the original labeled forest.
+
+\emph{Cost.} A constant number of cut, link and expose operations are used, for $O(\log n)$ time in total. No external topology change and no matching change occurs.
+\end{proof}
+
+\begin{corollary}\label{fm:cor-query}
+Suppose two copies of the forest are available: one storing the empty matching, and one storing a matching $M_r$ that is lexicographically optimal (maximum cardinality $r$, and maximum weight among those). Then $\mathrm{OPT}_k$, for the whole forest or for one component, is computed in $O((1+\min\{k,r-k\})\log n)$ time. An optimal matching is reported in an additional $O((k+1)\log n)$ time.
+\end{corollary}
+
+\begin{proof}
+The empty matching is optimal of size $0$, and $M_r$ is optimal of size $r$.
+
+If $k\le r-k$, start from the empty copy. Otherwise start from $M_r$. Repeatedly do the following $\min\{k,r-k\}$ times:
+\begin{enumerate}
+\item take the best augmenting path (respectively, the best decrementing path) from the global search tree, or from the chosen component's root;
+\item flip it by Lemma~\ref{fm:lem-pathflip};
+\item push its endpoints onto a stack.
+\end{enumerate}
+By Lemma~\ref{fm:lem-neighbor} and induction, each intermediate matching is optimal for its size. The final weight is the maintained matched-weight total.
+
+To report a witness, descend from the root into the children with a positive matched count, pushing lazy bits on the way. This costs $O(\log n)$ per reported edge.
+
+Finally, pop the stack and flip each path again. By Lemma~\ref{fm:lem-flip} each such path is flippable at that moment, so this restores the baseline in the same time bound.
+\end{proof}
+
+Maintaining $M_r$ under external updates, by edge-localized repairs based on Lemma~\ref{fm:lem-edge}, is the subject of Section~\ref{fm:dynamic}. The fixed-$K$ structure of Theorem~\ref{fm:main} is the subject of Section~\ref{fm:fixed}.
+
+\section{Maintaining actual optimal matchings}\label{fm:dynamic}
+
+Throughout, $F$ is a weighted forest on $n$ vertices, $w$ is the edge weight function, and $M$ is a matching. For a matching $Q$ we write $w(Q)=\sum_{e\in Q}w(e)$. Let $r$ denote the current maximum matching cardinality, and let
+\[
+  F(h)=\max\{w(Q): Q\text{ a matching},\ |Q|=h\}\qquad(0\le h\le r).
+\]
+
+A path $P$ is \emph{flippable} for $M$ if it alternates with respect to $M$ and $M\oplus P$ is again a matching. For a flippable path we write
+\[
+  d(P)=|P\setminus M|-|P\cap M|\in\{-1,0,+1\},\qquad
+  g(P)=w(P\setminus M)-w(P\cap M).
+\]
+We call $P$ \emph{augmenting}, a \emph{replacement path}, or \emph{decrementing} according as $d(P)=+1,0,-1$.
+
+Let $Q$ be any matching. Every vertex has degree at most two in $M\oplus Q$, and $F$ has no cycles. Hence the components of $M\oplus Q$ are vertex-disjoint alternating paths. Each component $C$ is flippable for $M$ by itself, and
+\begin{equation}\label{fm:eq:decomp}
+  w(Q)-w(M)=\sum_C g(C),\qquad |Q|-|M|=\sum_C d(C).
+\end{equation}
+A component with $d(C)=+1$ is an augmenting path for $M$. Consequently, if $|M|=r$, every component has $d(C)\in\{-1,0\}$.
+
+We use two facts from Section~\ref{fm:paths}:
+\begin{itemize}
+\item[(P1)] \emph{Exchange.} If $M$ is optimal at cardinality $h$, then flipping a best-gain augmenting (respectively decrementing) path yields an optimum at cardinality $h+1$ (respectively $h-1$), whenever that cardinality is feasible. This holds even if the gain is negative.
+\item[(P2)] \emph{Path structure.} The top-tree structure supports each of the following operations in $O(\log n)$ worst-case time:
+  \begin{itemize}
+  \item link, cut and weight change;
+  \item for each category $d\in\{-1,0,+1\}$, reporting a maximum-gain flippable path of category $d$, either in a component or in the whole forest (the latter via a balanced accumulator over component records);
+  \item reporting the same restricted to paths containing a prescribed edge $e$;
+  \item flipping the path between two given vertices;
+  \item maintaining the aggregates $|M|$ and $w(M)$.
+  \end{itemize}
+  All gains are exact sums and differences of input weights.
+\end{itemize}
+
+\begin{lemma}\label{fm:lem:local}
+Let $M,Q$ be matchings of $F$ and let $e$ be an edge. Suppose that every component $C$ of $M\oplus Q$ with $e\notin C$ satisfies $g(C)\le 0$. Then $w(Q)\le w(M)+g(C_e)$ if some component $C_e$ contains $e$, and $w(Q)\le w(M)$ otherwise.
+
+The same holds with $g$ replaced by the pair $(g,\pm d)\in\mathbb{R}\times\mathbb{Z}$ under lexicographic order. This order is total and compatible with addition.
+\end{lemma}
+
+\begin{proof}
+Sum \eqref{fm:eq:decomp} and drop the nonpositive terms.
+\end{proof}
+
+\subsection{An actual maximum-cardinality, maximum-weight matching}
+
+\begin{theorem}\label{fm:thm:dynmaxcard}
+A matching $M$ with $|M|=r$ and $w(M)=F(r)$ can be maintained under link, cut and edge-weight change in $O(\log n)$ worst-case time per update. Each update performs at most one path flip. Initialization takes $O(n\log n)$ time.
+\end{theorem}
+
+\begin{proof}
+Assume that before the update $|M|=r$ and $w(M)=F(r)$. Then no augmenting path exists. Moreover, every replacement path $P$ has $g(P)\le 0$, since $M\oplus P$ has size $r$.
+
+\emph{Weight change of $e$.} The topology and $r$ are unchanged.
+
+Suppose first that $e\in M$ and $w(e)$ increases by $\delta>0$, or $e\notin M$ and $w(e)$ decreases. Then for every $Q$ the change in $w(Q)-w(M)$ is $\delta([e\in Q]-[e\in M])\le 0$, respectively nonpositive in the symmetric case. So $M$ remains optimal.
+
+Otherwise, let $P$ be a best replacement path containing $e$ under the new weights. Flip $P$ iff $g(P)>0$; ties may be resolved either way. To justify this, take any $Q$ with $|Q|=r$. There is no augmenting path, so all components of $M\oplus Q$ have $d\le 0$. Their $d$-values sum to $0$, so all have $d=0$. Components avoiding $e$ have unchanged gain, which is $\le 0$. Lemma~\ref{fm:lem:local} gives $w(Q)\le w(M)+\max\{0,g(P)\}$.
+
+\emph{Link of a new edge $e$, initially unmatched.} The new maximum $r'$ lies in $\{r,r+1\}$: deleting $e$ from any new matching loses at most one edge. An augmenting path avoiding $e$ would already have existed, so every augmenting path contains $e$.
+
+Suppose an augmenting path exists. By Berge's theorem $r'=r+1$. Flip a best augmenting path $P$ containing $e$. For any $Q$ of size $r+1$, only the component containing $e$ can have $d=+1$. Since the $d$-values sum to $+1$ and all $d$-values are at most $+1$, that component has $d=+1$ and every other component has $d=0$. The other components existed before the link with unchanged weights, so their gains are $\le 0$. Lemma~\ref{fm:lem:local} gives $w(Q)\le w(M)+g(P)$.
+
+If no augmenting path exists, then $r'=r$. Every component of $M\oplus Q$ for $|Q|=r$ then has $d=0$. Flip a best replacement path through $e$ iff its gain is positive; the argument is the one used for weight changes. If $Q\not\ni e$, the old optimality of $M$ applies directly.
+
+\emph{Cut of $e$, with $e\notin M$.} $M$ is still a matching of $F-e$, and $r'\le r$. Every matching of $F-e$ is a matching of $F$. Hence $M$ remains optimal.
+
+\emph{Cut of $e$, with $e\in M$.} All work below is done \emph{before} deleting $e$, with the old weights and labels. Any flippable path through $e$ toggles $e$ out of the matching, so after the flip $e$ is unmatched and may be deleted. No repair path uses $e$ after its deletion.
+
+\begin{itemize}
+\item[(a)] Suppose a replacement path through $e$ exists. Flip a best one, $P$, even if $g(P)<0$. Then $r'=r$. Let $Q$ be a matching of $F-e$ with $|Q|=r$. In $F$ we have $e\in M\oplus Q$, so some component $C_e$ contains $e$. No component has $d=+1$, and the $d$-values sum to $0$, so all components have $d=0$. Components other than $C_e$ have gain $\le 0$. Lemma~\ref{fm:lem:local} gives $w(Q)\le w(M)+g(C_e)\le w(M\oplus P)$.
+\item[(b)] Suppose no replacement path through $e$ exists. Then $r'\le r-1$: otherwise the component $C_e$ from (a) would be such a path. Since $M-e$ has size $r-1$, we get $r'=r-1$.
+
+  Flip a best decrementing path $P$ through $e$; the single edge $e$ is one candidate. For $Q$ of size $r-1$ in $F-e$, the component $C_e$ is neither of category $+1$ (because $|M|=r$) nor of category $0$ (by assumption), so it has $d=-1$. The $d$-values sum to $-1$, so all other components have $d=0$ and gain $\le 0$. Lemma~\ref{fm:lem:local} again shows that $M\oplus P$ is optimal.
+\end{itemize}
+
+\emph{Cost.} Repairs lie in the component of the updated edge, and other components are untouched. Each case uses $O(1)$ lookups from (P2), at most one flip, and $O(1)$ structural operations, for $O(\log n)$ in total.
+
+\emph{Initialization.} Compute an $(|M|,w(M))$-lexicographically optimal matching by a linear-time tree DP, set the edge labels and flags, and build the top trees and component records in $O(n\log n)$ time. Alternatively, start from $\emptyset$ and apply successive best augmentations (P1).
+\end{proof}
+
+\subsection{Extreme-$k$ queries}
+
+We keep a second copy of the structure whose baseline matching is always $\emptyset$: all labels are $0$ and all flags are unmatched. External updates act on this copy only as ordinary $O(\log n)$ top-tree edits. The first copy maintains the matching of Theorem~\ref{fm:thm:dynmaxcard}.
+
+A query asks for $F(k)$, either for one component (using that component's $r$) or for the whole forest. If $k<0$ or $k>r$, we answer \emph{infeasible}. Otherwise:
+\begin{itemize}
+\item If $k\le r-k$, perform $k$ successive best augmentations on the empty copy. The empty matching is the unique matching of size $0$.
+\item Otherwise, perform $r-k$ successive best decrements on the first copy.
+\end{itemize}
+By (P1), each intermediate matching is exactly optimal at its cardinality, including after steps of negative gain. The value is read from the $w(M)$ aggregate.
+
+For whole-forest queries, each step takes the best path over all components through the component-record accumulator; component queries use only that component's root.
+
+We record the endpoint pairs of the flipped paths $P_1,\dots,P_t$. In a forest, a path is determined by its endpoints. After the query we flip $P_t,\dots,P_1$ in this order. Neither topology nor weights change during a query. The state before undoing $P_i$ is exactly the state just after $P_i$ was flipped, and flipping $P_i$ again restores the earlier labels and flags. Cluster structural choices made by exposes may remain changed; they are irrelevant to correctness. Component records and the global count and weight aggregates are refreshed along with each flip.
+
+The query performs $2\min\{k,r-k\}$ flips, so it costs
+\[
+O\bigl((1+\min\{k,r-k\})\log n\bigr).
+\]
+
+A witness can be reported before the undo phase. We traverse the cluster hierarchy, pushing lazy tags down as needed, and prune every cluster whose matched-edge count is $0$. For whole-forest queries we also prune zero-count component records. This visits $O((k+1)\log n)$ nodes; we make no claim of $o(k)$ output time.
+
+Queries are atomic and are undone before the next external update. The $O(\log n)$ worst-case update bound is therefore unaffected.
+
+\subsection{Unrestricted optima and the flat interval}
+
+\begin{lemma}\label{fm:lem:concave}
+$F$ is discretely concave on $\{0,\dots,r\}$: $F(h+1)-F(h)$ is nonincreasing in $h$.
+\end{lemma}
+
+\begin{proof}
+Let $A,B$ be optimal at cardinalities $h-1$ and $h+1$. The categories of the components of $A\oplus B$, measured from $A$, sum to $2$, so some component $C$ has $d(C)=+1$. Both $A\oplus C$ and $B\oplus C$ are matchings of size $h$, and $w(A\oplus C)+w(B\oplus C)=w(A)+w(B)$. Hence $2F(h)\ge F(h-1)+F(h+1)$.
+\end{proof}
+
+Let $W^*=\max_h F(h)$, and let $\ell$ and $u$ be the least and greatest maximizers. By Lemma~\ref{fm:lem:concave}, the set of maximizers is the interval $[\ell,u]$.
+
+We keep two further copies of the structure. One maintains a matching $M_\ell$ that is optimal for $w(M)$ and, among those, has minimum cardinality, i.e.\ it is lexicographically optimal for $(w(M),-|M|)$. The other maintains $M_u$, which is lexicographically optimal for $(w(M),+|M|)$. For these copies the gain of a path is the pair $(g(P),\mp d(P))$. The second coordinate is fixed by the endpoint labels, so it suffices to keep the best raw gain for each category $d$ and compare the three categories lexicographically. All summaries from (P2) are used unchanged.
+
+\begin{theorem}\label{fm:thm:unrestricted}
+$M_\ell$ and $M_u$ can be maintained in $O(\log n)$ worst-case time per update, with at most one flip per update.
+\end{theorem}
+
+\begin{proof}
+Let $M$ be either matching, and write $\preceq$ for the corresponding lexicographic order. For every flippable path $P$, $M\oplus P$ is a matching, so the lexicographic gain of $P$ is $\preceq 0$.
+
+\emph{Weight change.} A favorable change (matched edge increases, or unmatched edge decreases) can only lower the primary coordinate of $Q-M$ for every $Q$, so $M$ stays optimal. After an adverse change, flip a best lexicographic path through $e$, taken over all three categories, iff its gain is $\succ 0$.
+
+\emph{Link.} The new edge is unmatched. Flip a best lexicographic path through $e$ iff it improves.
+
+\emph{Cut of an unmatched edge.} $M$ stays optimal, as before.
+
+\emph{Cut of a matched edge $e$.} Before deleting $e$, flip a best lexicographic path through $e$ over all categories. Such a path always exists, since the one-edge decrement is a candidate. Flip it even if its gain is $\prec 0$; this removes $e$ from the matching, and then $e$ is deleted.
+
+In every case, for each competitor $Q$ all components of $M\oplus Q$ avoiding $e$ existed before the update with unchanged weights, so they are $\preceq 0$. In the cut case, $C_e$ exists. Lemma~\ref{fm:lem:local} in its lexicographic form completes the argument.
+\end{proof}
+
+\emph{Queries.} For $\ell\le k\le u$ we return $F(k)=W^*$ directly, which is a stored scalar. To produce a witness, start from whichever of $M_\ell,M_u$ is closer in cardinality and apply zero-gain best augmentations or decrements (P1). Then undo them.
+
+For $k\notin[\ell,u]$ with $0\le k\le r$, start from whichever of $\emptyset$, $M_\ell$, $M_u$ and the matching of Theorem~\ref{fm:thm:dynmaxcard} has cardinality $c$ closest to $k$. Each baseline is optimal at its own cardinality, so successive best steps (P1) reach $F(k)$ exactly, and we then undo them. The value time is
+\[
+O\bigl((1+\min\{|k-c|:c\in\{0,\ell,u,r\}\})\log n\bigr).
+\]
+Witnesses cost an additional $O((k+1)\log n)$. Inside $[\ell,u]$, the number of zero-gain flips is at most $k-\ell\le k$.
+
+\emph{At-most-$k$ queries.} If $k\ge\ell$, the answer is $W^*$, witnessed by $M_\ell$. If $0\le k<\ell$, then $F(\ell-1)<F(\ell)$, so the marginal at $\ell-1$ is positive. By concavity all earlier marginals are positive, and $\max_{h\le k}F(h)=F(k)$, which the exact procedure computes.
+
+These query bounds are adaptive, and they are not polylogarithmic for arbitrary $k$.
+
+\section{A fixed target cardinality}\label{fm:fixed}
+
+\begin{theorem}\label{fm:thm:fixed}
+Fix an integer $K\ge 0$. On a fully dynamic weighted forest on $n$ vertices, we can maintain the following:
+\begin{itemize}
+\item $F(K)$ whenever $K\le r$, and the answer \emph{infeasible} otherwise;
+\item an actual matching optimal at cardinality $\min\{K,r\}$.
+\end{itemize}
+The costs are:
+\begin{itemize}
+\item $O(\log n)$ worst-case time per link, cut or weight change;
+\item $O(1)$ time for a whole-forest value query;
+\item $O((K+1)\log n)$ time for an optimal matching witness;
+\item $O((1+|m'-m|)\log n)$ time for a change of the target that moves the effective target from $m$ to $m'$;
+\item $O(n)$ space and $O(n\log n)$ setup time.
+\end{itemize}
+The same bounds hold for the constraints $|M|\le K$ and $|M|\ge K$.
+\end{theorem}
+
+This concerns one maintained target, or successive changes of it. It does not give $O(1)$ queries at unrelated values of $k$.
+
+\par\smallskip\noindent\textbf{Supporting penalties.}\quad 
+For $\lambda\in\mathbb{R}$, define the penalized objective $w_\lambda(Q)=w(Q)-\lambda|Q|$. Its value at cardinality $h$ is $F(h)-\lambda h$, whose marginals $F(h+1)-F(h)-\lambda$ are nonincreasing by Lemma~\ref{fm:lem:concave}. Hence an exact-$m$ optimum maximizes $w_\lambda$ over all matchings iff
+\begin{equation}\label{fm:eq:support}
+  F(m+1)-F(m)\ \le\ \lambda\ \le\ F(m)-F(m-1),
+\end{equation}
+where the left inequality is omitted if $m=r$ and the right one if $m=0$. We say that $\lambda$ \emph{supports} $m$.
+
+Two consequences will be used repeatedly. Suppose $M$ maximizes $w_\lambda$ and $|M|=h$. Then:
+\begin{itemize}
+\item[(S1)] $M$ is optimal at cardinality $h$, since all matchings of size $h$ pay the same penalty.
+\item[(S2)] By concavity, $F(j+1)-F(j)\le\lambda$ for all $j\ge h$, and $F(j)-F(j-1)\ge\lambda$ for all $j\le h$.
+\end{itemize}
+Finally, if the last step of a sequence of exact steps (P1) reaches $m$, it determines a supporting $\lambda$:
+\begin{itemize}
+\item an augmentation from $m-1$ with gain $g$ gives $\lambda=g=F(m)-F(m-1)$;
+\item a decrement from $m+1$ with gain $g$ gives $\lambda=-g=F(m+1)-F(m)$.
+\end{itemize}
+By Lemma~\ref{fm:lem:concave}, each of these satisfies \eqref{fm:eq:support}, also when $m\in\{0,r\}$.
+
+\par\smallskip\noindent\textbf{Invariant.}\quad 
+Let $m=\min\{K,r\}$. We maintain a matching $M$ and a scalar $\lambda$ such that $|M|=m$ and $M$ maximizes $w_\lambda$. By (S1), $w(M)=F(m)$. The value $r$ is maintained by the copy of Theorem~\ref{fm:thm:dynmaxcard}, and $w(M)$ by an aggregate updated with flip gains and with weight changes of matched edges.
+
+\par\smallskip\noindent\textbf{Initialization.}\quad 
+For the empty forest, take $M=\emptyset$ and $\lambda=0$.
+
+In general, compute the optimum at cardinality $r$ as in Theorem~\ref{fm:thm:dynmaxcard} and build the summaries. Then reach $m$ by successive best augmentations from $\emptyset$ or decrements from the $r$-optimum, using $O(n\log n)$ time in the worst case, and set $\lambda$ from the last step.
+
+If no step was needed, set $\lambda$ as follows:
+\begin{itemize}
+\item if $m=0<r$, take $\lambda=\max_e w(e)=F(1)-F(0)$;
+\item if $m=r\ge1$, take $\lambda=-g$, where $g$ is the gain of a best decrement found by one lookup without flipping, so $\lambda=F(r)-F(r-1)$;
+\item if $r=0$, take $\lambda=0$.
+\end{itemize}
+All of these values are exact.
+
+\par\smallskip\noindent\textbf{An external update.}\quad 
+Keep $\lambda$ fixed and apply the repair of Theorem~\ref{fm:thm:unrestricted} to the weights $w-\lambda$, using primary gains only and resolving ties arbitrarily.
+
+A flippable path $P$ has penalized gain $g(P)-\lambda d(P)$. Within one category this is a uniform shift of the raw gain. The summaries therefore keep raw gains per category, and the best penalized repair is found by comparing three numbers. No stored value depends on $\lambda$, and changing $\lambda$ is a scalar assignment.
+
+The proof of Theorem~\ref{fm:thm:unrestricted} applies verbatim to every forest-preserving link or cut and to every weight change; it does not need $K$ to be feasible. It produces a $w_\lambda$-maximizer $M'$ with $|M'|=h'$ and $|h'-m|\le1$, using at most one flip.
+
+The new maximum $r'$ satisfies $|r'-r|\le1$, and $r'=r$ for weight changes. Hence $m'=\min\{K,r'\}$ satisfies $|m'-m|\le1$, and therefore $|h'-m'|\le2$.
+
+If $h'=m'$, we keep $\lambda$; the invariant holds as it stands. Otherwise, $M'$ is optimal at cardinality $h'$ by (S1). Every cardinality between $h'$ and $m'$ is feasible, because $0\le h',m'\le r'$. We perform at most two exact steps (P1) toward $m'$ and reset $\lambda$ from the last step.
+
+In total the update uses $O(1)$ lookups, flips and structural operations, each costing $O(\log n)$, together with the $O(\log n)$ update of the $r$-copy. We answer $F(K)=w(M)$ if $K\le r'$, and \emph{infeasible} otherwise. In the infeasible case $M$ remains an exact $r'$-optimum with a supporting penalty, so a later link that restores feasibility is handled by the same constant-step repair.
+
+\par\smallskip\noindent\textbf{Target changes.}\quad 
+For a new target $K'$, let $m'=\min\{K',r\}$. Perform $|m'-m|$ best steps (P1) and reset $\lambda$ from the last step, keeping $\lambda$ if $m'=m$. A witness is reported by the pruned traversal of Section~\ref{fm:dynamic}. Value queries for unrelated values of $k$ should instead use the rollback queries of Section~\ref{fm:dynamic}. This completes the proof of the equality case of Theorem~\ref{fm:thm:fixed}. Connected-component scopes would require separate targets and penalties.
+
+\par\smallskip\noindent\textbf{Upper bound $|M|\le K$.}\quad 
+Invariant: $M$ maximizes $w_\lambda$, $\lambda\ge0$, $|M|\le K$, and $\lambda(K-|M|)=0$.
+
+This certifies optimality. For every $Q$ with $|Q|\le K$,
+\[
+w(Q)\le w(M)+\lambda(|Q|-|M|).
+\]
+If $\lambda>0$ then $|M|=K$ and the right-hand side is at most $w(M)$; if $\lambda=0$ it equals $w(M)$.
+
+After the fixed-$\lambda$ repair, $|h'-h|\le1$. We distinguish the following cases.
+
+\begin{itemize}
+\item \emph{$\lambda=0$.} If $h'\le K$, we are done. If $h'=K+1$, then $M'$ is an unrestricted raw optimum, so $F(K+1)\ge F(K)$. Decrement once and set $\lambda'=F(K+1)-F(K)\ge0$.
+\item \emph{$\lambda>0$, so $h=K$.} If $h'=K$, keep everything.
+  \begin{itemize}
+  \item If $h'=K+1$, decrement once and set $\lambda'=F(K+1)-F(K)$. By (S2) applied backward at $h'$, $\lambda'\ge\lambda>0$.
+  \item If $h'=K-1$ and $K\le r'$, look up a best augmentation, whose gain is $g=F(K)-F(K-1)$. If $g>0$, augment and set $\lambda'=g$. If $g=0$, we may also augment, with $\lambda'=0$.
+
+    Otherwise, either no augmentation exists (because $r'=K-1$) or $g\le0$, and we keep $M'$ with $\lambda'=0$. To justify this, note that by $w_\lambda$-optimality with $\lambda>0$, every $j<K-1$ satisfies $F(j)\le F(K-1)-\lambda(K-1-j)<F(K-1)$. If larger cardinalities are feasible, then $g\le0$ and concavity show that $F$ is nonincreasing from $K-1$ on. Hence $M'$ is an unrestricted raw optimum.
+  \end{itemize}
+\end{itemize}
+
+Feasibility is never lost, even when $r'<K$.
+
+For initialization, take $M_\ell$ with $\lambda=0$ if $\ell\le K$. Otherwise decrement from $M_\ell$ to cardinality $K$ and set $\lambda=F(K+1)-F(K)$, which is at least $F(\ell)-F(\ell-1)\ge0$.
+
+\par\smallskip\noindent\textbf{Lower bound $|M|\ge K$.}\quad 
+Let $\kappa=\min\{K,r\}$. Invariant: $M$ maximizes $w_\lambda$, $\lambda\le0$, $|M|\ge\kappa$, and $\lambda(|M|-\kappa)=0$.
+
+When $K\le r$, this certifies optimality over all $Q$ with $|Q|\ge K$: we have $w(Q)\le w(M)+\lambda(|Q|-|M|)$, and if $\lambda<0$ then $|M|=K$, so the right-hand side is at most $w(M)$. When $K>r$, we report \emph{infeasible}. In that case $|M|=r$ is forced, so $M$ is an exact $r$-optimum.
+
+Let $\kappa'=\min\{K,r'\}$. We distinguish the following cases.
+
+\begin{itemize}
+\item \emph{$h'<\kappa'$.} This includes the case $\lambda=0$, $h'=K-1$, and the case of growth of $r'$ while infeasible. Note $h'\ge\kappa'-2$. Augment at most twice to $\kappa'$ and set $\lambda'$ to the last marginal. By (S2) applied forward from $h'$, $\lambda'\le\lambda\le0$.
+\item \emph{$\lambda=0$ and $h'\ge\kappa'$.} We are done.
+\item \emph{$\lambda<0$, so $h=\kappa$.} If $r'<r$, then $h'\le r'=\kappa'$. Otherwise $\kappa'=\kappa$. Hence the only remaining cases are $h'=\kappa'$, where we keep everything, and $h'=K+1$ with $\kappa'=K$.
+
+  In the case $h'=K+1$, look up a best decrement, whose gain is $g=F(K)-F(K+1)$. If $g>0$, decrement and set $\lambda'=-g<0$. If $g=0$, we may also decrement, with $\lambda'=0$.
+
+  Otherwise $g\le0$, and we keep $M'$ with $\lambda'=0$. To justify this, note that by $w_\lambda$-optimality with $\lambda<0$, every $j>K+1$ satisfies $F(j)\le F(K+1)+\lambda(j-K-1)<F(K+1)$. Moreover $F(K+1)\ge F(K)$ and concavity make $F$ nondecreasing up to $K+1$. Hence $M'$ is an unrestricted raw optimum.
+\end{itemize}
+
+If $r$ drops from $K$ to $K-1$, then $h'\ge K-1=r'$ forces $h'=\kappa'$, and $\lambda\le0$ is retained.
+
+For initialization, take $M_u$ with $\lambda=0$ if $u\ge\kappa$. Otherwise augment from $M_u$ to cardinality $\kappa$ and set $\lambda$ to the last marginal, which is at most $F(u+1)-F(u)\le0$.
+
+Both one-sided variants use $O(1)$ lookups and flips per update. This proves the remaining claims of Theorem~\ref{fm:thm:fixed}.
+
+The proof rests on concavity of the matching profile (Lemma~\ref{fm:lem:concave}) and on the one-path penalized repair. It does not assert that general cardinality constraints are dynamically easy, and it does not extend to general graphs.
+
+\section{Disjoint subarrays via a path of $2n$ events}\label{fm:subarrays}
+
+Let $a_1,\dots,a_n$ be real numbers of arbitrary sign. For an integer $0\le k\le n$, a \emph{$k$-family} is a sequence of integer intervals $[l_1,r_1],\dots,[l_k,r_k]$ with
+\[
+1\le l_1\le r_1<l_2\le r_2<\dots<l_k\le r_k\le n .
+\]
+Its \emph{reward} is $\sum_{i=1}^k\sum_{t=l_i}^{r_i}a_t$. The intervals are nonempty and pairwise disjoint. Adjacent intervals, with $l_{i+1}=r_i+1$, are permitted. The empty $0$-family has reward $0$, and no $k$-family exists for $k>n$. Let $\mathrm{OPT}_k$ be the maximum reward of a $k$-family, and let $\mathrm{OPT}_{\le k}=\max_{0\le j\le \min(k,n)}\mathrm{OPT}_j$.
+
+\par\smallskip\noindent\textbf{The event path.}\quad 
+Let $P_0=0$ and $P_t=\sum_{i\le t}a_i$. Let $G_n$ be the path whose $2n$ vertices appear in the order
+\[
+B_0,\;S_1,\;B_1,\;S_2,\;\dots,\;B_{n-1},\;S_n .
+\]
+The positions are $\pi(B_t)=2t+1$ for $0\le t\le n-1$ and $\pi(S_t)=2t$ for $1\le t\le n$. Thus buy events occupy odd positions and sell events occupy even positions. Event $B_{l-1}$ opens an interval at item $l$, and $S_r$ closes it after item $r$.
+
+Give each vertex the conceptual potential $q(B_t)=P_t$ and $q(S_t)=-P_t$, and give each edge $xy$ the weight $q(x)+q(y)$. Then
+\[
+w(B_{t-1}S_t)=P_{t-1}-P_t=-a_t\quad(1\le t\le n),\qquad w(S_tB_t)=0\quad(1\le t\le n-1).
+\]
+Along the path the edge weights are $-a_1,0,-a_2,0,\dots,0,-a_n$. The potentials are never stored. A point update of $a_t$ changes exactly one edge weight, namely $w(B_{t-1}S_t)$, together with the scalar $P_n$.
+
+\begin{lemma}\label{fm:sub-bij}
+For $0\le k\le n$, mapping a matching $M$ of $G_n$ to its set $U$ of unmatched vertices gives a bijection between matchings of size $n-k$ and $k$-families. A $k$-family corresponds to $U=\{B_{l_i-1},S_{r_i}:1\le i\le k\}$.
+\end{lemma}
+
+\begin{proof}
+Let $M$ have $n-k$ edges, so $|U|=2k$. Every edge of $G_n$ joins two consecutive positions, and no edge of $M$ meets $U$. Hence the matched vertices split into maximal runs of consecutive positions separated by $U$, and $M$ restricts to a perfect matching of each run. Each run therefore has even length. A path with an even number of vertices has exactly one perfect matching, so $M$ is determined by $U$.
+
+Let $u_1<\dots<u_{2k}$ be the positions in $U$. The run before $u_1$ has even length $u_1-1$, so $u_1$ is odd. Each gap $u_{j+1}-u_j-1$ is even, so consecutive positions alternate in parity. The final run has even length $2n-u_{2k}$, so $u_{2k}$ is even. Hence $u_{2i-1}=2l_i-1$, the position of $B_{l_i-1}$, and $u_{2i}=2r_i$, the position of $S_{r_i}$. The inequality $2l_i-1<2r_i$ gives $l_i\le r_i$, and $2r_i<2l_{i+1}-1$ gives $r_i<l_{i+1}$. So $U$ encodes a $k$-family.
+
+Conversely, take a $k$-family and let $U$ be as in the statement. The runs of $G_n$ outside $U$ have lengths $2l_1-2$, $2r_i-2l_i$, $2(l_{i+1}-r_i-1)$ and $2n-2r_k$. All are even and nonnegative, so they have unique perfect matchings. Their union is a matching with $(2n-2k)/2=n-k$ edges whose unmatched set is exactly $U$.
+
+The two maps are mutually inverse because a matching is determined by its unmatched set. The extreme cases are $k=0$, which gives the perfect matching of $G_n$, and $k=n$, which gives the empty matching and the $n$ singleton intervals.
+\end{proof}
+
+\begin{lemma}\label{fm:sub-weight}
+If $M$ corresponds to the family $[l_i,r_i]_{i\le k}$, then $w(M)+P_n$ equals the family's reward.
+\end{lemma}
+
+\begin{proof}
+Each matched vertex lies on exactly one edge of $M$, so $w(M)=\sum_{xy\in M}(q(x)+q(y))=\sum_{x\notin U}q(x)$. The total potential is
+\[
+\sum_{t=0}^{n-1}P_t-\sum_{t=1}^{n}P_t=P_0-P_n=-P_n .
+\]
+Moreover $q(B_{l_i-1})+q(S_{r_i})=P_{l_i-1}-P_{r_i}=-\sum_{t=l_i}^{r_i}a_t$. Therefore
+\[
+w(M)=-P_n-\sum_{x\in U}q(x)=-P_n+\text{reward}. \qedhere
+\]
+\end{proof}
+
+Combining Lemmas~\ref{fm:sub-bij} and~\ref{fm:sub-weight} gives, for $0\le k\le n$,
+\[
+\mathrm{OPT}_k=\max\{w(M):|M|=n-k\}+P_n,\qquad
+\mathrm{OPT}_{\le k}=\max\{w(M):|M|\ge n-k\}+P_n .
+\]
+Here $M$ ranges over matchings of $G_n$, whose maximum cardinality is $r=n$.
+
+\begin{theorem}\label{fm:sub-thm}
+Fix $k$. A signed array $a_1,\dots,a_n$ can be maintained under point updates in $O(\log n)$ worst-case time per update, with the following guarantees:
+\begin{itemize}
+\item $\mathrm{OPT}_k$ (respectively $\mathrm{OPT}_{\le k}$) is reported in $O(1)$ time;
+\item an optimal family is reported in $O((k+1)\log n)$ time;
+\item the target $k$ can be changed by $\Delta$ in $O((1+|\Delta|)\log n)$ time.
+\end{itemize}
+Initialization is as in Section~\ref{fm:fixed}.
+\end{theorem}
+
+\begin{proof}
+Maintain $G_n$, which has $2n$ vertices, with the fixed-target structure of Theorem~\ref{fm:main}. For $\mathrm{OPT}_k$ use the exact target $K=n-k\le r$. For $\mathrm{OPT}_{\le k}$ use the lower-bound cardinality variant of Section~\ref{fm:fixed} with bound $n-k$. Also maintain the scalar $P_n$.
+
+An update $a_t\leftarrow a_t+\delta$ becomes one edge-weight update on $B_{t-1}S_t$ plus $P_n\leftarrow P_n+\delta$. The topology of $G_n$ never changes. The value query returns the maintained optimum plus $P_n$, which is correct by the identities above. A change of $k$ by $\Delta$ is a change of $K$ by $-\Delta$, and Section~\ref{fm:fixed} handles it within the stated bound.
+
+The generic witness bound $O(K\log n)$ would be $O((n-k)\log n)$, so families are reported via Lemma~\ref{fm:sub-report} below instead.
+\end{proof}
+
+\begin{lemma}\label{fm:sub-report}
+At no asymptotic cost per update, the structure can list the unmatched vertices of the maintained matching in $O((k+1)\log n)$ time. An optimal $k$-family can therefore be reported in the same time.
+\end{lemma}
+
+\begin{proof}
+\emph{The counter.} For a top-tree cluster $C$ with boundary $\partial C$, let $I(C)=V(C)\setminus\partial C$, and store $u(C)=|\{x\in I(C):x\text{ unmatched}\}|$. A vertex of $I(C_j)$ has all its incident edges in the child $C_j$. Hence for children $C_1,C_2$ of $C$,
+\[
+I(C)=I(C_1)\sqcup I(C_2)\sqcup\bigl((\partial C_1\cup\partial C_2)\setminus\partial C\bigr),
+\]
+where the vertices that become internal at $C$ are counted once each. Therefore $u(C)$ is $u(C_1)+u(C_2)$ plus the number of unmatched vertices among those newly internal vertices. For a base cluster $\{xy\}$, $u$ is the number of unmatched vertices in $\{x,y\}\setminus\partial C$. Each recomputation costs $O(1)$ and reads only vertex-level matched flags.
+
+\emph{The counter survives flips.} The structure of Section~\ref{fm:dynamic} changes the matching only by flipping an alternating path whose endpoints are exposed. The flip is recorded lazily as a spine toggle. An exposed vertex is a boundary vertex of every cluster containing it, so it belongs to no $I(C)$. An internal vertex of an alternating path is matched both before and after the flip. Consequently no flip changes any stored $u(C)$. Restructured clusters recompute $u$ by the recurrence above.
+
+\emph{Enumeration.} Every unmatched vertex $x$ lies either in the root boundary or in $I(\text{root})$. In the second case there is a unique lowest cluster $C_x$ with $x\in I(C_x)$, namely the cluster where $x$ becomes internal. Every ancestor of $C_x$ has $u>0$.
+
+Report the unmatched root-boundary vertices. Then descend from the root, entering only children with $u>0$, and at each visited cluster report the unmatched vertices that become internal there. Each vertex is reported exactly once. Every visited non-root cluster is an ancestor of, or equal to, some $C_x$. There are $2k$ unmatched vertices and the top tree has height $O(\log n)$, so the traversal takes $O((k+1)\log n)$ time.
+
+\emph{Output.} Sort the $2k$ positions in $O(k\log k)\subseteq O(k\log n)$ time. By Lemma~\ref{fm:sub-bij}, the consecutive pairs $(B_{l_i-1},S_{r_i})$ are exactly the intervals of the optimal family.
+\end{proof}
+
+\begin{remark}
+\emph{Nonadjacent selection.} For exact-$k$ selection of pairwise nonadjacent array items, map item $t$ to edge $t$ of a path with $n+1$ vertices. Matchings of size $k$ are then exactly such selections, with equal weight. The fixed-target structure again gives $O(\log n)$ point updates and $O(1)$ value queries.
+
+\emph{Scope.} Both reductions concern the whole maintained array with a fixed target $k$. We claim no polylogarithmic bound for arbitrary $k$ per query or for arbitrary subranges $[l,r]$; Section~\ref{fm:lower} gives conditional lower bounds against such generalizations. Static algorithms for maximum-scoring segment sets (Cs\H{u}r\"os; Bengtsson and Chen) and range maximum-sum segment encodings (Gawrychowski and Nicholson) address different settings.
+\end{remark}
+
+\section{Unit-edge-capacity $b$-matching with cap updates}\label{fm:bmatching}
+
+Let $F=(V,E)$ be a forest on $n$ vertices with real edge weights $w$ and integer caps $b:V\to\mathbb Z_{\ge 0}$. The caps are not bounded by a constant. A \emph{$b$-matching} is a set $M\subseteq E$ with $\deg_M(v)\le b_v$ for all $v$. Each edge is either selected once or not at all; no edge multiplicities are allowed. Let $r_b$ be the maximum cardinality of a $b$-matching.
+
+Fix a target $K$. We consider three problems: maximize $w(M)$ subject to $|M|=\min(K,r_b)$, subject to $|M|\le K$, or subject to $|M|\ge K$.
+
+An \emph{alternating path} for $M$ is a simple path $P$ in $F$ whose consecutive edges differ in membership in $M$. Its \emph{gain} under an additive objective $\Phi$ is $\Phi(M\triangle P)-\Phi(M)$. We use two objectives:
+\begin{itemize}
+\item the penalized weight $\Phi_\lambda(M)=w(M)+\lambda|M|$ for a fixed penalty $\lambda$;
+\item the lexicographic objective $\Phi_{\mathrm{lex}}(M)=(|M|,w(M))$, whose gains are pairs compared lexicographically.
+\end{itemize}
+
+\begin{lemma}[Endpoint test]\label{fm:b-endpoint}
+An alternating path $P$ satisfies ``$M\triangle P$ is a $b$-matching'' if and only if $\deg_M(v)<b_v$ holds for every endpoint $v$ of $P$ whose end edge is not in $M$.
+\end{lemma}
+
+\begin{proof}
+An internal vertex of $P$ loses one selected path edge and gains one, so its degree is unchanged. An endpoint changes degree by $-1$ if its end edge is in $M$; this is always feasible. It changes by $+1$ otherwise. Vertices off $P$ are unaffected.
+\end{proof}
+
+\begin{lemma}[Decomposition]\label{fm:b-decomp}
+Let $M,Q$ be $b$-matchings of $F$. Then $M\triangle Q$ partitions into edge-disjoint alternating simple paths $\mathcal P$ with the following properties.
+\begin{enumerate}
+\item For every $\mathcal S\subseteq\mathcal P$, the set $M\triangle\bigcup\mathcal S$ is a $b$-matching, and each of its vertex degrees lies between $\deg_M$ and $\deg_Q$.
+\item Each $P\in\mathcal P$ changes $|M|$ by $-1$, $0$ or $+1$.
+\item $\Phi(M\triangle\bigcup\mathcal S)=\Phi(M)+\sum_{P\in\mathcal S}(\text{gain of }P)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Colour $Q\setminus M$ blue and $M\setminus Q$ red. At each vertex $v$, pair red with blue incidences, $\min(\text{red}_v,\text{blue}_v)$ pairs in all. The unpaired incidences at $v$ then all have one colour, and their number is $|\text{blue}_v-\text{red}_v|=|\deg_Q(v)-\deg_M(v)|$.
+
+Following paired incidences partitions $M\triangle Q$ into maximal edge-disjoint trails that alternate in colour. Suppose a trail repeated a vertex. The section between the two visits would be a nonempty closed trail with distinct edges, whose edge set has all degrees even and therefore contains a cycle; this is impossible in a forest. Hence every trail is a simple path, it is not closed, and both of its end incidences are unpaired.
+
+Flip any subfamily $\mathcal S$. At an internal visit of a path to $v$, a red edge and a blue edge are exchanged, which is net zero. Each path in $\mathcal S$ ending at $v$ uses one unpaired incidence. All these incidences move $\deg(v)$ by one step toward $\deg_Q(v)$, and there are at most $|\deg_Q(v)-\deg_M(v)|$ of them. So the new degree lies between $\deg_M(v)\le b_v$ and $\deg_Q(v)\le b_v$, which proves item~1. Item~2 holds because the path alternates. Item~3 holds because $\Phi$ is additive over disjoint edge sets.
+\end{proof}
+
+\begin{corollary}\label{fm:b-cor}
+The following hold for $b$-matchings of a forest.
+\begin{enumerate}
+\item[(a)] $M$ is $\Phi$-optimal among $b$-matchings if and only if no alternating path $P$ with $M\triangle P$ feasible has positive gain.
+\item[(b)] $M$ has maximum cardinality if and only if it has no feasible augmenting path.
+\item[(c)] The feasible cardinalities form the interval $[0,r_b]$, and $f(h)=\max\{w(M):|M|=h\}$ is concave on it.
+\end{enumerate}
+Consequently the neighbour-optimality, one-path repair and supporting-penalty arguments of Sections~\ref{fm:paths}--\ref{fm:fixed} hold verbatim. They use matchings only through these facts.
+\end{corollary}
+
+\begin{proof}
+(a) Suppose $\Phi(Q)>\Phi(M)$. Decompose $M\triangle Q$ by Lemma~\ref{fm:b-decomp}. The gains sum to a positive value, so some path $P$ has positive gain. By item~1, the set $M\triangle P$ is feasible on its own.
+
+(b) Apply (a) to $\Phi_{\mathrm{lex}}$. Alternatively, decompose against a maximum $b$-matching: the count changes sum to a positive number, so some single path has count change $+1$.
+
+(c) Decomposing $\emptyset\triangle Q$ yields single blue edges that can be added one at a time, so every count in $[0,r_b]$ is feasible. For concavity, let $M_-$ and $M_+$ be optimal at counts $h-1$ and $h+1$. The count changes of the paths of $M_-\triangle M_+$ sum to $2$, so some path $P$ has change $+1$. Both $M_-\triangle P$ and $M_+\triangle P=M_-\triangle\bigcup(\mathcal P\setminus\{P\})$ are feasible with count $h$, and their weights sum to $w(M_-)+w(M_+)$. Hence $2f(h)\ge f(h-1)+f(h+1)$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Data structure.}\quad 
+We keep, unchanged, the following components of Section~\ref{fm:dynamic}:
+\begin{itemize}
+\item the selected-edge labels;
+\item the alternating-path summaries by end-label category, the raw gains and the spine-complement hypothetical summaries;
+\item the top-tree operations.
+\end{itemize}
+Those summaries consult a vertex predicate only at a closed path end whose end edge is unselected. We replace the predicate ``$v$ is unmatched'' by $\mathrm{free}_b(v)=[\deg_M(v)<b_v]$. Each vertex stores two integers, $\deg_M(v)$ and $b_v$. By Lemma~\ref{fm:b-endpoint}, the join and complement proofs go through verbatim, and the cluster summaries need no degree dimensions.
+
+A flip changes degrees only at the two endpoints of the flipped path, by $\pm1$ each, and the structure flips only paths with exposed endpoints. Before a cut of a selected edge, which decrements two degrees, the structure exposes both endpoints. Before changing $b_v$, it exposes $v$. An exposed vertex is a boundary vertex of every cluster containing it, so its predicate is read only when it becomes internal or as a root boundary vertex. Therefore no stored summary is invalidated, and each update touches $O(1)$ vertex scalars plus the $O(\log n)$ clusters rebuilt by the top tree. Isolated vertices have degree $0$ and lie on no nonempty path.
+
+\par\smallskip\noindent\textbf{Initialization.}\quad 
+For the exact-target copy, start from $\emptyset$, which is optimal for count $0$. Apply best raw neighbour steps up to the effective count $\min(K,r_b)$, with a supporting penalty as in Section~\ref{fm:fixed}; by Corollary~\ref{fm:b-cor}(c) each step stays optimal for its count.
+
+To track $r_b$, keep a second copy optimal for $\Phi_{\mathrm{lex}}$. Initialize it by best augmentations until none remains; by Corollary~\ref{fm:b-cor}(b) this ends at cardinality $r_b\le n-1$. No boundary dynamic program depending on $b$ is needed. Initialization takes $O(n\log n)$ time, and both copies use $O(n)$ words. Witnesses are reported through the stored selected counts in $O(K\log n)$ time, as before.
+
+\begin{lemma}[Cap increase]\label{fm:b-inc}
+Let $M$ be $\Phi$-optimal for caps $b$, and let $b'$ equal $b$ except $b'_v=b_v+1$.
+\begin{enumerate}
+\item If $\deg_M(v)<b_v$, then $M$ is $\Phi$-optimal for $b'$.
+\item If $\deg_M(v)=b_v$, let $P^\ast$ be a maximum-gain $b'$-feasible alternating path that has endpoint $v$ and an unselected end edge at $v$. Then $M\triangle P^\ast$ is optimal for $b'$ if $P^\ast$ has positive gain, and $M$ is optimal otherwise.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Let $Q$ be $b'$-feasible and decompose $M\triangle Q$ by Lemma~\ref{fm:b-decomp}.
+
+In case~1, a single path raises $\deg(v)$ by at most one, so every $M\triangle P$ is $b$-feasible. Each path then has nonpositive gain by the $b$-optimality of $M$, and $\Phi(Q)\le\Phi(M)$.
+
+In case~2, the unpaired incidences at $v$ all have one sign and number at most $|\deg_Q(v)-b_v|$. A blue unpaired incidence requires $\deg_Q(v)\le b_v+1$, so at most one path $P_0$ ends at $v$ with a blue edge. Every other path leaves $\deg(v)\le b_v$, so it is $b$-feasible and has nonpositive gain. The path $P_0$ is $b'$-feasible by item~1 of Lemma~\ref{fm:b-decomp}, so its gain is at most that of $P^\ast$. Hence $\Phi(Q)\le\Phi(M)+\max(0,\text{gain}(P^\ast))$, and the claimed matching attains this bound.
+
+To compute $P^\ast$, expose $v$ and set $b_v\leftarrow b_v+1$. Read the root open-end summary for paths ending at $v$ with an unselected end edge. Their other endpoint is either closed and checked inside the summary, or the other root boundary, checked explicitly. Flip $P^\ast$ if its gain is positive.
+\end{proof}
+
+\begin{lemma}[Cap decrease]\label{fm:b-dec}
+Let $M$ be $\Phi$-optimal for caps $b$ with $b_v\ge1$, and let $b'$ equal $b$ except $b'_v=b_v-1$.
+\begin{enumerate}
+\item If $\deg_M(v)\le b'_v$, then $M$ is optimal for $b'$.
+\item Otherwise $\deg_M(v)=b_v$. Let $\hat P$ be a maximum-gain $b$-feasible alternating path that has endpoint $v$ and a selected end edge at $v$. Then $M\triangle\hat P$ is optimal for $b'$, even if $\hat P$ has negative gain.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+In case~1, $M$ remains feasible and the feasible family shrinks, so $M$ stays optimal.
+
+In case~2, candidate paths exist: any selected edge at $v$ forms a one-edge path whose flip deletes it. Flipping $\hat P$ lowers $\deg(v)$ to $b'_v$ and leaves all other caps unchanged, so $M\triangle\hat P$ is $b'$-feasible.
+
+Let $Q$ be $b'$-feasible and decompose $M\triangle Q$. Since $\deg_Q(v)\le b_v-1<\deg_M(v)$, some path $P_0$ ends at $v$ with a red edge. The path $P_0$ is a candidate, so its gain is at most that of $\hat P$. Because $Q$ is also $b$-feasible, every other path is individually $b$-feasible and has nonpositive gain. Hence $\Phi(Q)\le\Phi(M)+\text{gain}(\hat P)=\Phi(M\triangle\hat P)$.
+
+To compute $\hat P$, expose $v$ and query the root open-end summary for a selected end edge at $v$ while the cap is still $b_v$. Flip $\hat P$, update the degrees, and then set $b_v\leftarrow b_v-1$.
+\end{proof}
+
+\begin{theorem}\label{fm:b-thm}
+The three problems (exact effective target $\min(K,r_b)$, upper bound $K$, lower bound $K$) are maintained under the following updates, each in $O(\log n)$ worst-case time:
+\begin{itemize}
+\item edge link and cut;
+\item edge-weight changes;
+\item unit cap changes.
+\end{itemize}
+Whole-forest optimal values are reported in $O(1)$ time, and changes of $K$ and witnesses are handled as in Section~\ref{fm:fixed}. A cap change by $\Delta$ costs $O((1+|\Delta|)\log n)$. Initialization takes $O(n\log n)$ time, and the structure uses $O(n)$ words.
+\end{theorem}
+
+\begin{proof}
+Edge updates use the one-path repair of Section~\ref{fm:fixed}. For the exact-target copy the repair runs at the old penalty, and for the max-cardinality copy it runs in lexicographic order. Its correctness relies only on Corollary~\ref{fm:b-cor}.
+
+For a unit cap change, Lemmas~\ref{fm:b-inc} and~\ref{fm:b-dec} restore $\Phi$-optimality with at most one path flip in each copy. The flip changes $|M|$ by at most one. The value $r_b$ also changes by at most one: a $b'$-matching for the larger cap becomes feasible for the smaller cap after deleting at most one edge at $v$.
+
+These are exactly the hypotheses under which the supporting-penalty and one-sided complementarity arguments of Section~\ref{fm:fixed} restore the effective target with at most two best raw adjacent steps. Each step is one root query and one flip, costing $O(\log n)$. Repeating unit changes gives the bound for a change by $\Delta$.
+
+All operations are comparisons and additions on real weights and on integer degrees and caps. There is no dependence on weight precision and no factor depending on $b$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Scope.}\quad 
+The argument relies on simple forest paths and unit edge capacities. It does not cover edge multiplicities, positive lower degree bounds, or general graphs. Within this scope, arbitrary upper caps cost nothing asymptotically beyond ordinary matching, which is the special case $b\equiv1$.
+
+\section{A simple path implementation}\label{fm:path-simple}
+The fixed-cardinality invariant in Section~\ref{fm:fixed} can be implemented without top trees when the forest is a fixed path. In particular, this provides a direct algorithm for the event path of Section~\ref{fm:subarrays}.
+\begin{theorem}\label{fm:path-simple-thm}
+On an $N$-vertex path with real edge weights, a deterministic linear-space structure supports a fixed exact, upper-bound or lower-bound target cardinality with $O(\log N)$ worst-case time per edge-weight change and $O(1)$ value queries. It admits $O(N)$ deterministic initialization. For the disjoint-subarray problem, the interval endpoints are reportable in $O(k)$ time for a solution using $k$ intervals.
+\end{theorem}
+\par\smallskip\noindent\textbf{Potentials and gaps.}\quad 
+Number the vertices $1,\ldots,N$ and let $w_i$ be the weight of edge $(i,i+1)$. Assign $q_1=0$ and $q_{i+1}=w_i-q_i$, so an edge's weight is the sum of its two endpoint potentials. Increasing $w_i$ by $\Delta$ induces an alternating suffix addition $\Delta,-\Delta,\ldots$ to $q_{i+1},q_{i+2},\ldots$.
+
+Store the increasing list of unmatched vertices, with sentinels $0,N+1$. Consecutive entries $L,R$ enclose an even matched run of vertices $L+1,\ldots,R-1$, uniquely tiled by consecutive matched edges. The entire matching is determined by these entries. A flippable alternating path cannot contain an unmatched vertex internally; it is confined to one gap $[L,R]$. If its endpoints are $l<r$, its raw gain is the sum of the endpoint potentials with sign $+1$ for an initially unselected incident path edge and $-1$ for a selected one: all interior vertex contributions cancel. The feasible types are exactly:
+\begin{itemize}
+\item augment, endpoints $L,R$ both real, gain $q_L+q_R$;
+\item decrement, $L<l<r<R$, $l\equiv L+1$ and $r\equiv L\pmod2$, gain $-q_l-q_r$;
+\item replace the unmatched left endpoint $L$ if real, by $r$ in the matched run with $r\equiv L\pmod2$, gain $q_L-q_r$;
+\item replace real right endpoint $R$ by $l$ in the matched run with $l\equiv L+1\pmod2$, gain $q_R-q_l$.
+\end{itemize}
+This classification follows by observing that a selected endpoint must be incident to its matched edge inside the path and an unselected endpoint must be unmatched. Flipping removes, inserts or swaps at most two unmatched vertices; no path traversal is needed.
+
+\par\smallskip\noindent\textbf{Segment tree.}\quad 
+On each vertex interval store the minimum potential of each parity and the minimum sum $q_l+q_r$ for ordered pairs $l<r$ of opposite parity, separately for the two possible parity orders of $l$. A join takes the minima inside each child and the sum of the corresponding left and right parity minima. Argmin witnesses are retained. A uniform alternating addition shifts the parity minima in opposite directions and leaves pair minima unchanged. Thus standard lazy segment-tree operations cost $O(\log N)$.
+
+Maintain a maximum collection of best augment and decrement gains for all gaps, with witnesses. A gap contributes at most one augment, and the best decrement comes from its ordered-pair minimum. An unmatched-set insertion/deletion changes constantly many gap records. Updating a weight at edge $i$ changes only the gap $L\le i<R$: every other gap lies on one side of that cut, and its candidate gains are opposite-parity sums or same-parity differences, all invariant under the alternating addition. Its stored maximum remains valid.
+
+For a repair constrained to contain edge $i$, evaluate all four types within the gap $L\le i<R$. The augment is unchanged. A decrement uses the minimum of parity $L+1$ in $[L+1,i]$ and of parity $L$ in $[i+1,R-1]$; the two replacement types use the right or left one of these minima, respectively. These ranges enforce $l\le i<r$ and give the best candidate in $O(\log N)$. Penalized gains subtract the current multiplier times the cardinality change; the actual raw total and count are maintained as scalars.
+
+\par\smallskip\noindent\textbf{Updates.}\quad 
+At the current supporting penalty, perform the best improving path through the changed edge if one exists. The resulting matching is an unconstrained optimum at that penalty, by the same symmetric-difference proof as Section~\ref{fm:dynamic}. If the count differs from its fixed target, at most one neighboring augment or decrement is needed. After that flip, take its signed marginal for the new supporting penalty, as in Section~\ref{fm:fixed}. The one-sided targets use the same rule with the appropriate sign constraint on the multiplier. The constant number of segment queries, collection operations and unmatched-set changes proves the update and space bounds.
+
+\par\smallskip\noindent\textbf{Linear initialization.}\quad 
+Initially all vertices are unmatched. Deleting adjacent unmatched vertices of potentials $x,y$ is an augment of gain $p=x+y$. A globally maximum-gain deletion gives the next optimal cardinality marginal by the adjacent-optimum lemma. Let $a,b$ be the scores of the neighboring pairs before deleting an interior pair of gain $p$. The new bridging score is $a+b-p$. Whenever the deleted pair is a weak local maximum, this new score is at most both $a$ and $b$.
+
+In fact the multiset of all deletion gains is independent of the choice of weak local maxima. To prove this, consider two choices in the same sequence. Disjoint choices commute: after either deletion the other remains a weak local maximum, and both orders leave the same sequence and record the same gains. If they overlap, write the three potentials $x,y,z$. Weak local maximality of both implies $x+y=y+z$, hence $x=z$. Either deletion then records the same gain and gives the same numerical sequence. Induct on the number of remaining adjacent pairs, commuting the choices first in the disjoint case. Thus the gain multiset is that of global greedy, whose sorted list is exactly the sequence of optimal cardinality marginals.
+
+A doubly linked list of unmatched vertices and a queue of local-maximum candidates execute the contractions in $O(N)$ time: initial candidates and constantly many updated neighbors per contraction suffice; stale entries are recognized by adjacency and the local-maximum test. Every newly created bridge score is at most the removed local maximum and its previous neighbor scores. By induction, every earlier deletion whose endpoints lie inside a later deletion's interval has gain at least that later gain. Select the $K$ largest recorded events using deterministic linear selection on gain (ties by earlier time). This selection contains every nested earlier event required by a selected pair. Replaying only selected events in chronological order therefore deletes adjacent unmatched vertices at every step, giving a matching of cardinality $K$ and the sum of the $K$ greatest marginals. Its support penalty is the $K$th marginal for $K>0$, or any penalty at least the initial maximum edge weight for $K=0$. One-sided constraints choose the optimal permitted cardinality by the signs of the marginals, using the same selection.
+
+Build the segment tree in linear time, build the unmatched set from sorted vertices, and scan each disjoint matched run to determine its best ordered pair. Store the gap extrema in indexed heaps with linear heap construction. This proves the initialization bound. The simpler multiset implementation can instead use $O(N\log N)$ initialization. Static linear-time segment selection was previously known; here the contraction algorithm initializes the dynamic path representation directly.
+
+\par\smallskip\noindent\textbf{Reporting and endpoint rewards.}\quad 
+For the disjoint-subarray reduction, the real unmatched vertices are precisely the $2k$ opening and closing events, in order, so a list of intervals takes $O(k)$ time. One may also score $[l,r]$ by $A_l+\sum_{i=l}^r a_i+B_r$ with arbitrary real opening and closing bonuses. Set $c_i=a_i+A_i+B_i$ and give the event path within-position edge $-c_i$ and the bridge from closing event $i$ to opening event $i+1$ weight $-B_i-A_{i+1}$. Add the offset $\sum_i c_i$ to the matching weight. Each excluded position uses its within-position matched edge, cancelling its whole contribution. A bridge selected inside an interval cancels the two bonuses at its internal join, leaving only its opening and closing rewards. The count relation is unchanged: $k$ intervals correspond to matching size $n-k$. An update of $a_i,A_i$ or $B_i$ changes at most two path edges and the offset, preserving the same $O(\log n)$ update bound.
+
+
+\section{Conditional lower bounds for arbitrary cardinality queries}\label{fm:lower}
+
+The upper bounds of Sections~\ref{fm:dynamic} and~\ref{fm:fixed} keep one target $K$ fixed through all updates and answer queries on the whole instance. Under the OMv conjecture, neither restriction can be removed with strongly sublinear update and query costs. This already holds on a path of fixed topology and on a signed array with point updates.
+
+Throughout this section:
+\begin{itemize}
+\item $n$ is the number of vertices of the path or entries of the array;
+\item $k$ is a cardinality supplied with a query;
+\item $K$ is a cardinality fixed at preprocessing;
+\item $\mathrm{OPT}(k)$ is the optimum value with exactly $k$ matching edges or $k$ subarrays.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{The conjecture.}\quad 
+In the OMv problem, an algorithm first receives a Boolean $d\times d$ matrix $A$. It then receives Boolean vectors $v^{(1)},\dots,v^{(d)}$ one at a time, and must output $Av^{(\tau)}$ (over the Boolean semiring) before $v^{(\tau+1)}$ is revealed. The \emph{OMv conjecture} states that for every constant $\varepsilon>0$, no algorithm solves OMv in total time $O(d^{3-\varepsilon})$. This includes randomized algorithms with error probability at most $1/3$.
+
+Henzinger, Krinninger, Nanongkai and Saranurak~\cite[Theorem~2.2]{hkns} prove the following rectangular consequence. Fix a constant $\gamma>0$ and a Boolean $c\times m$ matrix with $c=\lfloor m^{\gamma}\rfloor$. Allow arbitrary polynomial preprocessing, followed by a polynomial number $L$ of online vectors. Then no algorithm computes all products in time $O(c^{1-\varepsilon}mL)$ after preprocessing, for any constant $\varepsilon>0$. In particular, amortized time $O((cm)^{1-\varepsilon})$ per vector is impossible.
+
+\begin{theorem}\label{thm:lower}
+Assume the OMv conjecture, and let $p,q\ge 0$ be constants with $p+q<1$. Consider data structures with polynomial preprocessing time on an $n$-vertex path with polynomially bounded integer edge weights. No such structure supports both
+\begin{itemize}
+\item single-edge weight updates in amortized time $O(n^{p})$, and
+\item queries ``return $\mathrm{OPT}(k)$, the maximum weight of a matching with exactly $k$ edges'', for a query parameter $k$, in amortized time $O(n^{q})$.
+\end{itemize}
+The same holds for each of the following variants:
+\begin{enumerate}
+\item[(i)] matchings with at most $k$ edges;
+\item[(ii)] a signed integer array with point updates, and queries for the maximum total sum of exactly (or at most) $k$ nonempty pairwise disjoint subarrays of the whole array, with adjacent subarrays permitted;
+\item[(iii)] a cardinality $K$ (exact or at most) fixed at preprocessing, with queries on an arbitrary prefix subpath or prefix subarray;
+\item[(iv)] queries with an arbitrary penalty $\lambda$, returning $\max_{k}(\mathrm{OPT}(k)-\lambda k)$;
+\item[(v)] any of the above, when every update increases a single weight by exactly~$1$.
+\end{enumerate}
+Randomized data structures with bounded error are included. In particular, simultaneous $O(n^{1/2-\varepsilon})$ update and query times are impossible.
+\end{theorem}
+
+\par\smallskip\noindent\textbf{Scope.}\quad 
+The topology is fixed throughout. In the main statement all queries concern the whole path or array, and successive queries may use different values of $k$.
+
+The theorem does not contradict the $O(\log n)$ fixed-$K$ bounds:
+\begin{itemize}
+\item with one target $K$ maintained throughout, the reduction below would reveal only one output coordinate per vector;
+\item with a fixed penalty $\lambda$, an ordinary finite-state dynamic program on a balanced decomposition answers queries.
+\end{itemize}
+
+The theorem also shows that block-based tradeoffs with $p+q=1$ are exponent-optimal. Henzinger, Paz and Schmid~\cite{hps} give OMv hardness for weight-dynamic maximum-weight matching in general (dense bipartite) graphs. That is a different source of hardness. Here the graph is a path, on which every fixed-cardinality problem is easy; the hardness comes solely from the varying cardinality parameter.
+
+\subsection{Exchange and allocation lemmas}
+
+\begin{lemma}\label{lem:low-aug}
+Let $G$ be an edge-weighted graph, and let $M$ be a maximum-weight matching among matchings with exactly $k$ edges.
+\begin{itemize}
+\item If a matching with $k+1$ edges exists, then $\mathrm{OPT}(k+1)=w(M)+\max_P\bigl(w(P\setminus M)-w(P\cap M)\bigr)$. The maximum is over $M$-augmenting paths $P$, that is, alternating paths whose first and last edges are not in $M$ and whose end vertices are $M$-exposed.
+\item Symmetrically, if $k\ge 1$, then $\mathrm{OPT}(k-1)=w(M)+\max_P\bigl(w(P\setminus M)-w(P\cap M)\bigr)$, with the maximum over alternating paths whose first and last edges lie in $M$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+We prove the first statement; the second is identical with the roles of the two cardinalities exchanged.
+
+For every augmenting path $P$, the set $M\triangle P$ is a matching with $k+1$ edges of weight $w(M)+\mathrm{gain}(P)$. Hence the left side is at least the right side.
+
+Conversely, let $M^\ast$ be optimal with $k+1$ edges. Each component $C$ of $M\triangle M^\ast$ is an alternating path or an even cycle. Put $\delta_C=|C\cap M^\ast|-|C\cap M|\in\{-1,0,1\}$ and $\mathrm{gain}(C)=w(C\cap M^\ast)-w(C\cap M)$.
+
+\emph{Components with $\delta_C=0$.} If $\mathrm{gain}(C)>0$, then $M\triangle C$ is a heavier $k$-matching, contradicting the choice of $M$. If $\mathrm{gain}(C)<0$, then $M^\ast\triangle C$ is a heavier $(k+1)$-matching, contradicting the choice of $M^\ast$. Hence $\mathrm{gain}(C)=0$.
+
+\emph{Components with $\delta_C=\pm1$.} Since $\sum_C\delta_C=1$, the components with $\delta=+1$ can be paired with those with $\delta=-1$, leaving exactly one unpaired component $P$ with $\delta_P=+1$. For a pair $(C,C')$:
+\begin{itemize}
+\item $M\triangle C\triangle C'$ is a $k$-matching, so $\mathrm{gain}(C)+\mathrm{gain}(C')\le 0$;
+\item $M^\ast\triangle C\triangle C'$ is a $(k+1)$-matching, so $\mathrm{gain}(C)+\mathrm{gain}(C')\ge 0$.
+\end{itemize}
+So every pair has total gain zero.
+
+It follows that $w(M^\ast)=w(M)+\mathrm{gain}(P)$, and $P$ is an $M$-augmenting path.
+\end{proof}
+
+For a family $F$ of disjoint nonempty subarrays, a \emph{move} is one of the following:
+\begin{itemize}
+\item an \emph{insertion}: adding a nonempty subarray disjoint from all members of $F$, with gain equal to its sum;
+\item a \emph{split}: writing some $I\in F$ as a concatenation $I=L\,R\,R'$ with $L$ and $R'$ nonempty and $R$ possibly empty, and replacing $I$ by $L$ and $R'$, with gain $-\sum R$.
+\end{itemize}
+
+\begin{lemma}\label{lem:low-moves}
+Let $F$ be optimal among families of exactly $k$ nonempty disjoint subarrays of an array of length greater than $k$. Then $\mathrm{OPT}(k+1)=\sum F+\max(\text{gain of a move from }F)$.
+\end{lemma}
+
+\begin{proof}
+Each move produces a feasible family with $k+1$ subarrays, so the left side is at least the right side.
+
+Conversely, Section~\ref{fm:subarrays} establishes a correspondence between subarray families and matchings of the $2n$-vertex event path. Under it, objective comparisons at equal counts are preserved, and increasing the number of subarrays by one decreases the matching cardinality by one. By the second part of Lemma~\ref{lem:low-aug}, an optimal $(k+1)$-family is obtained from the matching of $F$ by flipping one alternating path whose first and last edges are selected.
+
+All interior vertices of such a path are matched, so the path lies within one maximal run of consecutive matched events. Translated back to the array, its two newly exposed events are one of:
+\begin{itemize}
+\item a start followed by an end inside a gap of $F$, which is an insertion;
+\item an end followed by a start inside some $I\in F$, which is a split.
+\end{itemize}
+Flipping the path changes the objective by exactly the gain of that move.
+\end{proof}
+
+A \emph{component} $Z$ is described by the following data:
+\begin{itemize}
+\item a function $f_Z$ on the feasible counts $\{0,\dots,\ell_Z\}$, with $f_Z(0)=0$;
+\item an integer $\kappa_Z\le\ell_Z$;
+\item marginals $\mu_{Z,1}>\dots>\mu_{Z,\kappa_Z}>0$ such that $f_Z(t)=\sum_{s\le t}\mu_{Z,s}$ for $t\le\kappa_Z$;
+\item the bound $f_Z(t)\le f_Z(\kappa_Z)$ for $t>\kappa_Z$.
+\end{itemize}
+
+\begin{lemma}\label{lem:low-alloc}
+For a finite family of components and $0\le k\le\sum_Z\kappa_Z$, define $\Phi(k)=\max\{\sum_Z f_Z(k_Z):\sum_Z k_Z=k\}$. Then:
+\begin{enumerate}
+\item $\Phi(k)$ is at most the sum of the $k$ largest marginals in the multiset $\mathcal M$ of all marginals.
+\item Suppose some $T\subseteq\mathcal M$ with $|T|=k$ has every member strictly larger than every member of $\mathcal M\setminus T$. Then $\Phi(k)=\sum_{\mu\in T}\mu$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Part 1.} Replacing each $k_Z$ by $\min(k_Z,\kappa_Z)$ does not decrease the value. The resulting value is a sum of at most $k$ positive marginals, which is at most the sum of the $k$ largest.
+
+\emph{Part 2.} Since marginals strictly decrease within each component, $T$ is a union of prefixes. Taking $k_Z=|T\cap\{\mu_{Z,s}\}_s|$ therefore attains $\sum_{\mu\in T}\mu$, and Part~1 gives the matching upper bound.
+\end{proof}
+
+\subsection{Row gadgets}
+
+\par\smallskip\noindent\textbf{Parameters.}\quad 
+Fix $c\ge 1$, an even integer $\Delta$, and an integer $U$ with $0\le U<\Delta/2$. Put
+\[
+  g_j=\Delta(c-j+1)\quad(1\le j\le c),\qquad G_j=\sum_{t\le j}g_t,\qquad G_0=0,
+\]
+and let $I_j=[g_j-U,\,g_j+U]$. Since $g_j-g_{j+1}=\Delta>2U$, the interval $I_{j+1}$ lies strictly below $I_j$. Since $g_c-U=\Delta-U>0$, all these intervals are positive.
+
+For the basic reduction we take $\Delta=8$ and $U=1$, so $g_j=8(c-j+1)$.
+
+\begin{lemma}\label{lem:low-gadget}
+Let $b\in\{0,1\}^c$ and put $b_0=0$. There is a path gadget on $2c$ vertices and an array gadget, each a disjoint collection of components with $\sum_Z\kappa_Z=c$, with the following properties:
+\begin{enumerate}
+\item One designated weight equals a fixed integer plus a control $u\in\{0,\dots,U\}$. There is no control if $b\equiv 0$. No other weight depends on~$u$.
+\item The marginals of the gadget are $\rho_1,\dots,\rho_c$, with $\rho_j\in I_j$.
+\item For every $0\le j\le c$,
+\[
+\sum_{j'\le j}\rho_{j'}=G_j+u\,b_j .
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\par\smallskip\noindent\textbf{Overall structure.}\quad 
+Let $j_1<\dots<j_h$ be the toggle ranks, those $j$ with $b_j\ne b_{j-1}$, and put $H_t=g_{j_t}$. Each non-toggle rank $j$ gets a singleton component: one edge, respectively one array entry, of weight $g_j$, with $\kappa=\ell=1$ and $\mu=g_j$.
+
+If $h>0$, there is one further \emph{nested} component $N$. We show below that $\kappa_N=h$ and
+\[
+\mu_{N,t}=a_t:=H_t+(-1)^{t-1}u .
+\]
+Since $a_t\in I_{j_t}$, these marginals strictly decrease.
+
+\par\smallskip\noindent\textbf{Verifying the prefix sums.}\quad 
+The number of toggles among $1,\dots,j$ has the parity of $b_j-b_0=b_j$. An alternating sum $1-1+1-\cdots$ with $s$ terms equals $s\bmod 2$. Hence
+\[
+\sum_{j'\le j}\rho_{j'}=G_j+u\sum_{t:\,j_t\le j}(-1)^{t-1}=G_j+u\,b_j .
+\]
+
+\par\smallskip\noindent\textbf{Path gadget.}\quad 
+Let $N$ be the path $y_{-h},\dots,y_{-1},y_1,\dots,y_h$. The edge $y_{-1}y_1$ is layer~$1$ and has the designated weight $H_1+u$. For $2\le t\le h$, the two edges $y_{-t}y_{-t+1}$ and $y_{t-1}y_t$ form layer~$t$, each of weight
+\[
+w_t=(H_{t-1}+H_t)/2 ,
+\]
+which is an integer because $\Delta$ is even.
+
+\emph{Vertex count.} $N$ has $2h$ vertices and the singletons have $2(c-h)$, so $2c$ in total. Also $\ell_N=\kappa_N=h$.
+
+\emph{Candidate matchings.} Let $M_t$ consist of the edges of the layers $s\le t$ with $s\equiv t\pmod 2$. Then $M_t$ is a perfect matching of $y_{\pm1},\dots,y_{\pm t}$ and $|M_t|=t$. Put $a_t:=w(M_t)-w(M_{t-1})$. Since $a_t+a_{t-1}=w(M_t)-w(M_{t-2})=2w_t=H_{t-1}+H_t$ and $a_1=H_1+u$, induction gives $a_t=H_t+(-1)^{t-1}u$.
+
+\emph{Optimality of $M_t$.} We prove by induction that each $M_t$ is optimal for exactly $t$ edges. In a path, an augmenting path is a subpath whose two ends are exposed and whose interior vertices are matched. Relative to $M_{t-1}$, the exposed vertices are $y_{\pm s}$ with $s\ge t$. So the augmenting paths are:
+\begin{itemize}
+\item single edges between consecutive exposed vertices on one side, that is, layer-$s$ edges with $s\ge t+1$, of weight at most $(H_t+H_{t+1})/2\le H_t-\Delta/2$;
+\item the single path $P_t$ from $y_{-t}$ to $y_t$ (for $t=1$, the central edge), with $M_{t-1}\triangle P_t=M_t$ and gain $a_t\ge H_t-U>H_t-\Delta/2$.
+\end{itemize}
+By Lemma~\ref{lem:low-aug}, $\mathrm{OPT}_N(t)=\mathrm{OPT}_N(t-1)+a_t$ and $M_t$ is optimal.
+
+\par\smallskip\noindent\textbf{Array gadget.}\quad 
+Let $N$ be the array
+\[
+x_1,\dots,x_{h-1},\,x_h,\,x_{h-1},\dots,x_1,
+\]
+where the designated central entry is $x_h=(-1)^{h-1}H_h+u$, and $x_t=(-1)^{t-1}(H_t+H_{t+1})/2$ for $t<h$.
+
+\emph{Cores.} Let $C_t$ be the centered subarray between the two copies of $x_t$ (for $t=h$, the single central entry). Since $\sum C_t=2x_t+\sum C_{t+1}$, the sum of $C_t$ is $(-1)^{t-1}H_t+u$. Let $D_t=(-1)^{t-1}C_t$ entrywise. Then
+\[
+D_t=\bigl[\tfrac{H_t+H_{t+1}}2,\;-D_{t+1},\;\tfrac{H_t+H_{t+1}}2\bigr],
+\qquad \textstyle\sum D_t=H_t+(-1)^{t-1}u .
+\]
+
+\emph{Claim.} Every nonempty prefix and every nonempty suffix of $D_t$ has positive sum.
+
+We argue by downward induction on $t$. The base case is $D_h=H_h\pm u>0$. Assume the claim for $D_{t+1}$. Then all prefix sums of $D_{t+1}$ lie in $[0,\sum D_{t+1}]$. A prefix of $D_t$ ending inside the middle block $-D_{t+1}$ therefore has sum at least
+\[
+\tfrac{H_t+H_{t+1}}2-H_{t+1}-U\ge\tfrac\Delta2-U>0 .
+\]
+The prefix consisting of the first entry alone, and every prefix containing the last entry, are positive as well. Suffixes follow by symmetry.
+
+\emph{Consequences of the claim.}
+\begin{itemize}
+\item Any proper subrange of $D_t$ omits a nonempty positive prefix or suffix. Hence $D_t$ is the unique maximum-sum subrange of itself.
+\item Let $t<h$. A subrange of $D_t$ containing an outer entry has sum at least $\frac\Delta2-U-\sum D_{t+1}>-\sum D_{t+1}$. A subrange of the middle block has sum at least $-\sum D_{t+1}$, with equality only for the whole middle block. Hence the unique minimum-sum subrange of $D_t$ is the middle block $-D_{t+1}$, with sum $-(H_{t+1}+(-1)^tu)$.
+\end{itemize}
+
+\emph{Candidate families.} Let $F_t$ consist of:
+\begin{itemize}
+\item the singletons formed by both copies of $x_s$, for odd $s<t$;
+\item if $t$ is odd, additionally the interval $C_t$.
+\end{itemize}
+Then $|F_t|=t$. Note that $x_s>0$ for odd $s<h$ and $x_s<0$ for even $s<h$.
+
+\emph{Optimality of $F_t$.} We prove by induction that $F_t$ is optimal and $\mathrm{OPT}_N(t)-\mathrm{OPT}_N(t-1)=a_t$, using Lemma~\ref{lem:low-moves}. We enumerate the moves from $F_{t-1}$:
+\begin{itemize}
+\item \emph{Even-shell gaps.} The gaps formed by single even-shell entries are negative, so insertions there have negative gain.
+\item \emph{Singletons.} Selected singletons cannot be split.
+\item \emph{$t$ odd.} The core $C_{t-1}=-D_{t-1}$ is a gap; for $t=1$ the gap is the whole array. Its best insertion is $C_t$, whose sum is $\sum D_t=a_t$. This is the unique maximum, because maximum-sum subranges of $-D_{t-1}$ are negated minimum-sum subranges of $D_{t-1}$.
+\item \emph{$t$ even.} The interval $C_{t-1}=D_{t-1}$ is selected. Its best split discards the interior minimum $-D_t$ and has gain $\sum D_t=a_t>0$, which beats the gain-$0$ split with $R$ empty.
+\end{itemize}
+In each case the best move yields $F_t$ with gain $a_t$, which completes the induction.
+
+\emph{Behaviour beyond $h$.} The family $F_h$ consists of exactly the $h$ positive entries as singletons, so $f_N(h)$ is the sum of all positive entries. Every family has at most this value, so $f_N(t)\le f_N(h)$ for $t>h$. Hence $\kappa_N=h$.
+\end{proof}
+
+\subsection{The reduction and the tradeoff}
+
+\par\smallskip\noindent\textbf{Instance.}\quad 
+Let $A\in\{0,1\}^{c\times m}$. For each $i\le m$, build the gadget of Lemma~\ref{lem:low-gadget} for column $i$, that is, for $b_{i,j}=A[j,i]$ with $j\le c$. Initially every control is $u_i=0$.
+
+Let $P$ be the total positive weight of all components when every control equals~$U$, and set $S=P+1$. Arrange all components in sequence:
+\begin{itemize}
+\item for the path, join consecutive components' end vertices by edges of weight $-S$;
+\item for the array, insert one entry $-S$ between consecutive components.
+\end{itemize}
+
+\emph{Size.} The path has $n=2mc$ vertices; the array has $mc\le n\le 3mc$ entries. All weights are integers of magnitude $O(n(\Delta c+U))$, polynomial in $n$.
+
+\par\smallskip\noindent\textbf{The optimum at count $k$.}\quad 
+Any solution using a separator has value at most $P-S<0$. A separator-free solution is a disjoint union of per-component solutions. For $k\le mc$, a separator-free solution of value at least $0$ exists, obtained by taking prefixes of the marginals. Hence $\mathrm{OPT}(k)=\Phi(k)$ for $k\le mc$.
+
+Now take $k=mj$, and let $T$ be the set of marginals of all ranks $j'\le j$ in all gadgets. Then $|T|=mj$, and every member of $T$ lies in $I_1\cup\dots\cup I_j$, strictly above every remaining marginal. Lemmas~\ref{lem:low-alloc} and~\ref{lem:low-gadget} give
+\begin{equation}\label{eq:low-query}
+  \mathrm{OPT}(mj)=\sum_{i=1}^m\bigl(G_j+u_i\,b_{i,j}\bigr)=mG_j+\sum_{i=1}^m A[j,i]\,u_i .
+\end{equation}
+
+\par\smallskip\noindent\textbf{The at-most variant.}\quad 
+For $k'\le mj$, Lemma~\ref{lem:low-alloc}(1) and the positivity of all marginals give $\mathrm{OPT}(k')\le\mathrm{OPT}(mj)$. So the at-most-$mj$ optimum coincides with~\eqref{eq:low-query}.
+
+\par\smallskip\noindent\textbf{Simulation.}\quad 
+On receiving $v=v^{(\tau)}$:
+\begin{enumerate}
+\item Set each control to $u_i=v_i$. This takes at most $m$ unit weight changes; gadgets with $b\equiv0$ need none.
+\item For $j=1,\dots,c$, query $k=mj$ and output $[\mathrm{OPT}(mj)-mG_j>0]$.
+\end{enumerate}
+By \eqref{eq:low-query} the output equals $(Av)_j$; in fact the integer product is recovered.
+
+\par\smallskip\noindent\textbf{Tradeoff.}\quad 
+With update time $O(n^p)$ and query time $O(n^q)$, each vector costs $O(mn^p+cn^q+m+c)$ amortized. Choose a constant $\alpha$ with $q<\alpha<1-p$, and set $c=\lceil m^{\gamma}\rceil$ with $\gamma=(1-\alpha)/\alpha$. Then $n=\Theta(mc)=\Theta(m^{1/\alpha})$, so $m=\Theta(n^\alpha)$ and $c=\Theta(n^{1-\alpha})$. The cost per vector is
+\[
+O\bigl(n^{\max(\alpha+p,\;1-\alpha+q)}\bigr)=O(n^{1-\varepsilon})=O((cm)^{1-\varepsilon})
+\]
+for a constant $\varepsilon>0$.
+
+\par\smallskip\noindent\textbf{Contradiction.}\quad 
+Preprocessing depends only on $A$ and takes polynomial time. Amortized bounds summed over the whole sequence give total time $O(L(cm)^{1-\varepsilon})$ for $L$ vectors, contradicting the cited Theorem~2.2.
+
+\par\smallskip\noindent\textbf{Randomized structures.}\quad 
+If each query is correct with probability at least $2/3$, run $O(\log n)$ independent copies and take majority answers. This makes each answer wrong with probability below $1/(3cL)$, so all $cL$ answers are correct with probability at least $2/3$.
+
+This proves the main statement of Theorem~\ref{thm:lower} and variants (i) and~(ii).
+
+\begin{remark}
+Consider one gadget in which every rank is a toggle, that is, $b=(1,0,1,0,\dots)$. Changing $u$ from $0$ to $1$ changes all $c$ marginals, alternately by $+1$ and $-1$, while the same nested augmentation order remains optimal. Hence any representation that stores the marginals explicitly, or assumes a monotone response of $\mathrm{OPT}(\cdot)$ to a point update, can require linear work per update. Theorem~\ref{thm:lower} is stronger: it excludes every uniform tradeoff with $p+q<1$.
+\end{remark}
+
+\subsection{Fixed target with prefix queries, penalties, and increments}
+
+\par\smallskip\noindent\textbf{Variant (iii): fixed $K$, prefix queries.}\quad 
+Let $K=mc$. After the main instance, append $K$ dummy components, each either a two-vertex path with one edge of weight $W$ or a single entry $W$, where $W=P+1$.
+
+Change every separator, including those inside the main instance, to $-S'$ with $S'=P+KW+1$. Here $P$ is still the total positive main weight at controls~$U$.
+
+To evaluate $\mathrm{OPT}_{\mathrm{main}}(k)$ for $k=mj$, query with $K$ the prefix consisting of the main instance and the first $D=K-k$ dummies. For the path, the prefix ends after a full dummy pair. We compare three kinds of solutions:
+\begin{itemize}
+\item Choosing all $D$ dummies together with an optimal $k$-solution of the main part is feasible and has value at least $DW$.
+\item A solution containing a separator has value at most $P+DW-S'<0$.
+\item A separator-free solution omitting some dummy has value at most $(D-1)W+P<DW$.
+\end{itemize}
+Hence every optimum takes all $D$ dummies and exactly $k$ main units (at most $k$ in the at-most variant). The query answer minus $DW$ equals $\mathrm{OPT}_{\mathrm{main}}(k)$.
+
+Updates still touch only the controls. Magnitudes remain polynomial and $n=\Theta(mc)$. The tradeoff argument above therefore applies verbatim. Consequently, a fixed target $K$ chosen freely at preprocessing does not admit polylogarithmic point updates and arbitrary prefix queries. Small $K$, and whole-instance fixed $K$, remain the easier settings treated earlier.
+
+\par\smallskip\noindent\textbf{Variant (iv): penalty queries.}\quad 
+Let $\lambda_j=g_j-\Delta/2$; for $\Delta=8$ this is $g_j-4$. Since $U<\Delta/2$, we have $g_{j+1}+U<\lambda_j<g_j-U$. So $\lambda_j$ lies strictly between all marginals of rank at most $j$ and all marginals of rank greater than $j$. Also $\lambda_j\ge\lambda_c=\Delta/2>0$.
+
+\emph{Counts $k\le mc$.} By Lemma~\ref{lem:low-alloc}(1), $\mathrm{OPT}(k)-\lambda_jk$ is at most the sum of the $k$ largest values $\mu-\lambda_j$. This sum is maximized at $k=mj$, where Lemma~\ref{lem:low-alloc}(2) gives equality. The resulting value $\mathrm{OPT}(mj)-\lambda_jmj$ is at least~$0$.
+
+\emph{Counts $k>mc$.} We consider the possible solutions:
+\begin{itemize}
+\item In the path, a matching of size $k$ must use a separator, so its raw value is negative.
+\item In the array, a separator-free family has value at most the total positive weight, which equals $\mathrm{OPT}(mc)$. So its penalized value is below $\mathrm{OPT}(mc)-\lambda_jmc\le\mathrm{OPT}(mj)-\lambda_jmj$.
+\item Families using separators are negative.
+\end{itemize}
+
+Therefore the penalized optimum plus $\lambda_jmj$ equals~\eqref{eq:low-query}, and $c$ penalty queries per vector replace the cardinality queries.
+
+\par\smallskip\noindent\textbf{Variant (v): monotone unit increments.}\quad 
+Let $L$ be the polynomial number of vectors. Take $\Delta=8(L+1)$ and $U=2L+1<\Delta/2$, and rebuild all gadgets, separators, $W$, $S'$ and $\lambda_j=g_j-4(L+1)$ with these parameters. All magnitudes remain polynomial in~$n$.
+
+In round $\tau=1,\dots,L$, set
+\[
+u_i=2\tau+v_i^{(\tau)} .
+\]
+Each control increases by $1$, $2$ or $3$ per round (by $2$ or $3$ in round~$1$), implemented by at most three $+1$ updates. Every control stays in $\{0,\dots,U\}$, so Lemma~\ref{lem:low-gadget} applies. By~\eqref{eq:low-query},
+\[
+\mathrm{OPT}(mj)=mG_j+2\tau\sum_i b_{i,j}+\sum_i A[j,i]\,v_i^{(\tau)} .
+\]
+The first two terms are known before the queries of round $\tau$, so the product is recovered as before. The same substitution works for variants (i)--(iv).
+
+The cost per vector grows only by a constant factor. Hence none of the lower bounds relies on weight decreases or topology changes. This completes the proof of Theorem~\ref{thm:lower}.
+
+\begin{thebibliography}{99}
+\bibitem{top} S. Alstrup, J. Holm, K. de Lichtenberg, and M. Thorup. Maintaining information in fully dynamic trees with top trees. \emph{ACM Transactions on Algorithms}, 1(2), 2005. \url{https://arxiv.org/abs/cs/0310065}.
+\bibitem{gs} M. Gupta and A. Sharma. An O(log(n)) fully dynamic algorithm for maximum matching in a tree. 2009. \url{https://arxiv.org/abs/0901.2900}.
+\bibitem{cs} M. Cs\H{u}r\"os. Maximum-scoring segment sets. \emph{IEEE/ACM Transactions on Computational Biology and Bioinformatics}, 1(4), 139--150, 2004.
+\bibitem{bc} F. Bengtsson and J. Chen. Computing maximum-scoring segments in almost linear time. COCOON 2006.
+\bibitem{bc2} F. Bengtsson and J. Chen. Computing maximum-scoring segments optimally. Lule\aa{} University of Technology, Research Report 2007:03.
+\bibitem{gn} P. Gawrychowski and P. K. Nicholson. Encodings of range maximum-sum segment queries and applications. CPM 2015. \url{https://arxiv.org/abs/1410.2847}.
+\bibitem{hkns} M. Henzinger, S. Krinninger, D. Nanongkai, and T. Saranurak. Unifying and strengthening hardness for dynamic problems via the online matrix-vector multiplication conjecture. STOC 2015. \url{https://arxiv.org/abs/1511.06773}.
+\bibitem{hps} M. Henzinger, A. Paz, and S. Schmid. On the complexity of weight-dynamic network algorithms. IFIP Networking 2021. \url{https://arxiv.org/abs/2105.13172}.
+\end{thebibliography}
+\end{document}
