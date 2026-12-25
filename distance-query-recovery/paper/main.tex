@@ -1,0 +1,931 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\title{Nonadaptive Recovery for Scalar ERP and Dynamic Time Warping}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study exact recovery of an unknown string $s$ over a fixed finite scalar alphabet $S\subset\mathbb R$, of unknown length $m\le n$, from exact answers of a distance oracle. The oracle computes either the edit distance with real penalty (ERP) with a public gap value $g$, or the powered dynamic time warping distance $\mathrm{DTW}_p$. Queries are arbitrary finite real sequences fixed in advance (nonadaptively). They are not restricted to the input alphabet or to a binary probe palette.
+
+For binary ERP with $g\notin[0,1]$ we give $n+1$ fixed queries of length $n$ that use one fixed auxiliary value, with $O(n)$ decoding. Combined with the interior case of Hu et al.\ and the endpoint obstruction, this classifies the binary gaps that admit exact recovery. For a general alphabet of size $\sigma$:
+\begin{itemize}
+\item if $g\notin S$, recovery uses $O(\sigma n)$ queries over a fixed palette of at most $2\sigma$ values;
+\item if $g\in S$, recovery is impossible.
+\end{itemize}
+For ordinary DTW, adjacent-midpoint probes give at most $\sigma+(\sigma-1)(5n-2)$ queries of length at most $n$, using only $\sigma-1$ fixed auxiliary values. For $p>1$ we give $n+2$ queries with two fixed auxiliary values. For any scalar alphabet of size at least three, ordinary DTW with only one extra query symbol cannot identify all length-six inputs, even adaptively. Thus for ternary alphabets our two-midpoint construction is palette-optimal. Finally, we separate high-precision and growing-palette (CRT) variants that trade query count against numerical precision.
+\end{abstract}
+
+\section{Introduction}
+
+\par\smallskip\noindent\textbf{Model.}\quad 
+Fix a finite alphabet $S\subset\mathbb R$ with $\sigma=|S|$, and a known bound $n\ge1$. The unknown input is $s\in S^{\le n}=\bigcup_{m=0}^{n}S^m$. Its length $m$ is unknown. For ERP the empty input is allowed; for DTW we require $m\ge1$.
+
+A query is any finite sequence $q\in\mathbb R^*$, and the oracle returns the exact real value $D(q,s)$. A scheme is \emph{nonadaptive} if its queries depend only on $n$, $S$ and the public parameter ($g$ or $p$). A query value is \emph{auxiliary} if it does not lie in $S$. A \emph{fixed palette} is a set of query values independent of $n$. No bit-complexity bounds are claimed unless stated.
+
+For $x\in\mathbb R^*$ put $\tau_g(x)=\sum_i|x_i-g|$. A monotone partial matching $M$ between positions of $q$ and $s$ is a set of pairs $(j,i)$ with both coordinates strictly increasing along $M$. We define
+\[
+\mathrm{ERP}_g(q,s)=\min_M\Big(\sum_{(j,i)\in M}|q_j-s_i|+\sum_{j\ \text{unmatched}}|q_j-g|+\sum_{i\ \text{unmatched}}|s_i-g|\Big).
+\]
+For nonempty $q,s$ and real $p\ge1$, a warping path $P$ runs from $(1,1)$ to $(|q|,|s|)$ with steps $(1,0),(0,1),(1,1)$. We set
+\[
+\mathrm{DTW}_p(q,s)=\min_P\sum_{(j,i)\in P}|q_j-s_i|^p .
+\]
+Ordinary DTW is the case $p=1$. Throughout, $p$ appears unrooted; integrality of $p$ is used only for the CRT variants.
+
+\begin{theorem}[ERP]\label{rec:main}
+Let $n\ge1$, let $S\subset\mathbb R$ be finite with $\sigma=|S|$, and let $g\in\mathbb R$.
+\begin{enumerate}
+\item[(a)] If $g\in S$, no family of queries, adaptive or not, recovers every $s\in S^{\le n}$ from $\mathrm{ERP}_g$.
+\item[(b)] Let $S=\{0,1\}$ and $g\notin[0,1]$. There are $n+1$ fixed nonadaptive queries of length $n$ with values in $[0,1]$ and at most one auxiliary value depending only on $g$. They determine $s$ with $O(n)$ arithmetic operations. If $g\le-1$ or $g\ge2$, the queries are binary.
+\item[(c)] If $g\notin S$, there are at most $\sigma(n+1)+1$ fixed nonadaptive queries over a fixed palette of at most $2\sigma$ reals that determine $s$. All lengths are at most $2n$, and at most $n$ when $S$ lies on one side of $g$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[ordinary DTW]\label{rec:dtw-overview}
+For every fixed finite $S\subset\mathbb R$, there is a fixed nonadaptive family of $\sigma(n+3)$ queries with the following property. The exact values $\mathrm{DTW}_1(q,s)$ determine every nonempty $s\in S^{\le n}$. The queries are built from one base value per alphabet symbol and use $2\sigma$ fixed auxiliary real values.
+\end{theorem}
+
+\begin{theorem}[powered DTW]\label{rec:p-overview}
+For every fixed finite $S\subset\mathbb R$ and every $p>1$, there is a fixed nonadaptive family of $n+2$ queries with two fixed auxiliary real values, depending only on $S$ and $p$, whose exact $\mathrm{DTW}_p$ values determine every nonempty $s\in S^{\le n}$.
+\end{theorem}
+
+Theorems~\ref{rec:dtw} and~\ref{rec:p} are proved in the subsequent sections; Theorem~\ref{rec:adjacent-main} gives a smaller palette for ordinary DTW. Here we prove Theorem~\ref{rec:main} and the precision tradeoffs of Section~\ref{rec:erp-precision}.
+
+\par\smallskip\noindent\textbf{Relation to prior work.}\quad 
+Hu et al.~\cite{hu23} (ITCS 2023, arXiv:2209.05676) already use step probes for binary inputs \cite[Theorem~6.14, Lemmas~6.15, 6.18--6.19]{hu23} and a prime/CRT encoding \cite[Appendix~D]{hu23}. We use both as tools and claim neither.
+
+Hu et al.~\cite{hu26} (arXiv:2612.19393, December 11, 2026) give near-optimal nonadaptive recovery of binary strings. They state the matching reformulation of ERP \cite[Lemma~D.1]{hu26} and the endpoint obstruction \cite[Remark~D.5]{hu26}. They also treat the interior gap $0<g<1$, and list extensions and open questions in \cite[Appendix~G]{hu26}, among them binary ERP with a gap outside $[0,1]$.
+
+In that outside case both input bits lie on the same side of $g$, so the mirror substitution used inside the gap is unavailable. Our new ingredients are:
+\begin{itemize}
+\item monotone query bonuses combined with a deletion-budget argument (Lemma~\ref{rec:erp-step});
+\item the resulting query families and decoders;
+\item the precision tradeoffs.
+\end{itemize}
+Sections~\ref{rec:adjacent} and the auxiliary lower bound answer the ordinary-DTW ternary extension with the optimal number of extra symbols.
+
+\section{The matching reformulation}
+
+For $v,x\in\mathbb R$ let $\gamma_g(v,x)=|v-g|+|x-g|-|v-x|$. This is the saving obtained by matching $v$ with $x$ instead of paying both gap costs.
+
+\begin{lemma}[cf.\ {\cite[Lemma~D.1]{hu26}}]\label{lem:sav}
+For all $q,s$,
+\[
+\mathrm{ERP}_g(q,s)=\tau_g(q)+\tau_g(s)-\max_M\sum_{(j,i)\in M}\gamma_g(q_j,s_i).
+\]
+Moreover, $\gamma_g(v,x)=2\min(|v-g|,|x-g|)$ if $v-g$ and $x-g$ are nonzero with equal signs, and $\gamma_g(v,x)=0$ otherwise.
+\end{lemma}
+
+\begin{proof}
+Start from the cost of $M$. Each pair $(j,i)\in M$ contributes $|q_j-s_i|=|q_j-g|+|s_i-g|-\gamma_g(q_j,s_i)$, and each unmatched entry contributes its gap cost. Summing gives $\tau_g(q)+\tau_g(s)-\sum_M\gamma_g$.
+
+For the formula for $\gamma_g$:
+\begin{itemize}
+\item If $v-g$ and $x-g$ are nonzero with equal signs, then $|v-x|=\big||v-g|-|x-g|\big|$, which gives $2\min(|v-g|,|x-g|)$.
+\item Otherwise $|v-x|=|v-g|+|x-g|$, which gives $0$. \qedhere
+\end{itemize}
+\end{proof}
+
+The next lemma isolates the deletion-budget argument used by all our ERP constructions.
+
+\begin{lemma}[prefix bonuses]\label{rec:erp-step}
+Let $m\le n$ and $\rho>0$. Let $b_1,\dots,b_m\ge\rho$, $c_1,\dots,c_m\in\{0,1\}$ and $\beta_1\ge\dots\ge\beta_n\ge0$. For a monotone partial matching $M\subseteq[m]\times[n]$ put $W(M)=\sum_{(i,j)\in M}(b_i+c_i\beta_j)$. Assume one of the following:
+\begin{enumerate}
+\item[(a)] $\beta=(e^h,0^{n-h})$ for some $0\le h\le n$ and $0\le e\le\rho$;
+\item[(b)] $\sum_j\beta_j<\rho$.
+\end{enumerate}
+Then
+\[
+\max_MW(M)=\sum_{i=1}^m b_i+\sum_{i=1}^m c_i\beta_i ,
+\]
+and the identity matching $\{(i,i)\}$ attains the maximum.
+\end{lemma}
+
+\begin{proof}
+The identity matching attains the right-hand side, so we prove the upper bound. Let $M$ leave $d$ indices of $[m]$ unmatched, and let it match $i_1<\dots<i_r$ to $j_1<\dots<j_r$, where $r=m-d$.
+
+Among the indices smaller than $i_l$, exactly $l-1$ are matched and at most $d$ are not. Hence $i_l-1\le l-1+d\le j_l-1+d$, that is, $i_l\le j_l+d$.
+
+\emph{Case $d=0$.} Then $i_l=l\le j_l$, so $\beta_{j_l}\le\beta_l$ by monotonicity, and the bound holds.
+
+\emph{Case $d\ge1$ under (b).} Here $W(M)\le\sum_ib_i-d\rho+\sum_j\beta_j<\sum_ib_i$.
+
+\emph{Case $d\ge1$ under (a).} Let $C(x)=|\{i\le\min(x,m):c_i=1\}|$. A pair earns the bonus only if $c_{i_l}=1$ and $j_l\le h$, which forces $i_l\le h+d$. Hence at most $C(h+d)\le C(h)+d$ pairs earn it, and
+\[
+W(M)\le\sum_ib_i-d\rho+e\,(C(h)+d)\le\sum_ib_i+e\,C(h).
+\]
+In case (a) we have $\sum_ic_i\beta_i=e\,C(h)$, which completes the proof.
+\end{proof}
+
+\section{Binary ERP with an outside gap}\label{rec:erp}
+
+Let $S=\{0,1\}$ and $g=-a<0$. By Lemma~\ref{lem:sav}, for $v\in[0,1]$ and $x\in\{0,1\}$ we have
+\begin{equation}\label{eq:binsav}
+\tfrac12\gamma_g(v,x)=\min(v+a,x+a)=a+[x=1]\,v .
+\end{equation}
+Thus every matched input symbol earns the common base $a$, and a matched $1$ additionally earns $v$.
+
+\begin{theorem}\label{thm:erpbin}
+Let $g\notin[0,1]$ and set $a=-g$ if $g<0$ and $a=g-1$ if $g>1$. Let $\varepsilon=\min(a,1)$. For $t=0,\dots,n$ define the queries
+\[
+q_t=\varepsilon^t0^{n-t}\ \ (g<0),\qquad q_t=(1-\varepsilon)^t1^{n-t}\ \ (g>1).
+\]
+Their answers determine every $s\in\{0,1\}^{\le n}$ in $O(n)$ arithmetic operations.
+\end{theorem}
+
+\begin{proof}
+First let $g<0$. Let $k$ be the number of ones of $s$. Let $\bar s\in\{0,1\}^n$ be $s$ padded with zeros, and let $B_t=\sum_{i\le t}\bar s_i$.
+
+Apply Lemma~\ref{rec:erp-step}(a) with $b_i=a=\rho$, $c_i=s_i$, $h=t$ and $e=\varepsilon\le a$; this is legitimate by \eqref{eq:binsav}. It gives the maximum half-saving $am+\varepsilon B_t$.
+
+We have $\tau_g(q_t)=an+\varepsilon t$ and $\tau_g(s)=am+k$. Lemma~\ref{lem:sav} therefore gives
+\[
+Z_t:=\mathrm{ERP}_g(q_t,s)=a(n-m)+k+\varepsilon t-2\varepsilon B_t .
+\]
+Hence $Z_t-Z_{t-1}=\varepsilon(1-2\bar s_t)$ for $1\le t\le n$, which recovers $\bar s$ and $k=B_n$. Finally $m=n-(Z_0-k)/a$, and $s$ is the length-$m$ prefix of $\bar s$. This covers the empty and the all-zero inputs. Decoding uses $O(n)$ subtractions and comparisons.
+
+Now let $g>1$. The map $x\mapsto1-x$ preserves $|x-y|$ and sends $|x-g|$ to $|(1-x)-(1-g)|$. Hence $\mathrm{ERP}_g(q,s)=\mathrm{ERP}_{1-g}(1-q,1-s)$, where the gap $1-g=-a$ is negative. The transformed queries are exactly those of the case $g<0$. Decoding returns $1-s$, and complementing yields $s$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Scope.}\quad 
+\begin{itemize}
+\item The palette is $\{0,\varepsilon\}$ or $\{1-\varepsilon,1\}$. Unused input bits may be added formally to the query alphabet.
+\item If $a\ge1$, then $\varepsilon=1$ and the queries are binary. For $g\in(-1,0)\cup(1,2)$ we use the single auxiliary value $\varepsilon=a$ or $1-\varepsilon$ and make no binary-only claim.
+\item Distinct answers differ by multiples of $\varepsilon$, a constant for fixed $g$, so no fine numerical encoding is used. For rational $g$, query entries have $O(1)$ bits and answers have $O(\log n)$ bits.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Example.}\quad 
+Let $g=-\tfrac12$, $n=3$ and $s=(1,0)$, so $a=\varepsilon=\tfrac12$. Then
+\[
+Z_t=\tfrac32+\tfrac t2-B_t,\qquad (Z_0,Z_1,Z_2,Z_3)=(\tfrac32,1,\tfrac32,2).
+\]
+For instance, $Z_1=\mathrm{ERP}(\tfrac12\,0\,0,\ 1\,0)=\tfrac12+0+\tfrac12$. The differences $-\tfrac12,\tfrac12,\tfrac12$ give $\bar s=100$ and $k=1$. Hence $m=3-(\tfrac32-1)/\tfrac12=2$, and the output is $s=(1,0)$.
+
+\begin{corollary}
+For binary inputs, exact recovery under $\mathrm{ERP}_g$ is possible if and only if $g\notin\{0,1\}$. In that case it is achieved with $O(n)$ deterministic nonadaptive queries.
+\end{corollary}
+
+\begin{proof}
+The endpoints $g\in\{0,1\}$ are excluded by Theorem~\ref{rec:main}(a), as in \cite[Remark~D.5]{hu26}. The interior case $0<g<1$ is handled in~\cite{hu26}. The case $g\notin[0,1]$ is Theorem~\ref{thm:erpbin}.
+\end{proof}
+
+This answers the outside-gap question of \cite[Appendix~G]{hu26}. We are not aware of earlier ERP oracle recovery results beyond~\cite{hu26}.
+
+\section{General finite alphabets}
+
+\begin{proof}[Proof of Theorem~\ref{rec:main}(a)]
+Let $s'$ be obtained from $s$ by inserting a symbol $g$. Deleting that symbol costs $|g-g|=0$. Moreover, any alignment matching it with $q_j$ costs $|q_j-g|$, the same as deleting both. Hence $\mathrm{ERP}_g(q,s')=\mathrm{ERP}_g(q,s)$ for every $q$. In particular, the empty string and the string $(g)$ give identical answers.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{rec:main}(c)]
+Translate everything by $-g$, so that the gap is $0$ and every input value is nonzero. The empty query returns $\tau(s)=\sum_i|s_i|$. Since every $\tau(q)$ is known, each answer yields the maximum saving. By Lemma~\ref{lem:sav}, matching $v$ with $x$ saves $2\min(|v|,|x|)$ when the signs agree and $0$ otherwise. Opposite-sign pairs can therefore be removed from any matching without loss.
+
+\emph{Signs.} Fix $0<\alpha<\min_{x\in S}|x|$. For queries over $\{-\alpha,\alpha\}$, the maximum saving equals $2\alpha$ times the length of a longest common subsequence of the sign word of $q$ and that of $s$. If $S$ has values on both sides of $0$, apply the scheme of \cite[Theorem~C.10]{hu26}. It consists of $2n+2$ fixed binary words of length $2n$, whose LCS values determine any binary word of length at most $n$. This recovers the sign word of $s$, and hence the lengths $\ell_\pm$ of the positive and negative subsequences $t^\pm$ of $s$.
+
+If $S$ lies on one side, a single query $(\pm\alpha)^n$ has half-saving $\alpha m$ by Lemma~\ref{rec:erp-step}(a) with $e=0$. This gives $\ell=m$.
+
+\emph{Magnitudes.} Fix a side, let $r_1<\dots<r_k$ be the magnitudes of $S$ on that side, and let $t$ be the corresponding subsequence of $s$, of length $\ell\le n$. For $1\le j<k$ choose
+\[
+z_j\in(r_j,r_{j+1}),\qquad 0<e_j\le r_1\ \text{ with } z_j+e_j<r_{j+1}.
+\]
+For $h=0,\dots,n$ the query consists of $h$ entries of magnitude $z_j+e_j$ followed by $n-h$ entries of magnitude $z_j$, all with the sign of the side. Inputs of the other side save nothing.
+
+For $x\in\{r_1,\dots,r_k\}$ we have $\min(x,z_j+e_j)=\min(x,z_j)+e_j[x>z_j]$. Apply Lemma~\ref{rec:erp-step}(a) with $b_i=\min(|t_i|,z_j)\ge r_1=\rho$ and $c_i=[|t_i|>z_j]$. It gives the half-saving
+\[
+\sum_{i\le\ell}\min(|t_i|,z_j)+e_j\,\big|\{i\le\min(h,\ell):|t_i|>z_j\}\big| .
+\]
+Successive differences in $h$ give $c_i$ for $i\le\ell$. Then $|t_i|=r_{1+\sum_jc_{ij}}$. Merging the two subsequences according to the sign word yields $s$.
+
+\emph{Counting.} Each side with $k$ magnitudes uses $(k-1)(n+1)$ threshold queries.
+\begin{itemize}
+\item Two-sided: $1+(2n+2)+(\sigma-2)(n+1)=\sigma(n+1)+1$ queries over a palette of $2+2(\sigma-2)$ values.
+\item One-sided: $2+(\sigma-1)(n+1)\le\sigma(n+1)+1$ queries over a palette of $1+2(\sigma-1)$ values.
+\end{itemize}
+All values are fixed independently of $n$. The sign queries have length $2n$; all others have length at most $n$. Translating back by $+g$ gives the queries in original coordinates.
+\end{proof}
+
+For $S=\{0,1\}$ on one side of $g$, Theorem~\ref{thm:erpbin} is sharper. It uses $n+1$ queries, no empty calibration, and decodes $m$ simultaneously. For two-sided $S$ the sign step keeps length $2n$; we claim no improvement for short binary LCS.
+
+\section{Precision tradeoffs}\label{rec:erp-precision}
+
+The previous constructions use fixed palettes and constant-size numerical gaps between answers. Allowing finer query values reduces the number of queries. We separate two regimes:
+\begin{itemize}
+\item an unrestricted, high-precision regime, where exact reals of growing bit-length are allowed;
+\item a growing-palette CRT regime, where entries are short but answers are huge exact rationals.
+\end{itemize}
+In neither regime do we claim bit-time bounds.
+
+\begin{theorem}\label{thm:block}
+Let $S=\{0,1\}$ and $g=-a<0$; the case $g>1$ follows by reflection.
+\begin{enumerate}
+\item[(i)] For every $1\le B\le n$, there are $1+\lceil n/B\rceil$ nonadaptive queries with values in $[0,1]$ that determine $s$. For rational $a$, entries and answers have $O(B+\log n+\langle a\rangle)$ bits, where $\langle a\rangle$ is the bit length of $a$.
+\item[(ii)] A single query of length $n$ determines $s$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(i) Let $e=\min(a/2,1/2)/(n+1)$. For the block $[l,\,l+B-1]\cap[n]$ define the query $v$ of length $n$ by
+\[
+v_i=e\ \ (i<l),\qquad v_i=e\,2^{-(i-l+1)}\ \ (\text{inside the block}),\qquad v_i=0\ \ (\text{after the block}).
+\]
+Also ask the empty query, which returns $\tau(s)=am+k$.
+
+The sequence $v$ is nonincreasing with $\sum_iv_i<a$. By \eqref{eq:binsav} and Lemma~\ref{rec:erp-step}(b), the half-saving is
+\[
+V=am+\sum_{i\le m,\ s_i=1}v_i .
+\]
+Since the bonus is less than $a$, we get $m=\lfloor V/a\rfloor$. The residual $(V-am)/e$ has integer part equal to the number of ones before $l$, and fractional part $\sum_{j:\,\bar s_{l+j-1}=1}2^{-j}<1$. Repeated doubling reads off the block bits of $\bar s$.
+
+Each answer takes $\mathrm{poly}(n)\,2^B$ values. Hence $B=\lceil\log_2n\rceil$ yields $O(n/\log n)$ queries with polynomially many possible answers each, over an alphabet of $O(\log n)$ values. This matches the counting lower bound: $r$ queries with at most $N$ answers each distinguish at most $N^r$ of the $2^{n+1}-1$ inputs, so $r\ge n/\log_2N$. For $B=n$, two queries suffice, using $O(n)$-bit entries.
+
+(ii) Let
+\[
+\Delta=\min\big(\{1\}\cup\{|ad-e'|>0:\ 1\le d\le n,\ 0\le e'\le n,\ d,e'\in\mathbb Z\}\big)>0 .
+\]
+Any two distinct values $c=k-am$ with $0\le k\le m\le n$ differ by at least $\Delta$. Indeed, equal $m$ gives an integer difference, and opposite signs of $d$ and $e'$ only increase $|ad-e'|$.
+
+Let $\varepsilon=\min(a/2,1/2,\Delta/8)$ and query $v_i=\varepsilon2^{-i}$ for $i=1,\dots,n$. As in (i), the half-saving is $am+S$ with $S=\varepsilon\sum_{i\le m,\ s_i=1}2^{-i}<\varepsilon$. By Lemma~\ref{lem:sav},
+\[
+D:=\mathrm{ERP}(v,s)-\tau(v)=c-2S,\qquad c=k-am .
+\]
+Hence $c\in[D,D+2\varepsilon)$, an interval shorter than $\Delta$, so $c$ is unique. To find it, for each $m'=0,\dots,n$ test whether some integer $k'\in[0,m']$ lies in $[D+am',\,D+am'+2\varepsilon)$.
+
+Then $S=(c-D)/2$. The binary expansion of $S/\varepsilon$ gives $\bar s$, hence $k$, and finally $m=(k-c)/a$. For rational $a=P/Q$ we have $\Delta\ge1/Q$, so $\varepsilon=\min(a/2,1/2,1/(8Q))$ may be used without computing $\Delta$.
+
+Entries have $O(n)$ bits, which the exact-real model allows; we make no claim for fixed word size. One query is optimal, since with zero queries the $2^{n+1}-1\ge 3$ inputs cannot be distinguished.
+\end{proof}
+
+\begin{remark}[growing palette, CRT; after {\cite[Appendix~D]{hu23}}]
+Let $S$ and $g$ be rational, and let $L$ be a common denominator of the translated magnitudes and of $z_j$. Write $e_j=e_j'/L$ with $e_j'\in\mathbb Z$ and $e_j<r_1$. Choose distinct primes $n<P_1<\dots<P_n$ exceeding $e_j'$, which are $O(n\log n)$ in size.
+
+Replace the $n+1$ threshold queries for $z_j$ by the single query with entries $z_j+e_j/P_i$ for $i=1,\dots,n$, signed by the side. Since $\sum_ie_j/P_i<r_1$, Lemma~\ref{rec:erp-step}(b) gives the half-saving
+\[
+X=A+e_j\sum_{i\in I}\frac1{P_i},\qquad I=\{i\le\ell:|t_i|>z_j\},\quad LA\in\mathbb Z .
+\]
+With $N=\prod_iP_i$, the integer $Y=LNX$ satisfies $Y\equiv[l\in I]\,e_j'N/P_l\pmod{P_l}$. Hence $l\in I$ if and only if $P_l\nmid Y$.
+
+This gives $2n+\sigma+1$ queries in the two-sided case and $\sigma+1$ in the one-sided case; for instance, $3$ queries for binary ERP with $g\notin[0,1]$. Entries have $O(\log n)$ bits, but answers have denominators $N$ of $\Theta(n\log n)$ bits. We make no bit-complexity claim. For DTW, CRT variants are stated only for integer $p$.
+\end{remark}
+
+\section{Dynamic time warping over a fixed palette}
+
+\par\smallskip\noindent\textbf{Model.}\quad 
+Fix a finite set $S\subset\mathbb{R}$ with $|S|=\sigma$, sorted as $a_1<\dots<a_\sigma$, and a known bound $n\ge 1$. The input is an unknown nonempty $s\in S^m$, where $1\le m\le n$ and $m$ is unknown. Queries are finite sequences over a query alphabet $\mathcal A\supseteq S$, and the oracle answers exactly, as in \cite[Definitions~2.1--2.2]{hu26}.
+
+For $Q\in\mathbb{R}^\ell$ and $s\in\mathbb{R}^m$, a warping path is a sequence of cells $(i_1,j_1),\dots,(i_L,j_L)$ with
+\[
+(i_1,j_1)=(1,1),\qquad (i_L,j_L)=(\ell,m),\qquad (i_{l+1}-i_l,\;j_{l+1}-j_l)\in\{(1,0),(0,1),(1,1)\}.
+\]
+For $p\ge 1$ we use the powered objective
+\[
+W_p(Q,s)=\min_{\pi}\sum_{(i,j)\in\pi}|Q_i-s_j|^p .
+\]
+Ordinary DTW ($p=1$) returns $W_1$. The $p$-DTW of \cite[Definitions~2.5--2.6]{hu26} returns $W_p^{1/p}$, and we take its exact $p$-th power. A family is nonadaptive if all queries depend only on $S$ and $n$. Two facts are used repeatedly.
+
+\begin{itemize}
+\item[(F1)] For a one-symbol query $(z)$, the only path is $(1,1),\dots,(1,m)$. Hence
+\[
+W_p((z),s)=F_p(z):=\sum_{j=1}^m|z-s_j|^p .
+\]
+\item[(F2)] For $b\in\mathbb{Z}_{\ge1}^m$ write $s^b=s_1^{b_1}\cdots s_m^{b_m}$, the \emph{expansion} with multiplicities $b$. The $b_j-1$ additional copies of $s_j$ are its \emph{extras}. If $\ell\ge m$, warping paths with exactly $\ell$ cells correspond bijectively to $b$ with $\sum_j b_j=\ell$. Such a path has one cell per row, its column index advances by $0$ or $1$ per row, and its cost is $\sum_i|Q_i-(s^b)_i|^p$.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Prior technique.}\quad 
+Monotone two-symbol step probes $a^{n-i}b^{i}$ with two nearby auxiliary points are already used for binary DTW recovery by Hu et al.\ \cite[Theorem~6.14 and Lemmas~6.15, 6.18--6.19]{hu23}. That argument also uses a common optimal matching structure and places all extras on a preferred bit. We do not claim the step-probe idea. Lemma~\ref{rec:step} is its extension to an arbitrary finite scalar alphabet and any finite $p\ge1$, with explicit uniform margins. The new ingredients are the descending-threshold decoding for $p=1$ (Theorem~\ref{rec:dtw}) and the single-base decoding for $p>1$ (Theorem~\ref{rec:p}).
+
+\subsection{The step perturbation lemma}
+
+\begin{lemma}[Step perturbation]\label{rec:step}
+Let $p\ge1$, $q\in\mathbb{R}\setminus S$ and $q'\in\mathbb{R}$. Define
+\[
+c(x)=|q-x|^p,\qquad \Delta(x)=|q'-x|^p-c(x),\qquad D=\max_{x\in S}|\Delta(x)|,\qquad c_*=\min_{x\in S}c(x)>0 .
+\]
+For $0\le t\le n$ let $Q_t=(q')^t q^{\,n-t}\in\mathbb{R}^n$. Let $s\in S^m$ with $1\le m\le n$, let $T$ be its set of symbols, and assume:
+\begin{enumerate}
+\item[(i)] $c$ has a unique minimizer $u$ on $T$;
+\item[(ii)] $2D<c_*$, and $2D<\Gamma:=\min_{x\in T\setminus\{u\}}(c(x)-c(u))$ (the latter is vacuous if $T=\{u\}$);
+\item[(iii)] $\Delta(u)=\min_{x\in T}\Delta(x)$.
+\end{enumerate}
+Let $j_0=\min\{j:s_j=u\}$. Let $E\in T^n$ be obtained from $s$ by inserting $n-m$ copies of $u$ immediately after position $j_0$. Then $Z_t:=W_p(Q_t,s)$ satisfies
+\[
+Z_0=\sum_{j=1}^m c(s_j)+(n-m)\,c(u),\qquad Z_t-Z_{t-1}=\Delta(E_t)\quad(1\le t\le n).
+\]
+\end{lemma}
+
+\begin{proof}
+\emph{Cost decomposition.} Let $\pi$ have cells $(i_l,j_l)_{l=1}^{L}$ in path order, and write $L=n+h$. Rows and columns are nondecreasing along $\pi$, so the cells in rows $1,\dots,t$ form an initial segment $l\le A_t$.
+
+Every row and every column contains a cell. Hence $h\ge0$, and since rows $t+1,\dots,n$ contain at least $n-t$ cells, $t\le A_t\le t+h$.
+
+Let $J=(j_1,\dots,j_L)$ be the column sequence, with multiplicities $a_j\ge1$. For a multiset $K$ of columns put $\Phi(K)=\sum_{j\in K}\Delta(s_j)$. The cost of $\pi$ against $Q_t$ is
+\[
+\mathrm{cost}_t(\pi)=\sum_{j}a_j\,c(s_j)+\Phi\big(J[1..A_t]\big).
+\]
+
+\emph{Step 1: optimal paths have $n$ cells.} Suppose $h\ge1$. Choose integers $1\le b_j\le a_j$ with $\sum_j b_j=n$; this is possible since $m\le n<\sum_j a_j$. Let $\pi'$ be the $n$-cell path of $b$ from (F2). Its column sequence $J'=1^{b_1}\cdots m^{b_m}$ arises from $J$ by deleting $h$ entries; fix such a deletion.
+
+For $t\ge1$, let $r$ be the position in $J$ of the retained entry $J'_t$, and let $d=r-t\in[0,h]$ be the number of deleted entries among $J_1,\dots,J_r$. For $t=0$ put $r=d=0$.
+
+Then $J'[1..t]$ is $J[1..r]$ minus $d$ entries. Also $J[1..r]$ and $J[1..A_t]$ are prefixes of $J$ whose lengths differ by $|d-(A_t-t)|$, where $A_t-t\in[0,h]$. So $J'[1..t]$ arises from $J[1..A_t]$ by at most $d+|d-(A_t-t)|\le 2h$ insertions and deletions. Each such operation changes $\Phi$ by at most $D$. Therefore
+\[
+\mathrm{cost}_t(\pi')\le \mathrm{cost}_t(\pi)-\sum_j(a_j-b_j)c(s_j)+2hD\le \mathrm{cost}_t(\pi)-h(c_*-2D)<\mathrm{cost}_t(\pi).
+\]
+
+\emph{Step 2: extras only copy $u$.} Let $\pi$ be an $n$-cell path with multiplicities $b$. Suppose $b_j\ge2$ for some $j$ with $s_j\ne u$, and pick $k$ with $s_k=u$. Set $b'=b-e_j+e_k$.
+
+The sequence $J'=J(b')$ arises from $J=J(b)$ by deleting one copy of $j$ and inserting one copy of $k$. Let $V$ be their common subsequence of length $n-1$. For $t\ge1$, the first $t-1$ entries of $V$ lie at positions $\le t$ in both $J$ and $J'$. Hence $J[1..t]$ and $J'[1..t]$ differ by one replaced element, and $|\Phi(J'[1..t])-\Phi(J[1..t])|\le 2D$.
+
+The base part changes by $c(u)-c(s_j)\le-\Gamma<-2D$, so the cost strictly decreases. Call $b$ \emph{admissible} if $b_j=1$ whenever $s_j\ne u$. Every optimal path is admissible, and every admissible $b$ is a path. For admissible $b$ the base part equals
+\[
+C=\sum_j c(s_j)+(n-m)c(u).
+\]
+Hence
+\[
+Z_t=C+\min_{b\text{ admissible}}\varphi_b(t),\qquad \varphi_b(t):=\sum_{i\le t}\Delta\big((s^b)_i\big).
+\]
+
+\emph{Step 3: the earliest expansion is simultaneously optimal.} For admissible $b$, let $r_b(t)$ be the number of columns whose first copy lies among the first $t$ entries of $s^b$. These $t$ entries are $s_1,\dots,s_{r_b(t)}$ together with $t-r_b(t)$ extras, all copies of $u$. Thus
+\[
+\varphi_b(t)=t\,\Delta(u)+\sum_{j\le r_b(t)}\big(\Delta(s_j)-\Delta(u)\big).
+\]
+By (iii) this is nondecreasing in $r_b(t)$. We claim
+\[
+r_b(t)\ge\rho(t):=\max\{\min(t,j_0),\,t-(n-m)\}.
+\]
+There are only $n-m$ extras, so $r_b(t)\ge t-(n-m)$. If $r_b(t)<j_0$, then columns $1,\dots,r_b(t)$ precede every $u$, so each has multiplicity one; hence $t=r_b(t)$. In either case $r_b(t)\ge\min(t,j_0)$.
+
+The expansion $E=s_1\cdots s_{j_0}\,u^{n-m}\,s_{j_0+1}\cdots s_m$ satisfies $r(t)=\rho(t)$ for every $t$. Hence $\varphi_E(t)=\min_b\varphi_b(t)$ for all $t$ simultaneously, and $Z_t=C+\sum_{i\le t}\Delta(E_i)$. This gives both identities.
+\end{proof}
+
+\begin{remark}
+Suppose (iii) is replaced by $\Delta(u)=\max_T\Delta$, and $j_1$ is the last occurrence of $u$. The same argument gives $r_b(t)\le\max\{\min(t,j_1),t-(n-m)\}$, because $r_b(t)>j_1$ forces all extras into the prefix. Then $E$ is the expansion padding after $j_1$. An earlier version of Theorem~\ref{rec:dtw} used both mirrored bases $c\pm\eta$ and recovered run lengths as runwise minima. Theorem~\ref{rec:dtw} supersedes it, using one base per symbol.
+\end{remark}
+
+\subsection{Ordinary DTW}
+
+\begin{theorem}[Ordinary DTW, one base per symbol]\label{rec:dtw}
+There is a set $A\subset\mathbb{R}\setminus S$ of $2\sigma$ values depending only on $S$ (not on $n$), and a nonadaptive family of $\sigma(n+3)$ queries over $S\cup A$ (in fact using only $A$), each of length at most $n$, with the following property. Exact ordinary DTW answers determine every $s\in S^m$ with $1\le m\le n$. Decoding takes $O(\sigma n)$ arithmetic operations and comparisons. If $S\subset\mathbb{Q}$, then $A\subset\mathbb{Q}$, and every answer is a rational with a fixed denominator and an $O(\log n)$-bit numerator.
+\end{theorem}
+
+\begin{proof}
+\emph{Construction.} Let $\lambda=\min_k(a_{k+1}-a_k)$, with $\lambda=\infty$ if $\sigma=1$. Fix rationals (when $S\subset\mathbb{Q}$)
+\[
+0<\eta<\lambda/4\ (\eta=1\text{ if }\sigma=1),\qquad 0<e<\eta/4 .
+\]
+For each $c\in S$ put $q_c=c-\eta$ and $q'_c=q_c+e$, and let $A=\{q_c,q'_c:c\in S\}$. These $2\sigma$ values are distinct and lie in $(c-\lambda,c)$ for the respective $c$, hence outside $S$. The queries for $c$ are the step queries $Q_{c,t}=(q'_c)^tq_c^{\,n-t}$, $0\le t\le n$, and the singletons $(q_c)$ and $(q'_c)$. That is $n+3$ queries per $c$, all fixed in advance.
+
+\emph{Increments.} Each $x\in S\setminus\{c\}$ satisfies either $x\le c-\lambda<q_c$ or $x\ge c+\lambda$. Hence
+\[
+\Delta_c(x):=|q'_c-x|-|q_c-x|=\begin{cases}+e,&x<c,\\-e,&x\ge c.\end{cases}
+\]
+
+\emph{Calibration.} By (F1),
+\[
+H_c:=\frac{F_1(q'_c)-F_1(q_c)}{e}=\#\{j:s_j<c\}-\#\{j:s_j\ge c\}=2L_c-m,
+\qquad L_c:=\#\{j:s_j<c\}.
+\]
+Since $L_{a_1}=0$, we get $m=-H_{a_1}$, then $L_c=(H_c+m)/2$ for all $c$. The multiplicity of $a_k$ is $L_{a_{k+1}}-L_{a_k}$, or $m-L_{a_\sigma}$ for $k=\sigma$. This yields $m$, $n-m$, and the active set $T=\{u_1<\dots<u_k\}$.
+
+\emph{Step data.} Fix $c\in T$ and apply Lemma~\ref{rec:step} with $q=q_c$, $q'=q'_c$ and $p=1$:
+\begin{itemize}
+\item We have $D=e$ and $c_*=\eta$, attained at $x=c$; every other $x\in S$ is at distance $\ge\lambda-\eta>\eta$ from $q_c$.
+\item So $u=c$ is the unique nearest active symbol, with $\Gamma\ge(\lambda-\eta)-\eta>2\eta>2e$.
+\item We have $2e<\eta=c_*$.
+\item $\Delta_c(c)=-e$ is minimal.
+\end{itemize}
+Map symbols to $\mathbf 1[x\ge c]$ and set $E^{(c)}_t=\mathbf 1[Z_{c,t}-Z_{c,t-1}=-e]$. Then $E^{(c)}\in\{0,1\}^n$ is the indicator $\chi_c=(\mathbf 1[s_i\ge c])_{i\le m}$ with $n-m$ ones inserted immediately after $j_c=\min\{i:s_i=c\}$. Answers for $c\notin T$ are ignored; the query family does not depend on $T$.
+
+\emph{Descending decoding.} Process $c=u_k,u_{k-1},\dots,u_1$, maintaining $P=(\mathbf 1[s_i>c])_{i\le m}$; initially $P=0^m$.
+\begin{itemize}
+\item For $i<j_c$ we have $s_i\ne c$, so $E^{(c)}_i=\chi_c(i)=P_i$.
+\item At $i=j_c$ we have $E^{(c)}_{j_c}=1\ne0=P_{j_c}$.
+\item Hence $j_c=\min\{i\le m:E^{(c)}_i\ne P_i\}$, and $\chi_c$ is $E^{(c)}$ with entries $j_c+1,\dots,j_c+n-m$ deleted.
+\item The rule uses only $P$, not the run structure of $E^{(c)}$, so it is correct even when $j_c$ lies inside a block of ones begun by a larger symbol.
+\end{itemize}
+The positions holding $c$ are the support of $\chi_c-P$; then set $P\leftarrow\chi_c$. After $u_1$, every position is labelled.
+
+\emph{Cost.} Computing all differences takes $O(\sigma n)$ operations, calibration $O(\sigma)$, and each descent step $O(n)$. For rational $S$, each answer is a sum of at most $n$ terms with a common fixed denominator, which gives the precision claim.
+\end{proof}
+
+\begin{example}
+Let $S=\{0,1,3\}$, $n=8$, $s=301103$, $\eta=1/8$ and $e=1/64$. Then
+\[
+A=\{-\tfrac18,-\tfrac7{64},\tfrac78,\tfrac{57}{64},\tfrac{23}8,\tfrac{185}{64}\}.
+\]
+Calibration gives $H_0=-6$, $H_1=-2$, $H_3=2$, so $m=6$ and $L_1=2$, $L_3=4$; each symbol has multiplicity $2$.
+\begin{itemize}
+\item $c=3$, $P=000000$: the increments are $-e,-e,-e,+e,+e,+e,+e,-e$, so $E^{(3)}=11100001$. The first mismatch is $j=1$; deleting entries $2,3$ gives $\chi_3=100001$.
+\item $c=1$, $P=100001$: $E^{(1)}=10111101$. The first mismatch with $P$ is $j=3$; deleting entries $4,5$ gives $\chi_1=101101$, so $1$ occupies positions $3,4$.
+\item $c=0$: the remaining positions $2,5$ hold $0$, recovering $s=301103$.
+\end{itemize}
+\end{example}
+
+\subsection{Powered DTW with $p>1$}
+
+\begin{theorem}[Powered DTW, one outside base]\label{rec:p}
+Let $p>1$ be real. There are two reals $q<q'$, both exceeding $\max S$ and depending only on $S$ and $p$, and a nonadaptive family of $n+2$ queries over $\{q,q'\}$, each of length at most $n$, with the following property. The exact values $W_p$, obtained as $p$-th powers of the oracle answers, determine every $s\in S^m$ with $1\le m\le n$. Decoding takes $O(\sigma\log\sigma)$ preprocessing and $O(n\log\sigma)$ exact arithmetic operations and comparisons ($O(n)$ for fixed $S$). If $p$ is an integer and $S\subset\mathbb{Q}$, then $q,q'\in\mathbb{Q}$ and all answers have $O(\log n)$ bits.
+\end{theorem}
+
+\begin{proof}
+\emph{Construction.} Let $q=\max S+1$ and $c(x)=(q-x)^p$, which is strictly decreasing on $S$. Put
+\[
+c_*=c(\max S)>0,\qquad \gamma=\min\{c(x)-c(y):x<y\in S\}>0,
+\]
+with $\gamma=\infty$ if $\sigma=1$. Since $D(e)=\max_{x\in S}\big((q+e-x)^p-(q-x)^p\big)\to0$ as $e\downarrow0$, fix $e>0$ (rational when possible) with $2D<\min(c_*,\gamma)$, and set $q'=q+e$. The queries are $Q_t=(q')^tq^{\,n-t}$ for $0\le t\le n$, together with the singleton $(q)$.
+
+\emph{Injective increments.} For $x\in S$ we have $\Delta(x)=f(q-x)$, where $f(y)=(y+e)^p-y^p$. On $(0,\infty)$,
+\[
+f'(y)=p\big((y+e)^{p-1}-y^{p-1}\big)>0 \qquad (p>1),
+\]
+so $\Delta$ is strictly decreasing, hence injective, on $S$.
+
+\emph{Applying the lemma.} Let $u=\max T$. It is the unique minimizer of $c$ on $T$, with $\Gamma\ge\gamma>2D$ and $c_*>2D$, and $\Delta(u)=\min_T\Delta$. Lemma~\ref{rec:step} gives $E_t=\Delta^{-1}(Z_t-Z_{t-1})$, using lookup in the sorted list of $\Delta(S)$. The entries of $E$ are exactly $T$, so $u=\max_tE_t$. The first occurrence $j_0$ of $u$ in $E$ equals that in $s$, because the extras follow it.
+
+\emph{Unpadding.} By (F1) and the lemma, $Z_0=F_p(q)+(n-m)c(u)$ with $c(u)>0$. Hence $n-m=(Z_0-F_p(q))/c(u)$, and $s$ is $E$ with entries $j_0+1,\dots,j_0+n-m$ deleted. This includes the constant case and $m=n$. The precision claim follows as in Theorem~\ref{rec:dtw}.
+\end{proof}
+
+\subsection{Scope and comparison}
+
+\begin{remark}
+\emph{Ternary case.} For $S=\{0,1,2\}$, Theorems~\ref{rec:dtw} and~\ref{rec:p} give fixed-palette, $n$-independent, deterministic nonadaptive recovery:
+\begin{itemize}
+\item $p=1$: $3(n+3)$ queries with $6$ auxiliary values;
+\item $p>1$: $n+2$ queries with $2$ auxiliary values.
+\end{itemize}
+This is a different construction from that of \cite{hu26}, not a one-auxiliary-character extension of it. Appendix~G of \cite{hu26} lists extending its DTW construction beyond binary among open questions. The adjacent-midpoint construction in Section~\ref{rec:adjacent} reduces the palette to two auxiliary symbols in the ternary case, and the lower bound rules out a single auxiliary symbol.
+
+\emph{Binary case.} For $\sigma=2$ and $p=1$, our palette of $4$ auxiliary values is weaker than the two-auxiliary binary theorem of \cite[Theorem~6.14]{hu23}. It is also weaker than the near-optimal one-auxiliary binary construction with $3n$ queries of \cite{hu26}. Those results should be used in the binary case.
+\end{remark}
+
+\begin{remark}
+\emph{Precision regimes.} Theorems~\ref{rec:dtw} and~\ref{rec:p} use a fixed palette whose values do not shrink with $n$. Variants with high-precision or $n$-dependent palettes are a different regime and are treated separately in Section~\ref{rec:precision}. In particular, the prime-denominator CRT extraction for binary DTW, with $O(\log n)$-bit rational query entries, is due to \cite[Appendix~D, Theorem~D.1]{hu23}. Those variants may produce exact rational answers of very large bit length, and we make no bit-complexity claims for them. Integer $p$ is assumed only there.
+\end{remark}
+
+\begin{remark}
+\emph{Sanity check.} Lemma~\ref{rec:step} was checked against an exact-rational dynamic program on all inputs over $\{0,1,3\}$ of lengths $1$ to $5$ with $n=5$, at every relevant base: $2178$ cases for $p=1$ and $726$ each for $p=2,3$. In every case all step increments matched the canonical expansion. The proofs above do not depend on this check.
+\end{remark}
+
+\section{Precision and palette variants}\label{rec:precision}
+
+This section records query/precision trade-offs for scalar DTW. They are \emph{not} fixed-palette results. The auxiliary alphabet grows with $n$, and query entries have $\Theta(n)$ or $\Theta(\log n)$ bits. In the constrained-palette model, Theorems~\ref{rec:dtw} and~\ref{rec:p} remain the main statements. Nothing below re-proves them.
+
+Two ingredients come from \cite{hu23}:
+\begin{itemize}
+\item The common-optimal-matching phenomenon for monotone perturbed probes is the mechanism of the binary step probes of \cite[Theorem~6.14, Lemmas~6.15, 6.18--6.19]{hu23}.
+\item The prime-denominator CRT extraction is the trick of \cite[Appendix~D, Theorem~D.1]{hu23}, which recovers binary strings with four DTW queries whose entries have $O(\log n)$ bits.
+\end{itemize}
+Our contribution here is only the extension of these devices to an arbitrary public finite scalar alphabet and to exponents $p\ge 1$.
+
+\par\smallskip\noindent\textbf{Setting.}\quad 
+Let $S\subset\mathbb R$ be public and finite, with $|S|=\sigma$ and minimum gap $\delta_S$ ($\delta_S=\infty$ if $\sigma=1$). The input is $s\in S^m$ with $1\le m\le n$, and $n$ is known. For $p\ge1$ the oracle returns exactly
+\[
+\mathcal D_p(q,s)=\min_{W}\sum_{(i,j)\in W}|q_i-s_j|^p ,
+\]
+where $W$ ranges over warping paths from $(1,1)$ to $(|q|,m)$. Ordinary DTW is $p=1$. A symbol is \emph{active} if it occurs in $s$.
+
+For a base $b\in\mathbb R\setminus S$, write
+\[
+c_b(x)=|b-x|^p,\qquad F_b=\sum_{j}c_b(s_j)=\mathcal D_p(b,s).
+\]
+The last identity holds because a length-one query meets every column exactly once.
+
+We call $(b,u)$ \emph{admissible} in either of two cases:
+\begin{itemize}
+\item[(i)] $p=1$, $c\in S$ is active, $b=q_c:=c-\eta$ with $0<\eta<\delta_S/2$, and $u=c$;
+\item[(ii)] $p>1$, $b>\max S$, and $u$ is the largest active symbol.
+\end{itemize}
+In both cases $c_b(u)<c_b(x)$ for every other active $x$. Set
+\[
+\Lambda_b=\min\Bigl(\{c_b(x):x\in S\}\cup\{c_b(x)-c_b(y):x,y\in S,\ c_b(x)>c_b(y)\}\Bigr)>0,
+\]
+$R_b=\max_{x\in S}|b-x|$, $L_b=p(R_b+1)^{p-1}$, and
+\[
+\varepsilon_{b,n}=\min\{1,\ \Lambda_b/(3nL_b)\}, \qquad\text{further capped by } \eta/2 \text{ in case (i).}
+\]
+Thus $\varepsilon_{b,n}\ge\kappa_b/n$ for a constant $\kappa_b>0$ depending only on $S,p,b$.
+
+The \emph{canonical expansion} $E\in S^n$ is $s$ with $n-m$ extra copies of $u$ inserted at the first occurrence of $u$.
+
+\begin{lemma}[Monotone variable perturbation]\label{rec:precision-var}
+Let $(b,u)$ be admissible and $\varepsilon_{b,n}\ge e_1\ge e_2\ge\dots\ge e_n\ge0$. Put $q_i=b+e_i$. Then
+\[
+\mathcal D_p(q,s)=\sum_{i=1}^n|q_i-E_i|^p .
+\]
+In particular $\mathcal D_p(b^n,s)=F_b+(n-m)c_b(u)$.
+\end{lemma}
+
+\begin{proof}
+Let $\Delta=L_b\varepsilon_{b,n}$. Since $y\mapsto|y|^p$ is $L_b$-Lipschitz on $[-R_b-1,R_b+1]$, every cell satisfies $\bigl||q_i-x|^p-c_b(x)\bigr|\le\Delta$.
+
+\emph{Base costs.} Under the constant query $b^n$, the cost of a path $W$ with $N$ cells is $\sum_j k_jc_b(s_j)$, where $k_j\ge1$ is the number of cells in column $j$. Hence the cost is at least $F_b+(N-m)c_b(u)$. Call $W$ \emph{base-optimal} if $N=n$ and every extra cell lies in a column holding $u$. The base optimum is $\mathrm{OPT}_b=F_b+(n-m)c_b(u)$.
+
+Suppose $W$ is not base-optimal. If $N>n$, its base cost is at least $\mathrm{OPT}_b+c_b(u)\ge\mathrm{OPT}_b+\Lambda_b$. If $N=n$, then each row has exactly one cell and some extra lies on an active $x\ne u$, so again the base cost is at least $\mathrm{OPT}_b+\Lambda_b$.
+
+\emph{Perturbed costs.} Every path has $N\le n+m-1\le 2n-1$ cells, so its cost under $q$ differs from its base cost by at most $(2n-1)\Delta$. A non-base-optimal path therefore costs at least $\mathrm{OPT}_b+\Lambda_b-(2n-1)\Delta$ under $q$. The path realizing $E$ costs at most $\mathrm{OPT}_b+n\Delta$. Since $\Lambda_b\ge3n\Delta$, every $q$-optimal path is base-optimal.
+
+\emph{Comparing base-optimal paths.} A base-optimal path is a nondecreasing surjection $[n]\to[m]$. Its cost is $G(t)=\sum_i g_i(t_i)$, where $g_i(x)=|b+e_i-x|^p$ and $t$ is $s$ with $k_l\ge0$ extra copies of $u$ at its $l$-th occurrence, $\sum_lk_l=n-m$.
+
+Move one extra copy from occurrence $l>1$ to occurrence $l-1$. Let $x_1,\dots,x_L\ne u$ be the original symbols in positions $a+1,\dots,a+L$ between the two blocks. The move shifts these symbols one place to the right. With $h_i(x)=g_i(x)-g_i(u)$, a direct telescoping computation gives
+\[
+G(t')-G(t)=\sum_{k=1}^{L}\bigl(h_{a+k+1}(x_k)-h_{a+k}(x_k)\bigr).
+\]
+Since $e_i$ is nonincreasing, this is $\le0$ provided $\phi_x(e)=|b+e-x|^p-|b+e-u|^p$ is nondecreasing on $[0,\varepsilon_{b,n}]$ for every active $x\ne u$. We check this in both cases:
+\begin{itemize}
+\item Case (i), using $e<\eta$: for $x<c$ we get $\phi_x(e)=b-x-\eta+2e$, and for $x>c$ we get $\phi_x(e)=x-b-\eta$.
+\item Case (ii): for $x<u$,
+\[
+\phi_x'(e)=p\bigl((b+e-x)^{p-1}-(b+e-u)^{p-1}\bigr)>0,
+\]
+because $b+e-x>b+e-u>0$ and $p>1$.
+\end{itemize}
+Iterating the move reaches $k_1=n-m$, that is, $t=E$, without increasing $G$. Hence the minimum equals $G(E)$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Calibration and threshold descent for $p=1$.}\quad 
+Let $0<\theta<\eta$. Then $q_c$ and $q_c+\theta$ lie strictly between the predecessor of $c$ in $S$ and $c$. Hence
+\[
+H_c:=\frac{F_{q_c+\theta}-F_{q_c}}{\theta}=\#_{x<c}(s)-\#_{x\ge c}(s).
+\]
+Consequently $m=-H_{\min S}$ and $\#_{x<c}(s)=(H_c+m)/2$, so the multiplicity of every $c\in S$ and the active support are known.
+
+For active $c$, let $E^{(c)}$ be the canonical expansion for base $q_c$ and $\beta^{(c)}_i=[E^{(c)}_i\ge c]$. The proof of Theorem~\ref{rec:dtw} reconstructs $s$ in $O(\sigma n)$ operations from $m$ and the vectors $\beta^{(c)}$ alone. It processes active symbols in decreasing order: the first mismatch with the previous indicator $[s_i>c]$ locates the first $c$, and one then deletes $n-m$ ones there. We call this \emph{threshold descent} and reuse it verbatim.
+
+\begin{theorem}[Unrestricted precision]\label{rec:precision-geo}
+Assume exact real arithmetic for queries and answers.
+\begin{itemize}
+\item[(a)] For $p=1$, $3\sigma$ nonadaptive queries recover $s$: for each $c\in S$, two singletons and one query of length $n$. They use $\sigma(n+1)$ auxiliary values with $O(n)$-bit entries when $S$ is rational.
+\item[(b)] For real $p>1$, three queries $b^n$, $b$, and one query of length $n$ recover $s$, for any finite real $S$.
+\end{itemize}
+\end{theorem}
+
+\begin{proof}
+(a) For each $c$, fix $\varepsilon\le\varepsilon_{q_c,n}$ and $e_i=\varepsilon2^{-i}$. Query $q_c$, $q_c+e_1$, and $q^{(c)}=(q_c+e_i)_{i\le n}$; all are fixed before $s$ is seen. The singletons give $m$ and the support. For active $c$, Lemma~\ref{rec:precision-var} and the sign rule within the gap give
+\[
+Z_c:=\mathcal D_1(q^{(c)},s)=F_{q_c}+(n-m)\eta+\varepsilon\sum_i(1-2\beta^{(c)}_i)2^{-i}.
+\]
+Therefore
+\[
+\sum_i\beta^{(c)}_i2^{-i}=\tfrac12\Bigl(1-2^{-n}-\bigl(Z_c-F_{q_c}-(n-m)\eta\bigr)/\varepsilon\Bigr)
+\]
+is known, and its binary digits are $\beta^{(c)}$. Threshold descent finishes.
+
+(b) Assume $\sigma\ge2$; otherwise only $m$ is needed, and it comes from $\mathcal D_p(b^n,s)-F_b=(n-m)c_b(u)$. Let $\delta(x,e)=(b+e-x)^p-(b-x)^p$ for $e\in[0,1]$. Then
+\[
+0\le\delta(x,e)\le Me \quad\text{with } M=L_b,
+\]
+and for $x<y$ in $S$,
+\[
+\delta(x,e)-\delta(y,e)=\int_0^e p\bigl((b+t-x)^{p-1}-(b+t-y)^{p-1}\bigr)\,dt\ \ge\ \gamma e,
+\]
+where $\gamma>0$ is the minimum of the positive continuous integrand over $t\in[0,1]$ and over pairs $x<y$. Fix $\rho\in(0,1)$ with $\rho/(1-\rho)<\gamma/(2M)$. Set $e_i=\varepsilon\rho^{i-1}$ with $\varepsilon\le\varepsilon_{b,n}$.
+
+By Lemma~\ref{rec:precision-var}, $Z-\mathcal D_p(b^n,s)=\sum_i\delta(E_i,e_i)$. Suppose $E_1,\dots,E_{i-1}$ are known. The residual is $r_i=\delta(E_i,e_i)+\tau_i$, where
+\[
+0\le\tau_i\le Me_i\rho/(1-\rho)<\gamma e_i/2.
+\]
+Exactly one $x\in S$ satisfies $r_i-\delta(x,e_i)\in[0,\gamma e_i/2)$, namely $x=E_i$, since candidate values are $\gamma e_i$-separated. After decoding $E$:
+\begin{itemize}
+\item $u=\max_iE_i$;
+\item $n-m=(\mathcal D_p(b^n,s)-F_b)/c_b(u)$;
+\item deleting $n-m$ copies from the run of $u$ containing its first occurrence returns $s$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{theorem}[Geometric blocks]\label{rec:precision-block}
+Let $B=\max\{1,\lfloor\log_2n\rfloor\}$ and split $[n]$ into $k=\lceil n/B\rceil$ consecutive blocks $I_r=[a_r,a_r+L_r-1]$ with $L_r\le B$.
+\begin{itemize}
+\item For $p=1$, $\sigma(k+2)=O(\sigma n/\log n)$ queries recover $s$.
+\item For $p>1$, $k+2$ queries recover $s$.
+\end{itemize}
+Each base uses $O(\log n)$ auxiliary values. For rational $S$ and $b$ the entries are rational with $O(\log n)$ bits. Every query has length at most $n$.
+\end{theorem}
+
+\begin{proof}
+Let $\varepsilon\le\varepsilon_{b,n}$ be a power of two, so $\varepsilon=\Omega(1/n)$ has $O(\log n)$ bits. In case (ii), take $\rho=2^{-k_0}$ as in Theorem~\ref{rec:precision-geo}(b). The block-$r$ query is $q_i=b+e_i$, where
+\[
+e_i=\begin{cases}
+\varepsilon & i<a_r,\\
+\varepsilon\lambda^{\,i-a_r+1} & i\in I_r,\\
+0 & i>a_r+L_r-1,
+\end{cases}
+\]
+with $\lambda=1/2$ for $p=1$ and $\lambda=\rho$ for $p>1$. This sequence is nonincreasing, so Lemma~\ref{rec:precision-var} applies. The decoder processes blocks in order.
+
+\emph{Case $p=1$.} For each $c$, add the singletons $q_c$ and $q_c+\varepsilon$. Then
+\[
+Z_r-F_{q_c}-(n-m)\eta=\varepsilon\sum_{i<a_r}(1-2\beta_i)+\varepsilon\sum_{l=1}^{L_r}(1-2\beta_{a_r+l-1})2^{-l}.
+\]
+The first sum is known from earlier blocks, so the second determines $\sum_l\beta_{a_r+l-1}2^{-l}$ and hence its digits. Threshold descent finishes.
+
+\emph{Case $p>1$.} Use the queries $b^n$ and $b$. Subtract $\mathcal D_p(b^n,s)$ and the known prefix $\sum_{i<a_r}\delta(E_i,\varepsilon)$. Then decode greedily within the block as in Theorem~\ref{rec:precision-geo}(b); the tail there is a sub-sum of the geometric tail.
+
+\emph{Sizes.} The entries $b+\varepsilon\lambda^l$ with $l\le B$ have $O(\log n)$ bits. The precision claim concerns query entries only: answers are exact rationals for integer $p$, and exact reals otherwise.
+\end{proof}
+
+\begin{theorem}[Prime denominators]\label{rec:precision-crt}
+Let $S\subset\mathbb Q$ and let $p$ be a positive integer. Fix rational bases ($b=q_c$ with rational $\eta$ for $p=1$, and $b=\max S+1$ for $p\ge2$). Choose an integer $D$ with $Dx\in\mathbb Z$ for every $x\in S$ and every base.
+
+Let $P_1<\dots<P_n$ be the $n$ smallest primes exceeding
+\[
+N=\max\Bigl\{2,\ p,\ \max_{x}D(b-x),\ \bigl\lceil 1/(D\min_b\varepsilon_{b,n})\bigr\rceil\Bigr\}=\Theta(n).
+\]
+By the prime number theorem, $P_n=O(n\log n)$. Set $e_i=1/(DP_i)$, a decreasing sequence. Then:
+\begin{itemize}
+\item[(a)] For $p=1$, $3\sigma$ queries (for each $c$: $q_c$, $q_c+e_1$, and $(q_c+e_i)_{i\le n}$) recover $s$.
+\item[(b)] For $p\ge2$, the two queries $b$ and $(b+e_i)_{i\le n}$ recover $s$.
+\end{itemize}
+All entries have $O(\log n)$ bits, and the auxiliary alphabet has $\Theta(n)$ values per base.
+\end{theorem}
+
+\begin{proof}
+Since $e_1\le\varepsilon_{b,n}$, Lemma~\ref{rec:precision-var} applies. Let $K_1=\prod_iP_i$.
+
+(a) Fix an active $c$. The singletons give $m$ and the support as above. By the lemma,
+\[
+Z_c=\sum_i|q_c-E_i|+\sum_i\sigma_i/(DP_i),\qquad \sigma_i=1-2\beta^{(c)}_i\in\{\pm1\}.
+\]
+Since $D|q_c-E_i|\in\mathbb Z$, the integer $T=DK_1Z_c$ satisfies
+\[
+T\equiv\sigma_iK_1/P_i \pmod{P_i}.
+\]
+Because $\gcd(K_1/P_i,P_i)=1$, we get $\sigma_i\equiv T\,(K_1/P_i)^{-1}\pmod{P_i}$. As $P_i>2$, the residue identifies $\sigma_i$. Threshold descent finishes.
+
+(b) For $x\in S$, let $A_x=D(b-x)\in\mathbb Z_{>0}$; the map $x\mapsto A_x$ is injective. By the lemma,
+\[
+D^pZ=\sum_i\bigl(A_{E_i}+1/P_i\bigr)^p=\sum_i\frac{(P_iA_{E_i}+1)^p}{P_i^p}.
+\]
+Let $K=\prod_iP_i^p$ and $w_i=K/P_i^p$. Then $T=KD^pZ=\sum_iw_i(P_iA_{E_i}+1)^p\in\mathbb Z$. Every term with $k\ne i$ is divisible by $P_i^p$, and $p\ge2$, so
+\[
+y_i:=w_i^{-1}T\equiv(P_iA_{E_i}+1)^p\equiv1+pP_iA_{E_i}\pmod{P_i^2}.
+\]
+Hence $(y_i-1)/P_i\equiv pA_{E_i}\pmod{P_i}$. Since $P_i>p$ is prime, $p$ is invertible modulo $P_i$. Since $0<A_{E_i}<P_i$, this determines $A_{E_i}$ and therefore $E_i$.
+
+Finally:
+\begin{itemize}
+\item $u=\max_iE_i$;
+\item $n-m=\bigl(\sum_ic_b(E_i)-F_b\bigr)/c_b(u)$, using the singleton $F_b$ and Lemma~\ref{rec:precision-var} with $e\equiv0$;
+\item deleting $n-m$ copies from the run of $u$ containing its first occurrence returns $s$.
+\end{itemize}
+
+\emph{Sizes.} Each $P_i$ has $O(\log n)$ bits. The exact answer has denominator dividing $D^pK$, and $\log K=\Theta(n\log n)$, so answers may have $\Theta(n\log n)$ bits. The decoder uses exact multiprecision arithmetic.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Worked residue (arithmetic only).}\quad 
+Take $S=\{0,1\}$, $p=2$, $b=2$, and $D=1$, so $A_0=2$ and $A_1=1$. Take one prime $P_i=11$; this is smaller than the theorem requires and is chosen only to show the arithmetic.
+
+If $E_i=0$, then $(11\cdot2+1)^2=529\equiv45\pmod{121}$. Next, $(45-1)/11=4$, and $2^{-1}\cdot4\equiv2\pmod{11}$. This gives $A=2$, hence $E_i=0$.
+
+\par\smallskip\noindent\textbf{Scope and attribution.}\quad 
+\begin{itemize}
+\item \emph{Palette and precision.} Theorems~\ref{rec:precision-geo}--\ref{rec:precision-crt} trade a palette that grows with $n$, plus exact high-precision answers, for fewer queries. They do not supersede Theorem~\ref{rec:p} ($n+2$ probes, two fixed auxiliary values) or Theorem~\ref{rec:dtw} ($\sigma(n+3)$ probes, $2\sigma$ fixed auxiliary values).
+\item \emph{Cost model.} We make no word-RAM or bit-time claim. For non-integer $p$ we claim no CRT variant, and answers are exact reals. Arbitrary real input alphabets are outside the CRT statements, and $S$ must be public.
+\item \emph{Comparison with \cite{hu23}.} For $\sigma=2$ and $p=1$, the four-query theorem of \cite[Appendix~D, Theorem~D.1]{hu23} is sharper than our $3\sigma=6$, and Hu et al.\ already note the effect of unrestricted precision for binary inputs. Our variants are finite-alphabet and power generalizations, not new uses of step probes or of CRT.
+\item \emph{Comparison with \cite{hu26}.} The near-optimal nonadaptive binary results of \cite{hu26} (arXiv:2612.19393, December~11, 2026), including its one-auxiliary binary construction, remain the relevant binary benchmarks. Theorem~\ref{rec:adjacent-main} gives the finite-alphabet ordinary-DTW extension using adjacent midpoints, with the optimal auxiliary count in the ternary case.
+\end{itemize}
+
+\section{An auxiliary-alphabet obstruction for ordinary DTW}\label{rec:alphabetlower}
+The preceding constructions use more than one extra scalar value for ordinary DTW. This is not merely an artifact of the recovery algorithm: a single extra value cannot suffice once the input alphabet contains three or more values.
+
+\begin{theorem}\label{rec:ternarylower}
+Let $S\subset\mathbb R$ be a finite alphabet of size at least three, and let $A$ be obtained from $S$ by adjoining at most one real value. There exist two distinct words in $S^6$ with the same ordinary ($p=1$) DTW distance to every nonempty query in $A^*$. Consequently, even unlimited adaptive exact-distance queries over $A$ cannot recover every word of length at most $n$ for $n\ge6$.
+\end{theorem}
+
+We prove this with a pair of binary words that is invisible even to a sufficiently rich one-sided query alphabet.
+
+\begin{lemma}\label{rec:one-side}
+The words $s=100101$ and $t=101001$ have identical ordinary DTW distance to every nonempty query over $\{0\}\cup[1,\infty)$.
+\end{lemma}
+\begin{proof}
+A warping path traverses query rows and input columns using horizontal, vertical and diagonal steps; each query row visits a nonempty consecutive interval of columns. Both inputs start and end with singleton ones and have two internal zero runs separated by a singleton one. The lengths of those runs are $(2,1)$ and $(1,2)$, respectively.
+
+Call a query row \emph{high} if its value $y\ge1$ and \emph{low} if it is $0$. A high row pays $w=y-1\ge0$ for comparing with a one and $w+1$ for comparing with a zero. A low row pays $1$ for a one and zero for a zero.
+
+\emph{Only high rows.} Write $k$ for the query length, $m$ for the input length, $z$ for the number of zeros, and $w_i=q_i-1$. Every warping path visits every row and column and has at least $\max(k,m)$ cells. Its cost is therefore at least
+\[
+   \sum_{i=1}^k w_i + z + (m-k)_+\min_i w_i.
+\]
+If $k\ge m$, repeat any input one to obtain an expansion of length $k$ and use one cell per row. If $k<m$, choose a row of minimum $w_i$ and let it visit $m-k+1$ consecutive input positions; every other row visits one position, in order. These constructions attain the bound. It depends only on $m,z$, and the query, not on the input order.
+
+\emph{At least one low row.} Say a zero run is covered if some low row visits a zero in that run. We show that an optimum can be chosen to cover both zero runs. First suppose only the first run is covered. Choose the last low row that visits a column before the second zero run. This row ends either in the first zero run or at the middle one, since the second run is uncovered. Extend its end through the last zero of the second run. This incurs at most one new unit cost (the middle one).
+
+The later rows which used to visit the intervening columns up to the final one form a block of high rows. Move those rows to the final one, leaving all other rows unchanged. A high row moved to a singleton one has no greater cost than before. In particular, every eliminated comparison with a zero saves at least one. Since the second run has at least one zero, the savings pay for the possible additional low-row comparison. The new path is valid: the extended low row ends immediately before the final one, subsequent affected rows can enter that one and advance vertically there, and later unaffected rows are already at that one. The first run remains covered and the second becomes covered at no increase in cost. If only the second run was covered, reverse both sequences, perform the symmetric operation, and reverse the resulting path back.
+
+If neither run is covered, every low row visits just a singleton one. Pick a low row with an adjacent zero run, using reversal if necessary so the chosen run follows that one. Select the last low row at that singleton one and extend it through the adjacent zero run. This adds no cost. Move the subsequent high rows which end strictly before the next singleton one to singleton comparisons at that one. If the first high row reaching that next one previously started before it, truncate its start to the next one while retaining its original end and all later cells. A row already starting at or after the next one is unchanged. This modification preserves the later input columns and query transitions: the newly extended low row ends just before the next one, and the affected rows now enter that one in order. At least one high comparison with a zero is removed and no high row's degree or cost increases. We have thus covered one run, and the previous operation covers the other. These modifications require no change to the query.
+
+\emph{Transfer a duplicate zero.} Start with an optimal path for $s$ covering both zero runs. Collapse its first two adjacent zero columns to one, deleting consecutive duplicate grid cells. The projection of the old path is still a valid warping path (a diagonal step may become vertical; a horizontal step may disappear). Its cost cannot increase. The remaining second zero run is still visited by a low row. Duplicate its single zero column by splitting the column into two identical columns and inserting one horizontal step at such a low row. Map cells preceding that comparison to the first copy and subsequent cells to the second; the extra low-row comparison costs zero. The resulting input is $t$, with a path of no greater cost. Hence $d_{\rm DTW}(q,t)\le d_{\rm DTW}(q,s)$. Starting with $t$, collapse the second run and duplicate the first to obtain the opposite inequality.
+\end{proof}
+\begin{proof}[Proof of Theorem~\ref{rec:ternarylower}]
+List the alphabet as $a_1<\cdots<a_\sigma$, $\sigma\ge3$. Positive affine transformations multiply ordinary DTW distances by a constant. In particular the lemma applies to inputs using only the lowest pair $a_1,a_2$ when every query value is either $a_1$ or at least $a_2$. Reflection gives the analogous invisible pair on the highest symbols $a_{\sigma-1},a_\sigma$ when every query value is either at most $a_{\sigma-1}$ or equal to $a_\sigma$.
+
+If the auxiliary value is at least $a_2$, or absent, the lowest pair has precisely the first property. Otherwise the sole new value lies below $a_2\le a_{\sigma-1}$, so the highest pair has the reflected property. This proves the existence of an invisible length-six pair in every case. Since all answers are equal, the pair also yields identical transcripts for any adaptive algorithm using the same randomness.
+\end{proof}
+The binary non-identifiability result in \cite[Theorem~6.1]{hu23} concerns binary queries. The one-sided lemma above permits arbitrarily many high-side real values and implies a ternary auxiliary-alphabet obstruction. The open extension of the binary probe--guard method in \cite[Appendix~G]{hu26} does not explicitly require the ternary alphabet to have just one extra symbol; our theorem identifies why preserving that particular restriction is impossible. It applies to ordinary DTW only, consistent with the finite-$p>1$ constructions above.
+
+
+\section{Recovery with adjacent midpoints}\label{rec:adjacent}
+
+The preceding step probes use a distinct construction for each alphabet
+symbol. A smaller palette follows by transporting the binary
+probe--guard scheme of \cite[Lemmas~4.4--4.6]{hu26} through adjacent
+two-symbol projections.
+
+\begin{theorem}\label{rec:adjacent-main}
+Let \(S=\{a_1<\cdots<a_\sigma\}\), \(\sigma\ge2\).
+Every nonempty \(s\in S^{\le n}\) can be recovered from at most
+\[
+ \sigma+(\sigma-1)(5n-2)
+\]
+nonadaptive ordinary DTW queries, each of length at most \(n\), using
+only the input alphabet and the \(\sigma-1\) adjacent midpoints.
+Decoding takes \(O(\sigma n)\) exact arithmetic operations.
+For \(\sigma=3\) and \(n\ge6\), the number of auxiliary symbols is
+optimal by Theorem~\ref{rec:ternarylower}.
+\end{theorem}
+
+\subsection{Projecting onto two neighboring symbols}
+For consecutive \(u=a_j<v=a_{j+1}\), put \(g=v-u\),
+\(\mu=(u+v)/2\), and let \(\pi(x)=u\) for \(x\le u\)
+and \(\pi(x)=v\) for \(x\ge v\). Define \(e(x)=\operatorname{dist}(x,[u,v])\).
+For any \(q\in\{u,\mu,v\}\) we have
+\[
+ |q-x|=|q-\pi(x)|+e(x).
+\]
+Thus if \(B=\sum_r e(s_r)\), the normalized answer
+\(R(Q)=2(\mathrm{DTW}(Q,s)-B)/g\) is at least the binary
+DTW answer on \(\pi(s)\), with matching costs \(0,2,1\)
+for an equal endpoint, an opposite endpoint, and a midpoint,
+respectively. Equality holds whenever a binary optimal path visits
+each input column outside \(\{u,v\}\) exactly once.
+Columns equal to actual \(u\) or \(v\) can be repeated without
+additional excess.
+
+The \(\sigma\) singleton queries \(F(x)=\mathrm{DTW}((x),s)\)
+determine the length and every baseline, since
+\[
+ m=\frac{F(a_1)+F(a_\sigma)}{a_\sigma-a_1},
+ \qquad B=\frac{F(u)+F(v)-mg}{2}.
+\]
+
+\subsection{The probes}
+For each adjacent pair, include the following fixed queries:
+\begin{enumerate}
+\item For both endpoints \(A\in\{u,v\}\), \(A\mu^{n-1}\).
+\item For each \(r=1,\ldots,n\), \(\mu^{r-1}u\mu^{n-r}\).
+\item For both endpoints \(A\), both lengths \(N\in\{n,n-1\}\),
+and \(1\le i\le\lfloor N/2\rfloor\), include
+\[
+ (A\mu)^i\mu^{N-2i},\qquad (\mu A)^i\mu^{N-2i}.
+\]
+\end{enumerate}
+There are at most \(2+n+4(n-1)=5n-2\) queries per pair.
+
+When \(m=n\), the second family tests \(\pi(s_r)=u\) exactly:
+the normalized answer is \(n-1\) if and only if this is true.
+Indeed each midpoint row costs at least one, and the diagonal
+alignment attains the bound when the test is true. Conversely,
+equality requires every midpoint row to contain exactly one cell
+and every cell of the marker row to match the projected endpoint.
+The input interval of the marker row must contain column \(r\):
+there are \(r-1\) preceding and \(n-r\) following single-cell rows,
+and row transitions advance by at most one column. Thus every
+position's rank is found by its threshold tests.
+
+For \(m<n\), first examine \(A\mu^{n-1}\). If its normalized answer
+equals \(n-1\), the first projected symbol must equal \(A\).
+Moreover, equality always holds when the first actual symbol is
+\(A\): repeat this safe column in the surplus midpoint rows and
+then consume the remaining \(m-1\) columns diagonally.
+Intersect all rank halfspaces supplied by these equalities.
+The two cuts incident to the actual first symbol (one at an extreme)
+give the exact rank, so the first character is determined.
+
+\subsection{One-sided prefix statistics}
+Let \(D\) be the endpoint opposite \(A\).
+For a nonempty projected prefix \(w\) let \(K(w)\) count adjacent
+\(DD\) pairs, and let
+\[
+ \eta(w)=
+ \begin{cases}
+ 0 & \text{if the first symbol is }A,\\
+ 2 & \text{if the initial }D\text{-run has length one},\\
+ 1 & \text{otherwise}.
+ \end{cases}
+\]
+Write \(\Lambda(w)=K(w)+\eta(w)\).
+Both \(K\) and \(\Lambda\) are nondecreasing as a prefix grows,
+with increments at most one (the only decrease of \(\eta\)
+coincides with one new \(DD\) pair).
+
+The binary charging lemma of \cite[Lemma~4.5]{hu26} gives
+\(\mathrm{DTW}_{\rm bin}((A\mu)^i,w)\ge i+\Lambda(w)\).
+Its lower-bound charging argument applies even when \(A\) is absent.
+For the shifted probe \((\mu A)^i\), the same argument without the
+initial correction gives \(\mathrm{DTW}_{\rm bin}((\mu A)^i,w)\ge i+K(w)\):
+reserve one unit per midpoint row; each advance across a \(DD\)
+pair can be charged to an additional horizontal midpoint cell or
+to a mismatch cell in a marker row. A mismatch costs two units
+and can account for at most its two incident advances. These
+charges are disjoint except for the two available mismatch units.
+
+Fix a total query length \(N\ge m\), let \(C=N-2i\), and set
+\(h=m-C>0\). For either alternating probe \(U\), appending
+\(C\) midpoint rows yields the binary cost
+\[
+ C+\min_{1\le r\le m}
+ \left\{\mathrm{DTW}_{\rm bin}(U,\pi(s_{1:r}))+(h-r)_+\right\}
+\]
+if \(C>0\), by the neutral-tail identity
+\cite[Lemma~4.6]{hu26}. For \(C=0\), take \(r=m=h\).
+The identity follows by splitting the alignment at entry to the
+midpoint tail; its cells cost one each and the least number is
+\(\max(C,m-r)\). Because the two statistics grow by at most
+one per symbol, in either case the normalized observations obey
+\[
+ R((A\mu)^i\mu^C)-C-i\ \ge\ \Lambda(\pi(s_{1:h})),
+ \qquad
+ R((\mu A)^i\mu^C)-C-i\ \ge\ K(\pi(s_{1:h})).
+ \tag{1}\label{eq:adj-upper}
+\]
+Most of these estimates need not be equalities.
+
+The key is that the first inequality becomes an equality whenever
+the actual last symbol \(s_h=A\). Indeed the run skeleton from
+\cite[Lemmas~4.4--4.5]{hu26} assigns an \(A\)-run to an odd row
+and a \(D\)-run to the next even row. If the prefix starts in
+\(D\), a singleton initial \(D\)-run is merged into the first
+marker row; a longer one puts its first character in row one
+and the rest in row two. It visits each prefix column once and
+costs the midpoint-row baseline plus \(\Lambda\). The skeleton fits
+in at most \(h\le2i\) rows and ends in a marker row. All surplus
+rows are used vertically at the last actual \(A\), adding only their
+midpoint baseline. The \(C=m-h\) suffix cells then match the tail
+one-to-one. Every extraneous column is visited once; hence equality
+survives the projection baseline. Likewise, if \(h=2\) and the
+projected prefix is \(DA\) with actual \(s_2=A\), the shifted probe
+attains equality: match the two input columns to \(\mu,A\), then
+use all unused pairs vertically at the safe terminal \(A\), followed
+by the one-to-one guard.
+
+\subsection{Decoding by the nearest feasible rank}
+For \(m<n\), every prefix length \(h\ge2\) is accessible:
+choose \(N\in\{n,n-1\}\) so that \(h+N-m\) is even and take
+\(2i=h+N-m\), \(C=m-h\). Both possible \(N\)'s are at least
+\(m\), and \(2\le2i\le N\).
+
+Suppose the prefix up to \(h-1\) is known, ending at \(z\).
+A candidate next symbol \(y\) is feasible if its hypothetical
+prefix statistic at every adjacent cut and both marker choices
+does not exceed the observed upper bound in (1).
+Use \(K\) (shifted probe) for \(h=2\), and \(\Lambda\) thereafter.
+The true symbol \(x=s_h\) is feasible.
+
+If \(x<z\), use the immediately following alphabet cut with
+lower endpoint \(A=x\). The previous symbol projects to \(D\)
+and the true terminal symbol is the safe \(A\). At this cut the
+observed bound is exact. Every candidate \(y>x\) adds one
+\(DD\) pair where \(x\) adds none. For \(h\ge3\) the first two
+symbols already fix \(\eta\); for \(h=2\) the shifted probe gives
+the same conclusion by its exact \(DA\) equality. Thus all
+\(y>x\) are infeasible. The symmetric argument for \(x>z\)
+excludes every \(y<x\). If \(x=z\) it is feasible and has rank
+distance zero. Consequently the feasible rank nearest to \(z\)
+is uniquely the true symbol.
+
+Maintain the two cumulative pair counts per cut and the
+initial correction. Each candidate restriction either forbids
+one projected halfspace or forbids nothing, since a new \(DD\)
+pair changes the statistic by one. Intersect these restrictions
+in \(O(\sigma)\) time, then clamp the old rank into the resulting
+interval. Updating all counts also takes \(O(\sigma)\) time.
+This completes the proof of Theorem~\ref{rec:adjacent-main}.
+
+The binary constant is not improved over \cite{hu26}. The gain
+is the extension to arbitrary finite scalar alphabets using
+only adjacent midpoints. The matching auxiliary-count lower
+bound is established for the ternary case, not claimed for
+larger alphabets.
+
+
+
+\begin{thebibliography}{99}
+\bibitem{hu23} Z. Hu, X. Li, D. P. Woodruff, H. Zhang, and S. Zhang. Recovery from non-decomposable distance oracles. ITCS 2023. \url{https://arxiv.org/abs/2209.05676}.
+\bibitem{hu26} Z. Hu, X. Li, D. P. Woodruff, H. Zhang, and S. Zhang. Near-optimal non-adaptive recovery for edit distance and dynamic time warping. December 2026. \url{https://arxiv.org/abs/2612.19393}.
+\end{thebibliography}
+\end{document}
