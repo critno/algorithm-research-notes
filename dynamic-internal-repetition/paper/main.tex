@@ -1,0 +1,1942 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\title{Conditionally Optimal Dynamic Internal Repetition Queries}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A text $T$ of length at most a capacity $N$, known in advance, is drawn from an integer alphabet of size $N^{O(1)}$. It undergoes arbitrary single-character insertions, deletions and substitutions. A query $(l,r)$ asks for the exact number of distinct nonempty palindromes, or of distinct squares $UU$, occurring inside the current fragment $T[l\,..\,r]$. We count distinct words, not occurrences. We also ask for the maximum length of a repeated substring inside the query fragment.
+
+For all three problems we give deterministic data structures with $\tilde O(N)$ preprocessing time and space and $\tilde O(N^{1/3})$ amortized time per update and per query. Under the OMv conjecture this is tight in the following sense: for every constant $\varepsilon>0$, no structure with polynomial preprocessing supports substitutions and queries in amortized time $O(N^{1/3-\varepsilon})$ each. The same upper bounds hold for three further counts: distinct palindromes with at least $K$ occurrences for fixed $K$, distinct $k$-th powers for fixed $k$, and distinct nonprimitive words. By contrast, the global versions of the palindrome and square counts admit polylogarithmic updates.
+
+The palindromic side rests on a local lemma. The maximal palindromes touching a constant-size neighborhood form $O(\log N)$ affine families, and the right arms within each family are prefixes of a single periodic word. Hence one capped arm certifies a whole family. On the square and longest-repeat sides, periodic descriptors and grouped interval-union or compatible-pair structures give the corresponding bounds. Combined with dynamic center blocks, this yields presence certificates of polylogarithmic size whose maintenance under an edit is local.
+\end{abstract}
+
+\section{Introduction}\label{ir:sec:intro}
+
+Distinct palindromic factors and distinct square factors are two of the most studied repetitive structures in a string. For a static text, the number of distinct palindromes occurring inside an arbitrary fragment can be computed efficiently. The relevant tools include the palindromic tree (eertree) \cite{rubinchikshur-eertree} and the static internal counting of \cite{rubinchikshur-substrings}. Palindromic trees have also been made double-ended, which supports deque operations at the two ends of the text \cite{dequeeertree}. Dynamic palindrome problems under point edits were studied, e.g., in \cite{amirboneh,funakoshi}. In earlier work we maintained the \emph{global} numbers of distinct palindromes \cite{chenpal} and distinct squares \cite{chensq} under arbitrary point edits in polylogarithmic time, building on dynamic runs \cite{chenruns}. % citation keys to be matched with the bibliography
+
+Here we ask for the internal version and for the longest repeated substring of a current fragment. After arbitrary point edits, how many distinct palindromes or squares occur inside a given fragment of the \emph{current} text? We show that the interval restriction changes the complexity polynomially. The answer is $\tilde O(N^{1/3})$ per operation, and this is conditionally optimal.
+
+\subsection{Problem and results}\label{ir:sec:results}
+
+\begin{definition}[Internal distinct counts]\label{ir:def:counts}
+Positions are $0$-based, and $T[i\,..\,j]$ denotes a fragment. A word $w$ \emph{occurs inside} $T[l\,..\,r]$ if $w=T[i\,..\,i+|w|-1]$ for some $i$ with $l\le i$ and $i+|w|-1\le r$. A palindrome is a word $w$ with $w=w^R$. We define the following quantities.
+\begin{itemize}
+\item $\mathrm{Pal}_T(l,r)$ is the number of distinct nonempty palindromes occurring inside $T[l\,..\,r]$.
+\item $\mathrm{Sq}_T(l,r)$ is the number of distinct words $UU$ with $U$ nonempty occurring there.
+\item For a fixed integer $k\ge 2$, $\mathrm{Pow}^k_T(l,r)$ is the number of distinct words $U^k$.
+\item $\mathrm{NP}_T(l,r)$ is the number of distinct nonprimitive words, i.e., words $U^k$ with $k\ge 2$.
+\item For a fixed integer $K\ge 1$, $\mathrm{Pal}^{\ge K}_T(l,r)$ is the number of distinct palindromes having at least $K$ occurrences inside $T[l\,..\,r]$.
+\end{itemize}
+\end{definition}
+
+We work on the word RAM with $\Theta(\log N)$-bit words. The alphabet is $\{0,\dots,N^{c}\}$ for a constant $c$. The current length $n$ always satisfies $n\le N$. An update is an insertion, deletion or substitution of one character at a given current position. A query $(l,r)$ refers to current positions. Amortization is over the whole operation sequence, after preprocessing an initial text of length at most $N$.
+
+\begin{theorem}[Palindromes]\label{ir:thm:pal}
+There is a deterministic data structure maintaining $T$ under updates that answers $\mathrm{Pal}_T(l,r)$. It has $\tilde O(N)$ preprocessing time and space, $\tilde O(N^{1/3})$ amortized update time and $\tilde O(N^{1/3})$ amortized query time.
+\end{theorem}
+
+\begin{theorem}[Squares]\label{ir:thm:sq}
+The statement of Theorem~\ref{ir:thm:pal} holds with $\mathrm{Sq}_T(l,r)$ in place of $\mathrm{Pal}_T(l,r)$.
+\end{theorem}
+
+\begin{theorem}[Extensions]\label{ir:thm:ext}
+For every fixed $K\ge 1$ and $k\ge 2$, the bounds of Theorem~\ref{ir:thm:pal} hold for $\mathrm{Pal}^{\ge K}_T$, $\mathrm{Pow}^k_T$ and $\mathrm{NP}_T$. The hidden factors depend on $K$ and $k$.
+\end{theorem}
+
+The OMv problem is as follows. An $n\times n$ Boolean matrix $M$ is given for preprocessing. Then vectors $v_1,\dots,v_n$ arrive online, and $Mv_i$ must be output before $v_{i+1}$ is revealed. The OMv conjecture states that no algorithm solves OMv in total time $O(n^{3-\varepsilon})$ for any constant $\varepsilon>0$. We use the consequence of the conjecture for the online vector--matrix--vector problem (OuMv) that allows polynomial preprocessing, namely Theorem~2.2 of Henzinger, Krinninger, Nanongkai and Saranurak \cite{hkns}.
+
+\begin{theorem}[Conditional lower bound]\label{ir:thm:lower}
+Assume the OMv conjecture, and fix a constant $\varepsilon>0$. Consider strings of fixed length $N$ over an alphabet of size $N^{O(1)}$ under substitutions only. No data structure with polynomial preprocessing time answers $\mathrm{Pal}_T(l,r)$ queries with amortized update time $O(N^{1/3-\varepsilon})$ and amortized query time $O(N^{1/3-\varepsilon})$. The same holds for $\mathrm{Sq}_T(l,r)$.
+\end{theorem}
+
+The scope of Theorem~\ref{ir:thm:lower} is limited in four ways.
+\begin{itemize}
+\item It is conditional; it is neither unconditional nor a cell-probe bound.
+\item It constrains update and query time simultaneously. It does not assert that each operation individually needs $N^{1/3}$ time.
+\item It uses a polynomial-size alphabet and claims nothing about constant or binary alphabets.
+\item It is stated only for the two base counts. For the counts of Theorem~\ref{ir:thm:ext} we claim upper bounds only.
+\end{itemize}
+The proof is in Section~\ref{ir:sec:lower}.
+
+\par\smallskip\noindent\textbf{Comparison.}\quad 
+The global distinct palindrome and square counts admit polylogarithmic point updates \cite{chenpal,chensq}. Theorems~\ref{ir:thm:pal}--\ref{ir:thm:lower} show that, conditionally, answering arbitrary internal queries costs a polynomial factor more. This separation is driven by the query interval, not by the dynamic setting alone. Static internal counting \cite{rubinchikshur-substrings} and end-operation (deque) palindromic trees \cite{dequeeertree} do not support edits at arbitrary positions. Rebuilding them after each edit costs $\Omega(n)$. We make no priority claim beyond the specific combination stated here.
+
+\par\smallskip\noindent\textbf{Tools and attribution.}\quad 
+We use the following prior tools.
+\begin{itemize}
+\item Deterministic dynamic strings with synchronizing sets and PILLAR operations, from Kempa and Kociumaka \cite{kk}, Section~8.
+\item Our compact local run descriptors \cite{chenruns}.
+\item The global palindrome machinery of \cite{chenpal}. The local lemma of Section~\ref{ir:sec:local} appears there; we reprove it in full so that the present paper is self-contained.
+\item On the square side: the square type key and regular-layer facts of Charalampopoulos, Mohamed, Radoszewski, Rytter, Wale\'n and Zuba \cite{cmrrwz25} (Definition~38, Lemmas~42--43 and 17--18), and the special-phase discovery of \cite{chensq}.
+\item For counting a union of root paths in a tree over a range of a sequence, the reduction via heavy-light decomposition to sums of maxima, and the static weighted (previous/next-greater) boxes. These are exactly Lemma~4(i)--(ii) of Afshani, Killmann and Larsen \cite{akl}, and we do not claim them as new.
+\end{itemize}
+Our contributions are the following:
+\begin{itemize}
+\item dynamic center blocks with local presence certificates;
+\item the implicit representation of palindrome families by capped arms;
+\item boundary clipping on substring views;
+\item a band-specific choice between expanded and compressed prefix records;
+\item a dynamic light/heavy adaptation of \cite{akl} with row histories;
+\item a generic dynamic range grouped-interval union used for squares;
+\item the lower bound.
+\end{itemize}
+
+\subsection{Technical overview}\label{ir:sec:overview}
+
+\par\smallskip\noindent\textbf{Palindromes.}\quad 
+Every palindrome of length at least two is determined by its kind and its right arm (Section~\ref{ir:sec:prelim}). For each dyadic band $\ell$, we count distinct pairs (kind, arm prefix) with prefix length in $[\ell,2\ell-1]$.
+
+We cut the text, separately for each band, into dynamic blocks of $\Theta(\ell)$ characters. Each block stores a certificate of $O(\log N)$ capped arms that represents exactly the band-$\ell$ arm prefixes at its centers (Section~\ref{ir:sec:blocks}). Certificates are computed from the local lemma without scanning the block. An edit invalidates $O(1)$ blocks per band, so it causes $\tilde O(1)$ certificate changes.
+
+A query $(l,r)$ uses the blocks at distance at least $2\ell$ from both query ends unchanged. The $O(1)$ boundary blocks per band are recomputed on the view $T[l\,..\,r]$ (boundary clipping). The answer for a band is then the number of trie nodes, at depths in the band, lying on root paths of the certificate arms of a contiguous block range. Arms are identified by intrinsic keys, independent of their positions. Counting these nodes is a range union-of-paths problem. We solve it by the heavy-light/sum-of-maxima reduction of \cite{akl}, made dynamic by heavy-light row histories, exact range counters and periodic rebuilding (Section~\ref{ir:sec:pal-query}). For each band we choose between compressed records (one capped arm per family) and expanded prefix records. The exponent $1/3$ comes from balancing this choice against the rebuild period.
+
+\par\smallskip\noindent\textbf{Squares.}\quad 
+A square $UU$ with $|U|$ in a band lies in a run whose least period divides $|U|$ near its center. Local run descriptors \cite{chenruns} give, around each center block, polylogarithmically many run fragments. Within such a run, the distinct squares are identified by the intrinsic type key of \cite{cmrrwz25}. Their presence is encoded as grouped intervals on a line, covering both bulk period ranges and explicit sets of phases and half-exponents. A dynamic range grouped-interval union (Section~\ref{ir:sec:primitive}) then answers the query with the same update/query balance (Section~\ref{ir:sec-sq}). Powers, nonprimitive words and frequency thresholds are treated in Section~\ref{ir:sec:powers}.
+
+\section{Preliminaries}\label{ir:sec:prelim}
+
+Let $S$ be the current text or a fragment of it, with $m=|S|$ and positions $0,\dots,m-1$ relative to $S$. A \emph{doubled center} is an integer $z\in[0,2m-2]$. If $z=2c$ it is the \emph{odd} center at character $c$. If $z=2c-1$ it is the \emph{even} center in the gap before character $c$. Put $e=\lfloor (z-1)/2\rfloor$ and $f=\lceil (z+1)/2\rceil$, so $e+f=z$; the reflection $x\mapsto z-x$ maps $e$ to $f$.
+
+The \emph{radius} $\mathrm{rad}_S(z)$ is the largest $r$ such that $e-r+1\ge 0$, $f+r-1\le m-1$, and $S[e-k]=S[f+k]$ for all $k<r$. The maximal palindrome at $z$ occupies $[e-r+1,f+r-1]$, and its \emph{right arm} is $S[f\,..\,f+r-1]$. The \emph{kind} $\kappa(z)$ is $\mathrm{EVEN}$, or $\mathrm{ODD}(a)$ where $a=S[z/2]$.
+
+Consider the map $\Phi(\mathrm{EVEN},U)=U^RU$ and $\Phi(\mathrm{ODD}(a),U)=U^RaU$ for nonempty $U$. It is a bijection between such pairs and palindromes of length at least two: $U$ is the right half, and the kind is read off the length parity and the middle letter. Moreover, $\Phi(\kappa,U)$ occurs in $S$ if and only if $U$ is a prefix of the right arm of some center $z$ with $\kappa(z)=\kappa$. Hence
+\begin{equation}\label{ir:eq:pal}
+\begin{aligned}\mathrm{Pal}(S)&=|\{\text{letters of }S\}|+\sum_{\ell=1,2,4,\dots}\Bigl|\bigcup_{z}A^S_\ell(z)\Bigr|,\\
+A^S_\ell(z)&=\{(\kappa(z),S[f\,..\,f+k-1]) : \ell\le k\le \min(\mathrm{rad}_S(z),2\ell-1)\}.\end{aligned}
+\end{equation}
+The bands are disjoint because the values of $k$ in different bands differ.
+
+\par\smallskip\noindent\textbf{Dynamic PILLAR.}\quad 
+We keep $T$ and $T^R$ in the deterministic dynamic string collection of \cite{kk} (Section~8). Each edit of $T$ is mirrored in $T^R$. On fragments of either string, the collection supports the following operations in $\tilde O(1)$ time:
+\begin{itemize}
+\item access and extraction;
+\item $\mathrm{LCE}$, which also gives $\mathrm{LCE}$ between a fragment of $T^R$ and one of $T$;
+\item period queries;
+\item internal pattern matching $\mathrm{IPM}(X,Z)$ for $|Z|\le 2|X|$, which returns the occurrences of $X$ in $Z$ as one arithmetic progression.
+\end{itemize}
+A balanced tree over the characters gives each character a stable handle and its rank in $O(\log N)$ time. All operations are clipped to the view $S$.
+
+The \emph{mirror} $\mathrm{LCE}$ at $(e,f)$ is the $\mathrm{LCE}$ of $T^R$ at position $n-1-e$ with $T$ at $f$, capped at $\min(e+1,m-f)$. It equals $\mathrm{rad}_S(z)$. For an interval $J$ of $S$ with $|J|\ge p$ and period $p$, let $\mathrm{run}_p(J)$ be the maximal interval containing $J$ on which $S$ has period $p$. It is computed by one forward and one backward $\mathrm{LCE}$. It is well defined because two $p$-periodic intervals sharing at least $p$ positions have a $p$-periodic union. A $p$-periodic sequence on an interval is determined by any $p$ consecutive values. The Fine--Wilf theorem states that a word with periods $p,d$ and length at least $p+d-\gcd(p,d)$ has period $\gcd(p,d)$.
+
+\section{Local compact geometry of maximal palindromes}\label{ir:sec:local}
+
+\begin{lemma}[Local compact lemma]\label{ir:lem:local}
+Let $P$ be a set of $O(1)$ positions of $S$. In $\tilde O(1)$ time one can output $O(\log N)$ items such that every maximal palindrome of $S$ with positive radius whose interval meets $P$ is described by exactly one item. An item is either an explicit pair $(z,\mathrm{rad}_S(z))$, or a \emph{family} $z_t=z_0+2pt$ for $0\le t\le t_1$, where $p\ge 1$, with the following properties:
+\begin{enumerate}
+\item[(i)] all $z_t$ have the same kind;
+\item[(ii)] $e_t=e_0+pt$, $f_t=f_0+pt$, and $\mathrm{rad}_S(z_t)=\rho_0+\sigma pt$ for some $\sigma\in\{-1,+1\}$;
+\item[(iii)] there is a primitive word $V$ with $|V|=p$ such that every right arm $S[f_t\,..\,f_t+\mathrm{rad}_S(z_t)-1]$ is a prefix of $V^\infty$.
+\end{enumerate}
+Odd centers of radius zero meeting $P$ lie at positions of $P$ and are listed explicitly.
+\end{lemma}
+
+\begin{corollary}[Capped representative]\label{ir:cor:capped}
+Fix a family, an interval $Z$ of doubled centers, and $\ell\ge 1$. Let $\Lambda=\{t : z_t\in Z,\ \mathrm{rad}_S(z_t)\ge \ell\}$, and assume $\Lambda\neq\emptyset$. Then $\Lambda$ is an interval, and some endpoint $t^*$ of $\Lambda$ maximizes the radius. With $k^*=\min(\mathrm{rad}_S(z_{t^*}),2\ell-1)$ and $W^*=S[f_{t^*}\,..\,f_{t^*}+k^*-1]$, we have
+\[\bigcup_{t\in\Lambda}A^S_\ell(z_t)=\{(\kappa,W^*[0\,..\,k-1]) : \ell\le k\le k^*\}.\]
+\end{corollary}
+
+\begin{proof}
+Both conditions defining $\Lambda$ are affine inequalities in $t$, so $\Lambda$ is an interval, and the radius, being affine in $t$, is maximized at an endpoint. By (iii), every arm prefix of length $k$ in the family equals $V^\infty[0\,..\,k-1]$. The union therefore consists of the prefixes of $V^\infty$ with lengths in $[\ell,\max_{t\in\Lambda}\min(\mathrm{rad}_S(z_t),2\ell-1)]=[\ell,k^*]$, all paired with the common kind $\kappa$. These are exactly the prefixes of $W^*$ with lengths in $[\ell,k^*]$.
+\end{proof}
+
+\begin{example}
+Let $S=(ab)^{M}$ and $P=\{t\}$ with $t$ near the middle. Every gap center has radius zero, since $ab$ and $ba$ are not palindromes. The odd centers at the letters $a$ have maximal palindromes reaching an end of $S$. Their doubled centers form progressions of step $4=2p$ with $p=2$. On the left of the middle the radius grows by $2$ per step; on the right it shrinks by $2$ per step. Every arm is a prefix of $(ba)^\infty$. So a single capped arm represents all of them, for every band.
+\end{example}
+
+\begin{proof}[Proof of Lemma~\ref{ir:lem:local}]
+Radius-zero odd centers are trivial. Fix a maximal palindrome with center $z$, radius $r\ge 1$ and left end $s=e-r+1$ whose interval meets $P$. We describe the enumeration in six steps.
+
+\emph{Step 1: bucket and anchor.}
+Let $q$ be the power of two with $q\le r<2q$, and put $h=\max(1,q/2)$. The palindrome has length at most $2r+1\le 4q-1$. Let the \emph{canonical anchor} $i$ be the least multiple of $h$ with $i\ge s$, and let $Y=S[i\,..\,i+h-1]$. Then $i\le s+h-1$, and since $2h-1\le q\le r$,
+\[i+h-1\le s+2h-2\le s+r-1=e,\]
+so $Y$ lies in the left half. As the palindrome meets $P$, we have $s\in[\min P-4q+2,\max P]$. Hence for each $q$ there are $O(q/h+|P|)=O(1)$ candidate anchors $i$.
+
+\emph{Step 2: reflected target.}
+Reflection maps $Y$ to $S[j\,..\,j+h-1]=Y^R$, where $j=z-i-h+1$. From $i+h-1\le e$ we get $j\ge f>e\ge i+h-1$, so $j\ge i+h$. Also
+\[z-2i\le z-2s=f-e+2r-2\le 2r\le 4q-2,\]
+hence $j\le i+4q$. We partition $[i+h,i+4q]$ into $O(1)$ windows $W$ of $\lfloor h/2\rfloor+1$ consecutive starts. For each window we call $\mathrm{IPM}$ for $Y^R$ in the fragment covering $W$, whose length $|W|+h-1<2h$ is admissible. An occurrence at $j$ gives the candidate center $z=i+j+h-1$. Every candidate satisfies $j\ge i+h$, hence $i+h-1\le e$, so the anchor always lies left of the center.
+
+\emph{Claim A: structure of the $\mathrm{IPM}$ output.}
+If $Y^R$ occurs at two or more starts of $W$, these occurrences form a progression with difference $p=\mathrm{per}(Y)$, and $2p\le h$.
+
+To see this, take consecutive occurrences $x<y$ with $d=y-x\le h/2$. Since the occurrences overlap, $d$ is a period of $Y^R$ and thus of $Y$. Let $p=\mathrm{per}(Y)$. Then $p\le d$ and $p+d\le h$, so by Fine--Wilf $\gcd(p,d)$ is a period of $Y$, which forces $p\mid d$. The fragment $S[x\,..\,y+h-1]$ has period $d$, and its prefix of length $h\ge d$ is $p$-periodic with $p\mid d$; hence the whole fragment has period $p$. Therefore $x+p$ is also an occurrence, and consecutiveness gives $d=p$.
+
+A single occurrence becomes an explicit candidate. From now on fix an $\mathrm{IPM}$ progression with at least two members; its candidate centers form a progression in $z$ with step $p$.
+
+\emph{Step 3: runs.}
+We compute
+\[F=[a,b]=\mathrm{run}_p([i,i+h-1]),\qquad G=[c,d]=\mathrm{run}_p([j_{\min},\,j_{\max}+h-1]).\]
+The second interval is $p$-periodic because consecutive occurrences overlap by $h-p\ge p$. Fix a candidate $z$ and set $L=\max(a,z-d)$ and $U=\min(b,z-c)$. Then $I=[L,U]=F\cap(z-G)$.
+
+\emph{Claim B: agreement on $I$.}
+We have $[i,i+h-1]\subseteq I$, and $S[x]=S[z-x]$ for all $x\in I$.
+
+Indeed, the sequence $x\mapsto S[z-x]$ is $p$-periodic on $z-G\supseteq[i,i+h-1]$, and $S$ is $p$-periodic on $F$. The two sequences agree on $[i,i+h-1]$, which has length $h\ge p$, so they agree on all of $I$. In particular $L\le i$ and $U\ge i+h-1\ge i+2p-1$.
+
+\emph{Claim C: radius or rejection.}
+\begin{itemize}
+\item[(a)] If $U<e$ and $b\neq z-c$, then $i$ is not the canonical anchor of the maximal palindrome at $z$.
+\item[(b)] If $U\ge e$ and $z\neq a+d$, then $\mathrm{rad}_S(z)=e-L+1$.
+\end{itemize}
+
+For (a), suppose first that $U=b<z-c$, and put $x=b+1\le e$.
+\begin{itemize}
+\item Since $x\in z-G$ and $x-p\in z-G$ (note $x-p\ge i\ge z-d$), the reflected sequence gives $S[z-x]=S[z-x+p]$.
+\item Since $x-p\in I$, Claim~B gives $S[z-x+p]=S[x-p]$.
+\item By maximality of $F$, $S[x-p]\neq S[x]$; position $x$ exists because $x\le e$.
+\end{itemize}
+Hence $S[x]\neq S[z-x]$.
+
+Suppose next that $U=z-c<b$, and put $x=z-c+1\le e$, so $z-x=c-1\ge f\ge 0$.
+\begin{itemize}
+\item Since $x$ and $x-p$ lie in $F$, $S[x]=S[x-p]$.
+\item Since $x-p\in I$, Claim~B gives $S[x-p]=S[c-1+p]$.
+\item By maximality of $G$, $S[c-1+p]\neq S[c-1]$.
+\end{itemize}
+Hence again $S[x]\neq S[z-x]$.
+
+In both cases a mismatch occurs at a mirror pair $(x,z-x)$ with $x\le e$ and $x>U\ge i$. This forces $\mathrm{rad}_S(z)\le e-x$, so the left end $s$ exceeds $i$, contradicting $i\ge s$.
+
+For (b), Claim~B gives equality on $[L,e]$, so $\mathrm{rad}_S(z)\ge e-L+1$. Since $z-L\le d\le m-1$, this radius fits inside $S$. It remains to show that the pair $(L-1,z-L+1)$ mismatches or leaves $S$.
+\begin{itemize}
+\item If $L=a>z-d$: either $a=0$, so the pair leaves $S$; or the following chain holds. By maximality of $F$, $S[a-1]\neq S[a-1+p]$. Since $a-1+p\in I$, Claim~B gives $S[a-1+p]=S[z-a+1-p]$. Since both $a-1$ and $a-1+p$ lie in $z-G$, $S[z-a+1-p]=S[z-a+1]$. Hence $S[a-1]\neq S[z-a+1]$.
+\item If $L=z-d>a$, then $z-L+1=d+1$. Either $d+1=m$, so the pair leaves $S$; or the following chain holds. Since $L-1$ and $L-1+p$ lie in $F$, $S[L-1]=S[L-1+p]$. Since $L-1+p\in I$, Claim~B gives $S[L-1+p]=S[d+1-p]$. By maximality of $G$, $S[d+1-p]\neq S[d+1]$. Hence $S[L-1]\neq S[d+1]$.
+\end{itemize}
+
+\emph{Step 4: few surviving candidates.}
+We distinguish $F\neq G$ and $F=G$.
+
+\emph{Case $F\neq G$.} The runs share fewer than $p$ positions, since otherwise their union would be $p$-periodic. If $c<a$, then $G\supseteq[i,i+h-1]$, which shares $h\ge p$ positions with $F$; this is impossible. Symmetrically, $b\le d$. Hence $b-c+1\le p-1$.
+
+By Claim C(a), only $z=b+c$ and candidates with $U\ge e$ can be valid. The condition $U\ge e$ means $b\ge e\ge (z-2)/2$ and $c\le f\le (z+2)/2$, that is, $z\in[2c-2,2b+2]$. This interval has width at most $2p$, so it contains at most three candidates.
+
+Thus at most four explicit centers remain, and we evaluate each by one mirror $\mathrm{LCE}$. The remaining candidates are correctly discarded by Claim C(a).
+
+\emph{Case $F=G$.} Here $b=d\ge j+h-1\ge f>e$ and $z-c=z-a\ge z-i=j+h-1>e$, so $U\ge e$ for every candidate. By Claim C(b), with the single exception $z=a+b$ (evaluated explicitly), we have
+\[\mathrm{rad}_S(z)=\min(e-a+1,\;b-f+1).\]
+The first term is attained when $z<a+b$, and the second when $z>a+b$.
+
+\emph{Step 5: affine pieces.}
+We split the progression by the parity of the index, so that $z$ steps by $2p$ and $e,f$ step by $p$. We then split at $z=a+b$. On each piece, the radius equals $e-a+1$ (so $\sigma=+1$) or $b-f+1$ (so $\sigma=-1$). This proves (ii).
+
+The left arm satisfies $[L,e]\subseteq I$, so the right arm satisfies $[f,z-L]\subseteq G=F$. For odd centers, $z/2\in F$ steps by $p$, so the middle letter is constant and (i) holds.
+
+The radius is at least $h\ge 2p$, since $e-a+1\ge i+h-a$ and $b-f+1\ge j+h-f$. Let $V=S[f_0\,..\,f_0+p-1]$, which lies inside $F$. Since the $f_t$ are congruent modulo $p$ and $F$ is $p$-periodic, every arm is a prefix of $V^\infty$. Finally, $V$ is primitive. If $V=w^g$ with $g\ge 2$, then $S$ would have period $|w|<p$ on $F\supseteq[i,i+h-1]$, contradicting $p=\mathrm{per}(Y)$. This proves (iii).
+
+\emph{Step 6: exact filtering.}
+On each piece, $e_t$, $f_t$, $\mathrm{rad}_S(z_t)$ and $s_t=e_t-\mathrm{rad}_S(z_t)+1$ are affine in $t$. We keep exactly the indices satisfying all of the following:
+\begin{itemize}
+\item $q\le\mathrm{rad}_S(z_t)\le 2q-1$;
+\item $i-h<s_t\le i$, i.e., $i$ is the canonical anchor;
+\item $s_t\le\max P$ and $f_t+\mathrm{rad}_S(z_t)-1\ge\min P$; for non-contiguous $P$, split by the nearest element.
+\end{itemize}
+Each condition is an affine inequality, so the kept indices form an interval, and we apply the same tests to explicit centers.
+
+A maximal palindrome determines $q$, $s$, $i$, $j$ and $W$ uniquely, and its center lies in exactly one piece. Conversely, Steps 1--4 never discard a valid center. Hence every palindrome in the statement is reported exactly once.
+
+There are $O(\log N)$ buckets with $O(1)$ anchors and windows each, and $O(1)$ items per $\mathrm{IPM}$ call, each costing $O(1)$ PILLAR operations.
+\end{proof}
+
+\section{Dynamic center blocks}\label{ir:sec:blocks}
+
+Single letters are counted by a dynamic one-dimensional distinct-color range structure on character positions. Fix a band $\ell\in\{1,2,4,\dots\}$.
+
+\par\smallskip\noindent\textbf{Blocks.}\quad 
+We partition the characters into consecutive \emph{blocks} with sizes in $[\ell,2\ell]$; if $n<\ell$, there is a single block. Character $c$ \emph{owns} its odd center $2c$ and, for $c\ge 1$, the even center $2c-1$ in the gap before it. Thus every center has exactly one owning block. An insertion or deletion changes ownership only for the gaps adjacent to the edit.
+
+Blocks carry stable identifiers and are kept in an ordered balanced sequence that stores their sizes, which supports rank--select in $O(\log N)$ time. After an edit, we rebalance as follows:
+\begin{itemize}
+\item a block of size $2\ell+1$ is split into blocks of sizes $\ell$ and $\ell+1$;
+\item a block of size $\ell-1$ is merged with a neighbor, giving a size in $[2\ell-1,3\ell]$, and split into halves if the result exceeds $2\ell$.
+\end{itemize}
+This touches $O(1)$ blocks and never scans block contents.
+
+\begin{definition}[Certificate]\label{ir:def:cert}
+A certificate of a block $B$ is a multiset $C(B)$ of triples $(\kappa,W)$, where $W$ is a fragment with $|W|\in[\ell,2\ell-1]$, such that
+\[\bigcup_{(\kappa,W)\in C(B)}\{(\kappa,W[0\,..\,k-1]) : \ell\le k\le |W|\}=\bigcup_{z\text{ owned by }B}A^S_\ell(z).\]
+A triple is stored as the kind, the stable handle of the first character of $W$, and $|W|$.
+\end{definition}
+
+\begin{lemma}\label{ir:lem:cert}
+A certificate with $O(\log N)$ triples can be computed in $\tilde O(1)$ time, for the text or for any view $S$, with centers clipped to $B\cap S$.
+\end{lemma}
+
+\begin{proof}
+Let $\beta$ be the first character of $B$, and choose anchors $t_g=\beta+g\ell$ inside $B$ for $g=0,1,2$. Assign each character $c\in B$, together with its owned centers, to the largest anchor $t_g\le c$; then $0\le c-t_g\le\ell-1$. The doubled centers assigned to $t_g$ form an interval $Z_g$.
+
+A center owned by $c$ with radius at least $\ell$ covers $[c-\ell,c+\ell-1]$ in both parities, and this interval contains $t_g$. Hence its maximal palindrome meets $\{t_g\}$ and is reported by Lemma~\ref{ir:lem:local} with $P=\{t_g\}$.
+
+For every family we apply Corollary~\ref{ir:cor:capped} with $Z=Z_g$ and output $(\kappa,W^*)$; we treat explicit centers in the same way. Each output triple realizes only words from $A^S_\ell(z)$ for owned centers $z$. Conversely, every owned $z$ with radius at least $\ell$ is covered, and centers with smaller radius have $A^S_\ell(z)=\emptyset$. This gives the equality in Definition~\ref{ir:def:cert}.
+\end{proof}
+
+\begin{lemma}[Edit locality]\label{ir:lem:edit}
+Consider an edit at rank $x$. For an insertion, $x$ is the rank of the new character; for a deletion or substitution, it is the old rank. Let $B$ be a block that survives the rebalancing and none of whose characters lies within distance $2\ell+1$ of $x$, in either version of the text. Then $C(B)$ remains a valid certificate, with unchanged words.
+\end{lemma}
+
+\begin{proof}
+For a center owned by $c$, the quantities $\min(\mathrm{rad}(z),2\ell-1)$ and the arms of length at most $2\ell-1$ depend only on the characters at ranks $[c-2\ell+1,c+2\ell-1]$ and on where this window is clipped by the text ends. Ownership of $z$ by $c$ changes only if $|x-c|\le 1$.
+
+Under the assumption, the edit lies outside the window. The window's characters and their order are therefore unchanged, and translating ranks by $\pm1$ does not change the clipping, because a text end and the edit cannot lie on the same side of the window. Thus each $A_\ell(z)$ is unchanged.
+
+Every stored word $W^*$ starts at an owned center of $B$ and lies within its window, so its content is unchanged as well. Its handle is stable.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Updates and preprocessing.}\quad 
+For an edit, we proceed per band in four steps.
+\begin{enumerate}
+\item Call a block \emph{affected} if it contains a character within distance $2\ell+1$ of the edit, or if it is split, merged or redistributed. The vicinity has $O(\ell)$ characters and blocks have size at least $\ell$, so there are $O(1)$ affected blocks. Identifying them takes rank--select and $O(1)$ neighbor steps.
+\item Delete the records of the affected old blocks from the downstream structures. This includes deleted identifiers, whose records go before the identifier itself.
+\item Apply the edit to $T$, $T^R$, the dynamic PILLAR structure and the block sequence. New identifiers are created before any records are attached to them.
+\item Recompute and insert the certificates of the affected new blocks by Lemma~\ref{ir:lem:cert}.
+\end{enumerate}
+No query runs in an intermediate state. Unaffected identifiers keep their relative order. By Lemma~\ref{ir:lem:edit}, their certificates stay exact even though old maximal radii beyond the cap or the old family decomposition may change. Newly created or deleted characters and gaps belong to affected blocks.
+
+Per edit, this gives $\tilde O(1)$ PILLAR and sequence work and $O(\log N)$ triple events per band, hence $\tilde O(1)$ events overall. Preprocessing builds $O(n/\ell+1)$ blocks per band, i.e., $O(n+\log N)$ blocks over all bands. It takes $\tilde O(N)$ time and space and never expands long palindromes. Sections~\ref{ir:sec:pal-query} and \ref{ir:sec:primitive} turn these events and the clipped boundary certificates into the bounds of Theorems~\ref{ir:thm:pal} and \ref{ir:thm:sq}.
+
+\section{Palindromes: trie paths and two dynamic range-counting primitives}\label{ir:sec:pal-prim}
+
+This section and the next use the following facts from the local palindrome analysis (Section~3), applied to the dynamic text $T$, $|T|\le N$, over a polynomial-size alphabet. Distinct characters, i.e.\ length-one palindromes, are counted separately in Section~\ref{ir:sec:pal-query}.
+
+\begin{enumerate}
+\item[(F1)] \emph{Bands and centers.} Fix a dyadic $\ell$ and a kind $\kappa\in\{\mathrm{odd},\mathrm{even}\}$. A palindrome of kind $\kappa$ is determined by its right arm, and lies in band $\ell$ if its arm length lies in $[\ell,2\ell-1]$. Each text token $c$ owns the odd center at $c$ and the even center in the gap immediately before $c$.
+\item[(F2)] \emph{Dynamic center blocks.} For each band, the token sequence is partitioned into contiguous center blocks. Each block has length $\Theta(\ell)$, except possibly one shorter block at the end of the text. Blocks carry stable block-ID tokens whose order is decided by comparisons. An edit changes amortized $O(\mathrm{polylog}\,N)$ representatives (defined in (F3)) in each band.
+\item[(F3)] \emph{Certificates.} Each block $B$ has, for each kind $\kappa$, a set of $O(\mathrm{polylog}\,N)$ \emph{representatives}. A representative is a pair $(h,\lambda)$, where $h$ is a handle to an actual arm occurrence in the dynamic string structure of~\cite{kk} and $\lambda\le 2\ell-1$ is its capped arm length. They satisfy
+\[
+\begin{aligned}&\{\text{band-}\ell\text{ kind-}\kappa\text{ palindrome words centered in }B\}\\&=\{\mathrm{pal}_\kappa(h[1..y]) : (h,\lambda)\text{ a representative},\ \ell\le y\le \lambda\}.\end{aligned}
+\]
+\item[(F4)] \emph{Local lemma.} Given a block $B$ and a substring view $U=T[l..r]$, a certificate of the same form for the centers of $B$ lying in $U$ can be computed in $O(\mathrm{polylog}\,N)$ time. Here radii are maximal \emph{within $U$}, and the computation uses the dynamic palindrome tools of~\cite{chenpal}.
+\end{enumerate}
+
+We may truncate every stored arm to length $\lambda$, so all words below have length at most $2\ell-1$.
+
+\subsection{History-weighted heavy path decomposition}\label{ir:sec:hld}
+
+For each band $\ell$ and kind $\kappa$ we maintain the compact trie $\mathcal T_{\ell,\kappa}$ of the arm words $h[1..\lambda]$ of all current representatives; these words are its \emph{endpoints}. Endpoints are kept in lexicographic order. Exact comparisons and LCPs of handles are answered in $O(\mathrm{polylog}\,N)$ time by~\cite{kk}, so insertion of an endpoint and location of the locus of any word given by a handle take $O(\mathrm{polylog}\,N)$ time.
+
+A (possibly virtual) position of depth $y\ge 1$ on the edge into an explicit node $v$ is assigned to the heavy chain containing $v$. A chain $J$ therefore covers a contiguous depth range starting at its \emph{head depth} $h_J$. Every nonempty word $x$ that is a prefix of an endpoint is identified exactly by the pair $(J,|x|)$, where $J$ is the chain of its locus. A root-to-position path is cut by the chains into segments, with all but possibly the last segment starting at a chain head.
+
+We use the same deterministic history-weighted heavy path decomposition as the canonical-anchor structure; no new heavy-path technique is claimed. Within an epoch, the weight $\omega(v)$ of a node is the number of endpoint insertions ever performed through $v$. Deletions do not decrease weights. Rebasing events (defined below) are not counted as insertions. At creation the heaviest child is designated heavy. Later the heavy child of $v$ is switched only when some light child $c$ satisfies $\omega(c)>\frac23\omega(v)$, and then $c$ becomes heavy. When a compressed edge is split without a switch, the new branch node continues the old child as heavy, so depths and chain IDs of existing positions are unchanged.
+
+When a switch occurs, every active endpoint in the subtree of $v$ is \emph{rebased}: all its color records (Sections~\ref{ir:sec:small}--\ref{ir:sec:large}) are deleted under the old chain IDs and reinserted under the new ones. Old IDs are retired only after all their records are removed.
+
+\begin{lemma}\label{ir:lem:hld}
+Every root-to-position path crosses $O(\log N)$ light edges. Over $M$ endpoint insertions in an epoch, the total number of endpoint rebasings is $O(M\log N)$.
+\end{lemma}
+
+\begin{proof}
+A light child always has weight at most $\frac23$ of its parent's weight. Within an epoch all weights are polynomial in $N$, so each path crosses $O(\log N)$ light edges.
+
+Consider a switch at $v$, where $W=\omega(v)$ at the time of the switch. Let $W_0\le W$ be the weight of $v$ and $c_0$ the weight of the winning child $c$ at the previous designation of $v$. If that designation was the initial one, then $c_0\le W_0/2$, because the heavy child was at least as heavy as $c$. If it was a switch, then $c_0\le W_0/3$, because the new heavy child then had weight greater than $\frac23W_0$. Now $\omega(c)>\frac23W$, so at least $\frac23W-\frac12W_0\ge \frac16W$ insertions entered $c$ since the previous designation. Throughout that period $c$ was light.
+
+The switch rebases at most $W$ endpoints, since every active endpoint in the subtree was inserted through $v$. We charge these rebasings to the at least $W/6$ insertions that went through the light edge $(v,c)$; they are never charged again at $v$. Each insertion crosses $O(\log N)$ light edges, so each insertion receives charge $O(\log N)$ in total.
+\end{proof}
+
+An epoch of band $\ell$ ends after $\Theta((N/\ell+1)\mathrm{polylog}\,N)$ endpoint insertions. At that point the band is rebuilt from the current representatives; the rebuild cost is accounted in Theorem~\ref{ir:thm:pal-upper}.
+
+The goal of the primitives below is the following. Each representative record is attached to the block ID of its block, not to a physical text position. For a contiguous block-ID interval $[L,R]$ and a kind, we must count the distinct trie positions $(J,y)$ with $\ell\le y$ that lie on the path of some representative whose block is in $[L,R]$.
+
+\subsection{Small bands: explicit prefix colors}\label{ir:sec:small}
+
+Let $\ell\le N^{1/3}$. Each representative $(h,\lambda)$ in block $B$ is expanded into one record for every depth $y\in[\ell,\lambda]$. The record has color $(\kappa,J,y)$, where $J$ is the chain of depth $y$ on the path, and position $B$. Colors are numeric pairs, not text handles. There are at most $\ell$ records per representative and $O((N/\ell+1)\mathrm{polylog}\,N)$ representatives, so a band holds $O(N\mathrm{polylog}\,N)$ records.
+
+\begin{lemma}\label{ir:lem:small}
+The number of distinct colors among records with positions in $[L,R]$ can be maintained under record insertion and deletion in $O(\mathrm{polylog}\,N)$ amortized time per record and reported in $O(\mathrm{polylog}\,N)$ time. Adding the prefixes of $t$ further (temporary) representatives costs $O(t\ell\,\mathrm{polylog}\,N)$ extra query time.
+\end{lemma}
+
+\begin{proof}
+For each color keep a balanced search tree of its records, ordered by $(\text{block ID},\text{record ID})$. Record IDs are independent of chain IDs, so rebasing does not disturb this order. For a record at position $p$, let $\mathrm{prev}$ be the position of its predecessor in this order, or $-\infty$ if there is none.
+
+Records of a block are either all inside a block interval or all outside it. Hence a record is the first of its color inside $[L,R]$ if and only if $\mathrm{prev}<L\le p\le R$. If its predecessor lies in the same block, then $\mathrm{prev}=p\ge L$ and the record is correctly not counted. The answer is therefore the number of points $(\mathrm{prev},p)$ in the region $(-\infty,L)\times[L,R]$.
+
+These points are stored in one deterministic dynamic two-dimensional range-counting structure: a range tree of weight-balanced trees with partial rebuilding, which needs only comparisons of block-ID tokens. Its operations take $O(\mathrm{polylog}\,N)$ amortized time. Inserting or deleting a record changes its own point and the $\mathrm{prev}$ of its successor in the same color, so $O(1)$ point updates are needed.
+
+For temporary representatives, we collect their $O(t\ell)$ colors in a dictionary. For each color we test whether its tree has a record in $[L,R]$ by a successor search for $L$. The answer is increased by one for each collected color that is absent from $[L,R]$. The query mutates nothing.
+\end{proof}
+
+A block ID is reclaimed only after all records referencing it are gone; alternatively it is kept as a tombstone until the epoch rebuild. Each representative event, including each rebasing of Lemma~\ref{ir:lem:hld}, therefore costs $O(\ell\,\mathrm{polylog}\,N)$.
+
+\subsection{Large bands: sum-max color counting}\label{ir:sec:large}
+
+Let $\ell>N^{1/3}$. Expanding all prefixes would now be too costly. Instead, a representative whose path meets chain $J$ in the depth segment $[h_J,e_J]$ receives one record with color $(\kappa,J)$, position equal to its block, and weight
+\[
+w=\max\bigl(0,\ \min(2\ell-1,e_J)-\max(h_J,\ell)+1\bigr).
+\]
+Each representative yields $O(\log N)$ records by Lemma~\ref{ir:lem:hld}. Its records encode exactly its band positions, namely the depth interval $[\max(h_J,\ell),\ \max(h_J,\ell)+w-1]$ on each chain $J$. All intervals of a fixed color begin at the same depth, so their union is the interval of maximum weight. Hence:
+
+\begin{lemma}[{\cite[Lemma~4(i)]{akl}}]\label{ir:lem:summax}
+The number of distinct band positions on paths of representatives in $[L,R]$ equals $\sum_J \max\{w : \text{record of color }J\text{ at a position in }[L,R]\}$, where an empty maximum is $0$.
+\end{lemma}
+
+This reduction from distinct counting on heavy path decompositions to \emph{sum-max color counting}, and the static weighted-box treatment of colors with few records used below, are due to Afshani, Killmann and Larsen~\cite[Lemma~4]{akl}. We use their reduction for compressed weighted bands and dynamize it in the simplest way.
+
+\begin{lemma}\label{ir:lem:large}
+Let a band hold $m=O((N/\ell+1)\mathrm{polylog}\,N)$ records, and let $s=\lceil\sqrt{N/\ell}\,\rceil$. Sum-max color counting over block intervals supports record updates in $O(s\,\mathrm{polylog}\,N)$ time and queries in $O((1+m/s)\mathrm{polylog}\,N)$ time. Adding $t$ temporary records costs $O(t\,\mathrm{polylog}\,N)$ extra query time.
+\end{lemma}
+
+\begin{proof}
+Each color has a balanced tree of its records ordered by $(\text{block ID},\text{record ID})$, augmented with subtree maxima. This gives the range maximum of one color in $O(\log N)$ comparisons. A color is \emph{heavy} if it has more than $s$ records and \emph{light} otherwise. There are at most $m/s$ heavy colors, and they are kept in a list.
+
+Give each record the priority $(w,\text{record ID})$. For a record of a light color at position $p$, let $a$ and $b$ be the positions of the nearest records of higher priority of the same color to its left and right in record order, with $\mp\infty$ if absent. As in Lemma~\ref{ir:lem:small}, block granularity shows that the record has the highest priority of its color inside $[L,R]$ if and only if $a<L\le p\le R<b$. Its weight is then the color's maximum. Hence the record contributes $w$ on the box $(a,p]\times[p,b)$ of the $(L,R)$-plane. Each box is represented by four signed dominance corners that carry strict or weak comparison bits. All corners of all light colors are stored in one dynamic dominance-sum structure of the type used in Lemma~\ref{ir:lem:small}. All values $a,b$ of a color are computed in linear time by a monotone stack over its sorted records.
+
+To update a record of a light color, we delete all of the color's boxes, update its tree, and then either recompute its boxes or, if the color now has more than $s$ records, move it to the heavy list. To update a record of a heavy color we only update its tree. If its size drops to $s$, we build its boxes. Every such transition costs $O(s\,\mathrm{polylog}\,N)$ and is caused, and paid for, by a single record update, so oscillation across the threshold creates no amortization gap.
+
+A query evaluates the light aggregate at the point $(L,R)$ and adds the range maximum of each heavy color.
+
+For temporary records we take, per touched color $J$, the maximum $t_J$ of their weights and the stored maximum $m_J$ on $[L,R]$, and add $\max(0,t_J-m_J)$. This is correct because the true contribution of $J$ is $\max(m_J,t_J)$.
+\end{proof}
+
+When a heavy-path switch changes the chains or weights of records, the change is performed as deletions followed by insertions, with the cost and charging of Lemma~\ref{ir:lem:hld}. Since $m/s=O(\sqrt{N/\ell+1}\,\mathrm{polylog}\,N)$, each representative event and each query of a large band costs $O(\sqrt{N/\ell+1}\,\mathrm{polylog}\,N)$. No prefix lengths are ever enumerated on large bands.
+
+\section{Arbitrary internal queries and the upper bound}\label{ir:sec:pal-query}
+
+\begin{lemma}\label{ir:lem:decomp}
+Let $U=T[l..r]$ and fix a band $\ell$. Let $\mathcal B$ be the set of blocks whose tokens all lie in $[l+2\ell,\ r-2\ell]$. Then:
+\begin{enumerate}
+\item $\mathcal B$ is a contiguous block-ID interval, and every word encoded by the certificates of its blocks occurs in $U$;
+\item at most $O(1)$ further blocks contain centers in $U$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Contiguity holds because blocks partition the token order.
+
+Let $c\in[l+2\ell,r-2\ell]$. An odd palindrome centered at $c$ with arm at most $2\ell-1$ occupies at most $2\ell-1$ characters on each side of $c$. An even palindrome in the gap before $c$ occupies $[c-y,\ c+y-1]$ with $y\le 2\ell-1$. Both lie inside $[l,r]$. By (F3), every word encoded for a block of $\mathcal B$ is a palindrome centered in that block, so it occurs in $U$.
+
+Every center of $U$ outside $\mathcal B$ lies in one of the strips $[l,l+2\ell)$ and $(r-2\ell,r]$, or in a block straddling an endpoint of the interior range. Blocks have length at least $\ell$, apart from one possible short block, so each strip meets $O(1)$ blocks. If the interior range is empty, then $|U|=O(\ell)$ and $U$ meets $O(1)$ blocks.
+\end{proof}
+
+For each of the $O(1)$ boundary blocks $B'$ we apply (F4) to $B'$ and $U$. This yields $O(\mathrm{polylog}\,N)$ \emph{boundary representatives} whose arms are capped by the maximal radii within $U$, restricted to centers of $B'$ lying in $U$. The gap before the first character of $U$ supports no palindrome of positive arm inside $U$, and (F4) omits it.
+
+\begin{lemma}\label{ir:lem:boundary}
+For every boundary representative $(h,\lambda)$ with $\lambda\ge\ell$, the word $h[1..\lambda]$ is a position of $\mathcal T_{\ell,\kappa}$.
+\end{lemma}
+
+\begin{proof}
+The center $c$ of the arm lies in some block $B$ of $T$. Its maximal radius in $T$ is at least its radius within $U$. Hence $\mathrm{pal}_\kappa(h[1..\lambda])$ is a band-$\ell$ palindrome centered in $B$. By (F3), $h[1..\lambda]$ is a prefix of the stored arm of some representative of $B$.
+\end{proof}
+
+The locus is found by binary search over the lexicographically ordered endpoints, using $O(\log N)$ LCP queries of~\cite{kk}. The search returns an endpoint whose path, clipped at depth $\lambda$, is the path of $h[1..\lambda]$. A query thus inserts nothing into any trie and triggers no heavy-path switch.
+
+The boundary representative is expanded as a temporary representative: into prefix colors on small bands, or into chain segments with weights on large bands. It is added to the count of $\mathcal B$ by Lemma~\ref{ir:lem:small} or Lemma~\ref{ir:lem:large}.
+
+\begin{lemma}\label{ir:lem:exact}
+For each band and kind, this procedure returns exactly the number of distinct band-$\ell$ kind-$\kappa$ palindrome words occurring in $U$.
+\end{lemma}
+
+\begin{proof}
+Every occurrence inside $U$ has its center in $U$. If the center lies in a block of $\mathcal B$, the word is encoded by that block's certificate by (F3). Otherwise it is encoded by a boundary certificate by (F4).
+
+Conversely, every encoded word occurs in $U$, by Lemma~\ref{ir:lem:decomp}(1) and by the capping in (F4).
+
+Equal words map to the same trie position $(J,y)$, whether they come from blocks of $\mathcal B$, from boundary blocks, or from several representatives. Hence the color union counts each word exactly once.
+\end{proof}
+
+Words of different kinds have lengths of different parity, and words of different bands have different lengths. The per-band, per-kind counts are therefore summed without overlap. Distinct characters of $U$ are counted by Lemma~\ref{ir:lem:small} applied to colors equal to characters at text positions. Positions are converted to order tokens by rank selection.
+
+\begin{theorem}\label{ir:thm:pal-upper}
+A text of known capacity $N$ over an alphabet of size polynomial in $N$ can be maintained under single-character substitutions, insertions and deletions so that, for any $l\le r$, the number of distinct palindromes occurring in $T[l..r]$ is reported. Updates and queries take deterministic amortized $O(N^{1/3}\mathrm{polylog}\,N)$ time, and space and preprocessing are $O(N\mathrm{polylog}\,N)$.
+\end{theorem}
+
+\begin{proof}
+\emph{Time.} By (F2) and Lemma~\ref{ir:lem:hld}, an edit causes amortized $O(\mathrm{polylog}\,N)$ representative events per band, rebasings included.
+
+A small band ($\ell\le N^{1/3}$) pays $O(\ell\,\mathrm{polylog}\,N)$ per event. A query pays $O(\mathrm{polylog}\,N)$ for $\mathcal B$ and $O(\ell\,\mathrm{polylog}\,N)$ for the boundary representatives. Summing over dyadic $\ell\le N^{1/3}$ gives $O(N^{1/3}\mathrm{polylog}\,N)$.
+
+A large band costs $O(\sqrt{N/\ell+1}\,\mathrm{polylog}\,N)$ per event and per query. Over dyadic $\ell>N^{1/3}$ this is a decreasing geometric series dominated by its first term $N^{1/3}$, plus $O(\log N)$ additive terms.
+
+\emph{Space and preprocessing.} A band holds $O((N/\ell+1)\mathrm{polylog}\,N)$ representatives. Expanded records number $O(N\mathrm{polylog}\,N)$ on small bands and $O((N/\ell+1)\mathrm{polylog}\,N)$ on large ones. Search trees, boxes and range-tree catalogs add a polylogarithmic factor, and there are $O(\log N)$ bands.
+
+Preprocessing applies (F4) to all blocks, builds each trie with initial heavy children chosen by weight, and generates all records. Links $\mathrm{prev}$, and the light boxes of each color, are built in bulk by sorting and a monotone stack. The light boxes are not built by $s$ dynamic rebuilds. Altogether this takes $O(N\mathrm{polylog}\,N)$ time.
+
+\emph{Rebuilds.} The rebuild at the end of an epoch costs $O(N\mathrm{polylog}\,N)$ on a small band and $O((N/\ell+1)\mathrm{polylog}\,N)$ on a large one. Spread over the epoch's insertions, this is $O(\ell\,\mathrm{polylog}\,N)$, respectively $O(\mathrm{polylog}\,N)$, per insertion, which is within the event costs above.
+
+Only original representatives hold string handles; small-band prefixes are numeric pairs. Transient handles created by queries are freed. Alternatively, the structure of~\cite{kk} is rebuilt from the current text after $\Theta(N\mathrm{polylog}\,N)$ allocations, at cost $O(N\mathrm{polylog}\,N)$. Deleted text tokens remain as tombstones that are ignored by rank selection until a global rebuild after $\Theta(N)$ edits.
+
+All bounds are amortized; we make no worst-case claim.
+\end{proof}
+
+\section{A matching conditional lower bound}\label{ir:sec:omv}
+
+In the OMv problem, an $r\times r$ Boolean matrix $M$ is given for preprocessing. Then $r$ Boolean vectors $v^{(1)},\dots,v^{(r)}$ arrive online, and $Mv^{(t)}$ must be output before $v^{(t+1)}$ is revealed.
+
+We use the following consequence of Henzinger, Krinninger, Nanongkai and Saranurak~\cite[Theorem~2.2]{hkns}: under the OMv conjecture, for every $\varepsilon>0$, no algorithm with \emph{polynomial} preprocessing time solves OMv in $O(r^{3-\varepsilon})$ total online time. Allowing arbitrary polynomial preprocessing is essential here, because our text has length cubic in $r$. We use only the plain OMv conjecture.
+
+\begin{theorem}\label{ir:thm:pal-omv}
+Assume the OMv conjecture, and fix $\varepsilon>0$. Consider any structure that maintains a text of capacity $N$ over an alphabet of size polynomial in $N$ under single-character substitutions only, has polynomial preprocessing, and reports the number of distinct palindromes in $T[l..r]$. Such a structure cannot have both amortized update time and amortized query time $O(N^{1/3-\varepsilon})$.
+\end{theorem}
+
+\emph{Construction.} For each column $j$ take two letters $a_j\ne d_j$ that are private to column $j$. Set $W_i=2r-i+1$, so that $2r=W_1>\dots>W_r=r+1$.
+
+Row $i$ is the concatenation, over all $j$ with $M_{ij}=1$, of the gadgets $a_j^{W_i}$. Rows $1,\dots,r$ are concatenated. They are followed by a mask section consisting of the masks $a_j^{2r+1}$ for $j=1,\dots,r$, and then by a padding section.
+
+A \emph{separator pair} is placed between any two consecutive gadgets or masks and at every row boundary, including the boundaries of empty rows and the start of the mask section. A separator pair consists of two letters that occur nowhere else in the text and differ from each other and from all letters $a_j$ and $d_j$. The padding section consists only of separator pairs and makes the length $N=\Theta(r^3)$. The alphabet has $O(r^2)$ letters, and the text depends only on $M$.
+
+\begin{lemma}\label{ir:lem:sep}
+Every palindrome containing a separator is a single separator letter. Every other palindrome lies inside a single gadget or mask.
+\end{lemma}
+
+\begin{proof}
+A separator occurs once in $T$. If it were not the center of a palindrome, its mirror image inside the palindrome would be a second occurrence. So it is the center. One of its neighbors is its partner in the pair. That partner also occurs only once, so it differs from the other neighbor, or the other side is the text boundary. Hence the palindrome has radius $0$. A separator-free palindrome lies in a maximal separator-free factor, which is a gadget, a mask, or empty.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{ir:thm:pal-omv}]
+On receiving $v$, set the middle character of mask $j$ to $d_j$ if $v_j=1$ and to $a_j$ otherwise, using at most one substitution per column. A mask is then $a_j^{2r+1}$ if $v_j=0$, and $a_j^r d_j a_j^r$ if $v_j=1$. In the second case its palindromes over $a_j$ alone have length at most $r$, and its palindromes containing $d_j$ are exactly the words $a_j^k d_j a_j^k$ for $0\le k\le r$.
+
+For $1\le i\le r$, let $U_i$ start at the first separator of row $i$, and let $U_{r+1}$ start at the separator pair opening the mask section. All $U_i$ extend to the end of $T$. Let $S_i$ be the number of separator letters in $U_i$; it depends only on $M$. By Lemma~\ref{ir:lem:sep}, $Q_i:=D_i-S_i$ is the number of distinct separator-free palindromes in $U_i$, where $D_i$ is the reported answer.
+
+Words containing $d_j$ are identical for all $i$. Unary words of different columns are distinct. Within $U_i$, the unary words over $a_j$ are $a_j^1,\dots,a_j^{\mu_j(i)}$, where
+\[
+\mu_j(i)=
+\begin{cases}
+2r+1 & \text{if } v_j=0,\\
+\max\bigl(\{r\}\cup\{W_{i'} : i'\ge i,\ M_{i'j}=1\}\bigr) & \text{if } v_j=1.
+\end{cases}
+\]
+Hence $Q_i-Q_{i+1}=\sum_j(\mu_j(i)-\mu_j(i+1))$. Every term is nonnegative. The term for $j$ is positive exactly when $v_j=M_{ij}=1$, because $W_i$ exceeds $r$ and all $W_{i'}$ with $i'>i$. Therefore $(Mv)_i=1$ if and only if $Q_i>Q_{i+1}$. This holds for empty rows and for repeated vectors.
+
+Over all vectors, the reduction performs $O(r^2)$ substitutions and $O(r^2)$ queries. If both amortized times were $O(N^{1/3-\varepsilon})=O(r^{1-3\varepsilon})$, the total online time would be $O(r^{3-3\varepsilon})$. The text construction and the data-structure preprocessing are polynomial in $r$. This contradicts~\cite[Theorem~2.2]{hkns}.
+\end{proof}
+
+A bounded-error randomized structure can be amplified to high success probability with polylogarithmic overhead using independent copies, and the same contradiction follows.
+
+The theorem is a conditional statement about the exponent; logarithmic factors are suppressed. It is not an unconditional bound, and it is not a bound for a fixed binary alphabet. It does not contradict faster maintenance of the global count, because each output bit probes a different suffix.
+
+\section{Frequency thresholds}\label{ir:sec:threshold}
+
+Fix an integer $K\ge 1$. We now count the distinct palindromes that occur at least $K$ times, possibly overlapping, inside $U$.
+
+\begin{theorem}\label{ir:thm:pal-K}
+For every fixed $K$, Theorem~\ref{ir:thm:pal-upper} holds for $K$-frequent palindromes with time $O(K^3N^{1/3}\mathrm{polylog}\,N)$ and space $O(K^2N\mathrm{polylog}\,N)$. Theorem~\ref{ir:thm:pal-omv} holds for $K$-frequent palindromes as well.
+\end{theorem}
+
+No optimal bound is claimed when $K$ varies with $N$.
+
+\begin{proof}
+\emph{Certificates with multiplicity.} Within one AP family of a certificate the actual capped arms are nested, so the number of occurrences of an arm word $x$ in the family is the number of arms of length at least $|x|$. We therefore retain the $K$ longest arms of each family, as distinct records chosen among at most $K$ AP endpoints. This preserves $\min(K,c_f(x))$ for every family $f$, where $c_f(x)$ is the number of occurrences of $x$ in $f$. Centers are assigned to blocks disjointly, and $\min(K,\sum_f c_f)=\min(K,\sum_f\min(K,c_f))$. Hence a word has at least $K$ occurrences in $U$ if and only if the retained records encoding it, over $\mathcal B$ and the boundary certificates (built in the same way), number at least $K$. Characters are handled by the small-band predicate below applied to character colors.
+
+\emph{Small bands.} For a color, let $\mathrm{prev}_k$ be the position of the $k$-th preceding record, with $\mathrm{prev}_0=p$ and $\mathrm{prev}_k=-\infty$ when that record does not exist. A record is the $K$-th record of its color in $[L,R]$ if and only if
+\[
+\mathrm{prev}_K<L\le\mathrm{prev}_{K-1}\quad\text{and}\quad p\le R,
+\]
+i.e.\ $(L,R)$ lies in the box $(\mathrm{prev}_K,\mathrm{prev}_{K-1}]\times[p,\infty)$. Exactly one record qualifies for each color with at least $K$ records in $[L,R]$, and none qualifies otherwise. An update changes $O(K)$ links. For temporary records we read the number of stored records in $[L,R]$ by rank, truncated at $K$, add the temporary number, and count the color if the sum newly reaches $K$.
+
+\emph{Large bands.} For chain color $J$, depth $\max(h_J,\ell)+t-1$ is supported by at least $K$ records if and only if at least $K$ records have weight at least $t$. The contribution of $J$ is thus the $K$-th largest weight in $[L,R]$, or $0$ if there are fewer than $K$ records.
+
+For light colors we generalize the box construction of Lemma~\ref{ir:lem:large}. A record with priority $(w,\mathrm{ID})$ is $K$-th largest if and only if exactly $K-1$ higher-priority records lie in $[L,R]$. For $j=0,\dots,K-1$ we require that the $j$ nearest higher-priority records on the left are included and the $(j+1)$-st is excluded, and likewise $K-1-j$ on the right. This gives $K$ disjoint boxes of weight $w$; a box is empty when too few such records exist, and missing records are taken as $\pm\infty$. The $K$ nearest higher-priority neighbors on both sides of every record are found by inserting the positions in decreasing priority into an ordered set, in $O(K\log N)$ time per record.
+
+Heavy color trees store the top $K$ weights of each subtree, so the $K$-th largest weight of a range is read in $O(K\,\mathrm{polylog}\,N)$ time. Temporary records are merged with the stored top-$K$ list per color, and the positive change is added.
+
+\emph{Cost.} Records grow by a factor $K$, small-band links by $K$, light boxes and top-$K$ lists by $K$, and rebuilding a light color costs $O(sK\,\mathrm{polylog}\,N)$. The analysis of Theorem~\ref{ir:thm:pal-upper} then gives the stated bounds.
+
+\emph{Lower bound.} Replace every gadget and every mask by $K$ copies, separated by fresh separator pairs, and substitute the middle character of all $K$ copies of mask $j$. Each word occurring in an included gadget or mask then occurs at least $K$ times in $U_i$. Separators occur once, so for $K\ge2$ they no longer contribute; for $K=1$ they are subtracted as before. The text has length $O(Kr^3)$, and each vector costs $O(Kr)$ substitutions. The argument of Theorem~\ref{ir:thm:pal-omv} applies unchanged for each fixed $K$.
+\end{proof}
+
+\section{A dynamic primitive: grouped interval union under range selection}\label{ir:sec:primitive}
+
+This section proves a self-contained data-structure statement. The square and power counting algorithms use it as a black box. Records carry a position on a dynamically ordered line, a group key, and an integer interval on a coordinate line private to that group. A query selects the records whose positions lie in a range. It returns, summed over groups, the length of the union of the selected intervals of each group. The construction has three parts:
+\begin{itemize}
+\item static weighted boxes obtained by a painting sweep, for small groups;
+\item coordinate blocks with a full/partial split, for large groups;
+\item a dynamic split/merge rule for the blocks that is robust to tied endpoints.
+\end{itemize}
+The static painting conversion to weighted boxes is a variant of the technique that \cite[Lemma~4]{akl} uses together with heavy--light decomposition and sum-max colour counting. We claim no novelty for static painting, for orthogonal range trees, or for a light/heavy split taken alone. The point of this section is the exact combination needed for grouped interval unions with arbitrary, non-anchored intervals and arbitrary endpoint ties, together with its complexity and the scope of its optimality.
+
+\subsection{Model and statement}\label{ir:sec:model}
+
+Fix $N$ and fixed integers $U_-<U_+$ with $|U_\pm|\le 2^{O(\log N)}$.
+
+\begin{definition}[Records and queries]\label{ir:def:records}
+A \emph{record} is a tuple $r=(p_r,c_r,I_r)$ with the following components.
+\begin{itemize}
+\item $p_r$ is its \emph{position}, an element of a totally ordered set $\mathcal P$.
+\item $c_r$ is its \emph{group key}, compared exactly by a dictionary.
+\item $I_r=[a_r,b_r)$ is a nonempty half-open integer interval with $U_-\le a_r<b_r\le U_+$.
+\end{itemize}
+Every record has a unique identifier $\mathrm{id}_r$, and several records may share a position.
+
+For $L,R\in\mathcal P$, let $S_c(L,R)=\{r:\ c_r=c,\ L\le p_r\le R\}$. The query returns
+\[
+\Phi(L,R)\;=\;\sum_{c}\Bigl|\bigcup_{r\in S_c(L,R)} I_r\Bigr|,
+\]
+where $|X|$ denotes the number of integers in $X$.
+
+Intervals of different groups are never compared, so the coordinate lines of different groups are formally disjoint.
+\end{definition}
+
+Positions are \emph{tokens}: $\mathcal P$ is maintained by an order-maintenance structure supporting $O(1)$-time comparisons and insertion of new tokens. A token is removed only after every record using it has been deleted. All structures below compare positions and never store numerical ranks. Inserting a token therefore invalidates nothing.
+
+Updates insert or delete one record; changing a record's position is a deletion followed by an insertion. We assume that the capacity satisfies $M_0\le N^{O(1)}$, so that $\log M_0=O(\log N)$.
+
+\begin{theorem}\label{ir:thm:main}
+Fix a capacity $M_0$ and an integer threshold $s\ge 1$. A set of at most $M_0$ active records can be maintained deterministically with the following costs, where $M$ is the current number of records:
+\begin{itemize}
+\item amortized update time $O(s\log^{O(1)}N)$;
+\item query time $O\bigl((1+M/s)\log^{O(1)}N\bigr)$;
+\item space and initialization time $O(M_0\log^{O(1)}N)$.
+\end{itemize}
+With $s=\lceil\sqrt{M_0}\,\rceil$, both operations take $O(\sqrt{M_0}\log^{O(1)}N)$ time.
+\end{theorem}
+
+The same proof applies verbatim to real intervals and ordinary length, provided the arithmetic is exact: every weight below is the length of an explicit piece.
+
+\subsection{A static oracle from a painting sweep}\label{ir:sec:static}
+
+\begin{lemma}[Static oracle]\label{ir:lem:static}
+Let $\mathcal R$ be a set of $m$ records of one group. In $O(m\log m)$ comparisons one can compute a list $E(\mathcal R)$ with the following properties:
+\begin{itemize}
+\item it has at most $3m+1$ \emph{events} $(x,y,w)$, where $x\in\mathcal P\cup\{-\infty\}$, $y\in\mathcal P$, $x\le y$ and $w\ge 1$;
+\item for all $L,R\in\mathcal P$,
+\begin{equation}\label{ir:eq:static}
+\Bigl|\bigcup_{r\in\mathcal R,\ L\le p_r\le R} I_r\Bigr| \;=\; \sum_{(x,y,w)\in E(\mathcal R):\ x<L\le y\le R} w .
+\end{equation}
+\end{itemize}
+Consequently, a static structure with $O(m\log m)$ space and $O(m\log m)$ construction time evaluates the left-hand side in $O(\log m)$ time.
+\end{lemma}
+
+\begin{proof}
+\emph{The sweep.} Sort $\mathcal R$ as $r_1,\dots,r_m$ by the pair $(p_r,\mathrm{id}_r)$. Write $p_i=p_{r_i}$, $I_i=[a_i,b_i)$, and $p_0=-\infty$.
+
+We maintain a partition of $[U_-,U_+)$ into half-open segments, kept in a balanced search tree. Each segment carries a label in $\{0,\dots,m\}$. Initially there is a single segment with label $0$. The invariant after step $k$ is:
+\begin{quote}
+each integer $z$ lies in a segment labelled $\max\{i\le k: z\in I_i\}$, or $0$ if no such $i$ exists.
+\end{quote}
+
+Step $k$ proceeds as follows.
+\begin{enumerate}
+\item Split the segments containing $a_k$ and $b_k$ in their interiors. Afterwards the segments inside $I_k$ form a contiguous run.
+\item For every segment $\sigma$ of the run, with label $j$, emit the event $(p_j,p_k,|\sigma|)$.
+\item Replace the run by the single segment $I_k$ with label $k$.
+\end{enumerate}
+The invariant is clearly preserved.
+
+\emph{Counting.} At most $1+3m$ segments are ever created: the initial one, plus at most two split pieces and one new segment per step. Every event corresponds to the deletion of a distinct created segment. Hence $|E(\mathcal R)|\le 3m+1$, and the sweep takes $O(m\log m)$ time.
+
+\emph{Correctness.} Fix an integer $z$, and let $k_1<\dots<k_q$ be the indices $i$ with $z\in I_i$; put $k_0=0$. By the invariant, the events whose segment contains $z$ are exactly $(p_{k_{t-1}},p_{k_t},\cdot)$ for $t=1,\dots,q$.
+
+Fix $L,R$. Because the order is sorted by position, the indices $i$ with $p_i<L$ form a prefix, and so do the indices with $p_i\le R$. Hence the selected indices form an interval $[\alpha,\beta]$, which may be empty. Moreover, for $0\le i\le m$ we have
+\[
+i<\alpha \iff p_i<L, \qquad i\le\beta \iff p_i\le R .
+\]
+
+Now $z$ is covered by the selected union iff some $k_t$ lies in $[\alpha,\beta]$. Suppose this holds, and let $t$ be the smallest such index. Then $k_{t-1}<k_t\le\beta$ and $k_{t-1}\notin[\alpha,\beta]$, so $k_{t-1}<\alpha$. Conversely, any $t$ with $k_{t-1}<\alpha\le k_t\le\beta$ is this smallest index. So $z$ is covered iff exactly one $t$ satisfies $k_{t-1}<\alpha\le k_t\le\beta$, and otherwise no $t$ does. By the displayed equivalences, this condition reads $p_{k_{t-1}}<L\le p_{k_t}\le R$.
+
+Summing over $z$, and noting that an event of weight $w$ accounts for the $w$ integers of its segment, gives \eqref{ir:eq:static}.
+
+\emph{Evaluation.} Events with $x=y$, which arise from tied positions, satisfy the condition for no $(L,R)$ and may be dropped. Since $x\le y$, we have $[x<L\le y]=[x<L]-[y<L]$. Each event therefore becomes two signed points, $(x,y,+w)$ and $(y,y,-w)$. The right-hand side of \eqref{ir:eq:static} is then the total weight of points $(x',y')$ with $x'<L$ and $y'\le R$.
+
+This two-sided dominance sum is answered as follows. Sort the points by first coordinate and build a persistent balanced tree over the second coordinate, with one version per prefix. This takes $O(m\log m)$ space, and a query needs $O(\log m)$ comparisons. Only comparisons of tokens are used.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Example.}\quad  Take three records of one group:
+\begin{itemize}
+\item $r_1$ with $p_1=1$ and $I_1=[0,4)$;
+\item $r_2$ with $p_2=2$ and $I_2=[2,6)$;
+\item $r_3$ with $p_3=3$ and $I_3=[1,3)$.
+\end{itemize}
+The sweep emits the following events:
+\begin{itemize}
+\item step $1$: $(-\infty,1,4)$;
+\item step $2$: $(1,2,2)$ for $[2,4)$ and $(-\infty,2,2)$ for $[4,6)$;
+\item step $3$: $(1,3,1)$ for $[1,2)$ and $(2,3,1)$ for $[2,3)$.
+\end{itemize}
+For $[L,R]=[2,3]$, the events satisfying $x<2\le y\le 3$ are $(1,2,2)$, $(-\infty,2,2)$ and $(1,3,1)$, with total weight $5$. This equals $|[2,6)\cup[1,3)|=|[1,6)|$. Note that $(2,3,1)$ is correctly excluded: the slot $2$ is already counted through $r_2$.
+
+\subsection{Light groups}\label{ir:sec:light}
+
+Let $m_c$ denote the current number of records of group $c$. Call $c$ \emph{light} if $m_c\le s$ and \emph{heavy} otherwise.
+
+One global dynamic structure stores, for every light group $c$, the signed points of $E(\mathcal R_c)$ from Lemma~\ref{ir:lem:static}. It supports point insertion and deletion and the two-sided dominance sum used there. A weight-balanced (BB[$\alpha$]) two-level range tree over token coordinates does this in $O(\log^{2}N)$ amortized update time and $O(\log^2N)$ query time.
+
+By \eqref{ir:eq:static}, applied to each light group with the same $(L,R)$, a single dominance query returns
+\[
+\sum_{c\text{ light}}\Bigl|\bigcup_{r\in S_c(L,R)}I_r\Bigr| .
+\]
+
+When a record of a light group $c$ is inserted or deleted, and $c$ stays light, we proceed in two steps:
+\begin{enumerate}
+\item delete the $O(s)$ old points of $c$;
+\item recompute $E(\mathcal R_c)$ and insert the new points.
+\end{enumerate}
+This costs $O(s\log^{O(1)}N)$. Because each group is handled by its own sweep, overlaps are only ever computed within a group.
+
+\subsection{Heavy groups: coordinate blocks and the full/partial identity}\label{ir:sec:heavy}
+
+Fix a heavy group $g$ with $m=m_g>s$ records.
+
+\par\smallskip\noindent\textbf{Endpoints and blocks.}\quad  Each record $r$ contributes two \emph{endpoint records}, $(r,\mathrm{left},a_r)$ and $(r,\mathrm{right},b_r)$. They are counted with multiplicity, so many endpoint records may share one value.
+
+The domain $[U_-,U_+)$ is partitioned into consecutive \emph{blocks} $B=[u,v)$ with $u<v$, kept in a search tree. For a block $B=[u,v)$:
+\begin{itemize}
+\item $\mathrm{int}(B)$ is the multiset of endpoint records whose value $e$ satisfies $u<e<v$;
+\item for a boundary $w$ between two blocks, $\mu(w)$ is the number of endpoint records with value exactly $w$.
+\end{itemize}
+Endpoint records lying on block boundaries, including $U_\pm$, are interior to no block.
+
+A record $r$ is \emph{full} in $B$ if $a_r\le u$ and $b_r\ge v$. It is \emph{disjoint} from $B$ if $b_r\le u$ or $a_r\ge v$. Otherwise it is \emph{partial} in $B$.
+
+\begin{lemma}\label{ir:lem:partial}
+A record is partial in $B=[u,v)$ iff at least one of its endpoint records lies in $\mathrm{int}(B)$. Consequently, every record is partial in at most two blocks.
+\end{lemma}
+
+\begin{proof}
+($\Rightarrow$) Partial means that $I_r$ intersects $B$, i.e.\ $a_r<v$ and $b_r>u$, and that $r$ is not full, i.e.\ $a_r>u$ or $b_r<v$. If $a_r>u$, then $u<a_r<v$. If $b_r<v$, then $u<b_r<v$.
+
+($\Leftarrow$) Suppose $u<a_r<v$. Then $r$ is not full because $a_r>u$, and it intersects $B$ because $a_r<v$ and $b_r>a_r>u$. The case $u<b_r<v$ is symmetric.
+
+For the consequence: each endpoint value is interior to at most one block, and a record has two endpoints.
+\end{proof}
+
+\par\smallskip\noindent\textbf{The partial catalogue.}\quad  The \emph{partial catalogue} $\mathcal C_B$ consists of the clipped records
+\[
+\bigl(p_r,\,g,\,[\max(a_r,u),\min(b_r,v))\bigr)
+\]
+for all $r$ partial in $B$. A record with both endpoints in $\mathrm{int}(B)$ appears once; duplicates are removed by identifier. By Lemma~\ref{ir:lem:partial}:
+\begin{itemize}
+\item $\mathcal C_B$ is obtained by scanning $\mathrm{int}(B)$, so $|\mathcal C_B|\le|\mathrm{int}(B)|$;
+\item summed over all blocks, the catalogues contain at most $2m$ entries.
+\end{itemize}
+Every clipped interval is nonempty. For each block we store the static oracle $\Psi_B$ of Lemma~\ref{ir:lem:static} built on $\mathcal C_B$.
+
+\par\smallskip\noindent\textbf{The 3D index.}\quad  Group $g$ also keeps one dynamic three-dimensional range-counting structure $Q_g$ on the points $(p_r,a_r,b_r)$ of its records. It is a BB[$\alpha$] range tree with polylogarithmic amortized update and query time and $O(m\log^2 N)$ space.
+
+Let $F_B(L,R)$ be the predicate
+\[
+\text{some } r\text{ of } g \text{ has } L\le p_r\le R,\ a_r\le u,\ b_r\ge v .
+\]
+It is decided by one orthogonal emptiness query to $Q_g$. In particular, full records are never copied into blocks.
+
+\begin{lemma}[Full/partial identity]\label{ir:lem:union-decomp}
+For every heavy group $g$ and all $L,R\in\mathcal P$,
+\[
+\Bigl|\bigcup_{r\in S_g(L,R)}I_r\Bigr| \;=\;\sum_{B=[u,v)}\begin{cases} v-u & \text{if } F_B(L,R),\\ \Psi_B(L,R) & \text{otherwise,}\end{cases}
+\]
+where $\Psi_B(L,R)$ is the union length of the selected entries of $\mathcal C_B$.
+\end{lemma}
+
+\begin{proof}
+Since the blocks partition the domain, the left-hand side equals
+\[
+\sum_B\Bigl|B\cap\bigcup_{r\in S_g(L,R)}I_r\Bigr| .
+\]
+Fix a block $B$.
+
+If $F_B(L,R)$ holds, some selected interval contains $B$, so the term equals $v-u$.
+
+Otherwise, every selected record that meets $B$ is partial in $B$, and hence lies in $\mathcal C_B$. For such a record, $I_r\cap B$ is exactly its clipped interval. Conversely, every selected entry of $\mathcal C_B$ is the clip of a selected record. So the term equals $\Psi_B(L,R)$.
+\end{proof}
+
+No inclusion--exclusion between full and partial records is needed. The identity holds even when several partial intervals together cover $B$; in that case $\Psi_B$ returns $v-u$ by itself.
+
+\subsection{Maintaining the coordinate partition}\label{ir:sec:partition}
+
+For each heavy group, the endpoint records are kept in an order-statistic tree keyed by $(\text{value},\mathrm{id},\text{side})$. This gives, in $O(\log N)$ time, the quantities $|\mathrm{int}(B)|$ and $\mu(w)$, the selection of the $k$-th interior endpoint of a block, and enumeration of $\mathrm{int}(B)$ in $O(|\mathrm{int}(B)|+\log N)$ time. We maintain two invariants.
+\begin{description}
+\item[(I1)] Every block satisfies $|\mathrm{int}(B)|\le 2s$.
+\item[(I2)] For every pair of adjacent blocks $B=[u,w)$ and $B'=[w,v)$,
+\[
+|\mathrm{int}(B)|+\mu(w)+|\mathrm{int}(B')|>s .
+\]
+Equivalently, merging the pair would create a block with more than $s$ interior endpoint records.
+\end{description}
+
+\begin{lemma}\label{ir:lem:count}
+Under (I2), a heavy group with $m$ records has at most $4m/(s+1)+1$ blocks.
+\end{lemma}
+
+\begin{proof}
+List the blocks $B_1,\dots,B_t$ from left to right, and pair them as $(B_1,B_2),(B_3,B_4),\dots$. For each pair, consider the endpoint records interior to either block or lying on their shared boundary. These sets are disjoint across pairs, since a boundary value belongs to exactly one consecutive pair. By (I2), each set has more than $s$ elements. Hence $\lfloor t/2\rfloor(s+1)\le 2m$.
+\end{proof}
+
+The bound is robust to ties. A block with empty interior next to a boundary carrying many coinciding endpoints is permitted, but it is paid for by that boundary.
+
+\par\smallskip\noindent\textbf{Initial partition.}\quad  Scan the distinct endpoint values in $(U_-,U_+)$ in increasing order, starting a block at $u=U_-$ with interior count $\kappa=0$. Let $x$ be the next value and $\mu$ its multiplicity.
+\begin{itemize}
+\item If $\kappa+\mu\le s$, the value $x$ stays interior and $\kappa\gets\kappa+\mu$.
+\item Otherwise, close the block $[u,x)$ and start a new block at $x$ with $\kappa=0$.
+\end{itemize}
+When the scan ends, close the last block at $U_+$.
+
+Every block has positive length and at most $s$ interior endpoint records. In particular, a value whose multiplicity exceeds $s$ always becomes a boundary, so a heavily tied value never produces a large interior. Moreover, every boundary $x$ created by the rule satisfies $|\mathrm{int}(B)|+\mu(x)>s$ for the block $B$ to its left, so (I2) holds.
+
+After sorting, the scan, the catalogues (total size at most $2m$), the oracles and $Q_g$ are built in $O(m\log^{O(1)}N)$ time.
+
+\par\smallskip\noindent\textbf{Split.}\quad  When an insertion makes $|\mathrm{int}(B)|=2s+1$ for a block $B=[u,v)$, let $x$ be the value of the $\lceil(2s+1)/2\rceil$-th interior endpoint record. Then $u<x<v$, so both $[u,x)$ and $[x,v)$ have positive length. Every endpoint record with value $x$ becomes a boundary record. Each child therefore has at most $s$ interior endpoint records.
+
+The pair formed by the two children satisfies (I2), because the three counts add up to $2s+1$. We then rebuild both catalogues and oracles by scanning $\mathrm{int}(B)$, in $O(s\log^{O(1)}N)$ time.
+
+\par\smallskip\noindent\textbf{Merge.}\quad  If an adjacent pair violates (I2), replace it by $[u,v)$. The new block has at most $s$ interior endpoint records, a bound that counts the former boundary records. We rebuild its catalogue by scanning its interior, in $O(s\log^{O(1)}N)$ time.
+
+Correctness of every rebuild is immediate from Lemma~\ref{ir:lem:partial}: $\mathcal C_B$ is determined by $\mathrm{int}(B)$ alone. A record full in both old blocks stays full, and every record partial in a new block has an interior endpoint there and is therefore scanned. The number of full records is irrelevant, and repartitioning never touches $Q_g$, since the original intervals are unchanged.
+
+\par\smallskip\noindent\textbf{Ordinary update.}\quad  To insert or delete a record $r$ of a heavy group:
+\begin{enumerate}
+\item update $Q_g$;
+\item insert or delete the two endpoint records one at a time; each lands in one block interior or on one boundary;
+\item rebuild the catalogue and oracle of each of the at most two blocks whose interior changed;
+\item restore the invariants: split while (I1) fails, then merge while (I2) fails.
+\end{enumerate}
+
+Only pairs that involve a modified block or boundary can become violated, and each merge strictly decreases the number of blocks, so the merge cascade terminates. A merged block has at most $s<2s+1$ interior endpoint records and never triggers a split.
+
+\begin{lemma}\label{ir:lem:amort}
+Repartitioning costs $O(s\log^{O(1)}N)$ amortized per endpoint insertion and per light-to-heavy promotion. It costs $O(\log^{O(1)}N)$ per record present at initialization.
+\end{lemma}
+
+\begin{proof}
+\emph{Splits.} Every block is created with at most $s$ interior endpoint records, whether by the initial scan, a split or a merge. Between creation and destruction its boundaries are fixed, and its interior count grows only through endpoint insertions into it. A split therefore requires at least $s+1$ such insertions during the block's lifetime. Each insertion lands in a single block, and the block is destroyed by the split. So the $O(s\log^{O(1)}N)$ cost of a split is paid by $s+1$ distinct insertions, which is $O(\log^{O(1)}N)$ each.
+
+\emph{Merges.} Each merge destroys one block. Hence the number of merges is at most the number of blocks created by initial builds plus the number of splits.
+\begin{itemize}
+\item By Lemma~\ref{ir:lem:count}, a promotion builds $O(1)$ blocks, because then $m=s+1$.
+\item The initialization builds $O(M/s+\#\text{heavy})=O(M/s)$ blocks.
+\end{itemize}
+Each merge costs $O(s\log^{O(1)}N)$, which gives the claimed bounds.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Threshold transitions.}\quad  When a light group reaches $s+1$ records:
+\begin{enumerate}
+\item delete its $O(s)$ light points;
+\item build $Q_g$, the initial partition and the oracles from its $s+1$ records.
+\end{enumerate}
+When a heavy group drops to $s$ records:
+\begin{enumerate}
+\item discard its heavy structures, which have $O(1)$ blocks;
+\item insert its light points.
+\end{enumerate}
+Both transitions cost $O(s\log^{O(1)}N)$ inside the update that causes them. Repeated oscillation around the threshold is therefore paid per event, with no extra amortization.
+
+Empty groups are removed from the group dictionary. Replaced oracles and point sets are freed immediately; the freed memory was paid for when they were built.
+
+\subsection{Proof of Theorem~\ref{ir:thm:main}}\label{ir:sec:proof}
+
+\emph{Query.} The query evaluates the following, for one pair $(L,R)$:
+\begin{itemize}
+\item one dominance query on the global light structure;
+\item for every block $B$ of every heavy group, one emptiness query to $Q_g$ and, if it is empty, one evaluation of $\Psi_B$.
+\end{itemize}
+Correctness follows from \eqref{ir:eq:static} for the light groups and from Lemma~\ref{ir:lem:union-decomp} for the heavy ones.
+
+By Lemma~\ref{ir:lem:count}, and since $\#\text{heavy}<M/(s+1)$ because each heavy group has more than $s$ records, the number of blocks is at most
+\[
+\sum_{g\text{ heavy}}\Bigl(\frac{4m_g}{s+1}+1\Bigr)\le \frac{5M}{s+1}.
+\]
+Each block costs $O(\log^{O(1)}N)$, so the query time is $O\bigl((1+M/s)\log^{O(1)}N\bigr)$.
+
+\emph{Update.} An update locates the group in $O(\log N)$ time and then pays the following costs:
+\begin{itemize}
+\item $O(s\log^{O(1)}N)$ for a light rebuild, a threshold transition, or the at most two catalogue rebuilds;
+\item $O(\log^{O(1)}N)$ for $Q_g$;
+\item $O(s\log^{O(1)}N)$ amortized for repartitioning, by Lemma~\ref{ir:lem:amort}.
+\end{itemize}
+
+\emph{Space.} The structures use the following space:
+\begin{itemize}
+\item the light points: $O(M)$ points in an $O(M\log N)$-space structure;
+\item the indices $Q_g$: $O(M\log^2N)$;
+\item the catalogues: at most $2M$ entries, with oracles of total size $O(M\log N)$;
+\item the endpoint trees: $2M$ keys;
+\item the block trees: $O(M/s)$ nodes.
+\end{itemize}
+Together with the order-maintenance structure on tokens for capacity $M_0$, this gives space and initialization time $O(M_0\log^{O(1)}N)$. In particular, initialization is not $O(Ms)$.
+
+\emph{Token deletion.} Before a token is deleted from $\mathcal P$, every record at that token is deleted by ordinary updates. No stored structure holds a rank, so the remaining structures stay valid. The query endpoints are current tokens. \hfill$\square$
+
+\subsection{Conditional optimality and its scope}\label{ir:sec:lower}
+
+We use the OMv conjecture of \cite{hkns} in its plain form; hinted variants are not needed.
+
+By \cite[Theorem~2.2]{hkns}, the OMv conjecture implies the following statement about OuMv. Consider a Boolean $n\times n$ matrix $A$ that is preprocessed in polynomial time, followed by $n$ pairs $(u_t,v_t)$ of Boolean vectors arriving online. If each value $u_t^{\top}Av_t$ must be output before the next pair arrives, then no algorithm achieves total time $O(n^{3-\varepsilon})$ for any constant $\varepsilon>0$.
+
+We restrict the primitive to the special case in which every interval has the form $[0,w)$. A group's union then has length equal to the maximum $w$ among its selected records, or $0$ if none is selected. So $\Phi$ becomes a dynamic sum, over colours, of maximum weights in a position range.
+
+\begin{theorem}\label{ir:thm:union-lower}
+Assume the OMv conjecture, and let $\varepsilon>0$ be a constant. No data structure for the problem of Theorem~\ref{ir:thm:main} achieves all of the following simultaneously:
+\begin{itemize}
+\item polynomial preprocessing time;
+\item amortized update time $O(M^{1/2-\varepsilon})$;
+\item query time $O(M^{1/2-\varepsilon})$.
+\end{itemize}
+This holds even for intervals of the form $[0,w)$ with $w\le n+1$, for positions that are the fixed integers $1,\dots,n+1$, and for instances that always satisfy $M\le n^2+n$.
+\end{theorem}
+
+\begin{proof}
+\emph{The instance.} Given $A$, set $W_i=n+1-i$ for $i\in[1,n]$, so that $W_1>W_2>\dots>W_n\ge 1$. During preprocessing, insert one record $(i,\,j,\,[0,W_i))$ for every entry with $A_{ij}=1$; here the colour is the column $j$.
+
+\emph{Handling a pair $(u,v)$.} First, make the mask records consistent with $v$: for every column $j$, ensure that a record $(n+1,\,j,\,[0,n+1))$ is present iff $v_j=0$. This takes at most $2n$ updates.
+
+For $i\in[1,n+1]$, write $\Phi_i=\Phi(i,n+1)$. Fix a column $j$ and compare its contributions to $\Phi_i$ and to $\Phi_{i+1}$.
+\begin{itemize}
+\item If $v_j=0$, both contributions equal $n+1$.
+\item If $v_j=1$ and $A_{ij}=0$, the two contributions are equal.
+\item If $v_j=1$ and $A_{ij}=1$, the contribution to $\Phi_i$ is $W_i$. It strictly exceeds the contribution to $\Phi_{i+1}$, which is $\max\bigl(\{W_k:k>i,\ A_{kj}=1\}\cup\{0\}\bigr)$.
+\end{itemize}
+Hence $\Phi_i-\Phi_{i+1}$ is a sum of nonnegative terms, and it is positive iff $(Av)_i=1$.
+
+We query $\Phi_i$ and $\Phi_{i+1}$ for each $i$ with $u_i=1$, which uses at most $2n$ queries, and output $1$ iff some difference is positive.
+
+\emph{Running time.} Over the $n$ pairs, we perform $O(n^2)$ updates and $O(n^2)$ queries on instances with $M\le n^2+n$. Under the assumed bounds, the total time is polynomial preprocessing plus
+\[
+O\bigl(n^2\cdot n^{1-2\varepsilon}\bigr)=O(n^{3-2\varepsilon}).
+\]
+Amortized update bounds are allowed here, because only the total time matters. This contradicts the consequence of \cite[Theorem~2.2]{hkns}.
+\end{proof}
+
+\begin{remark}[Scope]\label{ir:rem:scope}
+Theorem~\ref{ir:thm:union-lower} shows that the balanced exponent $1/2$ of Theorem~\ref{ir:thm:main} cannot be improved for the primitive in its own size parameter $M$, conditionally on plain OMv. Several limits apply.
+\begin{itemize}
+\item The statement concerns only simultaneous polynomial improvements of update and query time. It says nothing about other trade-offs.
+\item It is not unconditional.
+\item It is not, by itself, a lower bound for any string problem. In the square and power counting algorithms the primitive is applied to instances derived from the text, whose structure may be special. The conditional lower bounds for those problems in terms of the text length are proved separately by direct reductions.
+\end{itemize}
+\end{remark}
+
+\section{Square words: identity, local descriptors and center-block certificates}\label{ir:sec-sq}
+
+This section proves the square-specific part of the internal query theorem. It has four parts:
+\begin{itemize}
+\item an intrinsic identity for square words;
+\item compact descriptors of all runs through a position;
+\item center-block certificates for a band of half-lengths, with their locality under edits and at query boundaries;
+\item an encoding of every certificate by $O(1)$ ordinary integer intervals per descriptor, in pairwise disjoint groups.
+\end{itemize}
+
+The type of a special square and the structure of regular families of runs are due to Charalampopoulos, Mohamed, Radoszewski, Rytter, Wale\'n and Zuba~\cite{cmrrwz25} (Definition~38 and Lemmas~17--18, 42--43 there). The local run descriptors come from our earlier work on dynamic runs~\cite{chenruns}. All string primitives are the deterministic dynamic PILLAR operations of Kempa and Kociumaka~\cite{kk}. The new ingredients are the enlarged center-block certificates and a one-dimensional grouped encoding that treats explicit runs and whole regular families uniformly.
+
+\par\smallskip\noindent\textbf{Conventions.}\quad 
+Positions are $1$-based, and $[i,j]$ denotes an integer interval. A \emph{text} $S$ is either the current string $T$ or a view $T[l..r]$. A PILLAR operation on a view is a PILLAR operation on $T$ with shifted arguments, so~\cite{kk} serves both.
+
+A \emph{run} of $S$ with period $P$ is an interval $[L,E]$ that is maximal in $S$ with the following properties: $S[L..E]$ has least period $P$, and $E-L+1\ge 2P$. Runs of a view may therefore be clipped runs of $T$.
+
+If $UU$ with $|U|=p$ occurs at position $s$, its \emph{midpoint} is $g=s+p$, meaning the gap immediately before $S[g]$. This gap is internal to the occurrence. For a primitive word $C$ of length $P$ and $x\in[0,P)$, let $\mathrm{rot}_x(C)=C[x+1..P]\,C[1..x]$. Let $C^{\mathbb Z}$ be the bi-infinite word with $C^{\mathbb Z}[i]=C[1+(i\bmod P)]$, so that $\mathrm{rot}_x(C)=C^{\mathbb Z}[x..x+P-1]$.
+
+\begin{lemma}\label{ir:lem-fw}
+\begin{enumerate}
+\item[(a)] If $Z$ has periods $p,q$ and $|Z|\ge p+q-\gcd(p,q)$, then $\gcd(p,q)$ is a period of $Z$.
+\item[(b)] If $[L,E]$ is a run with least period $P$, then every factor of $S[L..E]$ of length at least $2P$ has least period exactly $P$, and every length-$P$ factor is primitive.
+\item[(c)] Two runs with the same least period $q$ that share at least $q$ positions are equal.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Part~(a) is the Fine--Wilf theorem.
+
+For~(b), suppose a factor $Z$ with $|Z|\ge 2P$ had a period $P'<P$. By~(a), $d=\gcd(P,P')$ is a period of $Z$. Now $Z$ contains a full length-$P$ block of the $P$-periodic word $S[L..E]$, and $d\mid P$. Hence the whole run has period $d<P$, a contradiction. Similarly, a length-$P$ factor of the form $Y^j$ with $j\ge 2$ would give the run the period $|Y|<P$.
+
+For~(c), the union of two $q$-periodic intervals sharing at least $q$ positions is $q$-periodic, so maximality forces the two runs to coincide.
+\end{proof}
+
+\subsection{Intrinsic identity of square words}\label{ir:sec-sq-id}
+
+\begin{lemma}\label{ir:lem-root}
+Let $W=UU$, and let $P$ be the least period of $W$.
+\begin{enumerate}
+\item $P$ divides $|U|$, the word $V=W[1..P]$ is primitive, and $W=V^{2k}$ with $k=|U|/P$.
+\item Every occurrence of $W$ lies in a unique run, and that run has least period $P$.
+\item Conversely, every factor of length $2kP$ ($k\ge1$) of a run with least period $P$ is a square with least period $P$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Since $|U|$ is a period of $W$, we have $P\le |U|$ and $P+|U|\le|W|$. Lemma~\ref{ir:lem-fw}(a) then makes $\gcd(P,|U|)$ a period, so $\gcd(P,|U|)=P$ and $P\mid|U|$. A factorization $V=Y^j$ with $j\ge2$ would make $|Y|<P$ a period of $W$.
+
+An occurrence of $W$ extends to a unique maximal $P$-periodic interval. A smaller period $P'$ of that interval would, by Lemma~\ref{ir:lem-fw}(a), give $W$ the period $\gcd(P,P')<P$. Uniqueness of the run follows from Lemma~\ref{ir:lem-fw}(c).
+
+The converse is Lemma~\ref{ir:lem-fw}(b).
+\end{proof}
+
+Let $C=\langle V\rangle$ be the canonical representative of the conjugacy class of $V$ (computed via~\cite{kk}), and let $x$ be the phase with $V=\mathrm{rot}_x(C)$. By Lemma~\ref{ir:lem-root}, the map $W\mapsto(C,x,k)$ is injective, with inverse $(C,x,k)\mapsto\mathrm{rot}_x(C)^{2k}$. For $k\ge 2$ this key is used directly. For $k=1$ we distinguish two kinds of words, so that whole regular families can be encoded at once.
+
+\begin{definition}[special squares and types, after~\cite{cmrrwz25}]\label{ir:def-type}
+A square $W=VV$ with primitive $V$, $|V|=P$, is \emph{special} if the least period $\delta$ of $V$ satisfies $\delta\le P/4$; otherwise it is \emph{plain}. For a special $W$, define:
+\begin{itemize}
+\item $\pi$ and $\sigma$: the lengths of the longest prefix and the longest suffix of $W$ having period $\delta$;
+\item $ov=\pi+\sigma-2P$ and $t=\sigma-P$;
+\item $X=W[\pi-\delta+1..\pi]$ and $Y=W[2P-\sigma+1..2P-\sigma+\delta]$.
+\end{itemize}
+The \emph{type} of $W$ is $\tau(W)=(ov,X,Y)$, and its \emph{key} is $\kappa(W)=(\tau(W),P,t)$.
+\end{definition}
+
+All of these quantities depend only on the word $W$.
+
+\begin{lemma}\label{ir:lem-type}
+For special $W$, we have $0\le t\le ov\le\delta-1$, and $W$ is determined by $(Y,P,t)$. In particular, $\kappa$ is injective on special squares.
+\end{lemma}
+\begin{proof}
+Both halves have period $\delta$, so $\pi,\sigma\ge P$. This gives $t\ge0$ and $ov-t=\pi-P\ge0$.
+
+Suppose $ov\ge\delta$. Then the $\delta$-periodic prefix and suffix share at least $\delta$ positions, so $W$ has period $\delta$. Since $2P\ge P+\delta$, Lemma~\ref{ir:lem-fw}(a) gives $V$ a period $\gcd(\delta,P)$, which divides $P$ and is smaller than $P$. This contradicts primitivity of $V$.
+
+For the reconstruction, the suffix of length $\sigma=P+t$ has period $\delta$ and begins with $Y$, so it equals $Y^\infty[1..P+t]$. Hence $V=Y^\infty[t+1..t+P]$ and $W=VV$.
+\end{proof}
+
+\begin{lemma}[special phases]\label{ir:lem-arc}
+Let $C$ be primitive of length $P$, and let $K(C)$ be the set of phases $x$ for which $\mathrm{rot}_x(C)^2$ is special. Then $K(C)$ is either empty or of the form
+\[
+K(C)=\{f,f+1,\dots,f+ov\}\bmod P,
+\]
+a cyclic interval with $ov\le\delta-1$ and $\delta\le P/4$. In the nonempty case, all $x\in K(C)$ share the half-period $\delta$ and the type $(ov,X,Y)$, and $t=(x-f)\bmod P$. Moreover, $f,ov,\delta,X,Y$ (or emptiness) can be computed with $O(1)$ PILLAR operations on a fragment of $T$ spelling a rotation of $C$ inside a run of period $|C|$.
+\end{lemma}
+\begin{proof}
+\emph{Each special phase lies in a short $\delta_x$-run of $C^{\mathbb Z}$.}
+Let $x\in K(C)$, so the window $w_x=[x,x+P-1]$ of $C^{\mathbb Z}$ has least period $\delta_x\le P/4$. Let $M_x$ be the maximal $\delta_x$-periodic interval of $C^{\mathbb Z}$ containing $w_x$.
+
+If $|M_x|\ge P+\delta_x$, then a factor of length $P+\delta_x$ would have periods $P$ and $\delta_x$. By Lemma~\ref{ir:lem-fw}(a), a rotation of $C$ would then have a period $\gcd(P,\delta_x)$ dividing $P$ and smaller than $P$, which is impossible. So $P\le|M_x|<P+\delta_x$.
+
+$M_x$ is a run with least period $\delta_x$. By Lemma~\ref{ir:lem-fw}(b), every length-$P$ window inside $M_x$ has least period $\delta_x$ and is therefore special.
+
+\emph{All special phases come from one run.}
+Let $x,y\in K(C)$, and choose $y'\equiv y \pmod P$ with $|x-y'|\le P/2$. Then $w_x\cap w_{y'}$ has at least $P/2\ge 2\max(\delta_x,\delta_y)$ positions. By Lemma~\ref{ir:lem-fw}(b), this overlap has least period $\delta_x$ and also $\delta_y$, so $\delta_x=\delta_y=:\delta$. Lemma~\ref{ir:lem-fw}(c) then gives $M_x=M_{y'}$.
+
+Write $M=[\mu,\mu+P+ov-1]$, where $ov=|M|-P\in[0,\delta-1]$. Then $K(C)=\{\mu,\dots,\mu+ov\}\bmod P$, and these $ov+1\le\delta<P$ residues are distinct. Put $f=\mu\bmod P$.
+
+\emph{Type and offset.}
+For $x\in K(C)$, choose $x'\equiv x$ with $x'+P\in[\mu,\mu+ov]$. Then $W=\mathrm{rot}_x(C)^2=C^{\mathbb Z}[x'..x'+2P-1]$. Its second half lies in $M$, and its first half lies in the translate $M-P=[\mu-P,\mu+ov-1]$, which is also a maximal $\delta$-periodic interval.
+
+By maximality of $M$, the longest $\delta$-periodic suffix of $W$ starts at $\mu$; note $\mu>x'$. Hence
+\[
+\sigma=x'+2P-\mu=P+t,\qquad t=x'+P-\mu\equiv x-f \pmod P .
+\]
+By maximality of $M-P$, the longest $\delta$-periodic prefix of $W$ ends at $\mu+ov-1<x'+2P-1$. Hence $\pi=\mu+ov-x'=P+ov-t$.
+
+Thus the overlap parameter of $W$ equals $|M|-P$. Moreover, $X$ is the last $\delta$ characters of $M-P$ and $Y=C^{\mathbb Z}[\mu..\mu+\delta-1]$; neither depends on $x$.
+
+\emph{Computation.}
+In $C^5$ (indices $[0,5P)$), let $h=\lfloor P/2\rfloor$, and take the two disjoint probes $Q_1=[2P,2P+h)$ and $Q_2=[2P+h,2P+2h)\subseteq[2P,3P)$.
+
+Suppose $K(C)\ne\emptyset$. The translates $M+jP$ cover $\mathbb Z$. A probe of length $h<P$ lies inside a single translate unless it contains both $\mu+jP-1$ and $\mu+jP+ov$ for some $j$. The residue of $\mu-1$ occurs only once in $[2P,3P)$, so at most one probe fails. A good probe $Q$ has period $\delta$ and $|Q|\ge 2\delta$. Hence the PILLAR period query on $Q$ returns $\delta$, and two LCE extensions return $M+jP$. This translate lies inside $(P-\delta,4P+\delta)\subseteq[0,5P)$.
+
+The algorithm, for each probe:
+\begin{enumerate}
+\item compute its least period $\delta'$, if $\delta'\le h/2$;
+\item extend the probe to a maximal $\delta'$-periodic interval of $C^5$;
+\item accept if $\delta'\le P/4$ and the interval has length at least $P$.
+\end{enumerate}
+
+An accepted interval has length below $P+\delta'$ by the argument above, so it does not touch the ends of $C^5$. It is therefore a maximal interval of $C^{\mathbb Z}$ whose windows are special, and by uniqueness it is a translate of $M$. If both probes reject, then $K(C)=\emptyset$. Every LCE query in $C^5$ reduces to $O(1)$ LCE queries between fragments of the run containing $C$.
+\end{proof}
+
+\subsection{Local run descriptors}\label{ir:sec-sq-runs}
+
+\begin{lemma}[\cite{chenruns}, regular families after~\cite{cmrrwz25}]\label{ir:lem-local}
+Given a text $S$ and a position $i$, one can compute, with $O(\operatorname{polylog}N)$ PILLAR operations, $O(\log N)$ descriptors whose represented runs are exactly the runs of $S$ containing $i$. A run may be represented more than once. A descriptor is of one of two kinds.
+\begin{itemize}
+\item An \emph{explicit} descriptor is a triple $(L,E,P)$.
+\item A \emph{regular family} is a tuple $(F,G,\delta,\mathcal P)$. Here $F=[a,b]$ and $G=[c,d]$ are runs with least period $\delta$, the overlap $ov=b-c+1$ lies in $[0,\delta-1]$, and $\mathcal P$ is a set of consecutive terms of an arithmetic progression with difference $\delta$. For every $P\in\mathcal P$:
+\begin{itemize}
+\item $\delta\le P/4$, $a\le c-P$ and $b+P\le d$;
+\item $[c-P,b+P]$ is a run of $S$ with least period $P$ containing $i$.
+\end{itemize}
+\end{itemize}
+\end{lemma}
+
+In~\cite{chenruns}, members with $P=c-a$ or $P=d-b$, and the at most two endpoint-saturated members, are removed from families and listed explicitly. Restricting $\mathcal P$ by a linear condition on $P$ keeps it a set of consecutive terms. We use only the properties stated above.
+
+\begin{lemma}\label{ir:lem-regular}
+Let $(F,G,\delta,\mathcal P)$ be a regular family and $P\in\mathcal P$. The square occurrences in the run $R_P=[c-P,b+P]$ that have least period $P$ are exactly those with half-length $P$ and start $c-P+t$ for $t\in[0,ov]$. Their midpoints are $c,\dots,c+ov$, independently of $P$. Each of them is special, with $\delta$ as least half-period, type $(ov,S[b-\delta+1..b],S[c..c+\delta-1])$, and offset $t$.
+\end{lemma}
+\begin{proof}
+The run $R_P$ has length $2P+ov<3P$. By Lemma~\ref{ir:lem-root}, the half-length of such a square is a multiple of $P$, so it must equal $P$, and the possible starts are $c-P+t$ with $0\le t\le ov$.
+
+Fix such an occurrence $W$ starting at $s=c-P+t$. Its second half $S[c+t..c+t+P-1]$ lies in $G$. By Lemma~\ref{ir:lem-fw}(b) and $P\ge 4\delta$, the second half has least period $\delta\le P/4$, so $W$ is special.
+
+The $\delta$-periodic prefix of $W$ ends at $b$. The character $S[b+1]$ lies inside $W$, and maximality of $F$ gives $S[b+1]\neq S[b+1-\delta]$, where $b+1-\delta\ge s$. Hence
+\[
+\pi=b-s+1=P+ov-t .
+\]
+Symmetrically, by maximality of $G$, the $\delta$-periodic suffix starts at $c>s$, so
+\[
+\sigma=s+2P-c=P+t .
+\]
+Definition~\ref{ir:def-type} now yields the stated type and offset.
+\end{proof}
+
+\subsection{Center blocks and enlarged certificates}\label{ir:sec-sq-cert}
+
+\par\smallskip\noindent\textbf{Bands and blocks.}\quad 
+For $\ell=2^i\ge1$, let $\Lambda_\ell=[\ell,2\ell-1]$, and let $\mathrm{Sq}_\ell(S)$ be the set of words $UU$ with $|U|\in\Lambda_\ell$ that occur in $S$. The bands partition half-lengths, so the answer for $S$ is $\sum_\ell|\mathrm{Sq}_\ell(S)|$.
+
+For each band, the positions of $T$ are partitioned into consecutive \emph{blocks}. Their sizes lie in $[\ell,2\ell]$, except that a text with fewer than $\ell$ characters forms one block. Blocks are maintained as follows.
+\begin{itemize}
+\item An insertion that creates a block of size $2\ell+1$ splits it into blocks of sizes $\ell$ and $\ell+1$.
+\item A deletion that leaves a block of size $\ell-1$ merges it with a neighbour. If the merged block has size $m>2\ell$, it is re-split into blocks of sizes $\lfloor m/2\rfloor,\lceil m/2\rceil\ge\ell$.
+\end{itemize}
+Blocks carry IDs in an order-maintenance list. A balanced tree with subtree sizes locates blocks by rank and select, without scanning. A block owns the gaps immediately before its characters. For a view $S=T[l..r]$, the \emph{cells} of $S$ are the nonempty sets $B\cap[l,r]$ over blocks $B$; every cell has at most $2\ell$ positions.
+
+\par\smallskip\noindent\textbf{Qualification.}\quad 
+Let $R=[L,E]$ be a run of $S$ with least period $P$ and length $\lambda$. Define
+\[
+\mathrm{Words}_\ell(R)=\{\,S[j..j+2kP-1]\;:\;k\ge1,\ kP\in\Lambda_\ell,\ L\le j,\ j+2kP-1\le E\,\}.
+\]
+These are squares by Lemma~\ref{ir:lem-root}. Conversely, every occurrence of a word of $\mathrm{Sq}_\ell(S)$ is listed here for the unique run containing it.
+
+For half-length $kP$, the feasible midpoints form $I_k=[L+kP,\,E-kP+1]$, and these intervals are nested and decreasing in $k$. Let $p_{\min}=P\lceil\ell/P\rceil$. We say that $R$ \emph{qualifies} for a cell $B$ if some occurrence counted in $\mathrm{Words}_\ell(R)$ has its midpoint in $B$. By nestedness, $R$ qualifies for $B$ if and only if
+\begin{equation}\label{ir:eq-qual}
+p_{\min}\le 2\ell-1,\qquad 2p_{\min}\le\lambda,\qquad [L+p_{\min},E-p_{\min}+1]\cap B\neq\emptyset .
+\end{equation}
+
+\begin{definition}\label{ir:def-cert}
+The \emph{certificate} of a cell $B$ of $S$ in band $\ell$ is
+\[
+\mathrm{Cert}_S(B)=\bigcup\,\{\mathrm{Words}_\ell(R)\;:\;R \text{ a run of } S \text{ qualifying for } B\}.
+\]
+\end{definition}
+
+The certificate deliberately contains words whose own occurrences have midpoints outside $B$. Clipping the words of a qualifying run by the center would destroy the full-phase structure of regular families exploited in Section~\ref{ir:sec-sq-enc}. Only the choice of runs is clipped.
+
+\begin{lemma}\label{ir:lem-partition}
+For every partition of the positions of $S$ into cells, $\bigcup_B\mathrm{Cert}_S(B)=\mathrm{Sq}_\ell(S)$.
+\end{lemma}
+\begin{proof}
+Every certificate word occurs in $S$. Conversely, an occurrence of a word of $\mathrm{Sq}_\ell(S)$ lies in a unique run $R$, and $R$ qualifies for the cell owning the occurrence's midpoint.
+\end{proof}
+
+\begin{lemma}[near occurrence]\label{ir:lem-near}
+Let $R$ qualify for a cell $B=[\beta_1,\beta_2]$ with $|B|\le2\ell$, and let $w\in\mathrm{Words}_\ell(R)$. Then there exist
+\begin{itemize}
+\item a \emph{seed} occurrence of half-length $p_{\min}$ with midpoint $g_0\in B$, and
+\item an occurrence of $w$,
+\end{itemize}
+both inside $R$, whose span $H$ satisfies $H\subseteq[g_0-5\ell,g_0+5\ell]\subseteq[\beta_1-5\ell,\beta_2+5\ell]$. Moreover, $S[H]$ has period $P$, and the seed has least period $P$.
+\end{lemma}
+\begin{proof}
+\emph{Seed.} A seed exists by~\eqref{ir:eq-qual}.
+
+\emph{Clamping into $I_k$.} Let $w=\mathrm{rot}_x(C)^{2k}$ with $p=kP\in\Lambda_\ell$. Since $\ell\le p_{\min}\le p\le 2\ell-1$, the interval $I_k$ is obtained from $I_{p_{\min}/P}\ni g_0$ by removing at most $p-p_{\min}\le\ell-1$ positions at each end. Clamping $g_0$ into $I_k$, which is nonempty because $w$ occurs in $R$, gives $g_1$ with $|g_1-g_0|\le\ell-1$.
+
+\emph{Matching the phase.} The midpoints in $I_k$ of occurrences of $w$ form one residue class modulo $P$, because $p\equiv0\pmod P$ and the phase is fixed. This class is nonempty. Choose its member $g_2$ closest to $g_1$; then $|g_2-g_1|\le P-1$. Indeed, either $g_1$ lies between two consecutive members, or fewer than $P$ positions of $I_k$ lie beyond the extreme member.
+
+\emph{Containment.} Thus $|g_2-g_0|\le\ell+P-2\le3\ell-3$. The occurrence $[g_2-p,g_2+p-1]$ of $w$ and the seed $[g_0-p_{\min},g_0+p_{\min}-1]$ both lie in $[g_0-5\ell,g_0+5\ell]$ and in the interval $R$. Hence so does their span $H$. Finally, $S[H]$ has period $P$ as a factor of $R$, and the seed has least period $P$ by Lemma~\ref{ir:lem-fw}(b).
+\end{proof}
+
+The bound uses neither the length of $R$ nor the number of phases or exponents. For a member of a regular family, $p=p_{\min}=P$ and all midpoints lie in $[c,c+ov]$.
+
+\begin{lemma}[transfer]\label{ir:lem-transfer}
+Let $B$ be a cell of $S_1$ and $\phi(B)$ a cell of $S_2$, where $\phi$ is a translation. Let $N_1=[\beta_1-5\ell,\beta_2+5\ell]\cap[1,|S_1|]$, and suppose that $\phi$ maps $N_1$ onto $N_2=[\phi(\beta_1)-5\ell,\phi(\beta_2)+5\ell]\cap[1,|S_2|]$ with equal content. Then $\mathrm{Cert}_{S_1}(B)=\mathrm{Cert}_{S_2}(\phi(B))$.
+\end{lemma}
+\begin{proof}
+Let $w\in\mathrm{Cert}_{S_1}(B)$, and take $H\subseteq N_1$ from Lemma~\ref{ir:lem-near}. Then $S_2[\phi(H)]=S_1[H]$ has period $P$, so it extends to a maximal $P$-periodic interval $R'$ of $S_2$.
+
+Any smaller period of $R'$ would, together with $P$, give the copied seed (of length $2p_{\min}\ge 2P$) a period below $P$ by Lemma~\ref{ir:lem-fw}(a). So $R'$ is a run with least period $P$. It contains the copied seed, whose midpoint $\phi(g_0)$ lies in $\phi(B)$, so $R'$ qualifies by~\eqref{ir:eq-qual}. It also contains an occurrence of $w$. Hence $w\in\mathrm{Cert}_{S_2}(\phi(B))$.
+
+The hypothesis is symmetric in $S_1$ and $S_2$, so the reverse inclusion follows in the same way.
+\end{proof}
+
+\begin{corollary}[edit locality]\label{ir:cor-edit}
+Let $T'$ arise from $T$ by one substitution, insertion or deletion. Let $B$ be a block that is not split or merged and whose distance from the edited character (in $T$ or in $T'$) exceeds $5\ell+1$. Then $\mathrm{Cert}_T(B)=\mathrm{Cert}_{T'}(B)$.
+
+Per band and per edit, at most $O(1)$ blocks violate this condition. The certificates are equal even if the maximal runs through $B$, or their decomposition into families, change far away.
+\end{corollary}
+\begin{proof}
+The neighbourhood $N_1$ of $B$ lies entirely on one side of the edit. It therefore maps onto $N_2$ by the identity or by a shift by one, with equal content. Clipping at the text ends also corresponds: an append changes the right end only within distance $1$ of the edit. Lemma~\ref{ir:lem-transfer} applies.
+
+For the count, the violating blocks intersect an interval of length $10\ell+3$ or are among the $O(1)$ split or merged blocks, and blocks have at least $\ell$ characters.
+\end{proof}
+
+\begin{corollary}[query boundaries]\label{ir:cor-query}
+Let $S=T[l..r]$. Call a block $B$ \emph{interior} if $\beta_1-5\ell\ge l$ and $\beta_2+5\ell\le r$; all other cells of $S$ are \emph{boundary cells}. Then:
+\begin{itemize}
+\item every interior block satisfies $\mathrm{Cert}_S(B)=\mathrm{Cert}_T(B)$;
+\item the interior blocks form a contiguous range of the block order;
+\item there are $O(1)$ boundary cells;
+\item $\mathrm{Sq}_\ell(S)=\bigcup_{B\text{ interior}}\mathrm{Cert}_T(B)\;\cup\;\bigcup_{B'\text{ boundary}}\mathrm{Cert}_S(B')$.
+\end{itemize}
+\end{corollary}
+\begin{proof}
+For an interior block, both neighbourhoods are unclipped and $\phi(j)=j-l+1$ preserves content, so Lemma~\ref{ir:lem-transfer} applies. Boundary cells meet $[l,l+7\ell)$ or $(r-7\ell,r]$. The final identity is Lemma~\ref{ir:lem-partition}.
+\end{proof}
+
+Hence a boundary cell is evaluated on the view $S$, where runs are maximal within $S$ and its midpoints are restricted to $B'$. A regular family of $T$ cut by $l$ or $r$ is never clipped by hand. Lemma~\ref{ir:lem-local} applied to $S$ re-derives the families of the view, and the at most $O(1)$ members whose $t$-range would be truncated appear there as explicit runs.
+
+\begin{lemma}[computing a certificate]\label{ir:lem-enum}
+For a cell $B$ of $S$, a list of $O(\log N)$ explicit runs and regular families whose union of $\mathrm{Words}_\ell$ equals $\mathrm{Cert}_S(B)$ can be computed with $O(\operatorname{polylog}N)$ PILLAR operations.
+\end{lemma}
+\begin{proof}
+\emph{Anchors.} Use the anchors $\beta_1$, $\min(\beta_1+\ell,\beta_2)$ and $\beta_2$, located by select. Consecutive anchors are at most $\ell$ apart. Consider a qualifying run with seed midpoint $g_0\in B$. Some anchor lies in $[g_0-\ell+1,g_0]$, and the seed covers $[g_0-\ell,g_0+\ell-1]$ because $p_{\min}\ge\ell$. So every qualifying run contains an anchor.
+
+\emph{Collecting runs.} Apply Lemma~\ref{ir:lem-local} at each anchor, and test explicit runs by~\eqref{ir:eq-qual} in $O(1)$ time.
+
+\emph{Filtering families.} For a family member $P$, Lemma~\ref{ir:lem-regular} shows that $\mathrm{Words}_\ell(R_P)\ne\emptyset$ if and only if $P\in\Lambda_\ell$, and that the feasible midpoints are $[c,c+ov]$ for every member. The qualifying members are therefore all of $\mathcal P\cap\Lambda_\ell$ if $[c,c+ov]\cap B\ne\emptyset$, and none otherwise. Keep the family with $\mathcal P\cap\Lambda_\ell$, which is again a set of consecutive terms.
+
+Duplicates are harmless, since only the union of word sets matters.
+\end{proof}
+
+\subsection{Linear disjoint-group encoding}\label{ir:sec-sq-enc}
+
+\par\smallskip\noindent\textbf{Groups and slots.}\quad 
+A \emph{slot} is a pair $(\gamma,z)$ of a group key $\gamma$ and an integer $z$. Each word $w\in\mathrm{Sq}_\ell$ is mapped to exactly one slot $\Sigma(w)$, as follows.
+
+\begin{itemize}
+\item \emph{Nonprimitive half.} Let $w=\mathrm{rot}_x(C)^{2k}$ with $k\ge2$ and $P=|C|$. Put $q_0=\max(2,\lceil\ell/P\rceil)$, and map $w$ to
+\[
+\gamma=(\ell,\textup{NP},C),\qquad z=(k-q_0)P+x .
+\]
+\item \emph{Plain primitive half.} If $k=1$ and $x\notin K(C)$, map $w$ to $\gamma=(\ell,\textup{PL},C)$ and $z=x$.
+\item \emph{Special.} If $k=1$ and $w$ is special with key $(\tau,P,t)$, where $\tau=(ov,X,Y)$ and $\delta=|X|$, write $P=q\delta+\rho$ with $0\le\rho<\delta$, and map $w$ to
+\[
+\gamma=(\ell,\textup{SP},\tau,\rho),\qquad z=q(ov+1)+t .
+\]
+\end{itemize}
+
+Group keys contain strings ($C$, or $X$ and $Y$). These are stored as content handles of the dynamic string backend~\cite{kk,chenruns}, which supports deterministic equality and order comparison in polylogarithmic time, unaffected by later edits. A dictionary assigns group identifiers to live keys.
+
+\begin{lemma}\label{ir:lem-inj}
+$\Sigma$ is a well-defined injective map on $\bigcup_\ell\mathrm{Sq}_\ell$. Consequently, for any family of words, the number of distinct words equals the number of distinct slots.
+\end{lemma}
+\begin{proof}
+\emph{Well-defined.} The band, the kind of word ($k\ge 2$, plain, or special) and every key component are functions of the word, by Lemmas~\ref{ir:lem-root}, \ref{ir:lem-type} and~\ref{ir:lem-arc}. In particular, $q_0$ depends only on $\ell$ and $|C|$, and not on any run.
+
+\emph{Injective.} Different kinds of words, and different bands, use disjoint groups.
+\begin{itemize}
+\item In an \textup{NP} group, $P=|C|$ is known and $x\in[0,P)$, so $z$ determines $(k,x)$ and hence $w$.
+\item In a \textup{PL} group, $x$ determines $w$.
+\item In an \textup{SP} group, $0\le t\le ov$ gives $q=\lfloor z/(ov+1)\rfloor$ and $t=z\bmod(ov+1)$. Then $P=q\delta+\rho$, and Lemma~\ref{ir:lem-type} recovers $w$.
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[explicit runs]\label{ir:lem-explicit}
+For an explicit run $R=[L,E]$ with least period $P$, length $\lambda$ and $S[L..L+P-1]=\mathrm{rot}_s(C)$, the set $\Sigma(\mathrm{Words}_\ell(R))$ is a union of at most eight half-open intervals. These are computable with $O(1)$ PILLAR operations once $C$ and $K(C)$ are known, and they cover at most $5\ell$ slots, all with coordinates in $[0,3\ell)$.
+\end{lemma}
+\begin{proof}
+A start $j$ has phase $(s+j-L)\bmod P$. The number of starts for half-length $kP$ is $\lambda-2kP+1$, and their phases form the cyclic arc of length $\min(P,\lambda-2kP+1)$ beginning at $s$.
+
+\emph{Nonprimitive part.} Let $q_1=\lfloor(2\ell-1)/P\rfloor$ and $q_{\mathrm{top}}=\min(q_1,\lfloor\lambda/(2P)\rfloor)$; this part is empty if $q_{\mathrm{top}}<q_0$. For $q_0\le k<q_{\mathrm{top}}$ we have $\lambda\ge2(k+1)P$, so there are more than $P$ starts and every phase occurs. These values of $k$ give the single interval
+\[
+[0,(q_{\mathrm{top}}-q_0)P)
+\]
+(omitted if empty). The top exponent contributes one arc, shifted by $(q_{\mathrm{top}}-q_0)P$, which splits at phase $0$ into at most two intervals. The slot count is at most
+\[
+(q_1-q_0+1)P\le\ell-1+P\le3\ell,
+\]
+and the same bound limits the coordinates.
+
+\emph{Primitive part.} This part arises only if $P\in\Lambda_\ell$. Let $J$ be the phase arc for $k=1$.
+\begin{itemize}
+\item $J\setminus K(C)$ consists of at most two arcs. Since phase $0$ lies in at most one of them, they give at most three intervals in the \textup{PL} group.
+\item $J\cap K(C)$ has at most two components. Each is a contiguous sub-arc of the arc $K(C)$, which is not the whole cycle. The map $x\mapsto t=(x-f)\bmod P$ sends such a component to a single $t$-interval at fixed $q$, giving at most two \textup{SP} intervals.
+\end{itemize}
+This part covers at most $P\le2\ell$ slots. Its coordinates are $z<(q+1)(ov+1)\le P+\delta<3\ell$, using $ov+1\le\delta\le P/4$.
+\end{proof}
+
+\begin{lemma}[regular families]\label{ir:lem-bulk}
+Let $(F,G,\delta,\mathcal P)$ be a regular family with $\mathcal P\subseteq\Lambda_\ell$, and write $\mathcal P=\{q\delta+\rho:q\in[q_{lo},q_{hi}]\}$. Then $\Sigma\big(\bigcup_{P\in\mathcal P}\mathrm{Words}_\ell(R_P)\big)$ is the single interval
+\[
+[\,q_{lo}(ov+1),\,(q_{hi}+1)(ov+1)\,)
+\]
+in the group $(\ell,\textup{SP},\tau,\rho)$, where $\tau=(ov,S[b-\delta+1..b],S[c..c+\delta-1])$. The interval has fewer than $2\ell$ slots.
+\end{lemma}
+\begin{proof}
+The terms of $\mathcal P$ differ by $\delta$, so they share $\rho$ and have consecutive quotients $q$. By Lemma~\ref{ir:lem-regular}, every member contributes exactly the special words of type $\tau$ with all offsets $t\in[0,ov]$. These are precisely the slots $q(ov+1)+t$, and together they tile the interval without gaps.
+
+For the size, $q_{hi}-q_{lo}\le(\ell-1)/\delta$ and $ov+1\le\delta\le\ell/2$, so the interval has at most $\ell-1+\delta<2\ell$ slots.
+\end{proof}
+
+No members of a family are expanded, and no two-dimensional phase--period mask is needed. Because each member receives all offsets, the product coordinate $q(ov+1)+t$ is filled contiguously.
+
+For example, take $\ell=16$, $\delta=3$, $ov=1$, $\rho=2$, and members $P\in\{17,20,23\}$ (so $q=5,6,7$). The six words $(\tau,P,t)$ with $t\in\{0,1\}$ occupy exactly the slots $[10,16)$ of $(16,\textup{SP},\tau,2)$. An explicit special square such as $(\tau,20,1)$, for instance coming from a saturated member listed separately, maps to the same slot $13$ and is therefore not counted twice.
+
+Lemma~\ref{ir:lem-inj} makes slots consistent across all descriptors, blocks and times, without matching run identities or family partitions.
+
+\subsection{Maintenance and queries}\label{ir:sec-sq-alg}
+
+For each band $\ell\le N$, we keep the records of all blocks, where a record is a triple (block ID, group, half-open interval). They are stored in an instance $\mathcal U_\ell$ of the dynamic range grouped interval union. We use the following interface: given a contiguous range of block IDs and an extra list $Q$ of group-interval pairs, report the number of distinct slots covered by the records in the range together with $Q$.
+
+\par\smallskip\noindent\textbf{Updates.}\quad 
+For each band, an edit is processed in four steps.
+\begin{enumerate}
+\item Determine the $O(1)$ blocks of Corollary~\ref{ir:cor-edit}.
+\item Delete all their records from $\mathcal U_\ell$.
+\item Perform the edit in the backend~\cite{kk} and in the block structure, retiring old IDs and registering new IDs in order.
+\item For each new or affected block, compute the descriptors of Lemma~\ref{ir:lem-enum} on $T'$, and insert the intervals of Lemmas~\ref{ir:lem-explicit} and~\ref{ir:lem-bulk}.
+\end{enumerate}
+Records are removed before their IDs disappear, and IDs exist before their records are inserted. By Corollary~\ref{ir:cor-edit}, every untouched block keeps a correct certificate, even though its content-keyed records may now describe runs that differ physically from those for which they were computed.
+
+\par\smallskip\noindent\textbf{Queries.}\quad 
+For a query $[l,r]$ and each band with $2\ell\le r-l+1$:
+\begin{enumerate}
+\item locate the interior range by rank/select;
+\item compute the $O(\log N)$ descriptors of the $O(1)$ boundary cells on the view $T[l..r]$ (Lemma~\ref{ir:lem-enum});
+\item query $\mathcal U_\ell$ with this range and the resulting intervals as $Q$.
+\end{enumerate}
+The answer is the sum of the returned counts.
+
+\begin{proposition}\label{ir:prop-red}
+The procedure above returns the exact number of distinct nonempty squares occurring in $T[l..r]$. Over all bands, it stores $O(N\log N)$ records, and the certificates can be built in $\tilde O(N)$ time. Each update performs, per band, $O(1)$ block-ID changes and $O(\operatorname{polylog}N)$ record changes and PILLAR operations. Each query performs one union query per band with $O(\log N)$ extra intervals. Every interval has length $O(\ell)$ and coordinates in $[0,3\ell)$.
+\end{proposition}
+\begin{proof}
+\emph{Correctness.} By Corollary~\ref{ir:cor-query}, the stored and freshly computed records of a band together encode $\Sigma(\mathrm{Sq}_\ell(T[l..r]))$. Lemma~\ref{ir:lem-inj} turns slot counts into word counts. Bands are disjoint by half-length.
+
+\emph{Counting.} A band has $O(N/\ell+1)$ blocks, each with $O(\log N)$ descriptors and $O(1)$ intervals per descriptor; summing over the $O(\log N)$ bands gives $O(N\log N)$ records. The per-update and per-query bounds follow from Corollary~\ref{ir:cor-edit} and Lemmas~\ref{ir:lem-arc}, \ref{ir:lem-enum}, \ref{ir:lem-explicit} and~\ref{ir:lem-bulk}.
+\end{proof}
+
+With the grouped interval union structure, this yields the $\tilde O(N)$ space and preprocessing and the amortized $\tilde O(N^{1/3})$ update and query bounds of the theorem.
+
+\section{Exact counters for square bands}\label{ir:sec:sq-counters}
+
+Fix a scale $\ell\in\{2^i:0\le i\le\lfloor\log_2 N\rfloor\}$. Let $\mathcal S_\ell$ be the set of square words $uu$ with $\ell\le|u|\le2\ell-1$; these bands partition the set of all squares. For an occurrence $S[s\,..\,s+2p-1]$ of a square with half-length $p$, we call $s+p$ its \emph{center}. We use the following facts from the preceding sections.
+
+\begin{itemize}
+\item[(Q1)] \emph{Encoding.} There is an injective map $w\mapsto(\gamma(w),z(w))$ from $\mathcal S_\ell$ to pairs consisting of a group key and an integer coordinate in $[0,c_0\ell)$, for a constant $c_0$. Group keys are \emph{intrinsic}: they depend only on the word $w$. A key is a canonical necklace handle, together with a type tag for the special groups of primitive squares. Keys are represented by integer handles of a deterministic content dictionary. A \emph{record} $(\pi,\gamma,[\alpha,\beta])$ consists of a position $\pi$ and the set of words $w$ with $\gamma(w)=\gamma$ and $\alpha\le z(w)\le\beta$; we say the record \emph{denotes} these words.
+\item[(Q2)] \emph{Certificates.} Let $S$ be any string with PILLAR access, either $T$ or a fragment view $T[l\,..\,r]$. Let $J$ be an interval of centers of $S$ with $|J|=O(\ell)$. Then a set $\mathrm{cert}_S(J)$ of $O(\log^{O(1)}N)$ group/interval pairs can be computed in $O(\log^{O(1)}N)$ time, and it has two properties:
+  \begin{itemize}
+  \item[(a)] every denoted word has an occurrence in $S$ contained in $[\min J-6\ell,\max J+6\ell]$ (near-occurrence);
+  \item[(b)] every $w\in\mathcal S_\ell$ with an occurrence in $S$ centered in $J$ is denoted (completeness).
+  \end{itemize}
+  The certificate is assembled from a descriptor of the qualifying runs. This descriptor consists of $O(\log^{O(1)}N)$ explicit runs and $O(\log^{O(1)}N)$ arithmetic families of runs, each of exponent $<3$, which feed the special groups. Every run of exponent $\ge3$ containing a square of $\mathcal S_\ell$ centered in $J$ is explicit. Whole qualifying runs are used, so certificates are enlarged by all band words of these runs.
+\item[(Q3)] \emph{Dynamic center blocks.} The centers of $T$ are partitioned into \emph{blocks}. These are consecutive intervals of length between $\ell$ and $\beta\ell$, for a constant $\beta$, except when $|T|<\ell$. Block identities are tokens of an order-maintenance list $\mathcal O_\ell$, so comparisons take $O(1)$ time. Under an edit, amortized $O(1)$ blocks per scale are created or destroyed, and $\mathrm{cert}_T(B)$ changes for $O(1)$ further blocks $B$. We store $\mathrm{cert}_T(B)$ as records with position $\pi=B$. We keep this block certificate even when its words are duplicated by neighbours; multiplicities are harmless below.
+\end{itemize}
+
+The kernel of the dynamic string is the structure of Kempa and Kociumaka~\cite{kk}. The run tools are the validated ones of~\cite{chenruns,chenpal}, as recalled earlier.
+
+Unlike the palindrome counters, the squares need no rebasing of group keys along heavy--light row histories. Keys are intrinsic and coordinates are numeric. Hence a changed certificate is handled by deleting the block's stored records by identifier and inserting the recomputed ones. We never subtract an arithmetic subrange from a record.
+
+\paragraph{Small scales ($\ell\le N^{1/3}$).}
+Expand every record $(\pi,\gamma,[\alpha,\beta])$ into $\beta-\alpha+1=O(\ell)$ \emph{slots} $(\pi,c)$. The \emph{color} of slot $z$ is $c=(\gamma,z)$; it is a numeric key, and no word is reconstructed.
+
+Order the slots by $\pi$, breaking ties by a serial number. For each slot let $\mathrm{prev}$ be the position of the preceding slot of the same color, or $-\infty$ if there is none.
+
+\begin{lemma}\label{ir:lem:distinct-color}
+For block tokens $L\preceq R$, the number of distinct colors having a slot with $L\preceq\pi\preceq R$ equals the number of slots with $L\preceq\pi\preceq R$ and $\mathrm{prev}\prec L$.
+\end{lemma}
+\begin{proof}
+Consider a color $c$ that has a slot in the range. Its first slot in the range has $\mathrm{prev}\prec L$. Every later slot of $c$ in the range has $\mathrm{prev}\succeq L$, including slots sharing a block with an earlier one.
+\end{proof}
+
+We store four structures:
+\begin{itemize}
+\item a balanced search tree over colors;
+\item for each color, a search tree of its slots in slot order;
+\item a weight-balanced range tree over the points $(\pi,\mathrm{prev})$, answering dominance counts. All its comparisons are $O(1)$-time order-maintenance comparisons, so creating new tokens never invalidates it;
+\item for each block, the list of its slots.
+\end{itemize}
+
+Inserting or deleting a slot changes its own point and the $\mathrm{prev}$ of its successor of the same color. This costs $O(\log^{O(1)}N)$ time.
+
+The current text has $O(N/\ell+1)$ blocks with $O(\log^{O(1)}N)$ records each, hence $O(N\log^{O(1)}N)$ slots. By (Q3), an edit replaces $O(\log^{O(1)}N)$ records, so it costs $O(\ell\log^{O(1)}N)$ amortized time.
+
+\paragraph{Large scales ($\ell>N^{1/3}$).}
+Here records stay compact. There are $M_\ell=O((N/\ell+1)\log^{O(1)}N)$ of them. They are kept in the grouped interval-union structure proved earlier in the paper, with the following interface.
+
+\begin{proposition}[Grouped interval union]\label{ir:prop:giu}
+Positions are tokens of an order-maintenance list. Consider a dynamic multiset of at most $M$ records $(\pi,\gamma,[\alpha,\beta])$ and a parameter $s\ge1$. A deterministic structure supports:
+\begin{itemize}
+\item insertion of a record, and deletion of a record by identifier, in $O(s\log^{O(1)}N)$ amortized time;
+\item the query
+\[\mathrm{GU}(L,R)=\sum_{\gamma}\Bigl|\bigcup\{[\alpha,\beta]:(\pi,\gamma,[\alpha,\beta])\text{ present},\ L\preceq\pi\preceq R\}\Bigr|\]
+in $O((M/s+1)\log^{O(1)}N)$ time.
+\end{itemize}
+It is built from $M$ records in $O(M\log^{O(1)}N)$ time. Its space is $O(M\log^{O(1)}N)$ plus the storage allocated since the last build.
+\end{proposition}
+
+Inside the structure, light groups ($<s$ records) are painted into static weighted boxes rebuilt on change, in the manner of the heavy-path, sum--max and weighted-box technique of~\cite[Lemma~4]{akl}. Heavy groups use coordinate partitions, full-cover emptiness and partial paint oracles. We choose $s_\ell=\lceil\sqrt{N/\ell+1}\,\rceil$. An edit then costs $O(\sqrt{N/\ell+1}\log^{O(1)}N)$ amortized, and so does a call to $\mathrm{GU}$.
+
+\section{Internal queries and complexity}\label{ir:sec:sq-query}
+
+\begin{lemma}[Query decomposition]\label{ir:lem:sq-decomp}
+Let $U=T[l\,..\,r]$ with $|U|\ge2\ell$. Let $I=[l+6\ell,\,r-6\ell]$, possibly empty. Let $\mathcal B_{\mathrm{in}}$ be the set of blocks contained in $I$, which is a contiguous token range. Let $C(U)=[l+\ell,\,r-\ell+1]$ be the set of possible centers of band squares inside $U$. For each block $B\notin\mathcal B_{\mathrm{in}}$ meeting $C(U)$, let $J_B=B\cap C(U)$. Then:
+\begin{itemize}
+\item there are $O(1)$ such blocks $B$;
+\item the set of words of $\mathcal S_\ell$ occurring in $U$ equals the union of the words denoted by $\mathrm{cert}_T(B)$ for $B\in\mathcal B_{\mathrm{in}}$ and by $\mathrm{cert}_U(J_B)$ for the boundary blocks.
+\end{itemize}
+\end{lemma}
+\begin{proof}
+A boundary block meets $C(U)\setminus I$. This set lies in two strips of length less than $6\ell$, or in all of $C(U)$ when $I=\emptyset$, in which case $|C(U)|\le12\ell$. Each strip meets $O(1)$ blocks of length $\ge\ell$.
+
+$\supseteq$: Let $B\in\mathcal B_{\mathrm{in}}$. By (Q2a), each word of $\mathrm{cert}_T(B)$ occurs in $T$ within $[\min B-6\ell,\max B+6\ell]\subseteq[l,r]$, hence in $U$. This holds although the run responsible for it may cross $l$ or $r$, and although it may differ from the square at the seed center. Words of $\mathrm{cert}_U(J_B)$ occur in $U$ by (Q2a) applied to $S=U$.
+
+$\subseteq$: Let $w\in\mathcal S_\ell$ occur in $U$ at $T[x\,..\,y]$ with center $c\in C(U)$, and let $B\ni c$ be its block. If $B\in\mathcal B_{\mathrm{in}}$, then (Q2b) for $T$ puts $w$ into $\mathrm{cert}_T(B)$. Otherwise $c\in J_B$. The occurrence lies inside $U$, so (Q2b) for $S=U$ puts $w$ into $\mathrm{cert}_U(J_B)$.
+\end{proof}
+
+Group keys of $\mathrm{cert}_U(J_B)$ are intrinsic, so they agree with the global ones. A key that is new to the dictionary is inserted and later reclaimed. By injectivity of (Q1), the number of distinct band words in $U$ is the number of distinct pairs $(\gamma,z)$ in the union of Lemma~\ref{ir:lem:sq-decomp}. If $|U|<2\ell$, the band contributes $0$.
+
+\par\smallskip\noindent\textbf{Small-scale query.}\quad 
+Let $[L,R]$ be the token range of $\mathcal B_{\mathrm{in}}$, and let $X$ be the set of boundary colors. These come from $O(\log^{O(1)}N)$ boundary records with $O(\ell)$ slots each; we sort them to remove duplicates. If $[L,R]$ is nonempty, the answer is the count of Lemma~\ref{ir:lem:distinct-color} plus the number of colors $c\in X$ with no slot in $[L,R]$. We test this by a successor search for $L$ in the tree of $c$; a color absent from the dictionary fails trivially. If $[L,R]$ is empty, the answer is $|X|$. The total time is $O(\ell\log^{O(1)}N)$.
+
+\par\smallskip\noindent\textbf{Large-scale query by temporary insertion.}\quad 
+We keep a permanent sentinel token $\sigma$ at the end of $\mathcal O_\ell$, which never holds a block record. The query proceeds in three steps.
+\begin{enumerate}
+\item Insert every boundary record into the structure of Proposition~\ref{ir:prop:giu}. If $[L,R]\ne\emptyset$, it gets position $L$, so no new coordinate is created; ties with the records of block $L$ are permitted, since records are distinguished by identifier. Otherwise it gets position $\sigma$, and we set $L=R=\sigma$.
+\item Return $\mathrm{GU}(L,R)$.
+\item Delete exactly the inserted records.
+\end{enumerate}
+
+Records in the range are precisely the block records of $\mathcal B_{\mathrm{in}}$ plus the boundary records. So $\mathrm{GU}(L,R)$ counts the distinct pairs of the union, which is the band answer. After step~3, the record multiset equals the one before the query. The internal partitions may differ, but they represent the same multiset.
+
+The steps form a legal operation sequence of Proposition~\ref{ir:prop:giu}. Any rebuild, split or merge triggered by the temporary operations is part of their amortized $O(s_\ell\log^{O(1)}N)$ cost. The query therefore costs $O(\sqrt{N/\ell+1}\log^{O(1)}N)$ amortized. A query-private copy of the affected groups would also work, but it is unnecessary.
+
+\begin{theorem}[Internal distinct squares]\label{ir:thm:sq-upper}
+Consider a dynamic text of length at most $N$ over an alphabet of size $N^{O(1)}$, under single-character substitutions, insertions and deletions. The structure answers, for arbitrary $l,r$, the exact number of distinct square words occurring in $T[l\,..\,r]$. It is deterministic, with amortized $\tilde O(N^{1/3})$ time per update and per query, and $\tilde O(N)$ preprocessing and space.
+\end{theorem}
+\begin{proof}
+\emph{Correctness.} The answer is the sum of the band answers over the $O(\log N)$ scales, which is correct by Lemma~\ref{ir:lem:sq-decomp}. Here $\mathrm{cert}_U(J_B)$ is computed through PILLAR operations on the clipped view $U$, which reduce to operations on $T$ via~\cite{kk}.
+
+\emph{Time.} An update first updates the dynamic string. Then, for every scale, it recomputes $O(1)$ amortized block certificates (Q3). A query computes $O(1)$ boundary certificates per scale. A small scale costs $O(\ell\log^{O(1)}N)$ per operation and a large scale $O(\sqrt{N/\ell}\log^{O(1)}N)$, using $\ell\le N$. Both geometric sums over dyadic $\ell$ are dominated by $\ell\approx N^{1/3}$, which gives $O(N^{1/3}\log^{O(1)}N)$.
+
+\emph{Preprocessing.} We build the dynamic string, the blocks and all certificates in $\tilde O(N)$ time: there are $O(N/\ell+1)$ blocks per scale, each certificate costs $\log^{O(1)}N$, and no $\ell^2$ enumeration occurs. The slot structures are filled by bulk insertion, and the grouped structures are built in $O(M_\ell\log^{O(1)}N)$.
+
+\emph{Space.} Live data uses $O(N\log^{O(1)}N)$ slots per small scale, $M_\ell$ records per large scale, and dictionary entries of the same order. Garbage consists of:
+\begin{itemize}
+\item tombstoned block tokens;
+\item dictionary entries of vanished content, including fragments created by queries;
+\item superseded internal states of the grouped structures.
+\end{itemize}
+Every operation allocates at most its running time, $\tilde O(N^{1/3})$. We rebuild everything from the current text after every $\lceil N^{2/3}\rceil$ operations, which keeps the garbage at $\tilde O(N)$. A rebuild costs $\tilde O(N)$, i.e.\ $\tilde O(N^{1/3})$ amortized.
+\end{proof}
+
+\section{A matching conditional lower bound}\label{ir:sec:sq-lower}
+
+We use the plain OMv conjecture through the consequence~\cite[Theorem~2.2]{hkns}. For every $\varepsilon>0$, OMv on $n\times n$ matrices cannot be solved with polynomial preprocessing of the matrix and $O(n^{3-\varepsilon})$ total time for the $n$ online products.
+
+\begin{theorem}\label{ir:thm:sq-lower}
+Assume the OMv conjecture, and fix $\varepsilon>0$. No algorithm maintains a string of length $N$ over an alphabet of size $O(N^{2/3})$ under substitutions with polynomial preprocessing, and answers internal distinct-square queries, with amortized update and query time both $O(N^{1/3-\varepsilon})$.
+\end{theorem}
+\begin{proof}
+Let $M$ be an $n\times n$ Boolean matrix. Use private letters $a_j,d_j$ for every column $j$, and a supply of letters that each occur exactly once in the text; we call these \emph{separators}. Set
+\[W_i=4n-2i+2,\qquad\text{so that}\qquad W_i/2=2n-i+1\in[n+1,2n]\]
+is strictly decreasing in $i$.
+
+The text consists of rows $i=1,\dots,n$ followed by a mask section. Row $i$ begins with its own separator (the \emph{cut} of row $i$), present even when the row is empty. It continues with the gadgets $a_j^{W_i}$ for all $j$ with $M_{ij}=1$, each followed by a separator. The mask section begins with a cut and consists of $a_j^{4n+1}$ for $j=1,\dots,n$, each followed by a separator. Hence $N=\Theta(n^3)$, and the alphabet has size $O(n^2)$.
+
+A square word contains each of its letters an even, positive number of times. Therefore no square contains a separator or a letter that occurs once. Every square occurrence then lies inside a single unary block, and all square words have the form $a_j^{2t}$.
+
+For an online vector $v$, substitute the center letter of the $j$-th mask by $d_j$ if $v_j=1$, and by $a_j$ otherwise. When $v_j=1$, the mask becomes $a_j^{2n}d_ja_j^{2n}$. Now $d_j$ is unique, so the mask supplies $a_j^{2t}$ exactly for $t\le n$. When $v_j=0$, it supplies them for $t\le2n$.
+
+Let $Q_i$ be the suffix starting at the cut of row $i$; $Q_{n+1}$ is the mask section. The query on $Q_i$ returns $c_i=\sum_jh_j(i)$, where $h_j(i)$ is the maximum of the mask bound for column $j$ and of $W_{i'}/2$ over all $i'\ge i$ with $M_{i'j}=1$. Each difference $h_j(i)-h_j(i+1)$ is nonnegative. It is positive if and only if $M_{ij}=1$ and $v_j=1$:
+\begin{itemize}
+\item If $v_j=1$, then $W_i/2\ge n+1$ exceeds the mask bound $n$ and every later row value.
+\item If $v_j=0$, the mask bound $2n$ dominates everything.
+\end{itemize}
+Hence $(Mv)_i=1$ if and only if $c_i>c_{i+1}$.
+
+For example, take $n=2$, $M=\begin{pmatrix}1&0\\1&1\end{pmatrix}$ and $v=(0,1)$. We get $c_1=c_2=4+3$ and $c_3=4+2$, so the output is $(0,1)=Mv$.
+
+Each vector uses $n$ substitutions and $n+1$ queries, answered before the next vector arrives. All $n$ vectors therefore take $O(n^2)$ operations. With amortized time $O(N^{1/3-\varepsilon})=O(n^{1-3\varepsilon})$ per operation, the online phase runs in $O(n^{3-3\varepsilon})$ after polynomial preprocessing. This contradicts~\cite[Theorem~2.2]{hkns}.
+\end{proof}
+
+This matches the exponent of Theorem~\ref{ir:thm:sq-upper}. The lower bound concerns internal queries over alphabets of polynomial size. It implies nothing about counting distinct squares of the whole text, or about a fixed binary alphabet. It is conditional on OMv, not unconditional.
+
+\section{Fixed integer powers and nonprimitive words}\label{ir:sec:powers}
+
+Let $\rho$ be primitive with $|\rho|=P$, and let $\rho_x$ be its rotation of phase $x\in[0,P)$. If $w=\rho_x^{\,q}$ with $q\ge2$, Fine--Wilf shows that the smallest period of $w$ is $P$. Hence $w$ is identified by $(C,x,q)$, where $C$ is the necklace of $\rho$.
+
+A run $[L,E]$ with period $P$ and length $R=E-L+1$ realizes $\rho_x^{\,q}$ for every phase as long as one more copy of $\rho$ still fits, i.e.\ $(q+1)P\le R$. At the largest admissible $q$, the realized phases form a cyclic arc of length $\min(P,R-qP+1)$.
+
+\subsection{Fixed $k\ge3$}
+The band is $\mathcal S^{(k)}_\ell=\{u^k:\ell\le|u|\le2\ell-1\}$. For fixed $k$, the word $u^k$ determines $u$. Write $u=\rho_x^{\,q}$ with $q\ge1$, and use the coordinate $z=(q-q_0)P+x$ with $q_0=\lceil\ell/P\rceil$. A run realizes:
+\begin{itemize}
+\item all phases for $q_0\le q<q_{\mathrm{top}}$, where $q_{\mathrm{top}}=\min(\lfloor(2\ell-1)/P\rfloor,\lfloor R/(kP)\rfloor)$;
+\item an arc of length $\min(P,R-kq_{\mathrm{top}}P+1)$ at $q_{\mathrm{top}}$.
+\end{itemize}
+These are $O(1)$ intervals of $z\in[0,2\ell)$.
+
+Every contributing run has $R\ge kP\ge3P$. Consequently no special type arises, and the arithmetic families of exponent $<3$ contribute nothing.
+
+\emph{Anchoring.} An occurrence starting at $s$ is anchored at $g=s+p$, its gap after the first root. The square $uu$ at the start of the occurrence has center $g$ and belongs to $\mathcal S_\ell$. Hence the run of every $k$-th power anchored in $J$ is an explicit run of the square descriptor of $J$ (Q2), and $\mathrm{cert}^{(k)}_S(J)$ is read off these runs. The feasible anchors of root length $p$ form
+\[F(p)=[L+p,\ E-(k-1)p+1],\]
+which is nonempty if and only if $kp\le R$, and which shrinks as $p$ grows. Eligible root lengths therefore form a prefix, and a run qualifies for $J$ if and only if $F(p_{\min})\cap J\neq\emptyset$, where $p_{\min}=Pq_0$ is the smallest admissible root length.
+
+\emph{Near-occurrence.} Let $g_0\in F(p_{\min})\cap J$, and take a realized word with root length $p$. Clamping $g_0$ into $F(p)$ moves it by at most $(k-1)(p-p_{\min})<(k-1)\ell$. The anchors of the prescribed phase form a progression with difference $P$ inside $F(p)$, so one of them lies within $P-1<2\ell$ of the clamped point. The resulting occurrence lies in
+\[[g_0-(k+3)\ell,\ g_0+(3k-1)\ell)\subseteq[g_0-3k\ell,\ g_0+3k\ell].\]
+Thus (Q2) holds with margin $3k\ell$ instead of $6\ell$; for $k=2$ the two coincide.
+
+Consequently, Lemma~\ref{ir:lem:sq-decomp} holds with $I=[l+3k\ell,r-3k\ell]$ and $O(k)$ boundary blocks. Sections~\ref{ir:sec:sq-counters}--\ref{ir:sec:sq-query} then apply unchanged, with constants depending on $k$.
+
+For the lower bound with any fixed $k\ge2$, take rows $a_j^{k(2n-i+1)}$ and masks $a_j^{2kn+1}$ with a toggled center. A unary run $a^m$ contains $a^{kt}$ exactly for $t\le\lfloor m/k\rfloor$. This gives row values $2n-i+1\ge n+1$, an active mask value $n$ and an inactive mask value $2n$. A $k$-th power contains each of its letters at least twice, so separators and the letters $d_j$ are excluded as before. The proof of Theorem~\ref{ir:thm:sq-lower} carries over with $N=O_k(n^3)$.
+
+\subsection{All nonprimitive words}
+We count the distinct words $\rho^q$ with $q\ge2$; each such word is counted once, whatever $q$ is. Split them into two disjoint layers.
+\begin{itemize}
+\item \emph{Layer $A_{\ell'}$:} squares of primitive words of half-length in $[\ell',2\ell')$. In (Q1), these are exactly the words whose group key is special or is a plain necklace of length at least $\ell'$. Since $q_0=1$ forces $q=1$, the restriction acts record by record on the square certificates of scale $\ell'$.
+\item \emph{Layer $B_\ell$:} the words $\rho^q$ with $q\ge3$ and $m=qP\in[\ell,2\ell)$. They use group keys $(C,{\ge}3)$, which are tagged to stay disjoint from layer $A$, and the coordinate $z=(q-q_0)P+x$ with $q_0=\max(3,\lceil\ell/P\rceil)$. The run bounds are as above, with $q_{\mathrm{top}}=\min(\lfloor(2\ell-1)/P\rfloor,\lfloor R/P\rfloor)$ and top arc length $\min(P,R-q_{\mathrm{top}}P+1)$.
+\end{itemize}
+
+\emph{Anchoring in layer $B_\ell$.} Anchor an occurrence starting at $s$ at its central gap $g=s+\lfloor m/2\rfloor$. Put $h=\lfloor q/2\rfloor$. The occurrence begins with the square $(\rho_x^{\,h})^2$, whose half-length $hP$ lies in $[m/3,m/2]$ (using $q\ge3$) and hence in $[\lceil\ell/3\rceil,\ell)$. Its center lies in $[g-\lfloor P/2\rfloor,g]$.
+
+So the run lies among the explicit runs of exponent $\ge3$ that appear in the square descriptors of $J'=[\min J-\ell,\max J]$. These descriptors are taken at the at most two square scales in $\{\ell/4,\ell/2\}\cap\mathbb N$, which cover $[\lceil\ell/3\rceil,\ell)$.
+
+The feasible central gaps of length $m$ form
+\[F(m)=[L+\lfloor m/2\rfloor,\ E-\lceil m/2\rceil+1],\]
+which shrinks as $m$ grows. Qualification uses $m_{\min}=Pq_0$.
+
+\emph{Near-occurrence.} Clamping moves the anchor by at most $\lceil(m-m_{\min})/2\rceil<\ell$. Fixing the phase moves it by less than $P\le(2\ell-1)/3<\ell$. The occurrence lies within $\ell$ of its anchor, so it lies within $3\ell$ of $g_0$.
+
+\emph{Complexity.} Layer $A_{\ell'}$ has margin $6\ell'$. Both layers have $O(\log^{O(1)}N)$ records per block and $O(\ell)$ slots per record. The counter scheme and the analysis of Theorem~\ref{ir:thm:sq-upper} therefore give deterministic amortized $\tilde O(N^{1/3})$ updates and queries with $\tilde O(N)$ space and preprocessing. The answer is $\sum_{\ell'}|A_{\ell'}|+\sum_\ell|B_\ell|$.
+
+\emph{Lower bound.} Take rows $a_j^{2n-i+1}$ and masks $a_j^{2n+1}$ with a toggled center. The run $a^m$ contains the $m-1$ nonprimitive words $a^t$, $2\le t\le m$. This yields row values above $n$, an active mask value $n$ and an inactive mask value $2n+1$. A nonprimitive word contains each of its letters at least twice, so unique letters are excluded. This gives the same $\Theta(n^3)$ reduction and the matching exponent.
+
+This result counts integer powers only. Fractional repetitions of exponent $\ge2$ require a different geometry, and occurrences are not counted. Subtracting from a dynamic internal count of all distinct factors yields the number of distinct primitive factors of $T[l\,..\,r]$. The cost is that of the general count, $\tilde O(N^{3/5})$ by the general internal distinct-factor theorem, plus $\tilde O(N^{1/3})$; we claim no optimality for primitive words.
+
+\section{Scope of square and power queries}\label{ir:sec:scope}
+
+\par\smallskip\noindent\textbf{Scope of the square results.}\quad 
+All upper bounds are exact, deterministic and amortized, for fixed capacity $N$ and alphabets of polynomial size. The amortization also covers rebuilds triggered by temporary query insertions. We do not claim:
+\begin{itemize}
+\item the same bounds when $k$ grows with $N$;
+\item support for block edits;
+\item frequency thresholds for squares or powers;
+\item reporting the words;
+\item worst-case bounds.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Contributions and imported tools.}\quad 
+The local run machinery and the special types of primitive squares are imported from prior work, as discussed earlier, and no novelty is claimed for them. The static painting is imported from~\cite[Lemma~4]{akl}. What this part adds is the interval representation and the internal query engine. The grouped interval-union theorem has its own matching conditional exponent via the sum--max reduction.
+
+\par\smallskip\noindent\textbf{Conclusion.}\quad 
+For a dynamic text of capacity $N$ under single-character edits, the paper counts the distinct palindromes, or the distinct squares, occurring in an arbitrary substring $T[l\,..\,r]$. Both run in deterministic amortized $\tilde O(N^{1/3})$ time per update and query, with $\tilde O(N)$ space. Under plain OMv, no algorithm with polynomial preprocessing achieves $O(N^{1/3-\varepsilon})$ for both. The bounds extend, with the stated scope, to:
+\begin{itemize}
+\item fixed palindrome frequency thresholds;
+\item fixed $k$-th powers;
+\item all nonprimitive integer powers.
+\end{itemize}
+Open directions include:
+\begin{itemize}
+\item worst-case or constant-alphabet versions;
+\item fractional powers;
+\item exponents that grow with $N$;
+\item a tight bound for distinct primitive factors.
+\end{itemize}
+
+\section{Internal longest repeated substring}\label{ir:lrs-sec}
+
+For a string $U$, let $\operatorname{lrs}(U)$ be the largest $L\ge 1$ such that some word of length $L$ occurs in $U$ at two distinct starting positions. Overlapping occurrences are allowed. If no letter repeats, $\operatorname{lrs}(U)=0$. Amortized bounds are meant in the usual sense: after the initial string is preprocessed, any sequence of $m$ operations takes total time at most $m$ times the stated bound. Throughout, $\tilde O(\cdot)$ hides factors polylogarithmic in $N$.
+
+\begin{theorem}\label{ir:lrs-thm}
+Fix a capacity $N$. Maintain a string $T$ with $|T|\le N$ over an alphabet of size $N^{O(1)}$. Updates are online single-character insertions, deletions and substitutions. A query $(l,r)$ asks for $\operatorname{lrs}(T[l..r])$ and, optionally, a witness: two distinct starting positions of a repeated word of that length.
+\begin{enumerate}
+\item[(a)] There is a deterministic structure with $\tilde O(N)$ preprocessing time and space and amortized $\tilde O(N^{1/3})$ time per update and per query.
+\item[(b)] For every fixed $\varepsilon>0$ there is a deterministic structure with the following guarantees.
+ \begin{itemize}
+ \item Each query returns $\tilde L$ with $\operatorname{lrs}(T[l..r])/(1+\varepsilon)\le\tilde L\le\operatorname{lrs}(T[l..r])$, together with a witness of length $\tilde L$.
+ \item Updates and queries take amortized $O(\varepsilon^{-1}\operatorname{polylog}N)$ time.
+ \item Preprocessing time and space are $O(N\varepsilon^{-1}\operatorname{polylog}N)$.
+ \end{itemize}
+\item[(c)] Assume the OMv conjecture. Then no algorithm achieves both of the following for a constant $\delta>0$:
+ \begin{itemize}
+ \item polynomial preprocessing time;
+ \item amortized update time and query time both $O(N^{1/3-\delta})$.
+ \end{itemize}
+ This holds even if only substitutions are allowed and the alphabet has size $O(N^{2/3})$.
+\end{enumerate}
+\end{theorem}
+
+The problem studied here differs from two known problems.
+\begin{itemize}
+\item In global dynamic longest repeated substring, both occurrences may lie anywhere in $T$. This problem is treated by Amir, Charalampopoulos, Pissis and Radoszewski [\emph{Dynamic and internal longest common substring}, Algorithmica (2020), Sec.~6, doi:10.1007/s00453-020-00744-0].
+\item Static internal longest common substring asks about two independently queried intervals.
+\end{itemize}
+Here both occurrences must lie inside one arbitrary interval of a dynamic text. We make no claim about the following variants:
+\begin{itemize}
+\item two independently queried intervals;
+\item non-overlapping repeats;
+\item a lower bound over a binary alphabet;
+\item repeats of frequency larger than two.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Bands.}\quad  A \emph{band} is a power of two $\ell$; it covers the lengths $B_\ell=[\ell,2\ell-1]$. For an integer $z$ define $\operatorname{clip}_\ell(z)=\min(z,2\ell-1)$ if $z\ge\ell$, and $\operatorname{clip}_\ell(z)=0$ otherwise. Since $\operatorname{clip}_\ell$ is nondecreasing, $\max_i\operatorname{clip}_\ell(z_i)=\operatorname{clip}_\ell(\max_i z_i)$. Prefixes of repeated words are repeated: shortening a word keeps its two distinct starting positions. Hence the predicate ``some word of length $L$ repeats in $U$'' is monotone in $L$, and
+\[
+\operatorname{lrs}(U)=\max_\ell\lambda_\ell(U),
+\]
+where $\lambda_\ell(U)$ is the largest $L\in B_\ell$ such that some word of length $L$ repeats in $U$, or $0$ if there is none. Lengths $L\le 3$, i.e.\ the bands $\ell\in\{1,2\}$, are handled by direct occurrence records; see the end of Lemma~\ref{ir:lrs-fixed}. Below we assume $\ell\ge 4$.
+
+\subsection{Canonical descriptors and the query restriction}\label{ir:lrs-desc}
+
+We use the canonical word-anchor decomposition from the earlier dynamic all-distinct-substrings construction. That construction is built on dynamic strings with synchronizing sets and order tokens~\cite{kk}, and on the validated dynamic runs and compact-trie tools of~\cite{chenruns,chenpal}. Every word $w$ with $|w|\in B_\ell$ lies in exactly one of three classes, and the class is determined by $w$ alone:
+\begin{itemize}
+\item class $A$: the first prefix of $w$ is nonperiodic, and $w$ has a canonical synchronizing anchor;
+\item class $B$: the first prefix has a small period and an intrinsic break, which serves as the canonical anchor;
+\item class $C$: $w$ is periodic throughout with least period $P\le\ell/9$.
+\end{itemize}
+We use the following properties, all proved earlier.
+
+\begin{itemize}
+\item[(D1)] \emph{A/B records.} A record is $\rho=(\gamma,u,v,\iota)$, where:
+ \begin{itemize}
+ \item $\gamma$ is a group, namely a pair of heavy chains of the left- and right-context tries together with the fixed class and mask data;
+ \item $u,v$ are caps;
+ \item the identity $\iota$ is the order token of the actual anchor.
+ \end{itemize}
+ The group fixes a lower corner $(x_0,y_0)=(x_0(\gamma),y_0(\gamma))$. The \emph{cells} of $\rho$ are the pairs $(x,y)$ with $x_0\le x\le u$, $y_0\le y\le v$ and $x+y\in B_\ell$.
+ \begin{itemize}
+ \item The cell $(x,y)$ denotes the occurrence starting $x$ positions before $\iota$, of length $x+y$.
+ \item The word of this occurrence depends only on $(\gamma,x,y)$, and distinct triples denote distinct words.
+ \item Every occurrence in $T$ of an $A/B$ word of the band is a cell of exactly one record, and the record's identity is the occurrence's canonical anchor.
+ \item The anchor offset is intrinsic to the word. Hence distinct occurrences of one word have distinct identities.
+ \end{itemize}
+\item[(D2)] \emph{C records.} There is one record for every maximal run $\rho$ with least period $P\le\ell/9$ and length $R_\rho\ge\ell$. Each such record has three attributes:
+ \begin{itemize}
+ \item its necklace $\kappa(\rho)$, i.e.\ the conjugacy class of its primitive root, read from a fixed representative;
+ \item its starting phase $a_\rho\in[0,P)$;
+ \item its identity, a unique handle of the physical maximal interval together with $P$.
+ \end{itemize}
+ Write $d_\rho(x)=(x-a_\rho)\bmod P$. The word $(\kappa,x,L)$ of phase $x$ and length $L$ first occurs in $\rho$ at offset $d_\rho(x)$. Therefore it occurs in $\rho$ iff $L\le R_\rho-d_\rho(x)$. Every occurrence of a class-$C$ word lies in a unique such run, the run of its least period. Two occurrences of one such word in the same run start at distances that are positive multiples of $P$.
+\item[(D3)] There are $\tilde O(N/\ell+1)$ records. An edit changes amortized $\tilde O(1)$ records. This bound includes heavy-path switches: all descriptor products affected by a switch are rebased, and the cost is charged to the historical insertion weight of the endpoints. Each changed record is produced in $\tilde O(1)$ time.
+\item[(D4)] \emph{Boundary clipping.} Let $U=T[l..r]$ and $I=[l+3\ell,r-3\ell]$.
+ \begin{itemize}
+ \item Every full A/B record anchored in $I$ has all its cells inside $U$.
+ \item There are $\tilde O(1)$ clipped A/B records, with anchors in $U\setminus I$ and caps clipped to $U$, computable in $\tilde O(1)$ time.
+ \item Together, these two families represent every occurrence inside $U$ of an A/B word of the band, as a cell whose identity is its canonical anchor.
+ \end{itemize}
+\end{itemize}
+
+Unlike the square and palindrome theorems, we never use presence or enlargement certificates. Every record identity below is an actual occurrence (A/B) or an actual run (C), so pairs of distinct identities certify distinct occurrences.
+
+\begin{lemma}[Query restriction]\label{ir:lrs-restrict}
+Fix $\ell\ge 4$, $U=T[l..r]$ and $I=[l+3\ell,r-3\ell]$. A \emph{$U$-run} is a maximal $P$-periodic interval of $U$ with $P\le\ell/9$ and length $R^U\ge\ell$. Let $\mathcal F_\ell(U)$ consist of:
+\begin{enumerate}
+\item the full A/B records anchored in $I$;
+\item the clipped records of (D4);
+\item for every $U$-run, one C record with its start, its phase, its necklace and $\hat R=\min(R^U,3\ell)$.
+\end{enumerate}
+Then the following hold.
+\begin{enumerate}
+\item[(i)] If a $U$-run starts in $I$, it starts where a global run of (D2) starts, and $\hat R=\min(R,3\ell)$ is determined by the global record. Every other $U$-run starts in $[l,l+3\ell)\cup(r-3\ell,r]$. There are $O(1)$ of the latter, and they are found in $\tilde O(1)$ time.
+\item[(ii)] For a C record and $L\in B_\ell$, the word $(\kappa,x,L)$ occurs in the $U$-run iff $L\le\hat R-d(x)$. If so, its first occurrence lies in $U$. The word occurs twice in that $U$-run iff $L\le\hat R-d(x)-P$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) Let a $U$-run start at $q\in I$. Then $q>l$, and the letter $T[q-1]$ breaks period $P$, so the global run of period $P$ through $q$ also starts at $q$. It has length $R\ge R^U\ge\ell$, so it is a record of (D2). Moreover $R^U=\min(R,r-q+1)$ with $r-q+1\ge3\ell+1$, hence $\min(R^U,3\ell)=\min(R,3\ell)$. Conversely, every global run starting in $I$ gives a $U$-run in this way, so runs starting in $I$ are not added again as boundary runs.
+
+A $U$-run starting outside $I$ starts in one of the two boundary windows of length $3\ell$. It is detected exactly as in the earlier boundary-clipping proof. We probe the grid of spacing $\lfloor\ell/2\rfloor$ in each window, padded by $\ell$ on the right and clipped to $U$, and deduplicate. This also catches global runs truncated at $l$, whose $U$-start is $l$.
+
+(ii) By (D2) applied inside $U$, the word occurs in the $U$-run iff $L\le R^U-d(x)$, and it occurs twice iff $L\le R^U-d(x)-P$. It remains to show that replacing $R^U$ by $\hat R$ does not change these conditions. This is clear if $R^U\le3\ell$. Otherwise both conditions hold for both values, because $P\le\ell/9$ gives
+\[
+3\ell-d(x)-P\ge3\ell-2P+1>2\ell-1\ge L.
+\]
+The occurrences in question lie inside the $U$-run, hence inside $U$.
+\end{proof}
+
+\subsection{Pair scores}\label{ir:lrs-scores}
+
+For A/B records $\rho,\sigma$ of the same group with $\iota_\rho\ne\iota_\sigma$, let
+\[
+h(\rho,\sigma)=\min(u_\rho,u_\sigma)+\min(v_\rho,v_\sigma).
+\]
+For C records $\rho\ne\sigma$ with the same necklace and period $P$, let
+\[
+g(\rho,\sigma)=\min\bigl(\hat R_\rho,\ \hat R_\sigma-((a_\rho-a_\sigma)\bmod P)\bigr).
+\]
+For a single C record $\rho$ define the same-run value $\hat R_\rho-P$.
+
+\begin{lemma}\label{ir:lrs-score}
+$\lambda_\ell(U)$ equals the largest value $\operatorname{clip}_\ell(\cdot)$ of the following quantities over $\mathcal F_\ell(U)$:
+\begin{itemize}
+\item $h(\rho,\sigma)$ over admissible A/B pairs;
+\item $g(\rho,\sigma)$ over ordered admissible C pairs;
+\item the same-run values $\hat R_\rho-P$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+We first show that every score $z$ with $\operatorname{clip}_\ell(z)=L\ge\ell$ certifies a repeat of length $L$ in $U$.
+
+\emph{A/B pairs.} The cells of $\rho$ and $\sigma$ share the lower corner $(x_0,y_0)$. Their common cells are therefore the pairs with $x_0\le x\le\min(u_\rho,u_\sigma)$ and $y_0\le y\le\min(v_\rho,v_\sigma)$, with $x+y\in B_\ell$. Over this box, the sum $x+y$ takes every value in $[x_0+y_0,h]$. Since $L=\min(h,2\ell-1)$, some common cell has $x+y=L$. Both records denote the same word at this cell, at the distinct anchors $\iota_\rho\ne\iota_\sigma$. By (D4) both occurrences lie in $U$.
+
+\emph{C pairs and same-run values.} By Lemma~\ref{ir:lrs-restrict}(ii), the word $(\kappa,a_\rho,L)$ occurs in the $U$-runs of both $\rho$ and $\sigma$. The two occurrences lie in different runs, so they are distinct. For the same-run value, phase $a_\rho$ yields two occurrences in one run.
+
+Conversely, let $w$ with $|w|=L\in B_\ell$ have two distinct occurrences in $U$.
+
+\emph{Case: $w$ is of class A or B.} By (D4), the two occurrences are cells $(x,L-x)$ of records $\rho,\sigma\in\mathcal F_\ell(U)$. The records lie in the same group by (D1), and $\iota_\rho\ne\iota_\sigma$. Hence $h(\rho,\sigma)\ge L$.
+
+\emph{Case: $w$ is of class C, with phase $x$.} If both occurrences lie in one $U$-run, Lemma~\ref{ir:lrs-restrict}(ii) gives $\hat R_\rho-P\ge L$. Otherwise they lie in distinct $U$-runs $\rho,\sigma$ with $\min(f_\rho(x),f_\sigma(x))\ge L$, where $f_\tau(x)=\hat R_\tau-d_\tau(x)$.
+
+\emph{Sawtooth claim:} $\max_x\min(f_\rho,f_\sigma)$ is attained at $x\in\{a_\rho,a_\sigma\}$. Indeed, as $x$ advances by one (mod $P$), each $f_\tau$ decreases by one, except at $x=a_\tau$, where it jumps up. Hence the minimum can increase only upon arriving at $a_\rho$ or $a_\sigma$.
+
+Since $f_\rho(a_\rho)=\hat R_\rho$ and $f_\sigma(a_\rho)=\hat R_\sigma-((a_\rho-a_\sigma)\bmod P)$, the claim gives
+\[
+\max\bigl(g(\rho,\sigma),\,g(\sigma,\rho)\bigr)\ge L. \qedhere
+\]
+\end{proof}
+
+\emph{Example.} Ignore the band restriction on $P$ and take root $abc$ with $P=3$. Consider the runs $\rho=abcabcab$ (phase $0$, $R=8$) and $\sigma=cabcabca$ (phase $2$, $R=8$). Then
+\[
+g(\rho,\sigma)=\min(8,8-((0-2)\bmod3))=7,
+\]
+witnessed by $abcabca$, which is a prefix of $\rho$ and a suffix of $\sigma$. The other order gives $g(\sigma,\rho)=\min(8,8-2)=6$.
+
+\subsection{Fixed exact length}\label{ir:lrs-fixedlen}
+
+\begin{lemma}[Range overlap pairs]\label{ir:lrs-overlap}
+Maintain records $(p,\gamma,\iota,[a,b])$. Here $p$ is an order token, $\gamma$ a group, $\iota$ an identity and $[a,b]$ an integer interval of a fixed universe $[0,N^{O(1)}]$. Records with equal $\gamma$ and $\iota$ are required to have disjoint intervals.
+
+A query, given a token interval $J$, decides whether two records of the same group with distinct identities, positions in $J$ and overlapping intervals exist, and reports two such records if so. Insertions, deletions and queries take $\tilde O(1)$ time, and the space is $\tilde O(M)$ for $M$ records. The structure is deterministic.
+\end{lemma}
+
+\begin{proof}
+Use a segment tree on the universe, storing only the nodes that are actually touched, in dictionaries. Write $[a,b]$ as the disjoint union of its $O(\log N)$ canonical nodes. These nodes form an antichain.
+
+Two intervals overlap iff some canonical node of one is equal to, or a strict ancestor of, some canonical node of the other. Indeed, a common point lies in one canonical node of each interval, and both nodes contain that leaf.
+
+For each group $\gamma$ and node $v$, maintain two lists:
+\begin{itemize}
+\item $C_v$, the records having $v$ as a canonical node;
+\item $D_v$, the records having a canonical node strictly below $v$. Each record is listed once, with a multiplicity counter.
+\end{itemize}
+A record thus has $O(\log^2N)$ memberships.
+
+Two entries of $C_v$ always have distinct identities. The same record cannot appear twice, and two records with one identity have disjoint intervals, hence no common canonical node. Likewise, an entry of $C_v$ and an entry of $D_v$ have distinct identities. They are not the same record, by the antichain property. If they had the same identity, their intervals would overlap at the points below $v$, contradicting the disjointness requirement.
+
+Therefore an admissible pair exists iff, for some $(\gamma,v)$, at least two entries of $C_v$ have positions in $J$, or entries of both $C_v$ and $D_v$ do.
+
+Keep $C_v$ sorted by $(p,\text{record id})$, and keep a typed merged list of $C_v\cup D_v$ in the same order. The entries with positions in $J$ form a contiguous sublist. That sublist contains two $C$-entries iff it contains an adjacent pair of $C$-entries. It contains entries of both types iff it contains an adjacent pair of opposite type.
+
+Store every such adjacent pair as a point $(\min p,\max p)$, labelled with its witness ids, in one dynamic two-dimensional range-emptiness structure over order tokens. A query asks for a point with $\min p\ge\min J$ and $\max p\le\max J$. A list update changes $O(1)$ adjacencies, so each record update costs $\tilde O(1)$.
+\end{proof}
+
+\begin{lemma}\label{ir:lrs-fixed}
+For each fixed $L\ge1$ there is a structure that decides, with a witness, whether $\operatorname{lrs}(U)\ge L$.
+\begin{itemize}
+\item Each record change in the band of $L$ is processed in $\tilde O(1)$ time.
+\item Each query takes $\tilde O(1)$ time.
+\item Space and preprocessing are $\tilde O(N/L+1)$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+By monotonicity, $\operatorname{lrs}(U)\ge L$ iff some word of length exactly $L$ repeats in $U$. Let $\ell$ be the band of $L$ and assume $L\ge4$. We maintain three kinds of events in the structure of Lemma~\ref{ir:lrs-overlap}, keeping A/B groups and C groups apart.
+
+\emph{A/B records.} An A/B record $(\gamma,u,v,\iota)$ at position $\iota$ contributes the interval
+\[
+\bigl[\max(x_0,L-v),\ \min(u,L-y_0)\bigr]
+\]
+of $x$-coordinates of its cells with $x+y=L$, if this interval is nonempty.
+
+\emph{C records.} A C record with necklace $\kappa$ contributes the arc of phases $\{a+t\bmod P:0\le t\le\min(P-1,\hat R-L)\}$, if $\hat R\ge L$. The arc is split at the wrap into at most two disjoint intervals of $[0,P)$, each with group $\kappa$ and identity the run.
+
+\emph{Same-run flags.} A C record is flagged if $\hat R-L\ge P$. Flags are kept in an ordered position list for range-emptiness queries.
+
+By the proof of Lemma~\ref{ir:lrs-score}, a length-$L$ repeat in $U$ exists iff one of the following holds:
+\begin{itemize}
+\item two A/B records of the same group with distinct identities in $\mathcal F_\ell(U)$ share a cell $(x,L-x)$;
+\item two distinct $U$-runs of the same necklace both contain some phase $x$;
+\item some $U$-run is flagged.
+\end{itemize}
+These are exactly the overlaps detected by Lemma~\ref{ir:lrs-overlap} and the flag query.
+
+\emph{Queries.} Full records are kept permanently, at their actual positions. To answer a query, we temporarily insert the $\tilde O(1)$ boundary records of Lemma~\ref{ir:lrs-restrict}, query $J=I$, and delete them again. Each inserted record gets the \emph{query position} of an arbitrary token in $I$; if $I=\emptyset$, it gets a reserved sentinel token never used by full records, and $J$ is the sentinel. The boundary records keep their actual identities. Since boundary anchors and run starts lie outside $I$, no occurrence is represented twice, and identity checks remain correct.
+
+\emph{Short lengths.} For $L\le3$, keep for every word of length $L$ the sorted list of its starting tokens. Store each pair of consecutive starts $(p,q)$ as a point. A repeat exists iff some point satisfies $p\ge l$ and $q\le r-L+1$.
+
+The space bound follows from (D3).
+\end{proof}
+
+\subsection{Maximum over bipartite compatible pairs}\label{ir:lrs-bip-sec}
+
+\begin{lemma}\label{ir:lrs-bip}
+Consider a dynamic family of groups. Each group $\gamma$ has fixed constants $\mathrm{cap}_\gamma$ and $\mathrm{low}_\gamma$, a source side and a target side. Each side holds entries $e$, each with a position token $p(e)$, an identity $\iota(e)$ and an integer weight $w(e)$. A query, given a token interval $J$, returns the maximum of
+\[
+\min\bigl(w(e)+w(f),\mathrm{cap}_\gamma\bigr)
+\]
+over all groups $\gamma$, sources $e$ and targets $f$ of $\gamma$ with $\iota(e)\ne\iota(f)$, $p(e),p(f)\in J$ and $w(e)+w(f)\ge\mathrm{low}_\gamma$, with a witness. If no such pair exists, it returns a sentinel.
+
+Let $M_0$ bound the total number of entries, and let $s\ge1$. Then there is a deterministic structure with the following costs:
+\begin{itemize}
+\item amortized update time $\tilde O(s)$ per entry change;
+\item query time $\tilde O(1+M_0/s)$;
+\item space and preprocessing $\tilde O(M_0 s)$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+\emph{Top-two summaries.} Each side of each group is a balanced search tree ordered by $(p,\text{entry id})$. Every node stores a top-two summary of its subtree: the entry $e_1$ of maximum weight, and the entry $e_2$ of maximum weight among those with identity different from $\iota(e_1)$.
+
+Summaries merge correctly. In each child, the best entry with identity different from $\iota(e_1)$ is the child's first entry if that entry's identity differs from $\iota(e_1)$, and the child's second entry otherwise. A range query over $J$ therefore returns the summary of the range in $\tilde O(1)$ time.
+
+Let $(S_1,S_2)$ and $(T_1,T_2)$ be the range summaries of the source and target sides.
+\begin{itemize}
+\item If $\iota(S_1)\ne\iota(T_1)$, the pair $(S_1,T_1)$ is optimal, since it maximizes both sides independently.
+\item Otherwise let $\iota=\iota(S_1)=\iota(T_1)$. An optimal admissible pair $(e,f)$ has at least one side with identity different from $\iota$. If $\iota(e)\ne\iota$, then $w(e)\le w(S_2)$ and $w(f)\le w(T_1)$, and $(S_2,T_1)$ is admissible. The case $\iota(f)\ne\iota$ is symmetric, with $(S_1,T_2)$.
+\end{itemize}
+Hence the best admissible pair is among at most three candidates. The map $z\mapsto\min(z,\mathrm{cap}_\gamma)$ is monotone, so the clipping and the test against $\mathrm{low}_\gamma$ can be applied after maximizing.
+
+\emph{Light and heavy groups.} A group is \emph{light} or \emph{heavy}, with hysteresis:
+\begin{itemize}
+\item a light group becomes heavy when its size exceeds $2s$;
+\item a heavy group becomes light when its size drops below $s$.
+\end{itemize}
+Initially, a group is light iff its size is at most $2s$.
+
+For every light group, all admissible source--target pairs with sum at least $\mathrm{low}_\gamma$ are stored explicitly as points $(\min p,\max p)$, with the clipped score and the witness ids. The points of all light groups are kept in one global dynamic two-dimensional range-maximum structure over order tokens. Inserting an entry into a light group scans the at most $2s$ entries of the opposite side and inserts the admissible points. Deleting an entry removes the points recorded with it. Both operations cost $\tilde O(s)$.
+
+A light-to-heavy transition deletes the $O(s^2)$ points of the group. A heavy-to-light transition enumerates the current pairs. Either costs $\tilde O(s^2)$. After a transition, at least $s$ entry changes of that group are needed before the next transition, so the transition cost is $\tilde O(s)$ per change, amortized.
+
+There is one exception: an initially light group of size $m\in[s,2s]$ may undergo its first transition early. We prepay that transition with $s^2\le sm$ credits. Over all groups this is $\tilde O(M_0s)$, included in the preprocessing.
+
+\emph{Queries.} A query takes the maximum over the global light index restricted to $\min p\ge\min J$ and $\max p\le\max J$, and over the top-two candidates of each heavy group. Every heavy group has at least $s$ entries, so there are at most $M_0/s$ heavy groups. A light group of size $m$ stores at most $m^2\le2sm$ points, which gives the space bound.
+\end{proof}
+
+\begin{lemma}[Box compatibility]\label{ir:lrs-box}
+Fix a constant $d$. Suppose each source entry $e$ carries an orthogonal box $X(e)$ of integer coordinates, each target entry $f$ carries a point $y(f)$, and the pair $(e,f)$ is \emph{compatible} iff $y(f)\in X(e)$. Then compatible pairs can be organized into groups of Lemma~\ref{ir:lrs-bip} so that the following hold:
+\begin{itemize}
+\item every compatible pair has both endpoints in some common group;
+\item every source--target pair within a group is compatible;
+\item each entry has $O(\log^dN)$ memberships, with weights inherited from the entry.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+Decompose $X(e)$ into $O(\log^dN)$ products of canonical dyadic nodes, one node per axis. Each product node becomes a group, stored sparsely in a dictionary. The source $e$ joins the groups of these products. A target $f$ joins the $O(\log^dN)$ products of the ancestors of its coordinates. A target in the group of product $Q$ lies in $Q\subseteq X(e)$ for every source $e$ of that group. Conversely, if $y(f)\in X(e)$, then $y(f)$ lies in exactly one product of the decomposition of $X(e)$, and $f$ belongs to the group of that product.
+\end{proof}
+
+Reducing the pair objective over heavy-path products to independent source and target weights in orthogonal boxes is the dynamic counterpart of the static combination of heavy-light decomposition, sum--max and weighted boxes in Afshani, Killmann and Larsen~\cite[Lemma~4]{akl}. The new ingredients here are the heavy/light treatment of complete bipartite groups and the exclusion of identical identities. We now give the required case splits.
+
+\emph{A/B.} Fix a group $\gamma$ with corner $(x_0,y_0)$. Every unordered pair $\{\rho,\sigma\}$ can be ordered so that $u_\rho\le u_\sigma$. With $\rho$ as source and $\sigma$ as target, there are two cases:
+\begin{itemize}
+\item[(i)] $(u_\sigma,v_\sigma)\in[u_\rho,\infty)\times[v_\rho,\infty)$. Then $h=u_\rho+v_\rho$, so the source weight is $u_\rho+v_\rho$ and the target weight is $0$.
+\item[(ii)] $(u_\sigma,v_\sigma)\in[u_\rho,\infty)\times(-\infty,v_\rho-1]$. Then $h=u_\rho+v_\sigma$, so the source weight is $u_\rho$ and the target weight is $v_\sigma$.
+\end{itemize}
+Each case is a box with $d=2$, and the per-group constants are $\mathrm{cap}=2\ell-1$ and $\mathrm{low}=\ell$. Some pairs may be covered twice, which is harmless for a maximum.
+
+\emph{C.} Fix a necklace $\kappa$ with period $P$, and set $z_\tau=\hat R_\tau+a_\tau$. For a source $\rho$ and a target $\sigma$:
+\begin{itemize}
+\item if $a_\sigma\le a_\rho$, then $\hat R_\sigma-((a_\rho-a_\sigma)\bmod P)=z_\sigma-a_\rho$;
+\item if $a_\sigma\ge a_\rho+1$, then this quantity equals $z_\sigma-P-a_\rho$.
+\end{itemize}
+Comparing with $\hat R_\rho=z_\rho-a_\rho$, the score $g(\rho,\sigma)$ splits into four cases over the coordinates $(a_\sigma,z_\sigma)$:
+
+\begin{center}
+\begin{tabular}{llll}
+case & box for $(a_\sigma,z_\sigma)$ & $g(\rho,\sigma)$ & weights (source, target)\\
+\hline
+(1a) & $a_\sigma\le a_\rho$, $z_\sigma\ge z_\rho$ & $\hat R_\rho$ & $(\hat R_\rho,0)$\\
+(1b) & $a_\sigma\le a_\rho$, $z_\sigma\le z_\rho-1$ & $z_\sigma-a_\rho$ & $(-a_\rho,z_\sigma)$\\
+(2a) & $a_\sigma\ge a_\rho+1$, $z_\sigma\ge z_\rho+P$ & $\hat R_\rho$ & $(\hat R_\rho,0)$\\
+(2b) & $a_\sigma\ge a_\rho+1$, $z_\sigma\le z_\rho+P-1$ & $z_\sigma-P-a_\rho$ & $(-a_\rho-P,z_\sigma)$\\
+\end{tabular}
+\end{center}
+
+Every ordered pair of distinct runs falls into exactly one case. The identity of a C entry is its run, so a run is never paired with itself.
+
+\subsection{Proof of Theorem~\ref{ir:lrs-thm}(a) and (b)}\label{ir:lrs-proof}
+
+Let $s=\lceil N^{1/3}\rceil$, and let $\ell^\ast$ be the least power of two with $\ell^\ast\ge N^{1/3}$.
+
+\emph{Short lengths, $L<\ell^\ast$.} Keep one structure of Lemma~\ref{ir:lrs-fixed} for every $L<\ell^\ast$; these are $O(N^{1/3})$ structures.
+\begin{itemize}
+\item A record change in band $\ell<\ell^\ast$ touches the $\ell$ structures with $L\in B_\ell$. With $\tilde O(1)$ record changes per band and edit by (D3), an edit costs $\tilde O(\sum_{\ell<\ell^\ast}\ell)=\tilde O(N^{1/3})$.
+\item The space is $\sum_{L<\ell^\ast}\tilde O(N/L+1)=\tilde O(N)$.
+\item A query binary-searches, by monotonicity, for the largest $L<\ell^\ast$ with a repeat. This uses $O(\log N)$ tests of $\tilde O(1)$ time each, including the temporary boundary insertions.
+\end{itemize}
+
+\emph{Long bands, $\ell\ge\ell^\ast$.} For each band, apply Lemma~\ref{ir:lrs-bip} with parameter $s$ to the groups of Lemma~\ref{ir:lrs-box}, built from the A/B and C case splits. Positions are anchor tokens (A/B) or run-start tokens (C). The same-run values $\hat R_\rho-P$, clipped, are kept in a position-ordered max tree.
+
+By (D3) and Lemma~\ref{ir:lrs-box}, band $\ell$ has $M_\ell=\tilde O(N/\ell+1)$ entries. Hence, using $\ell\ge N^{1/3}$:
+\begin{itemize}
+\item each entry change costs amortized $\tilde O(s)=\tilde O(N^{1/3})$;
+\item a query costs $\tilde O(1+M_\ell/s)=\tilde O(N^{2/3}/\ell+1)=\tilde O(N^{1/3})$;
+\item the space is $\tilde O(M_\ell s)=\tilde O(N^{4/3}/\ell+N^{1/3})=\tilde O(N)$.
+\end{itemize}
+
+A query $(l,r)$ is answered per band as follows. Insert the $\tilde O(1)$ boundary records of Lemma~\ref{ir:lrs-restrict}, with query positions as in Lemma~\ref{ir:lrs-fixed} and actual identities, at cost $\tilde O(s)$ each. Query $J=I$ in the pair structure and in the same-run tree. Then delete the boundary records. These temporary changes are charged to the query. They are counted among the entry changes, so they also pay for any transitions they trigger.
+
+By Lemma~\ref{ir:lrs-score}, this returns $\lambda_\ell(U)$. The answer to the query is the maximum of the short-length result and $\max_{\ell\ge\ell^\ast}\lambda_\ell(U)$. Witnesses are obtained from the reported pair:
+\begin{itemize}
+\item for an A/B pair, a common cell with $x+y=L$ gives the starts $\iota_\rho-x$ and $\iota_\sigma-x$;
+\item for a cross-run C pair, the first occurrences of phase $a_\rho$ in the two runs;
+\item for a same-run value, the starts $q$ and $q+P$, where $q$ is the run start.
+\end{itemize}
+
+Updates replay the record changes of (D3), heavy-path rebasing included, in every structure. Over all $O(\log N)$ bands this costs $\tilde O(N^{1/3})$ amortized time. Preprocessing builds the descriptors in $\tilde O(N)$ time and all structures within their space bounds. This proves (a).
+
+\emph{Approximation.} The tested lengths $\Lambda_\varepsilon$ are all integers up to $\lceil1/\varepsilon\rceil+1$, continued by $L\mapsto\lfloor(1+\varepsilon)L\rfloor$ up to $N$. For $L\ge1/\varepsilon$ we have $\lfloor(1+\varepsilon)L\rfloor\ge L+1$, so no length is repeated and consecutive tested lengths have ratio at most $1+\varepsilon$. Thus $|\Lambda_\varepsilon|=O(\varepsilon^{-1}\log N)$.
+
+Keep one structure of Lemma~\ref{ir:lrs-fixed} for each $L\in\Lambda_\varepsilon$. A query binary-searches for the largest feasible $L^\ast\in\Lambda_\varepsilon$ and returns $L^\ast$ with its witness. We show that $\operatorname{lrs}(U)\le(1+\varepsilon)L^\ast$; let $\mathrm{OPT}=\operatorname{lrs}(U)\ge1$.
+\begin{itemize}
+\item By monotonicity, $L^\ast$ is the largest tested length not exceeding $\mathrm{OPT}$.
+\item If $L^\ast\le\lceil1/\varepsilon\rceil$, then $L^\ast+1$ is tested and infeasible, so $L^\ast=\mathrm{OPT}$.
+\item Otherwise, the next tested length $L'$ satisfies $\mathrm{OPT}<L'\le(1+\varepsilon)L^\ast$.
+\end{itemize}
+This gives the bounds of (b). By harmonic sparsity the space can be reduced further, but this is not needed.
+
+\subsection{Conditional lower bound}\label{ir:lrs-lb-sec}
+
+By~\cite[Theorem~2.2]{hkns}, the OMv conjecture implies that OuMv admits no algorithm with polynomial preprocessing and total time $O(n^{3-\delta'})$ for any constant $\delta'>0$. In OuMv:
+\begin{itemize}
+\item a Boolean $n\times n$ matrix $M$ is given for preprocessing;
+\item then $n$ pairs $(u_t,v_t)$ arrive online;
+\item each bit $u_t^{\top}Mv_t$ must be output before the next pair arrives.
+\end{itemize}
+
+\begin{lemma}\label{ir:lrs-lb}
+An algorithm as excluded in Theorem~\ref{ir:lrs-thm}(c) solves OuMv in total time $O(n^{3-3\delta})$ after polynomial preprocessing.
+\end{lemma}
+
+\begin{proof}
+\emph{Construction.} Use pairwise distinct letters
+\[
+\alpha_j,\ a_j,\ f_j,\ \beta_{j,1},\dots,\beta_{j,n-1}\quad(j\in[n]),\qquad \#_{i,j}\quad(i,j\in[n]),\qquad \$_j\quad(j\in[n]).
+\]
+For $M_{ij}=1$ define the gadget
+\[
+G_{i,j}=\alpha_j\,a_j\,\beta_{j,1}\cdots\beta_{j,n-i},\qquad |G_{i,j}|=n-i+2.
+\]
+Define the column cells
+\[
+V_j=\alpha_j\,\sigma_j\,\beta_{j,1}\cdots\beta_{j,n-1},
+\]
+where the slot $\sigma_j$ holds $a_j$ if $v_j=1$ and $f_j$ otherwise. Set
+\[
+T=R_1\cdots R_n\,V_1\$_1\cdots V_n\$_n,\qquad\text{where } R_i=\prod_{j:M_{ij}=1}G_{i,j}\#_{i,j}.
+\]
+Then $N=|T|\le(n^2+n)(n+2)\le4n^3$ for $n\ge 2$, and the alphabet has size $O(n^2)=O(N^{2/3})$. The string $T$ is built during preprocessing.
+
+\emph{Rounds.} In round $t$, set every slot $\sigma_j$ according to $v_t$; this takes at most $n$ substitutions. Then, for each $i$ with $(u_t)_i=1$ and $R_i$ nonempty, query $Q_i$, the substring from the start of $R_i$ to the end of $T$. The claim below shows that $\operatorname{lrs}(Q_i)=n-i+2$ iff $(Mv_t)_i=1$. Output $1$ iff some query meets this value.
+
+\emph{Claim:} $\operatorname{lrs}(Q_i)\ge n-i+2$ iff some $j$ has $M_{ij}=v_j=1$.
+
+The separators and the letters $f_j$ occur once in $T$. A repeated word cannot contain a letter that occurs once, since its two occurrences would place that letter at two distinct positions. Hence a repeated word lies inside the maximal pieces between such letters. These pieces are:
+\begin{itemize}
+\item the gadgets;
+\item the cells $V_j$ with $v_j=1$;
+\item the pieces $\alpha_j$ and $\beta_{j,1}\cdots\beta_{j,n-1}$ of cells with $v_j=0$.
+\end{itemize}
+
+Each piece has pairwise distinct letters, so a word cannot repeat within one piece. Pieces belonging to different columns share no letters. Every piece of column $j$ is a factor of $\alpha_ja_j\beta_{j,1}\cdots\beta_{j,n-1}$, a word with pairwise distinct letters. Therefore a word common to two pieces of column $j$ is at most as long as the shorter piece.
+
+Now compare the pairs of pieces available in $Q_i$:
+\begin{itemize}
+\item Two gadgets $G_{k,j},G_{k',j}$ with $i\le k<k'$ give length at most $n-k'+2\le n-i+1$.
+\item A gadget $G_{k,j}$ and the cell $V_j$ with $v_j=1$ give length at most $n-k+2$. This equals $n-i+2$ only if $k=i$, which requires $M_{ij}=1$. In that case $G_{i,j}$ is a prefix of $V_j$, so length $n-i+2$ is attained.
+\item If $v_j=0$, the pieces of $V_j$ give length at most $n-k\le n-i$.
+\end{itemize}
+This proves the claim.
+
+\emph{Cost.} Each round uses at most $2n$ operations, so the whole sequence uses $O(n^2)$ operations, each of amortized cost $O(N^{1/3-\delta})=O(n^{1-3\delta})$. The total time is $O(n^{3-3\delta})$ plus polynomial preprocessing. Only substitutions are used.
+\end{proof}
+
+Lemma~\ref{ir:lrs-lb} with~\cite[Theorem~2.2]{hkns} proves Theorem~\ref{ir:lrs-thm}(c). The reduction must tell apart the values $n-i+2$ and $n-i+1$, so it does not apply to the $(1+\varepsilon)$-approximation of part~(b).
+\begin{thebibliography}{99}
+\bibitem{akl} P. Afshani, R. Killmann, and K. G. Larsen. Hierarchical categories in colored searching. ISAAC 2022, Article 25. \url{https://doi.org/10.4230/LIPIcs.ISAAC.2022.25}.
+\bibitem{amirboneh} A. Amir and I. Boneh. Dynamic palindrome detection. 2019. \url{https://arxiv.org/abs/1906.09732}.
+\bibitem{chenpal} X. Chen. Distinct dynamic palindromes. Companion research proof, December 2026. See accompanying proof repository, \url{https://github.com/critno/algorithm-research-notes/tree/main/dynamic-internal-repetition/proofs}.
+\bibitem{chenruns} X. Chen. Dynamic runs and distinct repetitive substrings. Research notes, December 2026. \url{https://github.com/critno/algorithm-research-notes/tree/main/dynamic-runs}.
+\bibitem{chensq} X. Chen. Dynamic distinct square substrings. Part of dynamic runs and distinct repetitive substrings, December 2026. \url{https://github.com/critno/algorithm-research-notes/blob/main/dynamic-runs/proofs/ALL-DISTINCT-DYNAMIC-SQUARES.md}.
+\bibitem{cmrrwz25} P. Charalampopoulos, M. Mohamed, J. Radoszewski, W. Rytter, T. Wale\'n, and W. Zuba. Counting distinct square substrings in sublinear time. MFCS 2025. \url{https://doi.org/10.4230/LIPIcs.MFCS.2025.36}.
+\bibitem{dequeeertree} Q. Wang, M. Yang, and X. Zhu. Double-ended palindromic trees in linear time. \emph{Information and Computation}, 307, 2025. \url{https://arxiv.org/abs/2210.02292}.
+\bibitem{funakoshi} M. Funakoshi, Y. Nakashima, S. Inenaga, H. Bannai, and M. Takeda. Computing longest palindromic substring after single-character or block-wise edits. \emph{Theoretical Computer Science}, 859, 2021, 116--133. \url{https://doi.org/10.1016/j.tcs.2021.01.014}.
+\bibitem{hkns} M. Henzinger, S. Krinninger, D. Nanongkai, and T. Saranurak. Unifying and strengthening hardness for dynamic problems via the online matrix-vector multiplication conjecture. STOC 2015, 21--30. \url{https://arxiv.org/abs/1511.06773}.
+\bibitem{kk} D. Kempa and T. Kociumaka. Dynamic suffix array with polylogarithmic queries and updates. STOC 2022. \url{https://arxiv.org/abs/2201.01285}.
+\bibitem{rubinchikshur-eertree} M. Rubinchik and A. M. Shur. EERTREE: An efficient data structure for processing palindromes in strings. \emph{European Journal of Combinatorics}, 68, 2018, 249--265.
+\bibitem{rubinchikshur-substrings} M. Rubinchik and A. M. Shur. Counting palindromes in substrings. SPIRE 2017, 290--303. \url{https://doi.org/10.1007/978-3-319-67428-5_25}.
+\bibitem{chendistinct} X. Chen. Dynamic distinct substrings via canonical word-anchor decomposition. Research paper and accompanying proofs, December 2026. \url{https://github.com/critno/algorithm-research-notes/tree/main/dynamic-distinct-substrings}. 
+\end{thebibliography}
+
+
+\end{document}
+
