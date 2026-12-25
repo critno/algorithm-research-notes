@@ -1,0 +1,1183 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+\title{All-Hop Shortest Paths in Core-Sparse Monge Graphs}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study maximum-weight paths with an exact number of edges in a complete forward DAG on vertices $0,\dots,N-1$ whose arc weights $A(i,j)$ are anti-Monge. The input is sparse: it consists of the first row, the adjacent arcs, and $\kappa$ nonzero adjacent mixed differences. One deterministic build takes $O((N+\kappa)\log^3(2+N))$ time and $O((N+\kappa)\log^2(2+N))$ space. The resulting structure answers queries for every destination $v$ and every hop count $h$ from the fixed source $0$. Each value $D_v(h)$ and each hop-range maximum costs $O(\log(2+N))$, and an optimal witness path costs $O(h\log(2+N))$. The method rests on three ingredients:
+\begin{itemize}
+\item a single-crossing lemma for hop-indexed profiles;
+\item a finite padding that makes all profiles live on one common domain;
+\item persistent ropes. Each new profile is a one-position shift of a prefix of an upper envelope, so it shares its nodes with that envelope.
+\end{itemize}
+\end{abstract}
+
+\section{Introduction}
+
+\paragraph{Problem.} Vertices are $0,\dots,N-1$. Every forward edge $i<j$ carries a finite real weight $A(i,j)$. We assume the anti-Monge inequality
+\[
+A(i,j)+A(i',j')\ \ge\ A(i,j')+A(i',j)\qquad (i<i'<j<j').
+\]
+Negating all weights gives the concave-Monge minimization version. For $i+1<j$ write
+\[
+d(i,j)=A(i,j)+A(i+1,j+1)-A(i,j+1)-A(i+1,j).
+\]
+Every inequality instance is a sum of such $d(a,b)$ with $a+1\le i'<j\le b$. Hence the anti-Monge property is equivalent to $d\ge 0$ on all valid cells.
+
+The input consists of three parts:
+\begin{itemize}
+\item the first row $A(0,j)$;
+\item the adjacent weights $A(i,i+1)$;
+\item the list of the $\kappa$ nonzero values $d(i,j)$.
+\end{itemize}
+Alternatively, the input may be an $N\times N$ finite anti-Monge matrix in its ordinary condensed representation (first row, first column, and the nonzero densities). In that case $\kappa$ is its whole core size~\cite{gkk}.
+
+Let $D_v(h)$ be the maximum weight of a path from $0$ to $v$ with exactly $h$ edges. The feasible domain is $(v,h)=(0,0)$ together with all pairs satisfying $1\le h\le v\le N-1$. On this domain $D_v(h)$ is finite, because the path $0<v-h+1<\dots<v$ always exists. Write $\Lambda=\log(2+N)$.
+
+\begin{theorem}\label{hop:main}
+There is a deterministic static structure with the following guarantees.
+\begin{itemize}
+\item It is built in $O((N+\kappa)\Lambda^3)$ time and occupies $O((N+\kappa)\Lambda^2)$ words.
+\item Given any pair $(v,h)$, it returns $D_v(h)$ in $O(\Lambda)$ time, or $-\infty$ in $O(1)$ time if $(v,h)$ is infeasible.
+\item Given $v$ and $h_1\le h_2$, it returns $\max_{h_1\le h\le h_2}D_v(h)$, together with a maximizing hop count, in $O(\Lambda)$ time.
+\item It lists $D_v(1),\dots,D_v(v)$ in $O(v+\Lambda)$ time.
+\item For feasible $(v,h)$ with $h\ge1$, it outputs an optimal $h$-edge path in $O(h\Lambda)$ time.
+\end{itemize}
+The model uses exact real addition, subtraction and comparison, plus word operations on $O(\log(N+\kappa))$-bit indices. Neither integrality of the weights nor any weight range is required, and the preprocessing time does not depend on $h$.
+\end{theorem}
+
+A fixed source $s>0$ is handled by restricting to the suffix $s,\dots,N-1$. The first row $A(s,\cdot)$ of that suffix follows from Lemma~\ref{hop:incr} in $O(N+\kappa)$ time. The structure is not an arbitrary-source oracle from one build.
+
+\paragraph{Why shifted ropes matter.} Take $A(i,j)=j$. All densities vanish, so $\kappa=0$. Nevertheless
+\[
+D_j(h)=\frac{h(2j-h+1)}{2},
+\]
+whose mixed differences in $(j,h)$ all equal $1$. The output table thus has a dense core. As a consequence, neither an explicit table nor a core-sparse description of the output can have near-linear size. Our representation avoids this obstacle: each profile is a one-step shift of a prefix of an envelope, stored persistently. In this example the structure has $O(N\Lambda^2)$ size.
+
+\paragraph{Related work and scope.} Exact-$k$-link paths in concave Monge DAGs go back to Aggarwal, Schieber and Tokuyama~\cite{ast}. They used path exchanges and parametric search, and the layer DP with SMAWK computes the values for $h$ hop counts in $O(hN)$ time. Recent single-query algorithms solve one prescribed hop count with $O(1)$-time weight oracles, which covers dense implicit weights. For example, \cite{fixedh} achieves $O(N\log(\min\{h-1,N-h\}+2))$ time. We do not claim a better bound for one hop count in that dense setting. Our regime is different: the input is a supplied sparse density, and a single build serves all hop counts and all destinations.
+
+The condensed representation and core-sparse multiplication follow~\cite{gkk}, and multiple maxima and transition trees go back to~\cite{russo}. Persistent single-crossing envelope techniques for weighted profiles appear in~\cite{korogi,km}. In particular, Lemmas~20--21 of~\cite{km} contain a closely related lazy scalar-envelope primitive; see also~\cite{brank}. We do not claim the envelope primitive. Our contributions are the hop-coordinate profiles, the padding, and the shifted column sweep.
+
+Without anti-Monge structure, $(\max,+)$ composition is tied to $(\min,+)$-convolution hardness~\cite{minconv}. Accordingly, the unrestricted signed-density regime is different; Section~\ref{sec:signed} gives a parameterized extension.
+
+\section{Triangular finite completion}\label{hop:complete}
+
+\begin{lemma}\label{hop:incr}
+For $0\le i<j\le N-2$,
+\[
+A(i,j+1)-A(i,j)=A(0,j+1)-A(0,j)+\sum_{a<i}d(a,j).
+\]
+\end{lemma}
+
+\begin{proof}
+For $1\le i<j$, the identity $[A(i,j+1)-A(i,j)]-[A(i-1,j+1)-A(i-1,j)]=d(i-1,j)$ is valid, because $(i-1)+1<j$. Telescoping this identity from row $0$ up to row $i$ gives the claim.
+\end{proof}
+
+\paragraph{Completion.} Set $d=0$ on every remaining cell of the $(N-1)\times(N-1)$ density array, and set $A(0,0)=0$. For $i<N-1$ define
+\[
+A(i,0)=A(i,i+1)-A(0,i+1)-\sum_{a<i,\,b\le i}d(a,b),
+\]
+which gives $0$ for $i=0$, consistently. Set $A(N-1,0)=0$. Then define
+\[
+A(i,j)=A(i,0)+A(0,j)+\sum_{a<i,\,b<j}d(a,b).
+\]
+
+The completed matrix has adjacent mixed differences equal to $d\ge0$, so it is anti-Monge. By construction it agrees with the input on the first row and on the adjacent arcs. Its horizontal differences satisfy the formula of Lemma~\ref{hop:incr}. Induction on $j$ from $A(i,i+1)$ therefore shows that it agrees with the input on every forward entry. No new nonzero density is introduced.
+
+\paragraph{Computing the sums.} Density $d(a,b)$ lies in the rectangle $a<i$, $b\le i$ exactly when $i\ge t:=\max(a+1,b)$. We put each density into bucket $t$ and take prefix sums over $i$. This yields all $A(i,0)$ in $O(N+\kappa)$ time. The same scheme recovers $A(i,i+1)$ when a full condensed matrix is given. A further bucketing step groups the densities by column $b$.
+
+\paragraph{The bound $W$.} Let
+\[
+W=1+\max_j|A(0,j)|+\max_i|A(i,0)|+\sum d .
+\]
+Then $W\ge1$ and $|A(i,j)|\le W$ for every entry. Since $|D_v(h)|\le(N-1)W$, every finite genuine value lies in $[-NW,NW]$.
+
+\section{Aligned crossing}
+
+\begin{lemma}\label{hop:cross}
+For $1\le i<j$ and $1\le h<k\le i$,
+\[
+D_i(h)+D_j(k)\ \ge\ D_i(k)+D_j(h).
+\]
+\end{lemma}
+
+\begin{proof}
+Take an optimal path $0=p_0<\dots<p_k=i$ with $k$ edges and an optimal path $0=q_0<\dots<q_h=j$ with $h$ edges. Align them by remaining edge count, comparing $p_{k-h+r}$ with $q_r$ for $r=0,\dots,h$. At $r=0$ we have $p_{k-h}>0=q_0$, and at $r=h$ we have $p_k=i<j=q_h$.
+
+Let $r<h$ be the last index with $p_{k-h+r}\ge q_r$. Then $p_{k-h+r+1}<q_{r+1}$. Write $a=q_r$, $a'=p_{k-h+r}$, $b=p_{k-h+r+1}$ and $b'=q_{r+1}$. These satisfy $a\le a'<b<b'$.
+
+Replace the edges $a'\to b$ and $a\to b'$ by $a'\to b'$ and $a\to b$. Both new edges are forward. The anti-Monge inequality, which holds with equality when $a=a'$, gives
+\[
+A(a,b)+A(a',b')\ge A(a,b')+A(a',b).
+\]
+The tails are exchanged at the same time, and the aligned suffixes both have $h-r-1$ edges. This produces two strictly increasing paths:
+\begin{itemize}
+\item a $k$-edge path to $j$, namely $p_0,\dots,a',b',q_{r+2},\dots,q_h$;
+\item an $h$-edge path to $i$, namely $q_0,\dots,a,b,p_{k-h+r+2},\dots,p_k$.
+\end{itemize}
+Their total weight is at least $D_i(k)+D_j(h)$, and it is at most $D_j(k)+D_i(h)$.
+\end{proof}
+
+Hence $D_j(h)-D_i(h)$ is nondecreasing in $h$ on $1\le h\le i$. No monotonicity of an individual profile $D_i$ is used.
+
+\section{Finite padding}\label{hop:pad}
+
+Let $P=(4N+4)W$, computed by doubling and additions, and tabulate $Pr$ for $0\le r\le N$ in $O(N)$ additions. On the common domain $h=0,\dots,N-1$ define the profiles as follows. First, $f_0(h)=-Ph$. For $i>0$:
+\[
+f_i(0)=D_i(1)-P,\qquad f_i(h)=D_i(h)\ \ (1\le h\le i),\qquad f_i(h)=D_i(i)-P(h-i)\ \ (h>i).
+\]
+
+\begin{lemma}\label{hop:mono}
+For $i<j$, the difference $f_j-f_i$ is nondecreasing on $\{0,\dots,N-1\}$.
+\end{lemma}
+
+\begin{proof}
+First let $i>0$. We check each step $h\to h+1$.
+\begin{itemize}
+\item Step $0\to1$: both profiles rise by $P$, so the difference is unchanged.
+\item Steps with $1\le h<i$: monotonicity is Lemma~\ref{hop:cross}.
+\item Steps with $i\le h<j$: $f_i$ drops by $P$, while a genuine step of $f_j$ changes it by at least $-2NW>-P$. The difference therefore increases.
+\item Steps with $h\ge j$: both profiles drop by $P$.
+\end{itemize}
+Now let $i=0$. The step $0\to1$ raises the difference by $2P$. Every later step of $f_0$ is $-P$, and the cases above apply verbatim.
+\end{proof}
+
+Every padded value is at most $NW-P$, while every genuine value is at least $-NW$. Because $P>2NW+2W$, a padded value plus any offset of absolute value at most $W$ is strictly smaller than a genuine value plus any such offset.
+
+Fix $j>0$ and $0\le h\le j-1$. A genuine predecessor exists at coordinate $h$: take $i=0$ if $h=0$, and $i=h$ if $h\ge1$. Therefore
+\begin{equation}\label{hop:rec}
+D_j(h+1)=\max_{i<j}\,[f_i(h)+A(i,j)],\qquad 0\le h\le j-1 .
+\end{equation}
+Moreover, every maximizer $i$ of~\eqref{hop:rec} is genuine at $h$: either $(i,h)=(0,0)$, or $1\le h\le i$. Padded coordinates are never reported to the user.
+
+\section{Profile and winner ropes}\label{hop:ropes}
+
+\begin{lemma}\label{hop:splice}
+Let $L$ and $R$ be index sets with every element of $L$ smaller than every element of $R$. Let $t_i$ be arbitrary real offsets, and set $F_X(h)=\max_{i\in X}[f_i(h)+t_i]$ for $X\in\{L,R\}$. Then $\{h:F_R(h)>F_L(h)\}$ is a suffix of the domain.
+\end{lemma}
+
+\begin{proof}
+Suppose $F_R(h_0)>F_L(h_0)$, achieved by some $i'\in R$. Then $f_{i'}(h_0)+t_{i'}>f_i(h_0)+t_i$ for every $i\in L$. By Lemma~\ref{hop:mono} these strict inequalities persist for all $h>h_0$.
+\end{proof}
+
+Consequently $\max(F_L,F_R)$ is the prefix of $F_L$ before the first $h^*$ with $F_R(h^*)>F_L(h^*)$, followed by the suffix of $F_R$ from $h^*$ on. Ties are resolved in favour of the smaller indices.
+
+\paragraph{Score ropes.} We store each length-$N$ score sequence in a persistent AVL concatenation tree.
+\begin{itemize}
+\item A leaf is either a singleton value or an arithmetic run $(x,\ell)$ with values $x,x-P,\dots,x-P(\ell-1)$. Splitting a run uses the table of multiples $Pr$, so no general multiplication is needed.
+\item An internal node stores its length, its height, its children, a lazy additive tag, and the maximum of its subsequence including its own tag. The maximum of a run is its first value.
+\item Since the number of leaves is at most the length, the height is $O(\Lambda)$.
+\item Access at a position, range maximum with its argument, split and concat run in $O(\Lambda)$ worst-case time. Split and concat path-copy $O(\Lambda)$ nodes, pushing tags only onto copied children.
+\item Adding a constant to a whole rope creates one new root carrying the tag, in $O(1)$.
+\end{itemize}
+We store actual score values rather than absolute jump positions. This matters because whole subprofiles are later shifted by one hop.
+
+\paragraph{Winner ropes.} Alongside every score rope we keep a winner rope over integer labels, whose leaves are constant runs. The winner rope of a single profile $f_i$ is one run of the label $i$. Adding a constant to a whole set of candidates does not change their argmax, so winner ropes carry no tags.
+
+\paragraph{Merge.} To merge two envelopes, binary search for $h^*$ using Lemma~\ref{hop:splice}. Each probe costs two rope accesses, so the search takes $O(\Lambda^2)$ time. Then splice with two splits and one concat. The winner ropes are spliced at the same $h^*$. In total a merge creates $O(\Lambda)$ new nodes. If $h^*$ does not exist, or $h^*=0$, one root is reused unchanged. The two trees need no common alignment.
+
+By induction over merges, the label at position $h$ of a winner rope names an index attaining the envelope at $h$.
+
+\section{The sweep}\label{hop:sweep}
+
+We build a persistent outer segment tree over the predecessor indices $0,\dots,N-1$. Each node with at least one active leaf stores three things: the score and winner ropes of the envelope of its active leaves (with their current offsets), and an outer lazy tag. Empty nodes store nothing.
+
+\paragraph{Updates.} We only ever add constants to ranges $[\ell,j-1]$ of active leaves.
+\begin{itemize}
+\item \emph{Range addition.} Add the constant to each canonical node of the range: add it to the node's score rope with a root tag and to its outer tag. While descending, push outer tags to the children, which are all active, since tags live only on canonical nodes inside an active prefix. Then re-merge the $O(\Lambda)$ ancestors bottom-up.
+\item \emph{Insertion.} Inserting leaf $j$ with profile $f_j$ and offset $t$ re-merges its $O(\Lambda)$ ancestors. The new leaf receives exactly the offset $t$ and none of the historical increments.
+\end{itemize}
+All touched outer nodes are path-copied. Each operation therefore costs $O(\Lambda^3)$ time and creates $O(\Lambda^2)$ new nodes.
+
+\paragraph{Invariant.} Before destination $j$ is processed, the active leaves are exactly $0,\dots,j-1$, and leaf $i$ carries $f_i$ with offset $A(i,j)$. Hence the score rope at the root represents $H_j(h)=\max_{i<j}[f_i(h)+A(i,j)]$.
+
+\paragraph{Initialization.} Store $f_0$ as a single run $(0,N)$ and insert leaf $0$ with offset $A(0,1)$. If $N=1$ the build is finished.
+
+\paragraph{Processing destination $j=1,\dots,N-1$.}
+\begin{enumerate}
+\item Record the current outer root as $\mathrm{Hist}_j$.
+\item By~\eqref{hop:rec}, positions $0,\dots,j-1$ of $H_j$ hold exactly $D_j(1),\dots,D_j(j)$. Form $f_j$ in three pieces:
+\begin{itemize}
+\item a singleton leaf $D_j(1)-P$;
+\item the length-$j$ prefix of the root score rope;
+\item if $j<N-1$, the run $(D_j(j)-P,\;N-1-j)$.
+\end{itemize}
+This takes $O(\Lambda)$ time and creates $O(\Lambda)$ nodes. Record the root of $f_j$. If $j=N-1$, stop.
+\item Advance every offset from $A(i,j)$ to $A(i,j+1)$, as given by Lemma~\ref{hop:incr}:
+\begin{itemize}
+\item add $A(0,j+1)-A(0,j)$ on $[0,j-1]$;
+\item for each nonzero $d(a,j)$ with $a\le j-2$, add $d(a,j)$ on $[a+1,j-1]$.
+\end{itemize}
+\item Insert leaf $j$ with profile $f_j$ and offset $A(j,j+1)$.
+\end{enumerate}
+
+These steps restore the invariant for $j+1$. Each $f_j$ is built from $f_0,\dots,f_{j-1}$, which are already correct by induction. Thus every recorded profile is correct, and the construction never depends on an unknown future optimal path.
+
+\section{Queries and global complexity}
+
+\begin{proof}[Proof of Theorem~\ref{hop:main}]
+\emph{Preprocessing time.} Reading the input, computing the completion, $W$ and the multiples $Pr$, and grouping densities by column together cost $O(N+\kappa)$ time. The sweep then performs:
+\begin{itemize}
+\item $N$ insertions;
+\item at most $N-2$ first-row range additions;
+\item at most $\kappa$ density range additions.
+\end{itemize}
+Each costs $O(\Lambda^3)$ time and $O(\Lambda^2)$ nodes. The $N-1$ profile constructions cost $O(N\Lambda)$ in total. The overall preprocessing time is therefore $O((N+\kappa)\Lambda^3)$.
+
+\emph{Space.} The nodes created by the sweep, the profile ropes, and the arrays of roots $\mathrm{Hist}_j$ and $f_j$ occupy $O((N+\kappa)\Lambda^2)$ words.
+
+\emph{Value queries.} Return $0$ for $(0,0)$ and $-\infty$ for any infeasible pair. Otherwise return position $h$ of $f_v$, which equals $D_v(h)$, in $O(\Lambda)$ time.
+
+\emph{Hop-range maxima.} Intersect $[h_1,h_2]$ with $[1,v]$; if the intersection is empty, return $-\infty$. Otherwise answer with a range maximum on $f_v$ in $O(\Lambda)$ time. On genuine positions this is $\max D_v(h)$. A descent through the canonical nodes yields a maximizing $h$.
+
+\emph{Listing.} An in-order traversal of positions $1,\dots,v$ of $f_v$ lists all values in $O(v+\Lambda)$ time.
+
+\emph{Witnesses.} Set $u=v$ and $c=h$. While $c\ge1$, let $i$ be the label at position $c-1$ of the root winner rope of $\mathrm{Hist}_u$. Output the edge $(i,u)$ and set $(u,c)\leftarrow(i,c-1)$.
+
+The label $i$ attains $H_u(c-1)=D_u(c)$ by~\eqref{hop:rec}. As noted after~\eqref{hop:rec}, $i$ is genuine at $c-1$, so $D_u(c)=D_i(c-1)+A(i,u)$ with $(i,c-1)$ feasible. By induction the loop ends at $(0,0)$ and outputs an optimal path with $h$ edges. Each iteration is one rope access, so the witness costs $O(h\Lambda)$ time.
+
+\emph{Model.} All arithmetic consists of real additions, subtractions and comparisons, together with index operations.
+\end{proof}
+
+Throughout this part, $\log N$ abbreviates $\log(2+N)$.
+
+\subsection{Query and witness bounds}\label{hop:queries}
+
+Two inexpensive augmentations of the profile ropes sharpen the query bounds of the main construction. Neither changes the asymptotic preprocessing time or space.
+
+\paragraph{Companion winner ropes.}
+Every envelope rope (an outer-node root, or a single shifted profile $f_i+A(i,j)$) carries a companion rope of the same length. Its $h$-th entry is the smallest index of a candidate attaining the envelope at coordinate $h$.
+
+\begin{itemize}
+\item For a single candidate $i$, the companion rope is one constant leaf, storing $i$ and a length.
+\item A merge cuts and concatenates the companion ropes at exactly the positions used for the score ropes. The splice lemma (ties favour the left side) guarantees that the spliced companion rope is the companion of the merged envelope.
+\item Additive tags never touch winners, so range additions leave companion ropes unchanged.
+\end{itemize}
+
+Each merge therefore creates $O(\log N)$ further immutable nodes, and its time is unchanged. When destination $v$ is processed, we save, besides $f_v$, the immutable root $W_v$: the companion rope of $H_v$ restricted to coordinates $0,\dots,v-1$.
+
+\paragraph{Range-maximum augmentation.}
+Every rope node additionally stores the maximum score in its subtree and the leftmost position attaining it.
+
+\begin{itemize}
+\item A lazy additive tag adds to the stored maximum and leaves the position unchanged.
+\item An internal node combines its children in $O(1)$ time, preferring the left child on ties.
+\item A leaf representing an arithmetic run attains its maximum over any subrange at an endpoint, determined by the sign of its step. In the static construction the step is $-P$, so the maximum is at the first element. In the symbolic version below the leading step is $s\in\{+1,0,-1\}$, so the maximum is at the last element if $s=+1$ and at the first element otherwise.
+\end{itemize}
+
+Split and concatenation recompute $O(1)$ data per copied node, so their bounds are unchanged.
+
+\begin{proposition}\label{prop:queries}
+After the static construction, the following hold for $0\le v\le N-1$:
+\begin{enumerate}
+\item[(a)] $D_v(h)$ is returned in $O(\log N)$ time for feasible $(v,h)$, and $-\infty$ is returned in $O(1)$ time otherwise.
+\item[(b)] All values $D_v(1),\dots,D_v(v)$ are listed in $O(v+\log N)$ time.
+\item[(c)] For $1\le h_1\le h_2\le v$, the value $\max_{h_1\le h\le h_2}D_v(h)$ and the smallest maximizing $h$ are returned in $O(\log N)$ time. In particular this covers the best cardinality, $\max_{1\le h\le v}D_v(h)$.
+\item[(d)] For feasible $(v,h)$ with $h\ge1$, an optimal path from $0$ to $v$ with exactly $h$ edges is returned in $O(h\log N)$ time.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+\emph{Parts (a) and (b).} Feasibility is a constant-time test. Otherwise we read entry $h$ of $f_v$ by one root-to-leaf descent, accumulating tags. For (b), we cut the genuine slice $1,\dots,v$ in $O(\log N)$ time and traverse its leaves, expanding arithmetic runs output-sensitively.
+
+\emph{Part (c).} The range $[h_1,h_2]$ decomposes into $O(\log N)$ canonical subtrees plus at most two partial leaves. We combine their stored maxima, adding the tags met on the search paths. Only genuine coordinates are queried, so the returned value is $D_v(h)$ at the leftmost maximizer.
+
+\emph{Part (d).} Let $i=W_v(h-1)$, which takes $O(\log N)$ time. By the definition of $H_v$, the candidate $i<v$ attains
+\[
+H_v(h-1)=\max_{i'<v}\bigl[f_{i'}(h-1)+A(i',v)\bigr].
+\]
+By genuine dominance, this maximum is attained by a genuine score. Genuine dominance is given by the penalty $P$ in the static construction and by Lemma~\ref{lem:lexdom} below in the symbolic version. Hence $h-1$ lies in the genuine interval of $i$, and $D_v(h)=D_i(h-1)+A(i,v)$.
+
+We record the edge $i\to v$ and continue from $(i,h-1)$. Only vertex $0$ has coordinate $0$ in its genuine interval, so after exactly $h$ steps we stand at $(0,0)$. Reversing the recorded edges gives an optimal path. The returned path is one optimal witness; we make no uniqueness claim.
+\end{proof}
+
+Without companion ropes, the persistent outer tree still yields witnesses in $O(h\log^2N)$ time by descending through child envelopes. The companion ropes remove one logarithm, and they make the persistent outer tree unnecessary for queries.
+
+\begin{remark}[Sparse input, dense output]
+Take $A(i,j)=j$. All mixed differences vanish, so $\kappa=0$. Yet the optimal $h$-edge path to $j$ ends at $j-h+1,\dots,j$. Hence
+\[
+D_j(h)=\frac{h(2j-h+1)}{2},\qquad
+D_j(h)-D_{j-1}(h)-D_j(h-1)+D_{j-1}(h-1)=1
+\]
+on the whole feasible triangle. The output table thus has a dense mixed-difference core of size $\Theta(N^2)$. No near-linear representation can store sparse output differences in absolute coordinates.
+
+Our representation stays near-linear for a different reason. Each $f_j$ is obtained from the immutable rope of $H_j$ by a one-coordinate shift, and offsets enter only through $O(1)$ lazy root tags. This is why profiles store score values rather than absolute-coordinate jump labels.
+\end{remark}
+
+\section{Streaming without a weight bound}\label{hop:stream}
+
+The finite penalty $P$ is a convenience. We now remove it. The resulting structure needs no bound on the weights and no knowledge of the final $N$. It accepts one new destination per step, in worst-case polylogarithmic time per sparse input item.
+
+\subsection{Symbolic lexicographic scores}
+
+Scores are now pairs $(\lambda,\rho)\in\mathbb Z\times\mathbb R$, ordered lexicographically and added componentwise. This is a totally ordered abelian group: if $x>y$ and $z\ge0$, then $x+z>y$. An edge offset $A(i,j)$ is added as $(0,A(i,j))$.
+
+Let $[a_i,b_i]$ be the genuine hop interval of $i$. We have $a_0=b_0=0$, and $a_i=1$, $b_i=i$ for $i\ge1$. Define for all integers $h\ge0$
+\[
+f_i(h)=\begin{cases}
+(0,\,D_i(h)) & a_i\le h\le b_i,\\
+(-(a_i-h),\,D_i(a_i)) & h<a_i,\\
+(-(h-b_i),\,D_i(b_i)) & h>b_i.
+\end{cases}
+\]
+The leading coordinate has one-step slope $s_i(h)=\lambda_i(h+1)-\lambda_i(h)$, equal to $+1$ for $h<a_i$, $0$ for $a_i\le h<b_i$, and $-1$ for $h\ge b_i$.
+
+\begin{lemma}[Symbolic dominance and monotonicity]\label{lem:lexdom}
+The symbolic profiles have the following two properties.
+\begin{enumerate}
+\item[(i)] Genuine scores strictly beat synthetic ones. That is, $f_i(h)+(0,t)>f_{i'}(h)+(0,t')$ for all reals $t,t'$ whenever $h\in[a_i,b_i]$ and $h\notin[a_{i'},b_{i'}]$.
+\item[(ii)] For $i<i'$, the difference $\Delta(h)=f_{i'}(h)-f_i(h)$ is lexicographically nondecreasing in $h\ge0$.
+\end{enumerate}
+Consequently, the single-crossing splice lemma for ordered envelopes holds verbatim for symbolic scores with arbitrary real offsets.
+\end{lemma}
+
+\begin{proof}
+\emph{Part (i).} The left-hand side has leading coordinate $0$, and the right-hand side has a negative one.
+
+\emph{Part (ii).} Since $a_i\le a_{i'}$ and $b_i\le b_{i'}$, we have $s_{i'}(h)\ge s_i(h)$ for every $h$. Indeed, $s=+1$ holds iff $h<a$, which is weaker for larger $a$, and $s=-1$ holds iff $h\ge b$, which is stronger for larger $b$. So the leading coordinate of $\Delta$ is nondecreasing.
+
+If it strictly increases at step $h\to h+1$, then $\Delta(h+1)>\Delta(h)$. Otherwise $s_i(h)=s_{i'}(h)$, and there are two cases:
+\begin{itemize}
+\item The common slope is $\pm1$. Both profiles are on the same synthetic side, and both real anchors are constant.
+\item The common slope is $0$. Both profiles are genuine at $h$ and $h+1$, and the hop-crossing lemma gives
+\[
+D_{i'}(h+1)-D_i(h+1)\ge D_{i'}(h)-D_i(h).
+\]
+\end{itemize}
+In either case the real coordinate of $\Delta$ does not decrease.
+
+\emph{Splice lemma.} Let $L$ precede $R$, and suppose $F_R(h_0)>F_L(h_0)$ with a witness $i'\in R$. For every $i\in L$ we have $i<i'$ and
+\[
+f_{i'}(h_0)+t_{i'}-f_i(h_0)-t_i>0.
+\]
+By (ii) this quantity does not decrease for $h\ge h_0$. Hence $F_R(h)>F_L(h)$ for all $h\ge h_0$.
+\end{proof}
+
+Every integer that occurs has absolute value at most the current number of vertices. Integer work is therefore ordinary word arithmetic. Reals are only added, subtracted and compared. There is no precomputed table of multiples of $P$: a run leaf stores a first value $(c,\rho)$, a step $s\in\{+1,0,-1\}$ and a length, and its $r$-th entry is $(c+sr,\rho)$. The synthetic prefix below $a_i$ is one such leaf, with $s=+1$ and anchor $D_i(a_i)$.
+
+\subsection{Implicit tails and padding}
+
+A profile stores only coordinates $0,\dots,b_i$. Its tail is implicit, with leading slope $-1$ and constant real anchor.
+
+\begin{lemma}[Implicit tail]\label{lem:tail}
+Let $S$ be a nonempty set of candidates with real offsets $t_i$, let $F(h)=\max_{i\in S}[f_i(h)+(0,t_i)]$, and let $B=\max_{i\in S}b_i$. Then for every $h\ge B$:
+\begin{itemize}
+\item the winner of $F$ at $h$ equals the winner at $B$, and it is genuine at $B$;
+\item $F(h)=F(B)+(-(h-B),0)$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+Every candidate with $b_i=B$ is genuine at $B$, because $a_i\le b_i$, so it has leading coordinate $0$. Every other candidate has leading coordinate $-(B-b_i)<0$ at $B$. So the winner at $B$ is a candidate with $b_i=B$.
+
+For $h>B$, the candidates with $b_i=B$ have the strictly largest leading coordinate $-(h-B)$. Their real parts $D_i(B)+t_i$ are unchanged, and so is the tie-breaking.
+\end{proof}
+
+Thus an envelope over $S$ is stored on $0,\dots,B$ with implicit tails: the score tail has leading slope $-1$, and the companion tail is constant.
+
+To merge envelopes $F_L$ and $F_R$ with stored last coordinates $B_L\ne B_R$, we proceed as follows.
+
+\begin{enumerate}
+\item Let $B=\max(B_L,B_R)$. Pad the shorter score rope to $B$ by concatenating one run leaf (step $-1$, its own real anchor), and pad its companion rope by one constant leaf. This is correct by Lemma~\ref{lem:tail} and costs $O(\log N)$ immutable nodes.
+\item Binary search the first $h\in[0,B]$ with $F_R(h)>F_L(h)$. The predicate is monotone by Lemma~\ref{lem:lexdom}, so this takes $O(\log^2N)$ time.
+\item Splice the prefix of $F_L$ with the suffix of $F_R$, in both the score and the companion ropes.
+\end{enumerate}
+
+No crossing can occur after $B$: there $F_R-F_L$ is constant, since both envelopes have leading slope $-1$ and constant real parts. The merged envelope has last stored coordinate $B=\max_{L\cup R}b_i$, consistent with Lemma~\ref{lem:tail}. A merge thus still costs $O(\log^2N)$ time and $O(\log N)$ new nodes.
+
+\subsection{Online append}
+
+Destinations arrive in the order $j=1,2,\dots$. The arrival of $j$ supplies three things:
+\begin{itemize}
+\item the first-row weight $A(0,j)$;
+\item the adjacent weight $A(j-1,j)$;
+\item the list of the $\delta_j$ nonzero densities $d(a,j-1)$ with $a+1<j-1$.
+\end{itemize}
+Thus $\sum_j\delta_j=\kappa$.
+
+\begin{theorem}[Online exact-hop oracle]\label{thm:stream}
+There is a deterministic structure with the following guarantees:
+\begin{enumerate}
+\item Arrival $j$ is processed in worst-case time $O((1+\delta_j)\log^3(2+j))$ and creates $O((1+\delta_j)\log^2(2+j))$ new words.
+\item After arrival $j$, for all $v\le j$, it answers the value, all-$h$ enumeration, hop-range maximum and witness queries of Proposition~\ref{prop:queries} within the bounds stated there, with $N$ replaced by $j+1$.
+\item Earlier answers never change.
+\end{enumerate}
+No bound on the weights, no penalty, no precision parameter, and no final $N$ is needed. After $N$ vertices, the total time is $O((N+\kappa)\log^3N)$ and the total space is $O((N+\kappa)\log^2N)$.
+\end{theorem}
+
+\begin{proof}
+\emph{Outer tree.} The outer structure is a mutable AVL search tree keyed by active predecessor indices. Node $x$ with key $i$ stores four things:
+\begin{itemize}
+\item the current offset of $i$;
+\item a pending scalar tag for its subtree;
+\item the immutable score and companion roots of the envelope $E_x$ over its subtree;
+\item a pointer to the saved $f_i$.
+\end{itemize}
+We maintain $E_x$ exactly up to the tags pending at strict ancestors of $x$. Then
+\[
+E_x=\mathrm{merge}\bigl(E_{\mathrm{left}},\,f_i+(0,\mathrm{offset}_i),\,E_{\mathrm{right}}\bigr),
+\]
+where the three parts are separated and ordered. Recomputing $E_x$ takes two merges.
+
+Pushing a tag to a child adds it to the child's offset and pending tag, and puts an $O(1)$ lazy tag on the child's envelope root. Tags are pushed along every search path before any modification or rotation.
+
+\emph{Supported operations.} The tree supports three operations, each touching $O(\log j)$ nodes:
+\begin{itemize}
+\item \emph{Uniform addition.} Tag the root envelope, in $O(1)$ time.
+\item \emph{Suffix addition of $c$ to keys $\ge k$.} Descend from the root. At a node with key $\ge k$, add $c$ to its own offset and to its right child, then go left; otherwise go right.
+\item \emph{Insertion of a new largest key.} Descend the right spine, attach a leaf, and perform $O(1)$ rotations.
+\end{itemize}
+Afterwards, the envelopes of the $O(\log j)$ affected nodes are recomputed bottom-up, including the nodes involved in rotations. This takes $O(\log^3 j)$ time and creates $O(\log^2 j)$ new rope nodes.
+
+\emph{Invariant.} Before arrival $j$, the active keys are exactly $0,\dots,j-2$, each with offset $A(i,j-1)$. Telescoping the definition of $d$ gives, for $0\le i\le j-2$,
+\[
+A(i,j)-A(i,j-1)=A(0,j)-A(0,j-1)+\sum_{a<i}d(a,j-1).
+\]
+Every term in the sum satisfies $a+1\le i\le j-2<j-1$, so it is valid.
+
+\emph{Processing arrival $j$.}
+\begin{enumerate}
+\item Add $A(0,j)-A(0,j-1)$ uniformly to all offsets.
+\item For each listed $d(a,j-1)$, add it to the keys $\ge a+1$. An empty suffix is ignored.
+\item Insert key $j-1$ with offset $A(j-1,j)$ and the saved profile $f_{j-1}$.
+\end{enumerate}
+For $j=1$, this is just the insertion of the source, with $f_0=[(0,0)]$ and offset $A(0,1)$.
+
+\emph{Building $f_j$.} The root envelope is now
+\[
+H_j(h)=\max_{i<j}\bigl[f_i(h)+(0,A(i,j))\bigr],
+\]
+stored on $0,\dots,j-1$, since the largest $b_i$ is $b_{j-1}=j-1$. Each coordinate $h\le j-1$ has a genuine candidate: $i=0$ if $h=0$, and $i=h$ otherwise. By Lemma~\ref{lem:lexdom}(i), $H_j(h)=(0,D_j(h+1))$, and its winner is genuine.
+
+Hence $f_j$ is the concatenation of the singleton $(-1,D_j(1))$ with the root score rope. This costs $O(\log j)$ time, and the result has $b_j=j$ with no explicit tail. Save $f_j$ and $W_j$, the root companion rope.
+
+\emph{Costs.} Arrival $j$ performs one uniform addition, $\delta_j$ suffix additions and one insertion, giving the stated per-arrival bounds. Saved ropes are immutable, so earlier queries remain valid. Summing over $j$ gives the totals.
+\end{proof}
+
+The per-arrival bound is worst-case. There is no rebuilding and no fixed universe. The static oracle is the special case of feeding all columns, but the lexicographic machinery is optional there: the penalty version already proves the static theorem.
+
+\subsection{Range maxima and queries in the streaming structure}
+
+The range-maximum augmentation of Section~\ref{hop:queries} uses the lexicographic order and run leaves with steps $s\in\{+1,0,-1\}$. It is maintained in $O(1)$ time per copied node.
+
+On a genuine slice every leading coordinate is $0$. A range maximum over $[h_1,h_2]\subseteq[1,v]$ is therefore the real maximum of $D_v$ on that range, returned with its smallest maximizer in $O(\log j)$ time. Queries with endpoints outside $[1,v]$ are clipped; an empty range returns $-\infty$. Witnesses use $W_v$ exactly as in Proposition~\ref{prop:queries}(d).
+
+\begin{remark}[Monotone staircase legality]
+Suppose row $i$ is legal exactly for destinations in a window $[L(i),R(i)]$ with nondecreasing endpoints. The same method then applies with activation and deactivation events.
+\begin{itemize}
+\item \emph{Offsets of inactive rows.} A second augmented tree maintains the current offsets of all born rows, active or not, under the same uniform and suffix additions, supporting point lookups. A new row is initialized with $A(i,i+1)$, and an activation reads its current offset.
+\item \emph{Event costs.} Each activation or deactivation costs $O(\log^3N)$ time. If $L(i)$ and $R(i)$ are supplied when $i$ is born, the endpoint events are queued in ordered maps.
+\item \emph{Genuine intervals.} The reachability min/max heaps supply contiguous, ordered genuine hop bounds. Lemmas~\ref{lem:lexdom} and~\ref{lem:tail} apply unchanged.
+\end{itemize}
+The total setup remains $O((N+\kappa)\log^3N)$, because there are $O(N)$ events in total. The cost of an arrival, however, includes the number of events at that destination. We do not claim the bound $O((1+\delta_j)\log^3N)$ per arrival without this event term.
+\end{remark}
+
+\begin{remark}[Scope]
+Everything above concerns one fixed source, vertex $0$. Another source is handled by restricting to its suffix, which requires its own build. We obtain no arbitrary-source oracle from one build.
+
+The streaming sweep assumes nonnegative densities. Section~\ref{sec:signed} develops the parameterized signed extension.
+\end{remark}
+
+\section{Monotone legality and interval applications}\label{hop:legal}
+
+Throughout this section, $A$ is a finite anti-Monge weight function on the forward pairs of $\{0,\dots,N-1\}$. It is given in condensed form: the first row $A(0,\cdot)$, the adjacent weights $A(i,i+1)$, and the $\kappa$ nonzero densities
+\[
+d(u,t)=A(u,t)+A(u+1,t+1)-A(u,t+1)-A(u+1,t)\ \ge 0,\qquad u+1<t .
+\]
+This section has two parts.
+
+\begin{itemize}
+\item We show that the all-hop/all-endpoint oracle survives an arbitrary \emph{monotone legality} predicate on edges.
+\item We derive three interval applications: weighted nonnegative stabbing, proper-interval maximum-weight independent set (MWIS) for every cardinality, and a conditional MaxConv lower bound for general intervals.
+\end{itemize}
+
+The scope is deliberately narrow. We require nonnegative densities, nondecreasing legality bounds, and a fixed source. We give no near-linear result for arbitrary intervals or for signed densities.
+
+\subsection{Monotone legality}
+
+Let $L,R\colon\{0,\dots,N-1\}\to\mathbb Z$ be nondecreasing with $L(i)>i$, where we clip $R(i)$ to $\min(R(i),N-1)$. The edge $i\to j$ is \emph{legal} iff $L(i)\le j\le R(i)$. Empty outgoing intervals ($L(i)>R(i)$) are allowed in arbitrary positions.
+
+Let $D_v(h)$ be the maximum weight of a legal $h$-edge path from $0$ to $v$, with $D_v(h)=-\infty$ if no such path exists. Put $F_v=\{h:D_v(h)>-\infty\}$, and call $v$ \emph{reachable} if $F_v\neq\emptyset$. Two special cases are worth noting:
+\begin{itemize}
+\item $L(i)=i+1$, $R(i)=N-1$ is the unrestricted problem;
+\item $L(i)=i+\delta$, $R(i)=i+\Delta$ encodes jump lengths $\delta\le j-i\le\Delta$.
+\end{itemize}
+
+\begin{lemma}[Legal exchange]\label{hop:legal:exch}
+Let $P=(p_0,\dots,p_k)$ and $Q=(q_0,\dots,q_h)$ be legal paths with $p_0=q_0$ and $h\ge1$. Let $d\ge0$ be an integer with $d+h\le k$, $p_d\ge q_0$ and $p_{d+h}\le q_h$. Then there are legal paths
+\begin{itemize}
+\item $P'$ from $p_0$ to $q_h$ with $d+h$ edges, and
+\item $Q'$ from $q_0$ to $p_k$ with $k-d$ edges,
+\end{itemize}
+such that $w(P')+w(Q')\ge w(P)+w(Q)$.
+\end{lemma}
+
+\begin{proof}
+Let $r$ be the largest index in $\{0,\dots,h-1\}$ with $p_{d+r}\ge q_r$; the index $r=0$ qualifies, so $r$ exists. We claim $p_{d+r+1}\le q_{r+1}$. If $r=h-1$ this is the hypothesis; otherwise maximality gives $p_{d+r+1}<q_{r+1}$.
+
+Write $q=q_r$, $q'=q_{r+1}$, $p=p_{d+r}$, $p'=p_{d+r+1}$, so that $q\le p<p'\le q'$. Put
+\[
+P'=(p_0,\dots,p_{d+r},q_{r+1},\dots,q_h),\qquad Q'=(q_0,\dots,q_r,p_{d+r+1},\dots,p_k).
+\]
+Both sequences are strictly increasing, since $p<p'\le q'$ and $q\le p<p'$. They have $d+r+(h-r)$ and $r+(k-d-r)$ edges respectively.
+
+Every edge other than $p\to q'$ and $q\to p'$ is an edge of $P$ or $Q$, hence legal. For the two new edges, monotonicity of $L,R$ and $q\le p$ give
+\[
+L(q)\le L(p)\le p'\le q'\le R(q)\qquad\text{and}\qquad L(p)\le p'\le q'\le R(q)\le R(p).
+\]
+
+The weight change is $A(p,q')+A(q,p')-A(p,p')-A(q,q')$.
+\begin{itemize}
+\item If $q<p$ and $p'<q'$, this is $\ge0$ by the anti-Monge inequality for $q<p<p'<q'$.
+\item Otherwise $q=p$ or $p'=q'$, and the two edge multisets coincide, so the change is $0$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{corollary}\label{hop:legal:struct}
+\begin{enumerate}
+\item[(a)] \emph{(Crossing.)} Let $i<j$ and $1\le h<k$. If $k\in F_i$ and $h\in F_j$, then $h\in F_i$, $k\in F_j$, and
+\[
+D_i(h)+D_j(k)\ge D_i(k)+D_j(h).
+\]
+\item[(b)] \emph{(Contiguity.)} Every reachable $v$ has $F_v=[a_v,b_v]$, an integer interval; $F_0=\{0\}$.
+\item[(c)] \emph{(Ordering.)} $a$ and $b$ are nondecreasing over reachable vertices.
+\item[(d)] For reachable $i<j$, $D_j-D_i$ is nondecreasing on $F_i\cap F_j$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+(a) Take optimal legal paths $P$ (with $k$ edges, to $i$) and $Q$ (with $h$ edges, to $j$), and set $d=k-h\ge1$. Then $p_d>p_0=0=q_0$ and $p_{d+h}=i<j=q_h$. Lemma~\ref{hop:legal:exch} yields a $k$-edge path to $j$ and an $h$-edge path to $i$ whose total weight is at least $D_i(k)+D_j(h)$.
+
+(b) For $v>0$, every path to $v$ has at least one edge. Suppose $h,k\in F_v$ with $h\ge1$ and $k\ge h+2$. Take paths $P$ ($k$ edges) and $Q$ ($h$ edges) to $v$, and set $d=k-h-1\ge1$. Then $p_d>0=q_0$ and $p_{d+h}=p_{k-1}<v=q_h$. The lemma produces paths to $v$ with $k-1$ and $h+1$ edges, so $h+1\in F_v$.
+
+Now let $a=\min F_v$ and $b=\max F_v$, and induct upward from $a$: if $g\in F_v$ and $g+2\le b$, the previous argument (with $k=b$) gives $g+1\in F_v$; and if $g+1=b$ there is nothing to show. Hence every integer in $[a,b]$ lies in $F_v$. This argument uses legality only, not weights.
+
+(c) The case $i=0$ is trivial, since $a_0=b_0=0$. Let $0<i<j$ be reachable.
+\begin{itemize}
+\item If $a_i>a_j$, apply (a) with $h=a_j$ and $k=a_i$; it gives $a_j\in F_i$, contradicting minimality of $a_i$.
+\item If $b_i>b_j$, apply (a) with $h=b_j$ and $k=b_i$; it gives $b_i\in F_j$, contradicting maximality of $b_j$.
+\end{itemize}
+
+(d) This is (a) restricted to the common domain. \qedhere
+\end{proof}
+
+\paragraph{Entry identity.}
+For $u\le N-3$ let $\gamma_u=A(u+1,u+2)-A(u,u+2)$. Let $C_i=\sum_{u<i}\gamma_u$, and let $\Phi(i,j)=\sum\{d(u,t):u<i,\ t<j\}$. Then for all $i<j$,
+\begin{equation}\label{hop:legal:id}
+A(i,j)=A(0,j)+C_i+\Phi(i,j).
+\end{equation}
+
+To see this, fix $u$ and $j\ge u+2$. Telescoping over the columns $t=u+2,\dots,j-1$ gives
+\[
+A(u+1,j)-A(u,j)-\gamma_u=\sum_{t=u+2}^{j-1}d(u,t)=\Phi(u+1,j)-\Phi(u,j).
+\]
+Summing this over $u<i$ proves \eqref{hop:legal:id}.
+
+Applying \eqref{hop:legal:id} to $A(u,u+2)$ gives the recursion
+\[
+\gamma_u=A(u+1,u+2)-A(0,u+2)-C_u-\Phi(u,u+2),
+\]
+so all $C_i$ follow left to right. The required dominance sums $\Phi(u,u+2)$ and $\Phi(i,L(i))$ are $O(N)$ offline queries. We answer them by sweeping $t$ with a Fenwick tree indexed by $u$, in $O((N+\kappa)\log N)$ time.
+
+Two further consequences of \eqref{hop:legal:id}:
+\begin{itemize}
+\item The column step is
+\[
+A(i,j+1)-A(i,j)=\bigl(A(0,j+1)-A(0,j)\bigr)+\sum_{u<i}d(u,j).
+\]
+That is, one global addition plus one suffix addition (to all $i>u$) per density in column $j$.
+\item The quantity
+\[
+W=1+\max_j|A(0,j)|+\max_i|C_i|+\textstyle\sum d
+\]
+is a positive bound on all $|A(i,j)|$. Set $P=(4N+4)W$.
+\end{itemize}
+
+\paragraph{Extended profiles.}
+For reachable $i$, define $f_i$ on $\{0,\dots,N-1\}$ by
+\[
+f_i(h)=
+\begin{cases}
+D_i(a_i)-P(a_i-h), & h<a_i,\\
+D_i(h), & a_i\le h\le b_i,\\
+D_i(b_i)-P(h-b_i), & h>b_i.
+\end{cases}
+\]
+Values with $h\in F_i$ are \emph{genuine}; the others are \emph{artificial}.
+
+\begin{lemma}\label{hop:legal:prof}
+\begin{enumerate}
+\item[(i)] For reachable $i<j$, $f_j-f_i$ is nondecreasing on $\{0,\dots,N-1\}$.
+\item[(ii)] Artificial values are at most $NW-P$, and genuine values are at least $-NW$. Hence for any offsets $\alpha,\beta\in[-W,W]$, an artificial value plus $\alpha$ is smaller than a genuine value plus $\beta$.
+\item[(iii)] Let $j>0$ be reachable and $h+1\in F_j$. Then
+\[
+D_j(h+1)=\max\{f_i(h)+A(i,j)\},
+\]
+the maximum being over reachable $i$ with $L(i)\le j\le R(i)$, and every maximizer $i$ has $h\in F_i$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Any legal path has at most $N-1$ edges, so $|D_v(h)|\le NW$ for genuine values and every genuine one-step change has absolute value at most $2NW<P$.
+
+(i) Let $s_v(h)=f_v(h+1)-f_v(h)$. By construction $s_v(h)=+P$ if $h<a_v$, $s_v(h)=-P$ if $h\ge b_v$, and $s_v(h)$ is genuine otherwise. Recall $a_i\le a_j$ and $b_i\le b_j$ by Corollary~\ref{hop:legal:struct}(c). We show $s_j(h)-s_i(h)\ge0$ for every step $h$.
+\begin{itemize}
+\item If $s_i(h)=+P$, then $h<a_i\le a_j$, so $s_j(h)=+P$ and the increment is $0$.
+\item If $s_j(h)=-P$, then $h\ge b_j\ge b_i$, so $s_i(h)=-P$ and the increment is $0$.
+\item Otherwise $s_i(h)\in\{\text{genuine},-P\}$ and $s_j(h)\in\{+P,\text{genuine}\}$.
+  \begin{itemize}
+  \item If either of them is $\mp P$ (that is, $s_i=-P$ or $s_j=+P$), the increment is at least $P-2NW>0$.
+  \item If both are genuine, then $a_j\le h<h+1\le b_i$, so both $h$ and $h+1$ lie in the common domain, and Corollary~\ref{hop:legal:struct}(d) gives a nonnegative increment.
+  \end{itemize}
+\end{itemize}
+
+(ii) An artificial value is at most $D_i(a_i)-P$ or $D_i(b_i)-P$, hence at most $NW-P$. The final claim holds because $NW-P+W<-NW-W$, using $P>2NW+2W$.
+
+(iii) For every legal reachable $i$ with $h\in F_i$, appending the edge $i\to j$ shows $f_i(h)+A(i,j)\le D_j(h+1)$. The predecessor of $j$ on an optimal $(h+1)$-edge path is such an $i$ and attains equality. Artificial candidates lose by (ii). \qedhere
+\end{proof}
+
+\begin{theorem}[Oracle under monotone legality]\label{hop:legal:thm}
+Given the condensed representation of $A$ and the arrays $L,R$, a deterministic preprocessing takes $O((N+\kappa)\log^3(2+N))$ time and $O((N+\kappa)\log^2(2+N))$ space. The resulting structure supports the following queries.
+\begin{itemize}
+\item For any $(v,h)$, it returns $D_v(h)$ in $O(\log(2+N))$ time; infeasible pairs are detected in $O(1)$.
+\item It returns $\max_{h_1\le h\le h_2}D_v(h)$ in $O(\log(2+N))$ time.
+\item It reports an optimal legal witness in $O(h\log(2+N))$ time.
+\item It lists all of $D_v(F_v)$ in $O(v+\log N)$ time.
+\end{itemize}
+No reachability assumption beyond the monotonicity of $L$ and $R$ is needed.
+\end{theorem}
+
+\begin{proof}
+\emph{Feasible bounds.} The set $\{i:L(i)\le j\}$ is an index prefix and $\{i:R(i)\ge j\}$ is a suffix. Hence the legal predecessors of $j$ form an index interval $[\lambda_j,\mu_j]$ with $\mu_j<j$, and both endpoints are nondecreasing in $j$.
+
+Let $\mathrm{Act}_j$ be its reachable members. If $\mathrm{Act}_j=\emptyset$, then $j$ is unreachable. Otherwise
+\[
+a_j=1+\min_{i\in\mathrm{Act}_j}a_i,\qquad b_j=1+\max_{i\in\mathrm{Act}_j}b_i,
+\]
+which is the exact shortest/longest legal-path recurrence. By Corollary~\ref{hop:legal:struct}(c), the minimum is attained at the smallest and the maximum at the largest index of $\mathrm{Act}_j$. Two monotone pointers that skip unreachable indices therefore find all bounds in $O(N)$ total time.
+
+\emph{Sweep.} We run the destination sweep of the main construction with one change: leaf $i$ is active exactly for columns $j\in[L(i),R(i)]$, and only reachable leaves are ever active.
+\begin{itemize}
+\item Leaf $i$ is activated before column $L(i)>i$, so $f_i$ already exists. Its offset is $A(i,L(i))$, computed from \eqref{hop:legal:id}.
+\item Leaf $i$ is deactivated after column $R(i)$ by emptying it and rebuilding its $O(\log N)$ ancestors.
+\item Column steps apply the sparse suffix additions above to active leaves through lazy tags.
+\end{itemize}
+Node envelopes remain correct because offsets do not depend on $h$, and any two active profiles are ordered by Lemma~\ref{hop:legal:prof}(i). Each leaf incurs at most one activation and one deactivation, each costing as much as an insertion. Hence the time and space bounds of the main construction carry over.
+
+At a reachable column $j$, let $H_j(h)=\max_{i\in\mathrm{Act}_j}f_i(h)+A(i,j)$. By Lemma~\ref{hop:legal:prof}(iii), $H_j(h)=D_j(h+1)$ for $h\in[a_j-1,b_j-1]$. We build $f_j$ as a persistent rope in three pieces:
+\begin{itemize}
+\item the slice of $H_j$ over this range, shifted to the coordinates $a_j,\dots,b_j$;
+\item a symbolic arithmetic progression of slope $+P$ before it;
+\item a symbolic arithmetic progression of slope $-P$ after it.
+\end{itemize}
+The winner slice is saved in the same way.
+
+\emph{Queries.}
+\begin{itemize}
+\item A pair $(v,h)$ is feasible iff $v$ is reachable and $h\in[a_v,b_v]$; feasible values are read from the rope of $f_v$.
+\item Hop ranges are first clipped to $[a_v,b_v]$, which avoids artificial values, and the maximum is then a rope range-maximum.
+\item For a witness, the winner at $(v,h)$ is a legal predecessor $i$, genuine at coordinate $h-1$ by Lemma~\ref{hop:legal:prof}(ii); we recurse from $i$ at $O(\log N)$ cost per edge. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{remark}
+Arbitrary missing edges and non-monotone $L$ or $R$ are not covered. Sparsity of the input does not make the output trivial. For example, $A(i,j)=j$ has $\kappa=0$, yet
+\[
+D_j(h)=\frac{h(2j-h+1)}{2},
+\]
+so the profiles form a dense quadratic table. This is why the construction stores the profiles as shared, shifted ropes.
+\end{remark}
+
+\subsection{Weighted nonnegative interval stabbing}
+
+Let the candidate points be $1,\dots,n$, with real rewards $c_u$ of any sign. Let $\mathcal I$ be a multiset of discrete intervals $I=[l,r]\subseteq[1,n]$ with weights $w_I\ge0$. For $X\subseteq[n]$ define
+\[
+\mathrm{Val}(X)=\sum_{u\in X}c_u+\sum_{I\cap X\neq\emptyset}w_I,\qquad S(k)=\max_{|X|=k}\mathrm{Val}(X).
+\]
+
+\begin{theorem}\label{hop:legal:stab}
+After deterministic preprocessing in $O((n+|\mathcal I|)\log^3(2+n))$ time and $O((n+|\mathcal I|)\log^2(2+n))$ space, the following queries are supported.
+\begin{itemize}
+\item Any $S(k)$, or $\max_{k_1\le k\le k_2}S(k)$ (which includes the at-most-$k$ version), in $O(\log(2+n))$ time.
+\item An optimal $X$ in $O((k+1)\log(2+n))$ time.
+\item The whole curve $S(0),\dots,S(n)$ in $O(n)$ time.
+\item For every $v$ and $h\ge1$, the best value of an $h$-set whose maximum point is $v$, in $O(\log(2+n))$ time.
+\end{itemize}
+\end{theorem}
+
+\begin{proof}
+\emph{Normalization.} We merge duplicate intervals by radix bucketing on $(l,r)$. A singleton interval $[u,u]$ is hit iff $u\in X$, so we absorb it into $c'_u=c_u+w_{[u,u]}$. After this, all intervals have $l<r$.
+
+\emph{Construction.} Use vertices $0,\dots,n+1$ and set $c'_{n+1}=0$. Let $M(i,j)$ be the total weight of intervals with $i<l\le r<j$, and put
+\[
+A(i,j)=c'_j-M(i,j).
+\]
+Mixed differences of $c'_j$ vanish, and inclusion–exclusion gives $d(i,j)=w_{[i+1,j]}\ge0$. Summing the densities over a rectangle shows that $A$ is anti-Monge. The condensed input is:
+\begin{itemize}
+\item the first row $A(0,j)=c'_j-M(0,j)$, obtained from prefix sums with intervals bucketed by $r$;
+\item the adjacent weights $A(i,i+1)=c'_{i+1}$;
+\item one density per interval.
+\end{itemize}
+Thus $\kappa\le|\mathcal I|$.
+
+\emph{Correctness.} A path $0=x_0<x_1<\dots<x_k<x_{k+1}=n+1$ selects $X=\{x_1,\dots,x_k\}$. An interval is missed by $X$ iff it lies strictly inside one gap $(x_m,x_{m+1})$, and in that case it lies in exactly one such gap. Hence the path weight equals $\mathrm{Val}(X)-W_{\mathrm{tot}}$, where $W_{\mathrm{tot}}$ is the total interval weight, and
+\[
+S(k)=D_{n+1}(k+1)+W_{\mathrm{tot}}.
+\]
+
+For end queries, the same argument gives
+\[
+D_v(h)+W_{r<v}+W_{l\le v\le r}=\max\{\mathrm{Val}(X):|X|=h,\ \max X=v\}.
+\]
+Here $W_{r<v}$ and $W_{l\le v\le r}$ denote the total weights of intervals with $r<v$ and of intervals containing $v$; both are computable for all $v$ by difference arrays.
+
+Apply Theorem~\ref{hop:legal:thm} with $L(i)=i+1$ and $R(i)=n+1$. \qedhere
+\end{proof}
+
+The reduction allows signed point rewards, but intervals of negative weight would create negative densities and are outside this result. We also claim no queries on arbitrary candidate subranges without rebuilding.
+
+\subsection{Proper interval MWIS for every cardinality}
+
+Let $I_1,\dots,I_n$ be closed intervals $[\ell_t,\rho_t]$ with real weights $w_t$ of any sign, in a proper representation: no strict containment, with identical intervals tie-ordered. Sorting by $(\ell,\rho)$ makes both endpoint sequences nondecreasing. Otherwise some $\ell_i<\ell_j$ and $\rho_i>\rho_j$ would give strict containment.
+
+For $i<j$ the intervals are disjoint iff $\rho_i<\ell_j$. Indeed $\rho_j<\ell_i$ is impossible, since it would give $\ell_j\le\rho_j<\ell_i\le\ell_j$. Set
+\[
+L(i)=\min\{j>i:\ell_j>\rho_i\}\ (\text{or }n+1\text{ if no such }j),\qquad R(i)=n.
+\]
+Then $L$ is nondecreasing, because $\rho$ is. For half-open intervals, replace the condition $\ell_j>\rho_i$ by $\ell_j\ge\rho_i$.
+
+Add a source $0$ with $L(0)=1$ and put $A(i,j)=w_j$. This weight is separable, so $\kappa=0$. If consecutive members of an increasing sequence are disjoint, then every pair is disjoint, since $\rho_{x_1}<\ell_{x_2}\le\rho_{x_2}<\ell_{x_3}$. Hence legal $h$-edge paths to $j$ are exactly the independent $h$-sets whose last interval in the sorted order is $j$, and their path weight is their exact total weight.
+
+\begin{theorem}\label{hop:legal:mwis}
+After sorting, deterministic preprocessing in $O(n\log^2(2+n))$ time and $O(n\log(2+n))$ space supports the following, for every $j$ and every cardinality $h$ or cardinality range:
+\begin{itemize}
+\item the maximum weight of an independent $h$-set with last interval $j$;
+\item the maximum weight of an independent $h$-set within $I_1,\dots,I_j$;
+\end{itemize}
+each in $O(\log(2+n))$ time. An optimal set is reported in $O(h\log(2+n))$ time, and the whole optimum-versus-cardinality curve in $O(n)$ time.
+\end{theorem}
+
+\begin{proof}
+\emph{Active predecessors.} Since $L(0)=1$, every $j\ge1$ is reachable with $a_j=1$. At column $j$ the active set is
+\[
+\{0\}\cup\{1\le i<j:L(i)\le j\},
+\]
+an index prefix. Because $L$ is nondecreasing, the profiles activated at column $j$ are exactly those with $L(i)=j$, and they arrive in increasing index order, after all earlier ones.
+
+Since $A(i,j)$ depends only on $j$, there are no offsets to maintain and no suffix updates. Moreover $b_j=1+b_{\max\mathrm{Act}_j}$.
+
+\emph{Append-splice.} Let $E$ be the envelope of profiles with smaller indices than a new profile $g$. Then $g-E=\min_i(g-f_i)$ is a minimum of nondecreasing functions by Lemma~\ref{hop:legal:prof}(i), hence nondecreasing. So $\{h:g(h)\ge E(h)\}$ is a suffix of the domain. A binary search with $O(\log n)$ rope evaluations finds the crossing, and the new envelope is the prefix of $E$ concatenated with the suffix of $g$, sharing all other nodes. Each splice costs $O(\log^2n)$ time and $O(\log n)$ new rope nodes, together with the corresponding winner rope.
+
+\emph{Two envelopes.}
+\begin{itemize}
+\item The envelope $E_j$ of the active prefix gives $f_j(h)=E_j(h-1)+w_j$ on $[1,b_j]$, extended as before.
+\item The envelope $G_j$, obtained by appending $f_j$ to $G_{j-1}$ (with $G_0=f_0$), answers prefix queries for $h\le b_j$.
+\end{itemize}
+Every such $h\le b_j$ is genuine for $f_0$ (when $h=0$) or for $f_j$, so artificial values lose by Lemma~\ref{hop:legal:prof}(ii). Queries with $h>b_j$ return $-\infty$.
+
+\emph{Witnesses.} The winner of $G_j$ is the last interval of an optimal set; the winners of the saved $E$ envelopes then recover the earlier intervals.
+
+\emph{Cost.} There are $O(n)$ splices and no outer tree, which gives the stated bounds. The procedure is also append-online under a valid common endpoint order. \qedhere
+\end{proof}
+
+Unconstrained MWIS on sorted intervals is classically linear-time. What Theorem~\ref{hop:legal:mwis} adds is the full all-cardinality family together with prefix and last-interval queries. The cardinality constraint here should not be confused with distance-$k$ independent sets or with $k$-colorable subgraphs.
+
+\begin{remark}
+Suppose we are given a deletion set $X$ with $|X|=p$ such that the remaining intervals form a proper representation. For each independent $S\subseteq X$:
+\begin{itemize}
+\item forbid $X\setminus S$;
+\item delete the core intervals that meet $S$ (the rest stays proper);
+\item build the oracle of Theorem~\ref{hop:legal:mwis} and add $w(S)$ at cardinality $h-|S|$.
+\end{itemize}
+Maximizing over the $2^p$ branches gives exact all-cardinality MWIS in $O(2^pn\log^2n)$ setup time and $O(2^p\log n)$ per query. This is conditional on $X$ being supplied; we give no recognition algorithm.
+\end{remark}
+
+\subsection{General intervals: a MaxConv lower bound}
+
+\begin{theorem}\label{hop:legal:lower}
+Let $a_0,\dots,a_m$ and $b_0,\dots,b_m$ be integers of absolute value at most $W\ge1$. In $O(m)$ time one can construct a connected interval graph on $4m+3$ closed intervals with positive integer weights of $O(\log(mW))$ bits, such that its exact-cardinality MWIS values $F'(K)$, $2\le K\le2m+2$, coincide with its at-most-$K$ values and determine every $\max_{i+j=s}(a_i+b_j)$, $0\le s\le2m$.
+
+Consequently, under the MinConv conjecture~\cite{minconv}, no algorithm outputs all exact-cardinality (or all at-most-cardinality) MWIS values of an $n$-interval graph in $O(n^{2-\varepsilon})$ time. Likewise, no oracle has setup time plus the time of $n$ queries truly subquadratic.
+\end{theorem}
+
+\begin{proof}
+\emph{Constants.} Let
+\[
+L=2W+1,\qquad C=(2m+2)L+4W+1,\qquad B=2C+2W+1.
+\]
+
+\emph{The $a$-gadget.} It consists of:
+\begin{itemize}
+\item base intervals $B_l=[3l,3l+1]$ of weight $0$, for $1\le l\le m$;
+\item special intervals $S_j=[3j+2,3m+3]$ of weight $C+a_j-Lj$, for $0\le j\le m$.
+\end{itemize}
+The specials pairwise intersect at the point $3m+3$. The bases are pairwise disjoint. $S_j$ is disjoint from $B_l$ iff $3l+1<3j+2$, that is, iff $l\le j$, and it contains $B_l$ when $l>j$.
+
+The special weights are positive, since $C-W-Lm>0$. They are strictly decreasing in $j$, since consecutive differences are at most $2W-L<0$.
+
+\emph{Gadget optimum.} An independent $k$-set, $1\le k\le m+1$, contains at most one special. If it contains $S_j$, then its $k-1$ bases lie among $B_1,\dots,B_j$, so $j\ge k-1$. The best special is therefore $S_{k-1}$, and since its weight is positive it beats every base-only set. Hence
+\[
+F_a(0)=0,\qquad F_a(k)=C+a_{k-1}-L(k-1)\quad(1\le k\le m+1).
+\]
+
+\emph{Combining.} Translate an analogous $b$-gadget by $3m+4$, so the two gadgets are disjoint. Let $2\le K\le2m+2$.
+\begin{itemize}
+\item Splits with both parts nonempty exist and are worth at least $2C-2W-2mL$.
+\item Splits with one part empty are worth at most $C+W$, which is smaller because $C>2mL+3W$.
+\end{itemize}
+Writing $i=k_a-1$ and $j=k_b-1$, we get
+\[
+F(K)=2C-L(K-2)+\max_{i+j=K-2,\ 0\le i,j\le m}(a_i+b_j).
+\]
+
+\emph{Shift and connectivity.} Add $B$ to every weight, and add a universal interval $[0,6m+7]$ of weight $B$. All weights are now positive integers. The universal interval meets every other interval, so it occurs only in sets of size $1$, and $F'(K)=F(K)+BK$ for $K\ge2$.
+
+All unshifted optima lie in $[0,2C+2W]$, because each gadget contributes at most $C+W$. Hence $F'(K+1)-F'(K)\ge B-2C-2W=1$ for $0\le K\le2m+1$. The value $F'(1)$ is not affected by the universal interval, because $F(1)>0$. Thus $F'$ is strictly increasing, and the at-most-$K$ optimum equals $F'(K)$.
+
+\emph{Decoding.} Every convolution entry is recovered as
+\[
+\max_{i+j=K-2}(a_i+b_j)=F'(K)-BK-2C+L(K-2).
+\]
+Max-plus convolution is equivalent to min-plus convolution by negation, and the weights are polynomially bounded whenever $W$ is, so the conjecture applies. \qedhere
+\end{proof}
+
+This is a linear-size conditional reduction, not an unconditional quadratic lower bound. It does not rule out fast algorithms for a single specified cardinality, because the decoding needs all values of $K$. Theorem~\ref{hop:legal:mwis} is unaffected: in the gadget, $S_j$ strictly contains $S_{j+1}$ and every $B_l$ with $l>j$, so the gadgets lie outside the promised proper representation. Lower bounds for signed stabbing are not treated in this section.
+
+\section{Signed near-Monge cores}\label{sec:signed}
+
+This section treats inputs whose mixed differences may be negative. We give an exact all-hop, all-endpoint oracle whose cost is exponential only in a count of negative core cells. A finer count uses shared right endpoints. We then apply it to signed interval stabbing. Finally, a MaxConv reduction shows that even two distinct negative right endpoints leave the all-cardinality problem conditionally quadratic. The general interval-graph lower bound of Section~\ref{hop:legal:mwis} is not repeated.
+
+\paragraph{Setting.}
+A forward weight function $A(i,j)$, $0\le i<j\le N-1$, is given by triangular data:
+\begin{itemize}
+\item the first row $A(0,j)$;
+\item the adjacent arcs $A(i,i+1)$;
+\item the densities $d(a,b)=A(a,b)+A(a+1,b+1)-A(a,b+1)-A(a+1,b)$ on \emph{relevant} cells $a+1<b$.
+\end{itemize}
+Row by row, $A(i+1,j+1)=d(i,j)+A(i,j+1)+A(i+1,j)-A(i,j)$ for $j\ge i+2$. Hence these data determine every forward weight.
+
+For $i<i'<j<j'$, telescoping gives
+\[
+A(i,j)+A(i',j')-A(i,j')-A(i',j)=\sum_{i\le a<i',\ j\le b<j'} d(a,b).
+\]
+Every cell in this sum is relevant, since $a\le i'-1\le j-2<b-1$.
+
+Now the $d(a,b)$ are arbitrary reals. Let $\kappa$ be the number of nonzero relevant cells and $\mathcal N$ the set of negative ones, with $q=|\mathcal N|$. Write $c_{ab}=-d(a,b)>0$ for $(a,b)\in\mathcal N$. For a column $b$, let $r_b$ be the number of cells of $\mathcal N$ in column $b$, and put
+\[
+B=\prod_b (r_b+1)\le 2^q .
+\]
+Legality is the monotone predicate of Section~\ref{hop:legal}: an edge $i\to j$ is legal iff $\mathrm{lo}(i)\le j\le \mathrm{hi}(i)$, where $\mathrm{lo}(i)>i$, both $\mathrm{lo}$ and $\mathrm{hi}$ are nondecreasing, and ranges may be empty. The unrestricted case is $\mathrm{lo}(i)=i+1$, $\mathrm{hi}\equiv N-1$.
+
+\begin{remark}[Full condensed input]
+Suppose a full finite matrix is supplied by its first row, first column and $\kappa_{\rm full}$ nonzero densities. Then $A(i,i+1)$ equals $A(i,0)+A(0,i+1)-A(0,0)$ plus the sum of the cells with $a<i$, $b\le i$. A cell $(a,b)$ enters this staircase at $i=\max(a+1,b)$ and never leaves it. Bucketing the cells by that index gives all adjacent arcs in $O(N+\kappa_{\rm full})$ time.
+
+Consequently, nonrelevant cells ($a+1\ge b$), however numerous or negative, affect forward weights only through the adjacent arcs. They do not count in $q$.
+\end{remark}
+
+\begin{theorem}\label{thm:signed}
+Assume the setting above. There is a deterministic oracle with the following bounds:
+\begin{itemize}
+\item preprocessing $O(B(N+\kappa)\log^3 N)$ time;
+\item storage $O(B(N+\kappa)\log^2 N)$;
+\item a value or hop-range maximum of $D_v(h)$ (legal paths from $0$) in $O(B\log N)$;
+\item an optimal $h$-edge witness in $O(B\log N+h\log N)$.
+\end{itemize}
+These bounds hold for every feasible $(v,h)$. No concavity in $h$ is used or claimed.
+\end{theorem}
+
+\begin{lemma}[Positive part]\label{lem:posp}
+On forward pairs put
+\[
+A^+(i,j)=A(i,j)+\sum_{(a,b)\in\mathcal N} c_{ab}\,\mathbf 1[i>a]\,\mathbf 1[j>b].
+\]
+Then:
+\begin{itemize}
+\item $A^+$ has the relevant densities $\max(d,0)$, hence it is anti-Monge with $\kappa^+\le\kappa-q$ core cells;
+\item $A^+(0,j)=A(0,j)$;
+\item $A^+(i,i+1)=A(i,i+1)+\sum_{(a,b)\in\mathcal N,\ b\le i}c_{ab}$.
+\end{itemize}
+The triangular data of $A^+$ are therefore computable in $O(N+\kappa)$ time.
+\end{lemma}
+
+\begin{proof}
+The mixed difference of $\mathbf 1[i>a]\mathbf 1[j>b]$ at a cell $(a',b')$ factors:
+\[
+\bigl(\mathbf 1[a'+1>a]-\mathbf 1[a'>a]\bigr)\bigl(\mathbf 1[b'+1>b]-\mathbf 1[b'>b]\bigr)=\mathbf 1[a'=a]\,\mathbf 1[b'=b].
+\]
+So each correction term adds $c_{ab}$ exactly at its own cell, turning that density into zero.
+
+For the first row, $i=0>a$ never holds. For the adjacent arcs, $i+1>b$ means $b\le i$, and then relevance gives $a<b-1<i$, so the factor $\mathbf 1[i>a]$ equals one.
+\end{proof}
+
+\begin{lemma}[Two representations of one negative cell]\label{lem:twocase}
+Let $(a,b)\in\mathcal N$ and let $i<j$.
+\begin{enumerate}
+\item[(0)] If $i\notin(a,b]$, then $\mathbf 1[i>a]\mathbf 1[j>b]=\mathbf 1[i>b]$. This is a row offset.
+\item[(1)] If not ($i\le a$ and $j>b$), then $\mathbf 1[i>a]\mathbf 1[j>b]=\mathbf 1[j>b]$. This is a column offset.
+\end{enumerate}
+Every increasing path from $0$ satisfies one of the following:
+\begin{itemize}
+\item it uses no edge with $i\le a<b<j$ (case~1 applies to all its edges); or
+\item it visits no vertex of $(a,b]$ (case~0 applies to all its edges).
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+(0): If $i>a$ and $i\notin(a,b]$, then $i>b$, and so $j>i>b$. Conversely, $i>b$ implies both $i>a$ and $j>b$.
+
+(1): If $j>b$, the hypothesis forces $i>a$.
+
+For the dichotomy, suppose the path uses an edge $i\to j$ with $i\le a$ and $j>b$. Since the path is increasing, every other vertex is $\le i$ or $\ge j$. This leaves the interval $(i,j)\supseteq(a,b]$ unvisited.
+\end{proof}
+
+\begin{lemma}[Shared-column choices]\label{lem:column}
+Fix a column $b$ and let $a_1<\dots<a_r$ be the rows of its cells in $\mathcal N$. For $s\in\{0,\dots,r\}$ define:
+\begin{itemize}
+\item cells $l\le s$ use case~1, with ban $\mathrm{Ban}_s=\{(i,j):i\le a_s,\ j>b\}$ (empty if $s=0$);
+\item cells $l>s$ use case~0, with deletion $\mathrm{Del}_s=(a_{s+1},b]$ (empty if $s=r$).
+\end{itemize}
+Then:
+\begin{enumerate}
+\item On every edge outside $\mathrm{Ban}_s$ whose tail lies outside $\mathrm{Del}_s$, the hypothesis of Lemma~\ref{lem:twocase} holds for each cell in its assigned case.
+\item Every increasing path from $0$ avoids $\mathrm{Del}_s$ and $\mathrm{Ban}_s$ for some $s$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) The gaps $(a_l,b]$ with $l>s$ are contained in $(a_{s+1},b]$. The bans of the cells $l\le s$ are contained in $\mathrm{Ban}_s$.
+
+(2) Let the path end at $t$. If $t\le b$, it has no edge with $j>b$, so $s=r$ works.
+
+Otherwise exactly one edge $i\to j$ satisfies $i\le b<j$. Every edge with tail $\le a_l<b$ and head $>b$ is this edge. Let $s=|\{l:a_l<i\}|$; these indices form a prefix of $1,\dots,r$.
+\begin{itemize}
+\item For $l\le s$ we have $a_l<i$, so no banned edge of cell $l$ is used.
+\item For $l>s$ we have $i\le a_l$, and Lemma~\ref{lem:twocase} shows that $(a_l,b]$ is unvisited.
+\end{itemize}
+Hence the path avoids $\mathrm{Del}_s$ and $\mathrm{Ban}_s$.
+\end{proof}
+
+A \emph{branch} $\beta$ chooses one $s_b$ for every column $b$; there are exactly $B$ branches. Branch $\beta$ uses:
+\begin{itemize}
+\item the retained set $V_\beta=\{0,\dots,N-1\}\setminus\bigcup_b\mathrm{Del}_{s_b}$;
+\item the upper bound $\mathrm{hi}_\beta(i)=\min\bigl(\mathrm{hi}(i),\min\{b:i\le a_{b,s_b}\}\bigr)$;
+\item the weight
+\[
+w_\beta(i,j)=A^+(i,j)-\sum_b\Bigl(\sum_{l\le s_b}c_{b,l}\,\mathbf 1[j>b]+\sum_{l>s_b}c_{b,l}\,\mathbf 1[i>b]\Bigr).
+\]
+\end{itemize}
+Every deleted gap $(a,b]$ has $a\ge 0$, so $0\in V_\beta$.
+
+\begin{lemma}[Branch exactness]\label{lem:branch}
+Call an edge $\beta$-legal if both endpoints lie in $V_\beta$ and $\mathrm{lo}(i)\le j\le\mathrm{hi}_\beta(i)$. On every $\beta$-legal edge, $w_\beta(i,j)=A(i,j)$.
+
+Every legal path from $0$ is $\beta$-legal, and keeps its weight, in at least one branch. Conversely, every $\beta$-legal path is a legal original path of the same weight.
+\end{lemma}
+
+\begin{proof}
+Lemma~\ref{lem:posp} writes $A(i,j)$ as $A^+(i,j)$ minus the terms $c_{ab}\mathbf 1[i>a]\mathbf 1[j>b]$. On a $\beta$-legal edge, Lemma~\ref{lem:column}(1) and Lemma~\ref{lem:twocase} replace each term by its assigned row or column offset. Additional restrictions only shrink the edge set, so they cannot invalidate these identities.
+
+For a given legal path, choose each $s_b$ by Lemma~\ref{lem:column}(2) for that column. The path then meets every column's deletion and ban constraints simultaneously. The converse holds because $\mathrm{hi}_\beta\le\mathrm{hi}$ and $V_\beta$ is a subset of the vertices.
+\end{proof}
+
+\begin{lemma}[Monotone bounds and compression]\label{lem:compress}
+Let $0=v_0<\dots<v_{M-1}$ enumerate $V_\beta$, and put $W(p,q)=w_\beta(v_p,v_q)$ for $p<q$. Define
+\[
+\lambda(p)=\min\{q:v_q\ge\mathrm{lo}(v_p)\},\qquad
+\mu(p)=\max\{q:v_q\le\mathrm{hi}_\beta(v_p)\}.
+\]
+Then:
+\begin{enumerate}
+\item $\lambda$ and $\mu$ are nondecreasing and $\lambda(p)>p$.
+\item $\beta$-legal paths correspond bijectively to $(\lambda,\mu)$-legal paths from rank $0$, with the same hop counts and weights.
+\item $W$ is anti-Monge with at most $\kappa^+$ positive relevant densities.
+\item The triangular data of $W$, and the arrays $\lambda,\mu$, are computable in $O((N+\kappa)\log N)$ time.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Monotone bounds.} The cap $R(i)=b$ for $i\le a_{b,s_b}$, and $R(i)=+\infty$ afterwards, is nondecreasing. A minimum of nondecreasing functions is nondecreasing, so $\mathrm{hi}_\beta$ is nondecreasing; the lower bounds are untouched. Rank maps are monotone, so $\lambda$ and $\mu$ are nondecreasing, including when a range is empty. Since $\mathrm{lo}(v_p)>v_p$, we get $\lambda(p)>p$. Prefix counts of $V_\beta$ give both arrays in $O(N)$ time.
+
+\emph{Path correspondence.} This follows directly from the definitions of $V_\beta$, $\lambda$ and $\mu$.
+
+\emph{Offsets.} Row and column offsets have zero mixed differences, so they only change the first row and the adjacent arcs.
+
+\emph{Densities.} For $p+1<q\le M-2$, telescoping gives the density of $W$ at $(p,q)$ as the sum of $d^+(a,b)$ over the block
+\[
+v_p\le a<v_{p+1},\qquad v_q\le b<v_{q+1}.
+\]
+Each such cell is relevant, because $b\ge v_q>v_{p+1}\ge a+1$. The blocks are disjoint, so every positive cell lands in at most one block. Cells falling into no block of a relevant pair are dropped. We locate each cell's block in $O(1)$ time through rank arrays and merge with a radix sort, for $O(N+\kappa)$ total.
+
+\emph{First row.} $W(0,q)=A^+(0,v_q)$ plus the column offsets at $v_q$.
+
+\emph{Adjacent arcs.} For $i<j$ we use the completion identity
+\[
+A^+(i,j)=A^+(0,j)+\gamma(i)+\sum_{a<i,\ b<j,\ a+1<b} d^+(a,b),
+\]
+\[
+\gamma(i)=A^+(i,i+1)-A^+(0,i+1)-\sum_{a<i,\ b\le i,\ a+1<b} d^+(a,b).
+\]
+To verify it, observe that the right side has the same first row ($\gamma(0)=0$), the same adjacent arcs, and the same relevant densities as $A^+$. Triangular data determine forward weights, so the two sides agree.
+
+The prefix sums giving $\gamma$ cost $O(N+\kappa)$. The $M-1$ dominance sums needed for $A^+(v_p,v_{p+1})$ are answered offline by a sweep over $i$ with a Fenwick tree indexed by $b$, in $O((N+\kappa)\log N)$ time.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:signed}]
+\emph{Construction.} Compute $A^+$ once by Lemma~\ref{lem:posp}. For each branch $\beta$:
+\begin{itemize}
+\item build the compressed instance of Lemma~\ref{lem:compress};
+\item apply the staircase-legal version of Theorem~\ref{hop:main} to it;
+\item store $V_\beta$ and its rank map.
+\end{itemize}
+
+\emph{Query.} To answer $(v,h)$:
+\begin{itemize}
+\item return $-\infty$ if $(v,h)$ is infeasible;
+\item otherwise return the maximum of $D^\beta_{\pi_\beta(v)}(h)$ over the branches with $v\in V_\beta$, where the branch value is $-\infty$ if $h>\pi_\beta(v)$ or no legal path exists.
+\end{itemize}
+A hop-range maximum is the maximum of the per-branch range maxima.
+
+\emph{Exactness.} By Lemma~\ref{lem:branch} and Lemma~\ref{lem:compress}(2), each branch value is the weight of a genuine legal $h$-edge original path. Hence the maximum never exceeds $D_v(h)$. Conversely, an optimal path survives some branch with its exact weight, so the maximum attains $D_v(h)$.
+
+\emph{Witness.} Take the winning branch, run its witness procedure, and map ranks back through $v_\bullet$ in $O(h)$ time.
+
+\emph{Costs.} Each branch costs $O(N+\kappa)$ for its triangular data, $O((N+\kappa)\log N)$ for compression, and $O((N+\kappa^+)\log^3N)$ for the build. Storage is $O((N+\kappa)\log^2N)$ per branch. Multiplying by $B\le 2^q$ gives the stated bounds.
+\end{proof}
+
+\paragraph{Signed interval stabbing.}
+Consider a candidate universe $\{1,\dots,n\}$ with signed point rewards $c_u$ and $m$ intervals $[l,r]$ with signed weights $w$. The score of a set $X$ is the sum of $c_u$ over $u\in X$ plus the weights of all intervals hit by $X$.
+
+Section~\ref{hop:legal:stab} maps an interval $[l,r]$ to the density cell $(l-1,r)$ on vertices $0,\dots,n+1$. Under this map, selecting $X$ with $|X|=k$ corresponds to a $(k+1)$-edge path $0\to n+1$, up to a common baseline. The cell $(l-1,r)$ is relevant iff $l<r$. A singleton $[u,u]$ is absorbed into $c_u$, whatever its sign. Identical intervals are merged by adding their weights.
+
+\begin{corollary}\label{cor:signedstab}
+Let $q$ be the number of negative nonsingleton intervals after merging. For each right endpoint $b$, let $r_b$ be the number of distinct left endpoints among the negative nonsingleton intervals ending at $b$, and let $B=\prod_b(r_b+1)\le 2^q$.
+
+After $O(B(n+m)\log^3 n)$ deterministic preprocessing, the maximum signed stabbing score with exactly $k$ points is available for every $k$ in $O(B\log n)$ time. An optimal set is available in $O(B\log n+k\log n)$ time.
+
+Positive intervals are unrestricted in number. Concavity in $k$ is not assumed; it can fail in the signed case~\cite{brank}.
+\end{corollary}
+
+\begin{remark}[Real-line version]
+For real locations with no point rewards, use one candidate per distinct interval endpoint and one per open gap between consecutive endpoints. Every real point has the same membership pattern as its representative, so $O(m)$ candidates suffice. For negative intervals, left endpoints alone are not enough.
+
+Additional points can be placed outside all intervals. Hence the exact-$k$ real optimum is the maximum of the discrete exact-$j$ optima for $j\le k$, which is a single hop-range query.
+\end{remark}
+
+\paragraph{Hardness with two negative right endpoints.}
+The parameter $B$ counts negative cells per column. The next result shows that counting only the \emph{number} of negative columns is not enough, conditionally.
+
+\begin{theorem}\label{thm:twocol}
+Max-plus convolution of length $m+1$ reduces in $O(m)$ time to computing all exact-cardinality optima of a signed interval-stabbing instance with the following properties:
+\begin{itemize}
+\item $2m+2$ candidates and $2m+2$ intervals;
+\item all negative intervals share only \emph{two} distinct right endpoints.
+\end{itemize}
+The reduction also holds for the at-most-$K$ problem on the real line, after adding $2m+2$ positive singletons. Consequently, under the MinConv conjecture~\cite{minconv}, the following cannot run in $O(n^{2-\varepsilon})$ time:
+\begin{itemize}
+\item computing all cardinality optima of signed stabbing restricted to two negative right endpoints;
+\item the setup plus $n$ queries of any oracle for it;
+\item the signed all-hop oracle on condensed inputs whose negative relevant cells occupy two columns (via the map of Section~\ref{hop:legal:stab}).
+\end{itemize}
+In particular, $B$ cannot in general be replaced by $f(\#\text{negative columns})$ times a near-linear bound.
+\end{theorem}
+
+\begin{proof}
+\emph{Constants.} Let $a_0,\dots,a_m$ and $b_0,\dots,b_m$ be given, with $W\ge 1$ bounding all absolute values. Put
+\[
+L=2W+1,\qquad C>(2m+2)L+4W,\qquad R_i=C+a_{i-1}-L(i-1)\quad (1\le i\le m+1).
+\]
+
+\emph{The $a$-gadget.} On candidates $1,\dots,m+1$, place the intervals $J_j=[j,m+1]$ with weights
+\[
+w(J_1)=R_1>0,\qquad w(J_j)=R_j-R_{j-1}=a_{j-1}-a_{j-2}-L\le-1\quad (j\ge 2).
+\]
+All negative intervals end at $m+1$.
+
+Let $X$ be nonempty with maximum element $i$. Then $X$ hits $J_j$ iff $j\le i$, so its score telescopes to $R_i$. Since $R$ is strictly decreasing, and a $k$-set has maximum at least $k$ (with $\{1,\dots,k\}$ attaining $k$), the best $k$-set scores
+\[
+F_a(k)=R_k\quad(k\ge 1),\qquad F_a(0)=0.
+\]
+
+\emph{The $b$-gadget.} Translate the same construction for $b$ to candidates $m+2,\dots,2m+2$, with common right endpoint $2m+2$.
+
+\emph{Exact cardinality.} Fix $2\le K\le 2m+2$ and split $K=k_a+k_b$.
+\begin{itemize}
+\item If $k_a,k_b\ge 1$, the value is $2C-L(K-2)+a_{k_a-1}+b_{k_b-1}$. This is at least $2C-2W-2mL$, and such splits exist.
+\item If one side is empty, the value is at most $C+W$.
+\end{itemize}
+Since $C>3W+2mL$, the second case never wins. Therefore
+\[
+F(K)=2C-L(K-2)+\max_{i+j=K-2,\ 0\le i,j\le m}(a_i+b_j).
+\]
+
+\emph{At most $K$ on the real line.} Let $S$ be the sum of $|w|$ over all intervals above. Add a singleton $[u,u]$ of weight $\Lambda>2S$ at each integer $u\le 2m+2$.
+
+Let $Y$ be any set of at most $K$ reals, and let $Y'\subseteq Y$ be its integer candidates. Its score is at most $\Lambda|Y'|+S$. Any $K$ distinct integer candidates score at least $\Lambda K-S$.
+
+Hence every optimum has $|Y'|=K$, so $Y=Y'$. The optimum equals $\Lambda K+F(K)$. The singletons are positive, so the negative right endpoints remain $m+1$ and $2m+2$.
+
+\emph{Decoding.} Subtracting the known baselines recovers all $2m+1$ convolution entries in $O(m)$ time. For integer inputs bounded polynomially, all weights have $O(\log(mW))$ bits.
+\end{proof}
+
+\paragraph{Consistency with Theorem~\ref{thm:signed}.}
+In this instance $r_b=m-1$ in both negative columns, since $J_{m+1}$ is a singleton. Thus $B=m^2$, and Theorem~\ref{thm:signed} gives roughly cubic time. This is consistent with the lower bound.
+
+The reduction is conditional and does not bear on the positive-core oracle. Nor does it bear on algorithms for a single specified cardinality, because the decoding needs every $K$. Theorem~\ref{thm:signed} is a parameterized extension, not a near-linear all-hop oracle for arbitrary signed cores.
+\section{Explicit exchange-closed DAGs and partial matrices}
+The aligned crossing argument uses only a local exchange of two nested arcs. We can therefore separate the sparse input theorem from the matrix representation.
+\begin{theorem}\label{hop:explicit}
+Let $G$ be an explicitly represented weighted DAG with vertices ordered $0,\ldots,N-1$ and $M$ forward arcs. Suppose that whenever $u<x<y<v$ and arcs $(u,v),(x,y)$ exist, arcs $(u,y),(x,v)$ also exist and
+\[
+ w(u,y)+w(x,v)\ge w(u,v)+w(x,y).
+\]
+Then all fixed-source exact-hop values and hop-range maxima can be queried in $O(\log N)$ time after deterministic $O((N+M)\log^2N)$ preprocessing and $O((N+M)\log N)$ space. An $h$-edge witness costs $O(h\log N)$. The hypothesis can be verified in linear time given sorted outgoing lists and the supplied order.
+\end{theorem}
+\begin{proof}
+All crossings in the earlier proofs, including the balancing of two paths to the same vertex, exchange the heads of strictly nested arcs or two arcs meeting at an endpoint. The latter exchanges are legal and cost-preserving. Thus the hypothesis gives ordered hop-profile differences, contiguous feasible hop intervals and monotone lower and upper endpoints, just as in Lemma~\ref{hop:legal:struct}. Compute the extrema by the usual topological minimum and maximum hop-count recurrences.
+
+Use the symbolic padding of Section~\ref{hop:stream}. At vertex $j$, process the explicitly listed reachable predecessors in increasing order. Merge the shifted score profiles $f_i+(0,w(i,j))$ into one ordered envelope; each merge has one crossing. The score and predecessor ropes therefore need $O(\log^2N)$ time and $O(\log N)$ new records per arc. Slice the genuine feasible interval, shift the hop coordinate by one, and restore symbolic padding. Query and witness bounds follow from the same saved score and predecessor roots. This also supports streaming append of a vertex and its incoming arcs with the corresponding per-arc cost.
+
+For verification, ignore empty outgoing rows. Let $S_u$ be the sorted successor set, with endpoints $\ell_u,r_u$. For nonempty rows $u<x$ the unweighted exchange property is equivalent to $\ell_u\le\ell_x$, $r_u\le r_x$, and equality of their membership lists on $[\ell_x,r_u]$. If an endpoint inequality fails, the two relevant extreme arcs are nested and their exchange is missing. The overlap equality follows by exchanging an interior successor with the opposite extreme. Conversely every strictly nested pair has both destinations in the overlap. It suffices to verify consecutive nonempty rows: their endpoint inequalities telescope, and a column in a far overlap belongs to every intermediate row interval, so agreement propagates. On each common successor list, the weighted condition is exactly monotonicity of $w(x,j)-w(u,j)$ in $j$. This too telescopes across consecutive rows sharing both columns. Each sorted list is scanned at most twice. If parallel arcs occur, retain a maximum-weight arc for each pair first. No search for a different vertex order is needed.
+\end{proof}
+
+\begin{lemma}[Minimum-core completion]\label{hop:partial}
+Consider a finite partial $p\times q$ anti-Monge matrix. After removing globally empty rows, suppose the specified rows of each column form a consecutive interval. For each consecutive nonempty pair of original rows $u<x$, list their shared specified columns $j_1<\cdots<j_t$, and consider the known differences $W(x,j_i)-W(u,j_i)$. Let $\kappa$ count all strict increases between consecutive differences over these lists. There is a finite anti-Monge completion with exactly $\kappa$ positive mixed differences, and no completion can have fewer. Its condensed representation is obtainable in $O((p+q+\kappa)\log(2+p+q))$ time from the first shared difference and its strict increases for each pair, and the first specified entry and its row in every occurring column.
+\end{lemma}
+\begin{proof}
+Extend the nondecreasing difference list for each consecutive nonempty row pair to all columns by a constant before its first specified difference, steps at the next shared column for every increase, and a constant afterward. A pair with no shared specified column receives zero. Set the adjacent full-row difference at the first row of this pair to this extended function, and all intervening adjacent differences to zero. All adjacent-row differences are nondecreasing in the column coordinate, so they define a full anti-Monge array from any chosen first row. For each occurring column choose its first-row value to reproduce its first specified entry; other columns may start at zero. Column contiguity ensures that the subsequent specified entries telescope through consecutive nonempty row pairs with known differences. Every strict increase produces exactly one positive density, at the first row of its pair and the column just before the next shared column.
+
+In any completion the strict increase between adjacent shared columns $j_i,j_{i+1}$ equals the sum of nonnegative densities in $[u,x)\times[j_i,j_{i+1})$. These rectangles are disjoint for distinct strict increases: across pairs their row ranges are disjoint, and within a pair their column ranges are disjoint. Each rectangle must contain a positive density. Thus the construction is optimal in core size.
+
+The initial row differences and sparse increments are given by the records. A column sweep maintains row-prefix sums of the increments in a Fenwick tree. Querying the prefix up to the first specified row in each column gives the offset needed to recover the top-row entry. The first-column entries are simple prefix sums of the initial row differences. This builds the condensed completion without materializing its dense entries. For explicitly listed entries, sorted adjacent row lists can be scanned twice to extract the records. For monotone staircase legality, the column contiguity assumption holds among nonempty rows. Thus the compressed partial staircase version follows by applying this completion and retaining the actual legality constraints separately. Unspecified values are finite and need not behave like forbidden arcs.
+\end{proof}
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical arguments and preparing the manuscript.
+\begingroup\normalsize
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}
+\bibitem{russo} Lu\'{i}s M. S. Russo. Monge properties of sequence alignment. Theoretical Computer Science 423, 2012. \href{https://doi.org/10.1016/j.tcs.2011.12.068}{DOI:10.1016/j.tcs.2011.12.068}.
+\bibitem{gkk} Pawe\l{} Gawrychowski, Egor Gorbachev, and Tomasz Kociumaka. Core-sparse Monge matrix multiplication: improved algorithm and applications. ESA 2025. \href{https://arxiv.org/abs/2408.04613}{arXiv:2408.04613}.
+\bibitem{korogi} Keisuke Korogi. Near-linear preprocessing for range weighted longest increasing subsequence queries. \href{https://arxiv.org/abs/2610.20983}{arXiv:2610.20983}, 2026.
+\bibitem{km} Jaehyun Koo and Dario Moschetti. Near-linear time maximum weight clique for objects inscribed in a circle. \href{https://arxiv.org/abs/2611.37563v1}{arXiv:2611.37563v1}, 2026.
+\bibitem{fixedh} Shucheng Chi and Jiayi Lian. A deterministic $O(n\log n)$ algorithm for fixed-link shortest paths in concave Monge graphs. \href{https://arxiv.org/abs/2611.37194}{arXiv:2611.37194}, 2026.
+\bibitem{brank} Janez Brank and Toma\v{z} Ho\v{c}evar. Cardinality-constrained interval stabbing problem. \href{https://arxiv.org/abs/2611.34089v2}{arXiv:2611.34089v2}, revised December 24, 2026.
+\bibitem{minconv} Marek Cygan, Marcin Mucha, Karol W\k{e}grzycki, and Micha\l{} W\l{}odarczyk. On problems equivalent to $(\min,+)$-convolution. ICALP 2017, TALG 2019. \href{https://arxiv.org/abs/1702.07669}{arXiv:1702.07669}.
+\bibitem{ast} Alok Aggarwal, Baruch Schieber, and Takeshi Tokuyama. Finding a minimum-weight $k$-link path in graphs with the concave Monge property and applications. Algorithmica, 1994.
+\end{thebibliography}
+\endgroup
+\end{document}
