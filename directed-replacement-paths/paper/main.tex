@@ -1,0 +1,1214 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+\title{Adaptive Algorithms for Directed Replacement Paths}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study the directed replacement paths problem for one fixed source--target pair with nonnegative real arc weights. The input is a directed graph $G$ with $n$ vertices and $m$ arc records, where parallel arcs carry distinct identifiers, and a shortest simple $s$--$t$ path $P$ with $k$ arcs. For every arc $e$ of $P$ we must report $\operatorname{dist}_{G-e}(s,t)$, possibly $\infty$.
+
+We introduce two extremal shortest attachment indices. The index $a(v)$ is the earliest position at which a shortest $s$--$v$ path can leave $P$ for good, and $b(v)$ is the latest position at which a shortest $v$--$t$ path can join $P$. From these we define the attachment inversion intervals $I_v=[b(v),a(v))$.
+
+We prove an exact split formula: every replacement distance is the minimum of certified direct crossing offers and a shortest-path problem inside the bad region $B_q=\{v:q\in I_v\}$, with cheapest entry and exit labels. A sweep over the failed index gives a deterministic algorithm with time $O(N\log N+\alpha_V\log n+\alpha_E)$ and space $O(N)$. Here $N=m+n$, $\alpha_V=\sum_v|I_v|$ and $\alpha_E=\sum_{(u,v)}|I_u\cap I_v|$, and the algorithm computes both quantities itself. Filtering by lower bounds against certified upper bounds gives an output-sensitive refinement.
+
+The guarantee is adaptive. It is near-linear whenever the inversion area is near-linear, and it is never worse than $k$ independent Dijkstra runs plus $O(N\log N)$. We make no generic subquadratic claim for sparse graphs; such a claim would refute a minimum-weight clique hypothesis.
+\end{abstract}
+
+\section{Introduction}
+
+Let $P=(p_0=s,\dots,p_k=t)$ be a shortest path, and write $e_q=(p_q,p_{q+1})$. The replacement paths problem asks for all distances $d_q=\operatorname{dist}_{G-e_q}(s,t)$. For directed graphs with arbitrary nonnegative real weights, the classical general bound is $O(mn+n^2\log\log n)$ by Gotthilf and Lewenstein~\cite{gl}.
+
+\paragraph{Barriers and their scope.}
+Agarwal and Ramachandran~\cite{ar} give sparsity-preserving reductions from directed minimum weight cycle to the second simple shortest path. The second simple shortest path is the minimum of the replacement distances, so these reductions also apply to replacement paths, and nonnegative inputs map to nonnegative instances.
+
+Lincoln, Vassilevska Williams and Williams~\cite{lvw} prove a conditional bound. Assume the Minimum Weight $(2\ell+1)$-Clique Hypothesis. Then for each fixed integer $\ell\ge1$ and each $\varepsilon>0$, replacement paths on directed graphs with $m=\Theta(n^{1+1/\ell})$ arcs and polynomially bounded nonnegative integer weights admits no $O(n^2+mn^{1-\varepsilon})$ algorithm.
+
+\begin{proposition}\label{rp:main-barrier}
+Suppose that for a fixed $\varepsilon>0$, replacement paths on directed graphs with $m\le 2n$ and nonnegative integer weights is solvable in $O(N^{2-\varepsilon})$ time. Then the Minimum Weight $(2\ell+1)$-Clique Hypothesis fails for every integer $\ell$ with $(\ell+1)\varepsilon>1$.
+\end{proposition}
+\begin{proof}
+Take an instance with $m=\Theta(n^{1+1/\ell})$. Subdivide each record $e=(u,v)$ by a new vertex $z_e$, with arcs $(u,z_e)$ of weight $w(e)$ and $(z_e,v)$ of weight $0$, and subdivide $P$ accordingly. The new graph has $n+m$ vertices and $2m$ arcs, and it preserves all $s$--$t$ walk lengths. The subdivided $P$ is simple and shortest. Since $z_e$ has in- and out-degree one, deleting either half of $e$ is equivalent to deleting $e$.
+
+The hypothetical algorithm therefore runs in $O(m^{2-\varepsilon})=O(n^{2+1/\ell-\delta})=O(mn^{1-\delta})$ time, where $\delta=(1+1/\ell)\varepsilon-1/\ell>0$. This contradicts~\cite{lvw} with $\delta$ in place of $\varepsilon$.
+\end{proof}
+
+Hershberger, Suri and Bhosle~\cite{hsb} prove an $\Omega(m\sqrt n)$ lower bound for $m=O(n\sqrt n)$. This bound holds only within a path-comparison model.
+
+These barriers are conditional or model-specific. We invoke no all-pairs-shortest-path type hypothesis, and we claim no generic quadratic hardness.
+
+\paragraph{Motivation.}
+Take vertices $s,a,x,t$ with the following arcs:
+\begin{itemize}
+\item $(s,a)$ and $(a,t)$ of weight $0$;
+\item $(s,x)$ and $(x,t)$ of weight $10$;
+\item $(a,x)$ and $(x,s)$ of weight $1$.
+\end{itemize}
+Let $P=(s,a,t)$ and suppose $(s,a)$ fails. The unique shortest $s$--$x$ path $(s,a,x)$ uses the failed arc, and so does the unique shortest $x$--$t$ path $(x,s,a,t)$. Hence $d_s(x)+d_t(x)=2$ is not achievable; the true value is $d_0=20$, attained by $(s,x,t)$.
+
+A vertex can thus be useless as a splice point for one failure even though both of its shortest witnesses exist. In our notation $a(x)=1$, $b(x)=0$ and $I_x=\{0\}$. The exact formula combines the cheapest entry $(s,x)$ with the cheapest exit $(x,t)$.
+
+\paragraph{Results.} Theorem~\ref{rp:main} is proved in Section~\ref{rp:area}; the intervals and the threshold $U_q$ are defined in Sections~\ref{rp:model} and~\ref{rp:area}.
+
+\begin{theorem}[attachment inversion area]\label{rp:main}
+Let $\alpha_V=\sum_v|I_v|$ and $\alpha_E=\sum_{(u,v)\in E}|I_u\cap I_v|$.
+\begin{enumerate}
+\item All of $d_0,\dots,d_{k-1}$ can be computed deterministically in $O(N\log N+\alpha_V\log n+\alpha_E)$ time and $O(N)$ space. The quantities $\alpha_V$ and $\alpha_E$ are available after $O(N\log N)$ preprocessing.
+\item Let $U_q=\mathrm{Cross}(q)$ be the certified direct upper bound, and define
+\begin{align*}
+\alpha_V^<&=\sum_q\#\{v:q\in I_v,\ g(v)<U_q\},\\
+\alpha_E^<&=\sum_q\#\{(u,v):q\in I_u\cap I_v,\ w'(u,v)+g(v)<U_q\}.
+\end{align*}
+The same output can be computed in $O(N\log N+\alpha_V^<\log^2N+\alpha_E^<)$ time and $O(N\log N)$ space.
+\item Always $\alpha^<_V\le\alpha_V\le nk$ and $\alpha^<_E\le\alpha_E\le mk$. If $G$ is acyclic, then $\alpha_V=\alpha_E=0$.
+\end{enumerate}
+\end{theorem}
+
+The bound is an instance guarantee and does not require recognizing a graph class in advance. It is near-linear when the area is $\tilde O(N)$, even if $\Theta(n)$ vertices are bad. Examples include acyclic graphs, a case already known~\cite{bhosle}, and graphs with many cycles whose shortest attachments are aligned or only briefly inverted. In the worst case the bound degrades to $O(mk+nk\log n)$.
+
+\paragraph{Related work.}
+Chechik and Nechushtan~\cite{cn} relate weighted directed replacement paths to shortest-cycle computations. They obtain algebraic algorithms for bounded integer weights and an $O(n\log n)$ planar algorithm. For unweighted directed graphs:
+\begin{itemize}
+\item Roditty and Zwick~\cite{rz} give a randomized $\tilde O(m\sqrt n)$ algorithm;
+\item Alon, Chechik and Cohen~\cite{acc} give deterministic combinatorial algorithms;
+\item Harada and Terao~\cite{ht} obtain deterministic $O(m\sqrt n)$ via modulo layers.
+\end{itemize}
+A recent preprint of Sede\~no-Noda~\cite{sedeno} describes a span-adaptive exact algorithm for second shortest simple paths. That problem asks only for the minimum over failures. We have not compared it in detail and make no priority claim relative to it.
+
+To our knowledge, the extremal attachment intervals, their edge-intersection area and the filtered area do not appear in the references above. We claim an adaptive structural algorithm, not a worst-case exponent improvement.
+
+\paragraph{Overview.}
+Section~\ref{rp:model} fixes the model and the attachment indices, and Section~\ref{rp:area} proves Theorem~\ref{rp:main}. Later sections build on these tools:
+\begin{itemize}
+\item pivot witnesses (Section~\ref{rp:pivots});
+\item an elementary width bound that needs no fast flow (Section~\ref{rp:width});
+\item rank slabs and nested ordered head cuts via parametric minimum cuts~\cite{ggt}, with optional optimal rank via integer minimum-cost flow~\cite{cklp} (Section~\ref{rp:rank});
+\item scarce positive heads under reduced costs (Section~\ref{rp:scarce}).
+\end{itemize}
+
+\section{Model, reduced weights, and attachment indices}\label{rp:model}
+
+\paragraph{Input and output.}
+The graph $G=(V,E)$ has arc records $e$, each with a tail, a head and a weight $w(e)\ge0$; distinct records may share endpoints. The path $P=(p_0,\dots,p_k)$ is a simple shortest $s$--$t$ path given by its records $e_q=(p_q,p_{q+1})$, and $G-e_q$ deletes only that record. We output $d_q\in\mathbb R_{\ge0}\cup\{\infty\}$ for $0\le q<k$.
+
+We report distances only; explicit replacement paths may have total size $\Theta(nk)$. We work in the real RAM with unit-cost additions and comparisons, including exact equality tests. Let $N=n+m$. A vertex is \emph{off-path} if it does not lie on $P$.
+
+\paragraph{Reduced weights.}
+First discard the vertices not reachable from $s$ or not reaching $t$; no $s$--$t$ walk of $G$, and hence of any $G-e_q$, visits them. Two Dijkstra runs~\cite{dijkstra,ft} then compute $d_s(\cdot)$ and $d_t(\cdot)$ in $O(m+n\log n)$ time, and $D=d_s(t)=w(P)$. Set
+\[
+w'(u,v)=w(u,v)+d_s(u)-d_s(v)\ge0,\qquad g(v)=d_s(v)+d_t(v)-D\ge0.
+\]
+For any $x$--$y$ walk $W$ we have $w'(W)=w(W)+d_s(x)-d_s(y)$. This yields three facts.
+\begin{enumerate}
+\item[(i)] Every $s$--$t$ walk satisfies $w(W)=D+w'(W)$.
+\item[(ii)] The reduced distance from $s$ to $v$ is $0$, and from $v$ to $t$ it is $g(v)$. Hence every $s$--$t$ walk through an arc $(u,v)$ has reduced length at least $w'(u,v)+g(v)\ge\max(g(u),g(v))$.
+\item[(iii)] Call $(u,v)$ \emph{$s$-tight} if $w'(u,v)=0$, and \emph{$t$-tight} if $w'(u,v)+g(v)=g(u)$. An $s$--$v$ walk is shortest iff all of its arcs are $s$-tight. A $v$--$t$ walk is shortest iff all of its arcs are $t$-tight. The second claim follows by telescoping, since $g(x)\le w'(x,y)+g(y)$ for every arc.
+\end{enumerate}
+Arcs of $P$ are both $s$-tight and $t$-tight, and $g(p_i)=0$. Let $r_q=d_q-D$. Then $r_q$ is the minimum reduced length of an $s$--$t$ walk in $G-e_q$, with $\min\emptyset=\infty$, and from now on we work only with $w'$.
+
+\begin{remark}
+Suppose the weights are arbitrary reals without negative cycles. If a feasible potential is supplied, reweighting by it shifts every $s$--$t$ length by the same constant and preserves shortest paths, so all results apply unchanged. Otherwise the cost of an exact negative-weight shortest-path computation, including negative-cycle detection, must be added. We assume no deterministic near-linear algorithm for that step.
+\end{remark}
+
+\begin{lemma}[single detour]\label{rp:model-detour}
+For every $q$, $r_q$ equals the minimum of $w'(X)$ over all paths $X$ from some $p_i$ to some $p_j$ satisfying:
+\begin{itemize}
+\item $i\le q<j$;
+\item every internal vertex of $X$ is off-$P$;
+\item $X$ is not the single record $e_q$.
+\end{itemize}
+\end{lemma}
+\begin{proof}
+First, $r_q$ is at most this minimum. Given such an $X$, the walk $P[p_0,p_i]\,X\,P[p_j,p_k]$ avoids $e_q$ and has reduced length $w'(X)$.
+
+Conversely, let $W$ be an $s$--$t$ walk in $G-e_q$. Let $y$ be its first vertex in $\{p_{q+1},\dots,p_k\}$, and let $x=p_i$ be its last earlier vertex in $\{p_0,\dots,p_q\}$; $x$ exists because $W$ starts at $p_0$. The segment of $W$ from $x$ to $y$ has only off-$P$ internal vertices and is not $e_q$. Shortcutting it to a path gives an $X$ with $w'(X)\le w'(W)$, because $w'\ge0$.
+\end{proof}
+
+Lemma~\ref{rp:model-detour} is the single-detour normalization (cf.~\cite{hsb}). The motivating example shows why computing cheap detours is not routine: shortest paths to and from a detour vertex may themselves use $e_q$.
+
+\paragraph{Attachment indices.}
+For an off-$P$ vertex $v$, define:
+\begin{itemize}
+\item $a(v)$: the smallest $i$ such that some shortest $s$--$v$ path consists of $P[p_0,p_i]$ followed by a path whose vertices after $p_i$ are all off-$P$;
+\item $b(v)$: the largest $j$ such that some shortest $v$--$t$ path consists of a path whose vertices before $p_j$ are all off-$P$, followed by $P[p_j,p_k]$.
+\end{itemize}
+For vertices on $P$, set $a(p_i)=b(p_i)=i$.
+
+\begin{lemma}\label{rp:model-att}
+\leavevmode
+\begin{enumerate}
+\item[(a)] The indices $a(v)$ and $b(v)$ are well defined for all remaining vertices.
+\item[(b)] If $a(v)\le q$, some shortest $s$--$v$ path avoids $e_q$. If $b(v)>q$, some shortest $v$--$t$ path avoids $e_q$.
+\item[(c)] All $a(v)$ and $b(v)$ can be computed in $O(N)$ time once $d_s$ and $d_t$ are known.
+\item[(d)] If $G$ is acyclic, then $a(v)\le b(v)$ for every $v$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) Let $Q$ be a shortest $s$--$v$ path and $p_i$ its last vertex on $P$. Both $Q[s,p_i]$ and $P[p_0,p_i]$ are shortest, so $P[p_0,p_i]\,Q[p_i,v]$ is a simple shortest path of the required form. The argument for $b$ is symmetric, using the first $P$-vertex of a shortest $v$--$t$ path.
+
+(b) For off-$P$ $v$, take the witness $P[p_0,p_{a(v)}]\,R$. Its $P$-part avoids $e_q$ because $a(v)\le q$, and every arc of $R$ has an off-$P$ head, so none of them is $e_q$. The suffix case is symmetric: arcs of the off-$P$ part have off-$P$ tails, and $P[p_{b(v)},p_k]$ avoids $e_q$ because $b(v)>q$. For $v$ on $P$, the witnesses are subpaths of $P$.
+
+(c) Let $H_s$ be the graph of $s$-tight arcs with both endpoints off-$P$. For each off-$P$ vertex $u$, let $\sigma(u)=\min\{i: \text{some } s\text{-tight record }(p_i,u)\}$.
+
+We claim that $a(v)=\min\{\sigma(u):u \text{ reaches } v\text{ in }H_s\}$. A witness $P[p_0,p_i]\,R$ has an $s$-tight first arc $(p_i,u)$ and continues inside $H_s$, so $a(v)$ is at least this minimum. Conversely, an $s$-tight arc $(p_i,u)$ followed by a simple $u$--$v$ path in $H_s$, prefixed by $P[p_0,p_i]$, is a simple path whose arcs are all $s$-tight. By (iii) it is shortest, and it has the required form.
+
+The minimum over reachability is computed by strongly connected component condensation~\cite{tarjan} and a dynamic program in topological order. Zero-weight cycles become cycles of $H_s$ and are harmless. For $b$, use $t$-tight arcs, $\tau(u)=\max\{j:\ t\text{-tight }(u,p_j)\}$, and the maximum over vertices reachable from $v$.
+
+(d) Suppose $b(v)<a(v)$. The witness paths give $p_{a(v)}\leadsto v\leadsto p_{b(v)}$, and $P[p_{b(v)},p_{a(v)}]$ closes a directed cycle, which is impossible in an acyclic graph.
+\end{proof}
+
+By definition, $a$ is minimal and $b$ is maximal over all normalized attachment witnesses. Hence $I_v$ below is contained in the interval produced by any other choice of such witnesses, ties included. The bad set may still contain a vertex that has some shortest prefix avoiding $e_q$ through a tie path joining $P$ beyond $q$. Correctness uses only the one-directional safety in (b).
+
+\paragraph{Bad intervals.}
+For each $q$, define
+\begin{align*}
+L_q&=\{v:a(v)\le q\},\\
+R_q&=\{v:b(v)>q\},\\
+B_q&=V\setminus(L_q\cup R_q)=\{v:b(v)\le q<a(v)\}.
+\end{align*}
+Each vertex $p_i$ of $P$ lies in exactly one of $L_q$ and $R_q$. In particular $s\in L_q\setminus R_q$ and $t\in R_q\setminus L_q$, so $B_q$ contains only off-$P$ vertices. Vertex $v$ is bad exactly for $q\in I_v=\{q\in\mathbb Z:b(v)\le q<a(v)\}$, and this set is empty if $a(v)\le b(v)$.
+
+\section{Exact split formula and area sweep}\label{rp:area}
+
+\paragraph{Direct offers.}
+There are two kinds of offers.
+\begin{itemize}
+\item Each record $e=(u,v)$ not on $P$ offers the value $w'(u,v)+g(v)$ on the range $[a(u),b(v))$.
+\item Each vertex $v$ offers the value $g(v)$ on the range $[a(v),b(v))$.
+\end{itemize}
+For each $q$, $\mathrm{Cross}(q)$ is the minimum of the offers whose range contains $q$, or $\infty$ if there are none. All offers are processed by one segment tree with range-min updates in $O(N\log N)$ time.
+
+Records $e_r$ of $P$ need not be offered: their range would be $[r,r+1)=\{r\}$, and at $q=r$ they are deleted. The vertex offers are dominated by arc offers along the first arc of the $b$-witness, but they are kept for convenience.
+
+Every offer is valid. By Lemma~\ref{rp:model-att}(b), an arc offer with $a(u)\le q<b(v)$ corresponds to a safe shortest prefix to $u$, then $e\neq e_q$, then a safe shortest suffix from $v$. This is an $s$--$t$ walk in $G-e_q$ of reduced length $0+w'(u,v)+g(v)$, so $r_q\le\mathrm{Cross}(q)$.
+
+\paragraph{Bad-region labels.}
+For $v\in B_q$, define the cheapest entry and exit labels
+\begin{align*}
+A_q(v)&=\min_{(u,v)\in E,\ a(u)\le q}w'(u,v),\\
+Z_q(v)&=\min_{(v,u)\in E,\ b(u)>q}\bigl[w'(v,u)+g(u)\bigr],
+\end{align*}
+with $\min\emptyset=\infty$. Ties do not matter because only the minima are used. Let $D_{B_q}$ denote the reduced distance in the induced subgraph $G[B_q]$, with $D_{B_q}(x,x)=0$. Define
+\[
+\mathrm{Bad}(q)=\min_{x,y\in B_q}\bigl[A_q(x)+D_{B_q}(x,y)+Z_q(y)\bigr],
+\]
+which is $\infty$ if $B_q=\emptyset$.
+
+\begin{theorem}[split equivalence]\label{rp:area-split}
+For every $q$, $d_q=D+\min(\mathrm{Cross}(q),\mathrm{Bad}(q))$. This includes the case $d_q=\infty$.
+\end{theorem}
+\begin{proof}
+\emph{Soundness.} A finite $\mathrm{Bad}$ candidate concatenates five pieces:
+\begin{itemize}
+\item a safe shortest prefix to some $u\in L_q$;
+\item the entry arc $(u,x)$;
+\item a path inside $G[B_q]$;
+\item the exit arc $(y,u')$ with $u'\in R_q$;
+\item a safe shortest suffix from $u'$.
+\end{itemize}
+The three middle pieces each have an endpoint in $B_q$, which is off-$P$, so none of them is $e_q$. Hence every candidate is the reduced length of a walk in $G-e_q$, and the minimum is at least $r_q$. In particular, all candidates are $\infty$ when $r_q=\infty$.
+
+\emph{Completeness.} Let $W$ be an $s$--$t$ walk in $G-e_q$ with $w'(W)=r_q<\infty$. Let $y$ be the first vertex of $W$ in $R_q$; then $y\neq s$ because $s\notin R_q$. Let $x$ be the last vertex of $W$ in $L_q$ strictly before $y$; it exists because $s\in L_q$. Every vertex strictly between $x$ and $y$ lies outside $L_q$, by the choice of $x$, and outside $R_q$, by the choice of $y$. So these vertices lie in $B_q$.
+
+Suppose first that $x$ and $y$ are adjacent on $W$, via a record $f$. If $f$ were the $P$-record $e_r$, then $x\in L_q$ and $y\in R_q$ would force $r\le q<r+1$, that is $f=e_q$, which is excluded. Hence $f$ is not on $P$, and it offers on $[a(x),b(y))\ni q$ the value
+\[
+w'(f)+g(y)\le w'(W[s,x])+w'(f)+w'(W[y,t])=r_q,
+\]
+using fact (ii).
+
+Otherwise the walk passes through $x,z_1,\dots,z_h,y$ with $h\ge1$ and every $z_i\in B_q$. Then $A_q(z_1)\le w'(x,z_1)$ and $Z_q(z_h)\le w'(z_h,y)+g(y)$. Moreover $D_{B_q}(z_1,z_h)$ is at most the reduced length of the subwalk of $W$ from $z_1$ to $z_h$. Adding up gives $\mathrm{Bad}(q)\le r_q$.
+\end{proof}
+
+In particular, whenever $\mathrm{Cross}(q)>r_q$, some bad vertex in $B_q$ lies on an optimal detour.
+
+\paragraph{The sweep.}
+Process $q=0,\dots,k-1$ in increasing order. Vertex $v$ is active on $I_v$, and an arc $(u,v)$ is internal on $J_{uv}=I_u\cap I_v$. Both are half-open integer intervals with the convention $[\text{left},\text{right})$.
+
+\begin{itemize}
+\item \emph{Active lists.} Create one start event and one end event for every nonempty vertex interval and arc interval, and bucket them by index in $O(N+k)$ time. Doubly linked active out-lists support $O(1)$ insertion and deletion. Thus a cut never scans inactive arcs.
+\item \emph{Entry labels.} At index $a(u)$, every arc $(u,v)$ performs $A(v)\gets\min(A(v),w'(u,v))$. This takes $m$ events in total, and the running value equals $A_q(v)$.
+\item \emph{Exit labels.} For each $v$, bucket-sort its out-arcs by $b(u)$ and store suffix minima of $w'(v,u)+g(u)$. Then $Z_q(v)$ is the suffix minimum at the first position with $b(u)>q$. That pointer only moves forward and is advanced lazily when $v$ is queried, which costs $O(m)$ in total.
+\item \emph{Local Dijkstra.} At cut $q$, skip if $B_q=\emptyset$. Otherwise run Dijkstra with Fibonacci heaps~\cite{ft} on $G[B_q]$, using the active lists. Initial keys are the finite values $A_q(x)$, and the answer is $\min_y[\mathrm{dist}(y)+Z_q(y)]$. Timestamped arrays avoid $\Theta(n)$ resets per cut.
+\end{itemize}
+
+\begin{proof}[Proof of Theorem~\ref{rp:main}(1) and (3)]
+Correctness follows from Theorem~\ref{rp:area-split}. The preprocessing steps cost:
+\begin{itemize}
+\item Dijkstra runs: $O(m+n\log n)$;
+\item attachment indices (Lemma~\ref{rp:model-att}): $O(N)$;
+\item $\mathrm{Cross}$: $O(N\log N)$;
+\item events and labels: $O(N)$.
+\end{itemize}
+Let $E_q$ be the set of arcs internal to $B_q$. Cut $q$ costs $O(1+|E_q|+|B_q|\log n)$. Since $\sum_q|B_q|=\alpha_V$ and $\sum_q|E_q|=\alpha_E$, part (1) follows; all stored structures have size $O(N)$.
+
+For (3), note $|I_v|\le k$ and $|J_{uv}|\le\min(|I_u|,|I_v|)$. Hence $\alpha_E\le\sum_u\deg^+(u)|I_u|\le mk$. The acyclic case is Lemma~\ref{rp:model-att}(d).
+\end{proof}
+
+\paragraph{Lower-bound filtering.}
+Let $U_q\le\mathrm{Cross}(q)$ be any certified upper bound, meaning the reduced length of some walk in $G-e_q$. Then $r_q\le U_q$. Define
+\begin{align*}
+B'_q&=\{v\in B_q:g(v)<U_q\},\\
+E'_q&=\{e=(u,v):q\in J_{uv},\ \mathrm{LB}_e<U_q\},\qquad \mathrm{LB}_e=w'(u,v)+g(v).
+\end{align*}
+By fact (ii), every $e\in E'_q$ has both endpoints in $B'_q$. Let $\mathrm{Bad}'(q)$ be defined as $\mathrm{Bad}(q)$, but on the graph $(B'_q,E'_q)$ with the unfiltered labels $A_q$ and $Z_q$.
+
+\begin{lemma}\label{rp:area-filter}
+For every $q$, $r_q=\min(U_q,\mathrm{Bad}'(q))$.
+\end{lemma}
+\begin{proof}
+Every $\mathrm{Bad}'$ candidate is a $\mathrm{Bad}$ candidate, so the right side is at least $r_q$, and it is at most $U_q$. It remains to treat the case $r_q<U_q$; take $W$ as in the proof of Theorem~\ref{rp:area-split}.
+
+The adjacent case would give $\mathrm{Cross}(q)\le r_q<U_q\le\mathrm{Cross}(q)$, which is impossible. So $W$ has a middle part $z_1,\dots,z_h$ in $B_q$. By fact (ii), $g(z_i)\le r_q<U_q$, and every arc $e$ of the middle part satisfies $\mathrm{LB}_e\le r_q<U_q$. Hence the middle part survives the filter, and $\mathrm{Bad}'(q)\le r_q$. Vertices with $g=U_q$ are discarded safely, because the inequality is strict.
+\end{proof}
+
+\paragraph{Output-sensitive structures.}
+Build a balanced segment tree over the leaves $0,\dots,k-1$. Each nonempty interval splits into $O(\log k)$ disjoint canonical nodes, and exactly one of them is an ancestor of any leaf it covers.
+
+\begin{itemize}
+\item \emph{Vertex records.} Insert the records of the intervals $I_v$ in increasing order of $g$, so that each node list is sorted. A query at $(q,U_q)$ walks the root-to-leaf path and reports the prefix of each list with $g<U_q$. This reports exactly $B'_q$, each vertex once, in $O(\log k+|B'_q|)$ time.
+\item \emph{Arc records.} Each arc record $(u,\text{node},e)$ of $J_e$ is inserted in increasing order of $\mathrm{LB}_e$. The records are then stably grouped by the key $(u,\text{node})$ with radix sort. Keys are sorted arrays searched by binary search, so no hashing and no $n\times k$ table is needed.
+\item \emph{Settling.} When $u$ is settled, the algorithm searches its $O(\log k)$ path keys and reports the arcs with $\mathrm{LB}_e<U_q$. This yields exactly the out-arcs of $u$ in $E'_q$, in $O(\log k\log N)$ time plus the output size.
+\end{itemize}
+
+The labels $A$ and $Z$ are maintained by the sweep as before, and are read only for reported vertices.
+
+\begin{proof}[Proof of Theorem~\ref{rp:main}(2)]
+Take $U_q=\mathrm{Cross}(q)$; correctness is Lemma~\ref{rp:area-filter}. Construction creates $O(N\log k)$ records in $O(N\log N)$ time. Cut $q$ costs $O(\log k+|B'_q|(\log k\log N+\log n)+|E'_q|)$. Summing over $q$, and using $k\le n$, gives the stated bound. Storage is $O(N\log N)$.
+\end{proof}
+
+\begin{remark}
+\leavevmode
+\begin{itemize}
+\item Any valid witness (pivot, separator or slab) may lower $U_q$ while keeping $U_q\le\mathrm{Cross}(q)$. This only shrinks $B'_q$ and $E'_q$.
+\item A vertex can be discarded globally if no $q\in I_v$ satisfies $g(v)<U_q$; this is a range-maximum test on $U$.
+\item The local Dijkstra may stop once its minimum key is at least the current best value, since $Z_q(y)\ge g(y)\ge0$.
+\item A chosen replacement path can be reconstructed by rerunning its local search with predecessors, attaching the stored tight witnesses, and deleting cycles. Explicit output for all $q$ may have size $\Theta(nk)$ and is excluded from the bounds.
+\end{itemize}
+\end{remark}
+
+\section{Alternative adaptive pivot and SCC localization}\label{rp:pivots}
+
+This section gives exact alternatives to the area sweep of Section~\ref{rp:area}. Each alternative is charged to a different structural quantity: the number of bad vertices, the number of bad cuts, strongly connected components, supplied separators of the off-path graph, stable epochs, or ordered backward cuts. Every cost estimate below is either computable in advance or is charged as the algorithm runs, so an implementation may run the cheapest one. None of them is a generic subquadratic bound for sparse graphs, and we do not repeat the lower-bound discussion.
+
+\paragraph{Conventions.}
+We use the following notation throughout.
+\begin{itemize}
+\item $P=(p_0,\dots,p_\ell)$ is the supplied shortest simple path, with $s=p_0$ and $t=p_\ell$.
+\item Cut $q\in\{0,\dots,\ell-1\}$ fails the arc $e_q=(p_q,p_{q+1})$, identified by its arc ID.
+\item $\delta_i=w(P[p_0,p_i])=\operatorname{dist}(s,p_i)$, and $G^\circ=G-V(P)$ is the off-path graph.
+\item An \emph{entry arc} $(p_i,x)$ with $x\notin V(P)$ carries the record $(i,\delta_i+w(p_i,x))$. An \emph{exit arc} $(y,p_j)$ with $y\notin V(P)$ carries the record $(j,w(y,p_j)+\delta_\ell-\delta_j)$.
+\item A \emph{detour for $q$} consists of an entry arc of index $i\le q$, a path in $G^\circ$, and an exit arc of index $j>q$. Its value is the sum of the two records and the path weight.
+\end{itemize}
+As in Section~\ref{rp:model}, $\mathrm{RP}(q)$ is the minimum of the direct non-$P$ arc offers and of all detour values for $q$; subtracting $\delta_\ell$ gives reduced costs.
+
+An \emph{offer} $(J,c)$, where $J$ is an interval of cuts, asserts $\mathrm{RP}(q)\le c$ for all $q\in J$. A family of $R$ offers is resolved into pointwise minima by one sorted sweep with a heap in $O(R\log R+\ell)$ time (range-chmin).
+
+\emph{Validity principle.} Any sum of an entry record of index $i\le q$, the weight of a $G^\circ$-walk, and an exit record of index $j>q$ is at least $\mathrm{RP}(q)$. Indeed, $P[s,p_i]$ followed by the walk and $P[p_j,t]$ is an $s$--$t$ walk in $G-e_q$, and since weights are nonnegative it contains an $s$--$t$ path that is no longer. We call such sums \emph{valid for $q$}.
+
+From Section~\ref{rp:area} we use the following objects:
+\begin{itemize}
+\item the attachment indices $a(v),b(v)$, realized by off-path walks $p_{a(v)}\rightsquigarrow v$ and $v\rightsquigarrow p_{b(v)}$;
+\item the bad set $B=\{v:a(v)>b(v)\}$ and $b=|B|$;
+\item the inversion intervals $I_v\subseteq\{b(v),\dots,a(v)-1\}$;
+\item the set of bad cuts $Q=\bigcup_{v\in B}I_v$ and $q_{\rm bad}=|Q|$;
+\item the candidate $\mathrm{Cross}_{\rm abs}(q):=D+\mathrm{Cross}(q)$, converted from reduced to original weights.
+\end{itemize}
+We also use the fact proved there:
+\begin{itemize}
+\item[$(\star)$] If $\mathrm{Cross}_{\rm abs}(q)>\mathrm{RP}(q)$, then $q\in Q$ and some optimal detour for $q$ passes through a pivot $v\in B$ with $q\in I_v$.
+\end{itemize}
+
+\paragraph{Motivation.}
+Let $P=(s,a,t)$ with $w(s,a)=w(a,t)=0$, and add arcs $w(s,x)=w(x,t)=10$ and $w(a,x)=w(x,s)=1$. Fail $e_0=(s,a)$.
+\begin{itemize}
+\item The original distances satisfy $\operatorname{dist}(s,x)=1$ via $s,a,x$ and $\operatorname{dist}(x,t)=1$ via $x,s,a,t$. Both the old prefix and the old suffix use the failed arc, so $\operatorname{dist}(s,x)+\operatorname{dist}(x,t)=2$ is not achievable.
+\item The true value is $\mathrm{RP}(0)=20$, via $s,x,t$.
+\end{itemize}
+This is why every run below works in $G^\circ$ with indexed records. Here $a(x)=1>b(x)=0$, so $x$ is bad with $I_x=\{0\}$. Moreover $x,s,a$ form one SCC, which is exactly the localization of \S\ref{rp:pivots:scc}.
+
+\subsection{Pivot runs and the pivot/area tradeoff}
+
+For a pivot $v\in V(G^\circ)$, compute $\operatorname{dist}_{G^\circ}(\cdot,v)$ by a reverse Dijkstra and $\operatorname{dist}_{G^\circ}(v,\cdot)$ by a forward Dijkstra. Then define
+\[
+A_i(v)=\min_{(p_i,x)}\bigl(\delta_i+w(p_i,x)+\operatorname{dist}_{G^\circ}(x,v)\bigr),\qquad
+B_j(v)=\min_{(y,p_j)}\bigl(\operatorname{dist}_{G^\circ}(v,y)+w(y,p_j)+\delta_\ell-\delta_j\bigr),
+\]
+where absent indices default to $\infty$. Finally let
+\[
+F_v(q)=\min_{i\le q}A_i(v)+\min_{j>q}B_j(v).
+\]
+All boundary arcs are bucketed once by attachment index. Each run then scans them in index order, so every record is processed once per run.
+
+\begin{lemma}\label{rp:pivots:profile}
+Let $r$ be the number of boundary arcs. Then:
+\begin{enumerate}
+\item[(i)] every finite $F_v(q)$ is valid for $q$;
+\item[(ii)] $F_v(q)$ is at most the value of every detour for $q$ through $v$;
+\item[(iii)] $F_v$ is piecewise constant with at most $r+1$ pieces, all obtained in $O(m+n\log n)$ time.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) If $F_v(q)$ is finite, it is attained by indices $i\le q<j$ and a $G^\circ$-walk $p_i\to x\rightsquigarrow v\rightsquigarrow y\to p_j$. The validity principle applies.
+
+(ii) A detour for $q$ through $v$ splits at $v$ into a prefix of value at least $A_i(v)$ and a suffix of value at least $B_j(v)$, with $i\le q<j$.
+
+(iii) The prefix minimum $\min_{i\le q}A_i(v)$ changes only at finite indices $q=i$. The suffix minimum $\min_{j>q}B_j(v)$ changes only at $q=j-1$. Both are read off the sorted record scan, which gives the breakpoint bound and the running time.
+\end{proof}
+
+\begin{proposition}\label{rp:pivots:tradeoff}
+$\mathrm{RP}$ is computable exactly in each of the following ways.
+\begin{enumerate}
+\item Run pivots for all $v\in B$, offering each constant piece of $F_v$ (optionally restricted to $I_v$). This takes $\tilde O((b+1)N)$ time.
+\item For each $q\in Q$, run one Dijkstra in $G^\circ$ seeded by the entry records of index $\le q$ and evaluated on the exit records of index $>q$. This takes $\tilde O((q_{\rm bad}+1)N)$ time.
+\item Use the area sweep of Section~\ref{rp:area}.
+\end{enumerate}
+All three bounds are known before the expensive phase, so the minimum one can be chosen.
+\end{proposition}
+
+\begin{proof}
+For each $q$, take the minimum of $\mathrm{Cross}_{\rm abs}(q)$, the direct offers, and the new candidates. All candidates are valid by Lemma~\ref{rp:pivots:profile}(i) or by construction.
+\begin{itemize}
+\item If $\mathrm{Cross}_{\rm abs}(q)=\mathrm{RP}(q)$, we are done.
+\item Otherwise, $(\star)$ gives an optimal detour through some $v\in B$ with $q\in I_v\subseteq Q$. Option 1 dominates this detour by Lemma~\ref{rp:pivots:profile}(ii). Option 2 dominates it because the Dijkstra for $q$ covers all detours for $q$.
+\end{itemize}
+The offers are resolved in $O(N\log N)$ time per pivot batch.
+\end{proof}
+
+\subsection{Localization to strongly connected components}\label{rp:pivots:scc}
+
+Let $\mathcal C$ be the SCCs of the original graph $G$. A cut $q$ is \emph{internal} to an SCC $C$ if $p_q,p_{q+1}\in C$. Each cut is internal to at most one SCC.
+
+\begin{lemma}\label{rp:pivots:contig}
+\begin{enumerate}
+\item[(a)] $V(P)\cap C$ is a contiguous segment $p_{f_C},\dots,p_{g_C}$ of $P$.
+\item[(b)] For $v\in B$, the vertices $v,p_{b(v)},\dots,p_{a(v)}$ lie in one SCC $C(v)$, and $I_v$ consists of cuts internal to $C(v)$.
+\item[(c)] Consequently, the sets $Q_C=\bigcup_{v\in B\cap C}I_v$ partition $Q$.
+\item[(d)] Every path of $G$ meets each SCC in a contiguous subpath.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) If $p_a,p_c\in C$ and $a<k<c$, then $p_a\rightsquigarrow p_k\rightsquigarrow p_c\rightsquigarrow p_a$, so $p_k\in C$.
+
+(b) The walks $p_{a(v)}\rightsquigarrow v\rightsquigarrow p_{b(v)}$ together with $P[p_{b(v)},p_{a(v)}]$ form a closed walk through all listed vertices. Hence they share one SCC, and every cut in $\{b(v),\dots,a(v)-1\}$ has both endpoints of its arc in it.
+
+(c) Follows from (b), since each cut is internal to at most one SCC.
+
+(d) A vertex visited between two visits to $C$ is reachable from $C$ and reaches $C$, so it lies in $C$.
+\end{proof}
+
+Lemma~\ref{rp:pivots:contig} already confines every nonempty bad set of the area sweep at a cut to the SCC to which that cut is internal.
+
+\paragraph{External sentinel connectors.}
+Two multi-source Dijkstras in $G^\circ$, seeded by all entry records and all exit records respectively, give
+\begin{align*}
+\lambda^+(u)&=\min_i\bigl(\text{entry record}+\operatorname{dist}_{G^\circ}\bigr)\text{ to }u,\\
+\lambda^-(u)&=\min_j\bigl(\operatorname{dist}_{G^\circ}+\text{exit record}\bigr)\text{ from }u.
+\end{align*}
+For $x\in C\setminus V(P)$, the \emph{external arrival} label $\mathrm{ext}^+(x)$ is the minimum of
+\begin{itemize}
+\item $\lambda^+(u)+w(u,x)$ over arcs $(u,x)$ with $u\in V(G^\circ)\setminus C$, and
+\item $\delta_i+w(p_i,x)$ over arcs $(p_i,x)$ with $p_i\notin C$.
+\end{itemize}
+The \emph{external exit} label $\mathrm{ext}^-(y)$ is defined symmetrically. Nonexistent arrivals or exits give $\infty$. Computing all labels costs $O(m+n\log n)$ in total.
+
+\begin{lemma}\label{rp:pivots:sentinel}
+\begin{enumerate}
+\item[(a)] Every term of $\mathrm{ext}^+(x)$ is realized by a walk starting at some $p_i$ with $i<f_C$. Every term of $\mathrm{ext}^-(y)$ is realized by a walk ending at some $p_j$ with $j>g_C$.
+\item[(b)] Let $D$ be a detour for a cut $q$ internal to $C$ whose interior meets $C$, and let $x$ and $y$ be its first and last interior vertices in $C$. Then $D[x,y]\subseteq C\setminus V(P)$. Moreover, the part of $D$ before $x$ is either an entry arc $(p_i,x)$ with $p_i\in C$ and $i\le q$, or has value at least $\mathrm{ext}^+(x)$. Symmetrically, the part after $y$ is either an exit arc $(y,p_j)$ with $p_j\in C$ and $j>q$, or has value at least $\mathrm{ext}^-(y)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Let $p_i$ reach $u\notin C$ by a walk, where $u$ has an arc to $x\in C$.
+\begin{itemize}
+\item If $f_C\le i\le g_C$, then $u$ lies between two vertices of $C$, so $u\in C$, a contradiction.
+\item If $i>g_C$, then $x\rightsquigarrow p_{g_C}\rightsquigarrow p_i\rightsquigarrow x$, so $p_i\in C$, again a contradiction.
+\end{itemize}
+Hence $i<f_C$. The same argument handles a direct arc $(p_i,x)$ with $p_i\notin C$, and the exit side is symmetric.
+
+(b) Contiguity follows from Lemma~\ref{rp:pivots:contig}(d).
+\begin{itemize}
+\item If $p_i\in C$, contiguity forces $x$ to be the head of the entry arc.
+\item Otherwise, the predecessor of $x$ is outside $C$. It is either $p_i$ itself, giving a direct term of $\mathrm{ext}^+(x)$, or a vertex $u\in V(G^\circ)\setminus C$ whose prefix has value at least $\lambda^+(u)$.
+\end{itemize}
+\end{proof}
+
+Define the local network $L_C$ as follows.
+\begin{itemize}
+\item Its vertices are $C\setminus V(P)$, with the arcs of $G$ among them.
+\item It has the internal records of the entry and exit arcs between $C\cap V(P)$ and $C\setminus V(P)$.
+\item It has a sentinel entry at index $f_C-\tfrac12$ with value $\mathrm{ext}^+(x)$ and a sentinel exit at index $g_C+\tfrac12$ with value $\mathrm{ext}^-(y)$.
+\end{itemize}
+For an internal cut, sentinel entries are always allowed and sentinel exits are always allowed. By Lemma~\ref{rp:pivots:sentinel}(a), every candidate formed in $L_C$ is valid for every cut internal to $C$. Offers from $L_C$ are therefore restricted to $\{f_C,\dots,g_C-1\}$.
+
+\begin{theorem}\label{rp:pivots:sccthm}
+Let $b_C=|B\cap C|$ and $q_C=|Q_C|$. Let $n_C=|C\setminus V(P)|$, let $m_C$ be the number of arcs within $C\setminus V(P)$, and let $\beta_C$ be the number of internal boundary arcs of $C$. Then $\mathrm{RP}$ is computable exactly in time
+\[
+\tilde O\Bigl(m+n+\sum_{C\in\mathcal C}\min\{b_C,q_C\}\,(n_C+m_C+\beta_C)\Bigr).
+\]
+For each SCC $C$, we run in $L_C$ either the pivot runs for $v\in B\cap C$ or one seeded Dijkstra for each $q\in Q_C$.
+\end{theorem}
+
+\begin{proof}
+The SCCs, the segments $[f_C,g_C]$ and the labels cost $O(m+n\log n)$. A pivot run or a seeded Dijkstra in $L_C$ costs $\tilde O(n_C+m_C+\beta_C)$, since sentinel labels add one record per vertex.
+
+Correctness: if $\mathrm{Cross}_{\rm abs}(q)>\mathrm{RP}(q)$, $(\star)$ gives an optimal detour through some $v\in B$ with $q\in I_v$. By Lemma~\ref{rp:pivots:contig}(b), $q$ is internal to $C=C(v)$ and $q\in Q_C$. By Lemma~\ref{rp:pivots:sentinel}(b), this detour dominates a detour of $L_C$ through $v$ that is allowed at $q$. That detour is captured by either choice of local runs, by Lemma~\ref{rp:pivots:profile}(ii) applied to $L_C$.
+\end{proof}
+
+The choice in Theorem~\ref{rp:pivots:sccthm} may be refined per SCC. One may also use the area sweep restricted to $C$, whose cost is known in advance, or split $L_C$ further into its weak components, since a detour interior is weakly connected.
+
+\subsection{Supplied off-path separators}
+
+\begin{theorem}\label{rp:pivots:sep}
+Suppose we are given a recursive family of pieces $U\subseteq V(G^\circ)$ with separators $X_U\subseteq U$. The root piece is $V(G^\circ)$. The children of $U$ have vertex sets that are unions of weak components of $G^\circ[U\setminus X_U]$ and partition $U\setminus X_U$.
+
+Run, for each $x\in X_U$, the pivot procedure inside $G^\circ[U]$ using only the boundary arcs incident to $U$. This computes $\mathrm{RP}$ exactly together with $\mathrm{Cross}_{\rm abs}$ and the direct offers. The running time is
+\[
+\tilde O\Bigl(\sum_U |X_U|\,(n_U+m_U+\beta_U)\Bigr)
+\]
+plus the cost of the hierarchy itself.
+\end{theorem}
+
+\begin{proof}
+Candidates are valid by Lemma~\ref{rp:pivots:profile}(i). Consider any detour; its interior is weakly connected and lies in the root piece. Follow the chain of pieces containing the interior:
+\begin{itemize}
+\item at the first piece $U$ on the chain whose separator $X_U$ meets the interior, a pivot $x\in X_U$ dominates the detour inside $G^\circ[U]$;
+\item until then, the interior lies in $U\setminus X_U$ and hence in a single child.
+\end{itemize}
+Pieces strictly shrink, so the chain ends. Sparse records avoid any $O(\ell)$ cost per pivot.
+\end{proof}
+
+\begin{corollary}\label{rp:pivots:tw}
+Suppose we are given a tree decomposition $(T,\{W_\tau\})$ of the underlying undirected graph of $G^\circ$ with width $t$ and $O(n)$ bags. Then $\mathrm{RP}$ is computable deterministically in $\tilde O((t+1)N)$ time. The host graph and the attachments of $P$ are arbitrary; only $G^\circ$ needs small width.
+\end{corollary}
+
+\begin{proof}
+Assign each vertex $v$ to one bag $\rho(v)\ni v$. Recurse on pairs $(T',U)$, where $T'$ is a subtree of $T$ and $U$ is the set of remaining vertices assigned to bags of $T'$.
+\begin{itemize}
+\item Take a centroid $\tau$ of $T'$ with respect to the weights $|\rho^{-1}(\cdot)\cap U|$, and set $X_U=U\cap W_\tau$, so that $|X_U|\le t+1$.
+\item For each component $T''$ of $T'-\tau$, the child is $U''=\{v\in U\setminus X_U:\rho(v)\in T''\}$.
+\end{itemize}
+
+We maintain the invariant that the occurrence subtree $T_v$ of every $v\in U$ lies in $T'$. If $v\notin W_\tau$, then $T_v$ is connected and avoids $\tau$, so it lies in the component $T''$ containing $\rho(v)$. Every arc $uv$ of $G^\circ[U\setminus X_U]$ lies in some bag of $T_u\cap T_v$, so $u$ and $v$ belong to the same child. Thus the hypotheses of Theorem~\ref{rp:pivots:sep} hold.
+
+The centroid property gives $|U''|\le|U|/2$, so the depth is $O(\log n)$. Pieces at the same depth are disjoint, and no vertex or arc is copied. Scanning the bags costs $O((t+1)n)$ per depth.
+\end{proof}
+
+The same separator procedure may be applied only to the local networks $L_C$ of SCCs with $b_C>0$, using sentinel labels and restricting offers to internal cuts. Detours through good vertices also yield valid candidates, and $\mathrm{Cross}_{\rm abs}$ handles optima with no bad witness. One may therefore choose the cheapest method separately for each local component.
+
+\subsection{Stable epochs of the area sweep}
+
+By Section~\ref{rp:area}, the unfiltered value $\mathrm{Bad}(q)$ is a source--sink distance determined by the data $\Delta_q$, which consists of the active bad vertices, their active internal arcs, and the current minimum entry and exit labels of the active vertices.
+
+\begin{proposition}\label{rp:pivots:epoch}
+Partition the cuts into maximal runs (\emph{epochs}) of consecutive $q$ with identical $\Delta_q$. Run one Dijkstra per epoch and offer its value on the whole epoch. This computes all unfiltered values $\mathrm{Bad}(q)$ in time
+\[
+\tilde O\Bigl(N+\sum_{\text{epochs}}(\#\text{active vertices}+\#\text{active internal arcs})\Bigr).
+\]
+\end{proposition}
+
+\begin{proof}
+Equal data give equal distances. Epoch boundaries are detected from the event lists of Section~\ref{rp:area}. After all same-index insertions and expiries, we compare the exact heap minima before and after, so a candidate change that does not change a minimum is not an event. Label changes of inactive vertices are ignored.
+
+There are $O(N)$ events, and each heap expiry happens once. The direct bound $U_q$ is offered independently.
+\end{proof}
+
+This bound can beat the raw area when large bad regions persist. If the filtered sweep uses a threshold $U_q$ that varies with $q$, the filtered active sets need not be constant on an unfiltered epoch. For each range one uses either the per-cut filtered method or the unfiltered epoch method, whichever has the smaller estimated work.
+
+\subsection{Ordered backward-detour cuts}
+
+Form the split detour graph $H$ as follows.
+\begin{itemize}
+\item Delete the arcs of $P$ by their IDs, and replace each $p_i$ by a source copy $S_i$ carrying only the outgoing arcs and a sink copy $T_j$ carrying only the incoming arcs.
+\item Give $S_i$ the label $\delta_i$ and $T_j$ the label $\delta_\ell-\delta_j$.
+\item The core vertices are $V(G^\circ)$.
+\item A direct arc $S_i\to T_j$ with $i<j$ becomes the offer $([i,j-1],\cdot)$ and is deleted. Arcs with $i\ge j$ are useless and are discarded.
+\end{itemize}
+A terminal copy can then occur only at the ends of a path, so detours for $q$ are exactly the $S_i$--$T_j$ paths with $i\le q<j$. A \emph{backward} path is an $S_i$--$T_j$ path with $i>j$; it contains at least one core vertex. Let $\kappa$ be the minimum number of core vertices meeting all backward paths. This is an ordered directed multicut (Linear-Cut-type) parameter; we make no claim that $\kappa$ itself is easy to compute exactly.
+
+\begin{lemma}\label{rp:pivots:transversal}
+Given core vertices $Z$ that meet all backward paths, $\mathrm{RP}$ is computable exactly in $\tilde O((|Z|+1)N)$ time.
+\end{lemma}
+
+\begin{proof}
+\emph{Detours through $Z$.} For $z\in Z$, two single-source shortest-path computations in $H$ give $\min_{i\le q}(\delta_i+\operatorname{dist}_H(S_i,z))+\min_{j>q}(\operatorname{dist}_H(z,T_j)+\delta_\ell-\delta_j)$. This is exact over detours through $z$, and valid after shortcutting repeated vertices. It is offered piecewise as in Lemma~\ref{rp:pivots:profile}.
+
+\emph{Detours avoiding $Z$.} Delete $Z$, and trim the vertices that are unreachable from every source. Set $\mathrm{rank}(v)$ to be the largest $i$ such that $S_i$ reaches $v$, computed by dynamic programming over the condensation in $O(N)$ time. For terminals, set $\mathrm{rank}(S_i)=i$ and $\mathrm{rank}(T_j)=j$.
+
+Rank is nondecreasing along arcs:
+\begin{itemize}
+\item along core arcs and source arcs by reachability;
+\item along an arc $(u,T_j)$ because $\mathrm{rank}(u)>j$ would yield a backward path.
+\end{itemize}
+Every source reaching $v$ has index at most $\mathrm{rank}(v)$. Every sink reachable from $v$ has index at least $\mathrm{rank}(v)$, since otherwise $S_{\mathrm{rank}(v)}\rightsquigarrow v\rightsquigarrow T_j$ would be backward.
+
+Let $\mathrm{en}(u)$ be the multi-source distance from all labelled sources and $\mathrm{ex}(w)$ the multi-sink distance to all labelled sinks. A detour for $q$ in $H-Z$ crosses exactly one arc $(u,w)$ with $\mathrm{rank}(u)\le q<\mathrm{rank}(w)$, so its value is at least $\mathrm{en}(u)+w(u,w)+\mathrm{ex}(w)$. Conversely, the minimizers of $\mathrm{en}(u)$ and $\mathrm{ex}(w)$ have indices at most $\mathrm{rank}(u)$ and at least $\mathrm{rank}(w)$ respectively, so this value is valid throughout $[\mathrm{rank}(u),\mathrm{rank}(w)-1]$. We offer it there, one offer per arc.
+\end{proof}
+
+For an arbitrary core set $Z$, the detours through $Z$ handled as above, together with the attachment-inversion algorithm of Section~\ref{rp:area} run on $H-Z$, are already exact. One may therefore remove wide intervals, recompute the attachments, and minimize the estimate $|Z|N$ plus the residual filtered area. A transversal is sufficient but not necessary. The requirement is also much weaker than an acyclic host: $G^\circ$ may have arbitrary SCCs. If $Z$ makes the whole of $G$ acyclic, then every backward path is hit.
+
+\begin{theorem}\label{rp:pivots:approx}
+A transversal $Z$ with $|Z|\le\kappa\lceil\log_2(\ell+1)\rceil$ is computable in $N^{1+o(1)}$ time. Hence $\mathrm{RP}$ is computable exactly in $N^{1+o(1)}+\tilde O((\kappa\lceil\log_2(\ell+1)\rceil+1)N)$ time. The approximation is to the structural parameter, not to distances.
+\end{theorem}
+
+\begin{proof}
+Recurse on pairs $(K,I)$, where $K$ is a subgraph of $H$ and $I=[\alpha,\beta]$ is an interval of terminal indices; the root is $(H,[0,\ell])$. Let $q$ be the midpoint of $I$.
+
+\emph{The cut.} Compute a minimum core-vertex cut $Z_\nu$ in $K$ from the high sources $\{S_i:i\in I,\ i>q\}$ to the low sinks $\{T_j:j\in I,\ j\le q\}$. Split each core vertex into an arc of capacity $1$, give every other arc capacity $N+1$, and attach a super-source and a super-sink. Since direct backward arcs were removed, deleting all core vertices separates the two sides, so the minimum cut is finite and consists of core vertices only. An exact integer maximum flow \cite{cklp} (or its deterministic version, van den Brand et al., arXiv:2309.16629) finds it in $N_\nu^{1+o(1)}$ time.
+
+\emph{The split.} Let $R$ be the set of vertices reachable from the high sources in $K-Z_\nu$. Then $R$ has no outgoing arcs, contains all high sources, and contains no low sink.
+\begin{itemize}
+\item Backward paths between high indices start in $R$ and therefore stay in $R$.
+\item Backward paths between low indices end outside $R$ and therefore never enter $R$.
+\item High sinks outside $R$ are unreachable from high sources, and low sources inside $R$ cannot reach low sinks; such copies are dropped.
+\end{itemize}
+Recurse on $(R,[q+1,\beta])$ and $(K-Z_\nu-R,[\alpha,q])$. Each backward pair $i>j$ in $I$ either straddles $q$ and is cut by $Z_\nu$, or is passed to one child. By induction, the union of the cuts meets all backward paths.
+
+\emph{The bound.} The depth is $\lceil\log_2(\ell+1)\rceil$, and pieces at the same depth are vertex-disjoint. An optimal $\kappa$-transversal restricted to $K$ is feasible for the cut problem at $\nu$, so the minimum cut is no larger than this restriction. Hence the cuts at one depth have total size at most $\kappa$, and the flow work per depth is $N^{1+o(1)}$. Feasibility can be checked by reachability. Finally, apply Lemma~\ref{rp:pivots:transversal}.
+\end{proof}
+
+\begin{theorem}\label{rp:pivots:local}
+Run the recursion of Theorem~\ref{rp:pivots:approx}. At each node $\nu=(K,I)$, process the detours through $Z_\nu$ with the local pivot procedure on $K$ and its inherited sparse records, and handle the cross-half detours as below. This computes $\mathrm{RP}$ exactly in time
+\[
+\tilde O\Bigl(\sum_\nu(1+|Z_\nu|)\,N_\nu\Bigr)+N^{1+o(1)},
+\]
+where $N_\nu$ includes the local terminal and boundary records.
+\end{theorem}
+
+\begin{proof}
+Every candidate is valid. In $K-Z_\nu$, the only forward detours across the halves go from a low source $S_i$ ($i\le q$) to a high sink $T_j$ ($j>q$).
+\begin{itemize}
+\item A reverse multi-source Dijkstra from all high sinks gives, for each low source $i$, its best value $c_i$. The prefix minima $\min_{i\le q'}c_i$ are offered to the cuts $q'\in[\alpha,q]$.
+\item A forward Dijkstra from all low sources gives, for each high sink $j$, its best value $d_j$. The suffix minima $\min_{j>q'}d_j$ are offered to the cuts $q'\in[q,\beta-1]$.
+\end{itemize}
+The two formulas agree at $q'=q$. They cover the whole cross-half class regardless of which side of the cut a detour traverses.
+
+Forward detours within one half and avoiding $Z_\nu$ stay in $R$ (high half) or in its complement (low half), by the no-outgoing-arc argument of Theorem~\ref{rp:pivots:approx}. By induction from the root, every forward detour is covered: through a cut vertex, across the halves, or in a child.
+
+The node costs are as stated, and sparse records and range offers avoid global $O(\ell)$ scans. Correctness only needs $Z_\nu$ to separate the high sources from the low sinks.
+\end{proof}
+
+Theorem~\ref{rp:pivots:local} pays each cut only on its own piece, so it is often better than the $\kappa N$ bound. If every local cut has size $O(\sqrt N)$, it gives the restricted bound $\tilde O(N^{3/2})$. This bound is not universal, because the root cut alone may be large.
+
+\section{Elementary ordered head width}\label{rp:width}
+
+We use the single-detour representation of Section~\ref{rp:model} and make its source and sink copies explicit. Here $P=(p_0,\dots,p_l)$ with $p_0=s$ and $p_l=t$. The failures are $e_q=(p_q,p_{q+1})$ for $0\le q<l$. We write $A_i=w(P[s,p_i])$ for prefix lengths and $B_j=w(P[p_j,t])$ for suffix lengths.
+
+In $H$ the arcs of $P$ are deleted. Each $p_i$ is replaced by two copies:
+\begin{itemize}
+\item a \emph{source copy} $S_i$, carrying the non-$P$ arcs that leave $p_i$;
+\item a \emph{sink copy} $T_i$, carrying the non-$P$ arcs that enter $p_i$.
+\end{itemize}
+All other (core) vertices and arcs are kept, and $N_H:=|V(H)|+|E(H)|=O(N)$. We write $n_H=|V(H)|=O(n)$.
+
+A \emph{forward detour} is a path of $H$ from $S_i$ to $T_j$ with $i<j$. Its interior is core, because $S_i$ has no entering arc and $T_j$ has no leaving arc. By Section~\ref{rp:model}, for every $q$,
+\begin{equation}\label{eq:rp-width-formula}
+d_{G-e_q}(s,t)=\min_{i\le q<j}\bigl(A_i+d_H(S_i,T_j)+B_j\bigr).
+\end{equation}
+The split is essential. Take $P=s\,a\,t$ of weight $0$, arcs $sx,xt$ of weight $10$, arcs $ax,xs$ of weight $1$, and fail $sa$. Then $d_G(s,x)=1$ and $d_G(x,t)=1$, but both old distances use the failed arc. The correct value is $d_H(S_0,T_2)=20$. Hence every algorithm below combines only $A_i$, $B_j$ and distances inside subgraphs of $H$.
+
+\paragraph{Bookkeeping.}
+We store $\mathrm{ans}[0..l-1]$, initialised to $\infty$, in a segment tree. A range update $\mathrm{ans}[q]\gets\min(\mathrm{ans}[q],c)$ for $q\in[\alpha,\beta]$ costs $O(\log l)$, and the final read-out costs $O(l)$. Every value written into $\mathrm{ans}[q]$ will be the length of an $s$--$t$ walk in $G-e_q$. Exactness therefore reduces to showing that, for each $q$, some optimal term of~\eqref{eq:rp-width-formula} is \emph{captured}.
+
+\begin{lemma}[Pivots and local evaluation]\label{rp:width:pivot}
+Let $K$ be an induced subgraph of $H$ of size $N_K$, with its terminal copies sorted by index.
+\begin{enumerate}
+\item[(a)] For $z\in V(K)$, define $F(q)=\min_{S_i\in K,\,i\le q}(A_i+d_K(S_i,z))$ and $G'(q)=\min_{T_j\in K,\,j>q}(d_K(z,T_j)+B_j)$. Applying $\mathrm{ans}[q]\gets\min(\mathrm{ans}[q],F(q)+G'(q))$ for all $q$ takes $O(N_K\log N)$ time.
+\item[(b)] For a single $q$, a multi-source Dijkstra in $K$ seeded with label $A_i$ at each $S_i\in K$ with $i\le q$, followed by $\mathrm{ans}[q]\gets\min_{T_j\in K,\,j>q}(\mathrm{dist}(T_j)+B_j)$, takes $O(N_K\log N)$ time.
+\end{enumerate}
+All written values are valid. Moreover, let $\pi\subseteq K$ be a forward detour $S_i\to T_j$ with $i\le q<j$, and in case (a) assume $z\in\pi$. Then afterwards $\mathrm{ans}[q]\le A_i+w(\pi)+B_j$.
+\end{lemma}
+
+\begin{proof}
+For (a), run Dijkstra from $z$ in $K$ and in its reverse. The functions $F$ and $G'$ are step functions whose breakpoints are indices of terminal copies of $K$. Hence $F+G'$ is constant on $O(|V(K)|+1)$ index intervals, each handled by one range update.
+
+A finite value $F(q)+G'(q)$ is realised by the walk $P[s,p_i]\cdot(S_i\rightsquigarrow z\rightsquigarrow T_j)\cdot P[p_j,t]$. This walk avoids $e_q$, since $i\le q<j$ and $H$ contains no arc of $P$. Pivots $z=S_i$ or $z=T_j$ are allowed, because a zero distance is valid. The bound holds because $d_K(S_i,z)+d_K(z,T_j)\le w(\pi)$.
+
+Part (b) is identical, with the seeded labels in place of $F$.
+\end{proof}
+
+\begin{definition}[Ordered head width]
+For $X\subseteq V(H)$, let $\partial^+X=\{v\notin X:\exists (u,v)\in E(H),\,u\in X\}$. A set $X$ is \emph{$q$-admissible} if:
+\begin{itemize}
+\item $S_i,T_i\in X$ for all $i\le q$, and
+\item $S_i,T_i\notin X$ for all $i>q$.
+\end{itemize}
+Other vertices are unrestricted. Set $b(q)=\min\{|\partial^+X|: X\ q\text{-admissible}\}$ and $b^*=\max_{0\le q<l}b(q)$.
+\end{definition}
+
+\begin{lemma}\label{rp:width:sep}
+Let $K$ be an induced subgraph of $H$ and let $X$ be $q$-admissible. Then every path in $K$ from some $S_i$ with $i\le q$ to some $T_j$ with $j>q$ meets $\partial^+X\cap V(K)$. Consequently, a minimum vertex set of $K$ meeting all such paths has size at most $b(q)$.
+\end{lemma}
+
+\begin{proof}
+The path starts in $X$ and ends outside $X$. Its first vertex outside $X$ has a predecessor in $X$, so it lies in $\partial^+X$, and it lies in $K$.
+\end{proof}
+
+The comparison holds even though $K$ may be an artificial piece and the separator is not required to respect low sinks or high sources. No global cut is computed.
+
+\begin{lemma}[Ordinary augmenting paths]\label{rp:width:flow}
+Let $\mathrm{Low}$ be a set of source copies and $\mathrm{High}$ a set of sink copies of $K$. A minimum set $Z\subseteq V(K)$ meeting every $\mathrm{Low}$--$\mathrm{High}$ path can be computed in $O((|Z|+1)N_K)$ time using only graph searches. All vertices of $K$, including terminal copies, are deletable.
+\end{lemma}
+
+\begin{proof}
+Build the split network as follows:
+\begin{itemize}
+\item an arc $v^-\to v^+$ of capacity $1$ for each $v\in V(K)$;
+\item an arc $u^+\to v^-$ of capacity $M=|V(K)|+1$ for each $(u,v)\in E(K)$;
+\item an arc $\sigma\to v^-$ of capacity $M$ for each $v\in\mathrm{Low}$;
+\item an arc $v^+\to\tau$ of capacity $M$ for each $v\in\mathrm{High}$.
+\end{itemize}
+The unit arcs of $\mathrm{Low}$ form a cut of capacity less than $M$, so the maximum flow value satisfies $\varphi<M$.
+
+Ford--Fulkerson with residual searches performs at most $\varphi+1$ searches of cost $O(N_K)$ each. Every augmentation adds an integer of at least $1$, and no bound on $\varphi$ is needed to stop.
+
+Let $Y$ be the residual-reachable set of $\sigma$ at the end. Every arc leaving $Y$ is saturated. A capacity-$M$ arc carries at most $\varphi<M$, so all arcs leaving $Y$ are unit arcs. Put $Z=\{v: v^-\in Y,\ v^+\notin Y\}$, so $|Z|=\varphi$.
+
+A $\mathrm{Low}$--$\mathrm{High}$ path gives a $\sigma$--$\tau$ path, which leaves $Y$ through some unit arc; hence the path meets $Z$. Conversely, any set $Z'$ meeting all such paths yields a cut of value $|Z'|$, so $\varphi\le |Z'|$.
+\end{proof}
+
+\paragraph{Forward separator recursion.}
+The procedure $\textsc{Rec}(K,[a,b])$ maintains the invariant
+\begin{itemize}
+\item[(I)] every terminal copy in $K$ has index in $[a,b]$.
+\end{itemize}
+It proceeds as follows.
+\begin{enumerate}
+\item If $a=b$ or $K=\emptyset$, return.
+\item Let $q=\lfloor(a+b)/2\rfloor$, $\mathrm{Low}=\{S_i\in K:i\le q\}$ and $\mathrm{High}=\{T_j\in K:j>q\}$.
+\item Compute $Z$ by Lemma~\ref{rp:width:flow}, and evaluate each $z\in Z$ by Lemma~\ref{rp:width:pivot}(a) in $K$.
+\item Let $U$ be the set of vertices of $K-Z$ reachable from $\mathrm{Low}\setminus Z$.
+\item Recurse on $K_1=K[U]$ with $[a,q]$.
+\item Recurse on $K_2$ with $[q+1,b]$, where $K_2$ is $K[V(K)\setminus(Z\cup U)]$ with the sink copies $T_j$, $j\le q$, deleted.
+\end{enumerate}
+The deleted copies are sink-only and cannot be interior to any path. We start with $\textsc{Rec}(H,[0,l])$.
+
+\begin{lemma}[Capture]\label{rp:width:capture}
+Assume (I) holds for $K$. Then (I) holds for $K_1$ and $K_2$. Moreover, every forward detour $\pi\subseteq K$ from $S_i$ to $T_j$ satisfies one of the following:
+\begin{itemize}
+\item $\pi$ meets $Z$;
+\item $\pi\subseteq K_1$ and $j\le q$;
+\item $\pi\subseteq K_2$ and $i>q$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+\emph{Invariant for $K_1$.} A source copy has no entering arc, so a source copy lies in $U$ only if it belongs to $\mathrm{Low}$. A sink copy in $U$ is reachable from $\mathrm{Low}$ in $K-Z$, so it is not in $\mathrm{High}$.
+
+\emph{Invariant for $K_2$.} We have $\mathrm{Low}\subseteq Z\cup U$, and the low sinks of $K_2$ were deleted.
+
+\emph{Paths.} Now let $\pi$ avoid $Z$.
+\begin{itemize}
+\item If $i\le q<j$, then $T_j\in\mathrm{High}$ is reachable from $S_i\in\mathrm{Low}$ in $K-Z$, which contradicts the choice of $Z$.
+\item If $j\le q$, all of $\pi$ is reachable from $S_i$, so $\pi\subseteq U$.
+\item If $i>q$ and some vertex of $\pi$ lies in $U$, then the rest of $\pi$, including $T_j\in\mathrm{High}$, would lie in $U$, which is impossible. Hence $\pi$ avoids $Z\cup U$, and $T_j$ survives because $j>q$.\qedhere
+\end{itemize}
+\end{proof}
+
+\begin{theorem}\label{rp:width:thm}
+$\textsc{Rec}$ computes $d_{G-e_q}(s,t)$ exactly for all $q$. It is deterministic and handles arbitrary nonnegative real weights. Its running time is
+\[O\Bigl(\sum_\nu(1+z_\nu)N_\nu\log N+l\Bigr)\ \subseteq\ O\bigl(N(1+b^*)\log N\log(l+2)\bigr),\]
+where $z_\nu=|Z_\nu|$ and $N_\nu$ is the size of the piece at recursion node $\nu$. It uses only Dijkstra, ordinary integral augmenting paths, and linear traversals, and it needs no knowledge of $b^*$.
+\end{theorem}
+
+\begin{proof}
+\emph{Exactness.} Fix $q$, an optimal pair $i\le q<j$ in~\eqref{eq:rp-width-formula}, and a shortest $S_i$--$T_j$ path $\pi$ in $H$. We have $\pi\subseteq H$, the root piece. By Lemma~\ref{rp:width:capture}, each node either meets $\pi$ with its separator or passes $\pi$ to exactly one child whose interval contains $i$ and $j$. Intervals shrink, and a node with $a=b$ contains no forward detour by (I). Hence some $Z_\nu$ meets $\pi\subseteq K_\nu$. Lemma~\ref{rp:width:pivot} then gives $\mathrm{ans}[q]\le A_i+w(\pi)+B_j$. Validity of all written values gives equality.
+
+\emph{Time.} By Lemmas~\ref{rp:width:pivot} and~\ref{rp:width:flow}, node $\nu$ costs $O((1+z_\nu)N_\nu\log N)$. Sorted terminal lists are inherited by stable filtering. Lemma~\ref{rp:width:sep} gives $z_\nu\le b(q_\nu)\le b^*$. Pieces at one depth are vertex-disjoint induced subgraphs, so their sizes sum to at most $N_H$. The depth is at most $\lceil\log_2(l+1)\rceil+1$.
+\end{proof}
+
+\begin{remark}
+\emph{Sharper accounting.} The local profile $\sum_\nu(1+z_\nu)N_\nu$ can be far below the stated bound.
+
+\emph{Baseline.} The baseline applies Lemma~\ref{rp:width:pivot}(b) to $K=H$ once per $q$, in $O(Nl\log N)$ time. Interleaving it step by step with $\textsc{Rec}$ and stopping at the first finished output is exact and gives the minimum of the two times up to a factor $2$.
+
+\emph{Global separators.} If an optimal rank $x^*$ from Section~\ref{rp:rank} is available, one may take $Z=\partial^+S_q(x^*)\cap V(K)$. By Lemma~\ref{rp:width:sep} this set separates and has size at most $b(q)$. The rest of the proof is unchanged, but this variant then depends on the flow black box.
+
+\emph{Scope.} In general $b^*$ can be $\Theta(n)$. No worst-case subquadratic bound is claimed.
+\end{remark}
+
+\section{Rank slabs and optimal ranks}\label{rp:rank}
+
+\subsection{Ranks, boundaries and nested minima}
+
+A \emph{rank} is a map $x:V(H)\to\{0,\dots,l\}$ with $x(S_i)=x(T_i)=i$. It need not be related to the weights. Define:
+\begin{itemize}
+\item $m_v=\min(\{x(v)\}\cup\{x(u):(u,v)\in E(H)\})$;
+\item the jump $J_v=x(v)-m_v=\max(0,\max_{(u,v)}(x(v)-x(u)))$;
+\item $J_\Sigma(x)=\sum_vJ_v$, and $J^*_\Sigma=\min_xJ_\Sigma(x)$;
+\item $S_q(x)=\{v:x(v)\le q\}$.
+\end{itemize}
+
+\begin{lemma}\label{rp:rank:ident}
+For every rank $x$ and every $q$, the set $S_q(x)$ is $q$-admissible and $\partial^+S_q(x)=\{v:m_v\le q<x(v)\}$. Hence
+\[J_\Sigma(x)=\sum_{q=0}^{l-1}|\partial^+S_q(x)|\ \ge\ \sum_q b(q),\]
+and the profile $(|\partial^+S_q(x)|)_q$ is computable in $O(N+l)$ time by a difference array over the intervals $[m_v,x(v))$.
+\end{lemma}
+
+\begin{proof}
+A vertex $v$ lies in $\partial^+S_q(x)$ iff $x(v)>q$ and some predecessor has rank at most $q$, that is, iff $m_v\le q<x(v)$. Since $0\le m_v\le x(v)\le l$, exactly $J_v$ indices $q\in[0,l-1]$ satisfy this. Admissibility holds because both copies of $p_i$ have rank $i$.
+\end{proof}
+
+\begin{theorem}[Nested per-cut minima]\label{rp:rank:nested}
+$J^*_\Sigma=\sum_q b(q)$. Every rank $x$ with $J_\Sigma(x)=J^*_\Sigma$ satisfies $|\partial^+S_q(x)|=b(q)$ for every $q$. In particular, $b^*=\max_q|\partial^+S_q(x)|$.
+\end{theorem}
+
+\begin{proof}
+\emph{Submodularity.} Let $g(X)=|\partial^+X|=\sum_vh_v(X)$, where $h_v(X)=[v\notin X\wedge N^-(v)\cap X\ne\emptyset]$. We check $h_v(X\cap Y)+h_v(X\cup Y)\le h_v(X)+h_v(Y)$ by cases.
+\begin{itemize}
+\item If $v\notin X\cup Y$, then $h_v$ is the coverage indicator $[N^-(v)\cap\cdot\neq\emptyset]$, which is submodular.
+\item If $v\in X\setminus Y$, then $h_v(X\cup Y)=h_v(X)=0$ and $h_v(X\cap Y)\le h_v(Y)$.
+\item If $v\in X\cap Y$, all four terms are $0$.
+\end{itemize}
+The case $v\in Y\setminus X$ is symmetric, so $g$ is submodular.
+
+\emph{Uncrossing.} Let $q<r$, let $X$ be a minimiser for $q$ and $Y$ a minimiser for $r$. Then $X\cap Y$ is $q$-admissible and $X\cup Y$ is $r$-admissible. Hence $b(q)+b(r)\le g(X\cap Y)+g(X\cup Y)\le b(q)+b(r)$, and both are minimisers.
+
+The same argument with $q=r$ shows that the minimisers for $q$ are closed under intersection. So there is a unique inclusion-minimal minimiser $X_q$. Since $X_q\cap X_r$ is a $q$-minimiser contained in $X_q$, minimality gives $X_q\subseteq X_r$. This is the classical lattice structure of submodular minimisers, as in nested parametric cuts~\cite{ggt}.
+
+\emph{Rank from the nested family.} Let $x(v)$ be the least $q$ with $v\in X_q$, or $l$ if there is none. Then $x(S_i)=x(T_i)=i$, and $S_q(x)=X_q$ by nesting. Lemma~\ref{rp:rank:ident} gives $J_\Sigma(x)=\sum_qb(q)$.
+
+\emph{Termwise equality.} For an optimal $x$, each term satisfies $|\partial^+S_q(x)|\ge b(q)$ and the terms sum to $\sum_q b(q)$. Hence equality holds termwise.
+\end{proof}
+
+\subsection{Slabs}
+
+\begin{lemma}[Slab principle]\label{rp:rank:slab}
+Let $\xi:V(H)\to\mathbb R$ satisfy $\xi(S_i)=\xi(T_i)=\xi_i$ with $\xi_0\le\dots\le\xi_l$. Let $\Theta\subset\mathbb R$ be finite, $\beta(r)=|\{\theta\in\Theta:\theta\le r\}|$, and
+\[Z_\Theta=\{v:\exists(u,v)\in E(H),\,\theta\in\Theta,\ \xi(u)<\theta\le\xi(v)\}.\]
+Take any $Z\supseteq Z_\Theta$. Run Lemma~\ref{rp:width:pivot}(a) for every $z\in Z$ with $K=H$. For each $k$, let $H_k=H[\{v\notin Z:\beta(\xi(v))=k\}]$, and run Lemma~\ref{rp:width:pivot}(b) on $H_k$ for every failure $q$ with $\beta(\xi_q)=\beta(\xi_{q+1})=k$. This computes all replacement distances exactly in time
+\[O\Bigl(\bigl(N(1+|Z|)+\textstyle\sum_k\lambda_kN_k\bigr)\log N\Bigr),\]
+where $\lambda_k$ is the number of failures processed in $H_k$ and $\sum_kN_k\le N_H$.
+\end{lemma}
+
+\begin{proof}
+\emph{Monotonicity.} Along any arc $(u,v)$ of $H-Z$ we have $\beta(\xi(v))\le\beta(\xi(u))$. Otherwise some $\theta\in\Theta$ satisfies $\xi(u)<\theta\le\xi(v)$, which puts $v\in Z$.
+
+\emph{Capture.} Let $\pi$ be an optimal witness for $q$. If $\pi$ meets $Z$, a pivot captures it. Otherwise $\beta\circ\xi$ is nonincreasing along $\pi$, while $\beta(\xi_i)\le\beta(\xi_j)$. Hence $\beta\circ\xi$ is constant, equal to some $k$, on $\pi$. Since $\xi_i\le\xi_q\le\xi_{q+1}\le\xi_j$, failure $q$ is processed on $H_k\supseteq\pi$. Validity follows from Lemma~\ref{rp:width:pivot}.
+\end{proof}
+
+\begin{theorem}[Uniform rank slabs]\label{rp:rank:uniform}
+Let $x$ be any rank and $B\ge1$. In $O(N+B)$ time one finds $\sigma\in\{0,\dots,B-1\}$ such that the cut set $Q_\sigma=\{q<l:q\equiv\sigma \bmod B\}$, with $\Theta=\{q+1:q\in Q_\sigma\}$, gives
+\[|Z_\Theta|=\Bigl|\bigcup_{q\in Q_\sigma}\partial^+S_q(x)\Bigr|\le\sum_v\min(1,J_v/B)\le J_\Sigma(x)/B.\]
+Lemma~\ref{rp:rank:slab} then runs in $O(N(1+B+J_\Sigma(x)/B)\log N)$ time. With $B=\max(1,\lceil\sqrt{J_\Sigma(x)}\rceil)$, and the baseline if $B>l$, the time is
+\[O\bigl(N\min(l,1+\sqrt{J_\Sigma(x)})\log N\bigr)\]
+for arbitrary nonnegative real weights.
+\end{theorem}
+
+\begin{proof}
+A vertex $v$ is a hub iff $Q_\sigma$ meets the $J_v$ consecutive integers of $[m_v,x(v))$. If $J_v\ge B$, this holds for every $\sigma$. Otherwise it holds for a cyclic interval of exactly $J_v$ residues. A cyclic difference array counts the hubs for every $\sigma$. The average count is at most $\sum_v\min(B,J_v)/B$.
+
+Blocks consist of at most $B$ consecutive ranks, hence contain at most $B-1$ failures. Vertex-disjointness of the $H_k$ gives $\sum_k N_k\le N_H$. If $J_\Sigma=0$, no forward detour exists and all answers are correctly $\infty$.
+\end{proof}
+
+\begin{theorem}[Real-distance slabs]\label{rp:rank:real}
+Delete the vertices unreachable from $s$; they lie on no detour. Let $\xi(v)=d_G(s,v)$, so that $\xi(S_i)=\xi(T_i)=A_i$ because $P$ is shortest. Let
+\[J=\max\Bigl(0,\max_{(u,v)\in E(G)}(\xi(v)-\xi(u))\Bigr),\]
+over the remaining graph, so $J\le\max w$. Assume $J>0$.
+\begin{enumerate}
+\item[(a)] For any $L\ge J$, a shift $\sigma\in[0,L)$ with at most $n_HJ/L$ band hubs is found deterministically in $O(n_H\log n)$ time. For this $\sigma$, Lemma~\ref{rp:rank:slab} with $\Theta=\{\sigma+kL\}$ runs in $O\bigl((N(1+n_HJ/L)+\sum_k\lambda_kN_k)\log N\bigr)$ time.
+\item[(b)] If $\delta=\min_qw(e_q)>0$ and $J\le n_H\delta$, the time is $O(N(1+\sqrt{n_HJ/\delta})\log N)$. If $J>n_H\delta$, the baseline $O(Nl\log N)$ is no worse.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{(a) Hubs.} Use the band hubs $Z=\{v:\xi(v)\in[\theta,\theta+J)$ for some $\theta\in\Theta\}$. This contains $Z_\Theta$, since $\xi(u)<\theta\le\xi(v)\le\xi(u)+J$. In terms of the residue $r_v=\xi(v)\bmod L$, a vertex is a hub iff $\sigma\in(r_v-J,r_v]$ modulo $L$.
+
+\emph{(a) Choice of shift.} The coverage of $\sigma$ is constant between consecutive interval endpoints, on pieces of the form $(e,e']$. Sorting the $2n_H$ endpoints and sweeping evaluates every piece, and the minimum is at most the average $n_HJ/L$.
+
+\emph{(a) Residues.} Tight shortest-path-tree arcs of $G$ each raise $\xi$ by at most $J$, so $\xi(v)\le(n-1)J$ and $\lfloor\xi(v)/L\rfloor\le n-1$. Binary search over the precomputed multiples $2^aL$ therefore needs only $O(\log n)$ additions and comparisons per vertex.
+
+\emph{(b) Choice of $L$.} The $A_i$ increase in steps of at least $\delta$, so a slab $[\theta,\theta+L)$ holds at most $L/\delta+1$ indices, and $\lambda_k\le L/\delta$. Let $t\ge0$ be minimal with $4^t\delta\ge n_HJ$. Using $J\le n_H\delta$, we get $t\le\log_2n_H+1$, and $t$ is found by additions and comparisons. Put $L=2^t\delta$.
+
+\emph{(b) Bounds.} First, $L\ge J$: if $t=0$ then $L=\delta\ge n_HJ$; otherwise $L^2\ge n_HJ\delta\ge J^2$. Second, $n_HJ/L\le\sqrt{n_HJ/\delta}$. Third, $L/\delta=2^t\le\max(1,2\sqrt{n_HJ/\delta})$. Finally, if $J>n_H\delta$ then $\sqrt{n_HJ/\delta}>n_H\ge l$, so the baseline is no worse.
+\end{proof}
+
+For weights in $[c,C]$ we have $J/\delta\le C/c$. Only the minimum weight on $P$ enters through $\delta$, and off-$P$ zero weights are allowed. Moreover, $J$ may be far below the maximum weight. If $J/\delta=n^{1-\varepsilon}$ and the instance is sparse, the time is $\tilde O(n^{2-\varepsilon/2})$. There is no dependence on integrality or on weight magnitudes.
+
+This extends the modulo-layer hitting sets of Harada and Terao~\cite{ht} for unweighted instances. A Monte Carlo random-hub variant would replace $J$ by the maximum weight; the deterministic version is preferable.
+
+\subsection{Exact optimal rank by integral min-cost flow}
+
+\begin{theorem}\label{rp:rank:mcf}
+An optimal rank $x^*$ with $J_\Sigma(x^*)=J^*_\Sigma$, together with the profile $b(q)$ for all $q$ and hence $b^*$, is computable as follows:
+\begin{itemize}
+\item one integral min-cost flow on $O(N)$ arcs, with costs in $[-l,l]$, capacities at most $n_H+1$, and demands $\pm1$;
+\item one integral negative-length shortest-path computation;
+\item $O(N+l)$ further time.
+\end{itemize}
+Using almost-linear min-cost flow (randomised~\cite{cklp}; deterministic, arXiv:2309.16629), this takes $N^{1+o(1)}$ time. Weighted replacement paths then take
+\[N^{1+o(1)}+O\bigl(N(1+\sqrt{J^*_\Sigma})\log N\bigr)\]
+time. Only this rank method relies on these flow algorithms; Theorem~\ref{rp:width:thm} does not.
+\end{theorem}
+
+\begin{proof}
+\emph{Constraint graph.} Use nodes $R$, $X_v$, $Y_v$, intending $x_v=p(X_v)-p(R)$ and $y_v=p(Y_v)-p(R)$. An arc $(a,c)$ of cost $\gamma$ encodes the constraint $p(c)-p(a)\le\gamma$. The arcs are:
+\begin{itemize}
+\item $X_v\to Y_v$ and $X_u\to Y_v$ for every $(u,v)\in E(H)$, of cost $0$;
+\item $R\to X_v$ and $R\to Y_v$ of cost $l$;
+\item $X_v\to R$ and $Y_v\to R$ of cost $0$;
+\item for every terminal copy $v$ of index $i$, additionally $R\to X_v$ of cost $i$ and $X_v\to R$ of cost $-i$.
+\end{itemize}
+Supplies are $\beta(X_v)=1$, $\beta(Y_v)=-1$ and $\beta(R)=0$. We minimise $\sum\beta p=\sum_v(x_v-y_v)$.
+
+\emph{Weak duality.} For a flow $f\ge0$ with net outflow $\beta$ and any feasible $p$,
+\[\textstyle\sum\beta p=\sum_af(a)\bigl(p(\mathrm{tail})-p(\mathrm{head})\bigr)\ge-\mathrm{cost}(f).\]
+A feasible $p$ exists: take $x$ equal to the index on terminal copies and $0$ elsewhere, and $y\equiv0$. Hence there is no negative cycle. A feasible flow also exists, namely one unit on each $X_v\to Y_v$.
+
+\emph{Capacities.} Decompose an optimal uncapacitated flow into paths and cycles and drop the cycles, which have nonnegative cost. The remaining flow is at most $n_H$ on every arc. So the optimum with capacities $n_H+1$, attained by an integral flow $f$, equals the uncapacitated optimum $F\le0$.
+
+\emph{Optimal potentials.} Form the residual graph: all original arcs, plus a reverse arc of cost $-\gamma$ for every arc with $f>0$. A negative cycle would allow a positive uncapacitated augmentation that lowers the cost, so none exists. Let $p$ be the integral shortest-path distances from a virtual root with zero-cost arcs to all nodes.
+
+These distances can be computed by the near-linear negative-length shortest-path algorithm of Bernstein, Nanongkai and Wulff-Nilsen (FOCS~2022). Alternatively, use one more integral min-cost flow that sends a unit from the root to every node. Its positive-flow arcs are tight for the distances and reach every node, so one traversal yields $p$.
+
+\emph{Optimality.} The potential $p$ is feasible. Every arc with $f>0$ is tight, so $\sum\beta p=-F$, which is optimal by weak duality. Hence $x_v=p(X_v)-p(R)$ is an integral rank, with box and terminal constraints enforced by the arcs above.
+
+Moreover $J_v(x)=x_v-m_v\le x_v-y_v$, so $J_\Sigma(x)\le-F$. Any rank $x'$, with $y'_v=m'_v$, is feasible with objective $J_\Sigma(x')\ge-F$. Hence $x$ is optimal.
+
+\emph{Profile and running time.} Theorem~\ref{rp:rank:nested} and Lemma~\ref{rp:rank:ident} give the profile $b$. Theorem~\ref{rp:rank:uniform} gives the running-time bound.
+\end{proof}
+
+We optimise the linear objective $J_\Sigma$, not the nonlinear hub count $\sum_v\min(1,J_v/B)$ or the cost $\Phi$ below. No claim is made about optimising those.
+
+\subsection{Nonuniform Monge partitions}
+
+Fix a rank $x$ with profile $b$, and set $b(l):=0$. Let
+\[P_r=\sum_{x(v)\le r}\bigl(1+\deg^+(v)\bigr),\qquad P_{-1}=0,\]
+so that a block of ranks $(i,j]$ induces a subgraph of size at most $P_j-P_i$, containing at most $j-i-1$ failures.
+
+For a cut set $Q\subseteq\{0,\dots,l-1\}$ with consecutive elements of $Q\cup\{-1,l\}$, apply Lemma~\ref{rp:rank:slab} with $\Theta=\{q+1:q\in Q\}$. Its hub set is $\bigcup_{q\in Q}\partial^+S_q(x)$. Up to an $O((N+l)\log N)$ overhead, the cost is bounded by $\Phi(Q)\log N$, where
+\[\Phi(Q)=N\sum_{q\in Q}b(q)+\sum_{\text{blocks }(i,j]}W(i,j),\qquad W(i,j)=(j-i)(P_j-P_i).\]
+
+\begin{theorem}\label{rp:rank:monge}
+A cut set $Q^*$ minimising $\Phi$ is computable with $O(l\log l)$ arithmetic operations after $O(N+l)$ preprocessing. Moreover,
+\[\Phi(Q^*)\le\min_{B,\sigma}\Phi(Q_\sigma)=O\bigl(N(1+\sqrt{J_\Sigma(x)})\bigr).\]
+\end{theorem}
+
+\begin{proof}
+\emph{Recurrence.} Set $D[-1]=0$ and
+\[D[j]=N\,b(j)+\min_{-1\le i<j}\bigl(D[i]+W(i,j)\bigr),\]
+so that $D[l]=\min_Q\Phi(Q)$. Predecessor pointers recover $Q^*$.
+
+\emph{Monge property.} Let $\rho_i(j)=D[i]+W(i,j)$. For $i<i'<j$,
+\[W(i,j)-W(i',j)=(i'-i)P_j+j(P_{i'}-P_i)+iP_i-i'P_{i'}.\]
+This is nondecreasing in $j$, because $P$ is nondecreasing and $P_{i'}\ge P_i$. Hence a later row that is at least as good at some column stays at least as good at all later columns. With ties broken towards the larger row, it follows that the minimising row index is nondecreasing in the column. In particular, a newly inserted row (which has the largest index) wins exactly on a suffix of columns.
+
+\emph{Envelope.} Keep a deque of rows with segment starts.
+\begin{itemize}
+\item At column $j$, drop front rows whose segment has ended, and read $D[j]$.
+\item Insert row $j$ for columns at least $j+1$. While row $j$ is at least as good as the last row at the start of that row's segment, pop the last row.
+\item Then binary-search, within the last segment, for the first column where row $j$ wins, and append row $j$ there. If no such column exists, discard row $j$.
+\end{itemize}
+Each row is inserted, popped or discarded once, with one $O(\log l)$ binary search per insertion.
+
+\emph{Comparison with uniform cuts.} For $Q_\sigma$, we have $\sum_{q\in Q_\sigma}b(q)=\sum_v|[m_v,x(v))\cap Q_\sigma|$, whose average over $\sigma$ is $J_\Sigma/B$. Blocks have length at most $B$, so $\sum W\le B\,P_l=O(BN)$.
+\end{proof}
+
+The DP is a standard online Monge row-minimum computation, not a new Monge theorem. The actual hub union and slab sizes are usually smaller than these estimates. Combined with Theorem~\ref{rp:rank:mcf}, this optimises over all index partitions for an optimal rank, with no metric or spread assumption.
+
+\subsection{Scope}
+
+$J^*_\Sigma$ can be $\Omega(Nl)$. For example, take disjoint two-arc paths $S_i\to c_i\to T_{i+2l/3}$ for $0\le i\le l/3$. Each path has distinct heads and contributes at least $2l/3$, while $N=\Theta(l)$. Such instances are nevertheless easy for direct and pivot methods.
+
+Likewise, $b^*$ can be $\Theta(n)$. All bounds in Sections~\ref{rp:width} and~\ref{rp:rank} are adaptive. One should run the minimum of the available exact methods, including attachment inversion, the forward separator recursion, slabs, and the baseline. We claim no generic sparse subquadratic bound and no hardness result.
+
+We also do not claim novelty for the parameter $J^*_\Sigma$ itself. It is related to ordered multicut and directed layout measures.
+
+\section{Scarce positive heads}\label{rp:scarce}
+
+This section gives an exact algorithm whose cost depends on one parameter: the number $h$ of distinct heads of arcs with strictly positive reduced cost. This parameter is unrelated to the attachment and inversion parameters of Sections~\ref{rp:area} and~\ref{rp:pivots}, and to the width and rank parameters of Sections~\ref{rp:width} and~\ref{rp:rank}. When most arcs are tight, $h$ is small and the replacement distances follow from a compressed graph on $h$ vertices. An example is a network of shortest-path-consistent arcs with a few toll or jump arcs. For generic weights $h$ is usually of order $n$, and nothing below improves the unrestricted problem.
+
+We use the notation of Section~\ref{rp:model}.
+\begin{itemize}
+\item $G=(V,E)$ is directed, with $n$ vertices, $m$ arcs, and $N=m+n$.
+\item Arcs carry distinct IDs, so parallel arcs are allowed.
+\item The weights satisfy $w\colon E\to\mathbb{R}_{\ge 0}$.
+\item $P=(s=p_0,\dots,p_k=t)$ is the supplied shortest simple path, $D=w(P)$, and $e_q=(p_q,p_{q+1})$ denotes the specific arc ID of $P$ for $q\in Q:=\{0,\dots,k-1\}$.
+\end{itemize}
+The goal is $\mathrm{rd}(q):=\mathrm{dist}_{G-e_q}(s,t)$ for all $q\in Q$, where only the ID $e_q$ is removed. Weights are handled with exact real addition, subtraction and comparison; indices and pointers are handled by ordinary integer operations.
+
+\subsection{Reweighting and the detour graph}
+
+Let $\varphi(v)=\mathrm{dist}_G(s,v)$, computed by Dijkstra's algorithm in $O(m+n\log n)$ time. Vertices with $\varphi=\infty$ lie on no $s$--$t$ path and are deleted. For an arc $a=(x,y)$ put
+\[
+c(a)=w(a)+\varphi(x)-\varphi(y)\ \ge 0 .
+\]
+All $c(a)$ are computed exactly, so tests $c(a)=0$ are exact. Since $P$ is a shortest path, $w(P[s,p_i])=\varphi(p_i)$ and $w(P[p_j,t])=D-\varphi(p_j)$.
+
+\paragraph{Motivation.} Take $P=(s,a,t)$ with $w(s,a)=w(a,t)=0$, and add a vertex $x$ with $w(s,x)=w(x,t)=10$ and $w(a,x)=w(x,s)=1$. Fail $e_0=(s,a)$.
+\begin{itemize}
+\item In $G$ we have $\mathrm{dist}(s,x)=1$ via $s,a,x$ and $\mathrm{dist}(x,t)=1$ via $x,s,a,t$.
+\item The old prefix distance and the old suffix distance both use the failed arc.
+\item Hence $\min_v\{\mathrm{dist}(s,v)+\mathrm{dist}(v,t)\}=2$, whereas $\mathrm{rd}(0)=20$.
+\end{itemize}
+Distances computed in $G$ therefore cannot be combined naively. We work instead with detours that provably avoid the failed arc.
+
+\begin{definition}[Detour graph]\label{rp:scarce:H}
+The vertex set of $H$ consists of the surviving off-path vertices together with a source copy $S_i$ and a sink copy $T_j$ of every $p_i$ and $p_j$ ($0\le i,j\le k$). Every surviving arc $a=(x,y)$ of $G$ whose ID is not among $e_0,\dots,e_{k-1}$ becomes an arc of $H$ with the same ID and cost $c(a)$. Its tail is $S_i$ if $x=p_i$ and $x$ otherwise; its head is $T_j$ if $y=p_j$ and $y$ otherwise.
+\end{definition}
+
+Thus $S_i$ has only outgoing arcs and $T_j$ only incoming arcs. A chord $p_i\to p_j$ becomes a single arc $S_i\to T_j$, and a parallel copy of $e_q$ with a different ID survives as $S_q\to T_{q+1}$. The graph $H$ has $O(n)$ vertices and at most $m$ arcs. A walk in $H$ from $S_i$ to $T_j$ with $i\le q<j$ is said to \emph{cross} $q$. Define
+\[
+\varepsilon(q)=\min\{c(W): W \text{ crosses } q\},
+\]
+with $\min\emptyset=\infty$.
+
+\begin{lemma}\label{rp:scarce:detour}
+For every $q\in Q$, $\mathrm{rd}(q)=D+\varepsilon(q)$.
+\end{lemma}
+
+\begin{proof}
+\emph{Upper bound.} Let $W$ cross $q$ from $S_i$ to $T_j$. Its arcs are arcs of $G$ other than the $P$-arc IDs. Moreover, $P[s,p_i]$ uses only $e_0,\dots,e_{i-1}$ with $i\le q$, and $P[p_j,t]$ uses only $e_j,\dots,e_{k-1}$ with $j>q$. So $P[s,p_i]\cdot W\cdot P[p_j,t]$ is an $s$--$t$ walk in $G-e_q$. Telescoping gives $w(W)=c(W)-\varphi(p_i)+\varphi(p_j)$, so the walk has length
+\[
+\varphi(p_i)+w(W)+D-\varphi(p_j)=D+c(W).
+\]
+Because weights are nonnegative, the walk contains a simple path that is no longer.
+
+\emph{Lower bound.} Let $R$ be a shortest $s$--$t$ path in $G-e_q$, if one exists.
+\begin{itemize}
+\item Let $p_j$ be the first vertex of $R$ in $\{p_{q+1},\dots,p_k\}$; it exists because $t$ is in this set.
+\item Let $p_i$ be the last vertex of $R$ before $p_j$ that lies in $\{p_0,\dots,p_q\}$; it exists because $s$ is in this set.
+\end{itemize}
+By these choices, the internal vertices of $R'=R[p_i,p_j]$ lie off $P$. No arc of $R'$ is a $P$-arc ID:
+\begin{itemize}
+\item an arc with an off-path endpoint cannot be a $P$-arc;
+\item if $R'$ is a single arc and it is the $P$-arc $e_i$, then $j=i+1$, which together with $i\le q<j$ forces it to be $e_q$, and $R$ avoids $e_q$.
+\end{itemize}
+Hence $R'$ is a path in $H$ that crosses $q$. Using $\mathrm{dist}_G(p_j,t)\ge D-\varphi(p_j)$, we get
+\[
+w(R)\ge \varphi(p_i)+w(R')+D-\varphi(p_j)=D+c(R').\qedhere
+\]
+\end{proof}
+
+Let $H_0$ be the subgraph of $H$ formed by the zero-cost arcs. Let $F$ be the set of heads of arcs $a$ with $c(a)>0$, and let $h=|F|$. Computing $h$ takes $O(N)$ time after reweighting.
+
+\begin{theorem}\label{rp:scarce:thm}
+All values $\mathrm{rd}(q)$, $q\in Q$, can be computed deterministically in time
+\[
+O\bigl(n\log n+hN+h^3+(m+h^2)\log(k+2)\bigr)=O(N\log N+hN+h^3)
+\]
+and space $O(N+h^2)$.
+\begin{itemize}
+\item The term $h^3$ may be replaced by the cost of any exact all-pairs shortest-path computation on the macro graph defined below, for example $O(hm_{\mathcal M}+h^2\log h)$ by $h$ runs of Dijkstra's algorithm, where $m_{\mathcal M}$ is the number of finite macro arcs.
+\item A witness replacement path for any single $q$ can then be produced in $O(hN)$ further time.
+\end{itemize}
+\end{theorem}
+
+The simplification uses the following two bounds. If $h\ge\log(k+2)$, then $h^2\log(k+2)\le h^3$; otherwise $h^2\log(k+2)=O(N)$.
+
+\subsection{Zero labels and zero-only detours}
+
+For each vertex $v$ of $H$ define
+\[
+\alpha(v)=\min\{i:S_i\leadsto v \text{ in } H_0\},\qquad
+\beta(v)=\max\{j: v\leadsto T_j \text{ in } H_0\},
+\]
+with $\alpha=+\infty$ and $\beta=-\infty$ for empty sets. Zero-length paths count, so $\alpha(S_i)=i$ and $\beta(T_j)=j$.
+
+To compute the labels, condense the strongly connected components of $H_0$; each copy $S_i$ and each copy $T_j$ forms a singleton component. Initialize each component with the indices of its own terminals. Then propagate minima of $\alpha$ forward and maxima of $\beta$ backward along a topological order. All vertices of a component share their labels, and the total time is $O(N)$.
+
+\begin{lemma}\label{rp:scarce:zero}
+A zero-cost walk crossing $q$ exists if and only if $\alpha(T_j)\le q<j$ for some $j$.
+\end{lemma}
+
+\begin{proof}
+A zero walk from $S_i$ to $T_j$ with $i\le q<j$ gives $\alpha(T_j)\le i\le q$. Conversely, the zero walk from $S_{\alpha(T_j)}$ to $T_j$ crosses every $q$ with $\alpha(T_j)\le q<j$.
+\end{proof}
+
+For every $j$ with $\alpha(T_j)<j$ we therefore emit the \emph{offer} $(Q\cap[\alpha(T_j),j),\,0)$. There are at most $k+1$ such offers. Positive arcs between terminals need no separate treatment, and the $P$-arc IDs are already absent from $H$.
+
+\subsection{The macro graph and the exact formula}
+
+For $x,y\in F$ define
+\[
+M_{xy}=\min\{c(e): e=(u,y),\ c(e)>0,\ x\leadsto u \text{ in } H_0\}.
+\]
+Here $x\leadsto u$ includes $u=x$, and $M_{xy}=\infty$ if no such arc exists. A finite $M_{xy}$ is witnessed by a zero walk from $x$ to $u$ followed by the positive arc $e$; we store the ID of $e$. Every finite $M_{xy}$ is positive.
+
+To compute $M$, run one traversal of $H_0$ from each $x\in F$ and then scan all positive arcs, recording minima. This takes $O(N)$ time per head, $O(hN)$ in total, plus $O(h^2)$ for initialization; since $h\le N$, the initialization is within the same bound.
+
+Let $\Delta_{yz}$ be the shortest-path distance from $y$ to $z$ in the macro graph $(F,M)$, with $\Delta_{yy}=0$. Floyd--Warshall computes all of these values in $O(h^3)$ time, keeping next-hop pointers.
+
+\paragraph{Entry and exit envelopes.} For $y\in F$ and $q\in Q$ define
+\[
+\mathrm{in}_y(q)=\min\{c(e): e=(u,y),\ c(e)>0,\ \alpha(u)\le q\},
+\qquad
+\mathrm{out}_y(q)=\min\{\Delta_{yz}: z\in F,\ \beta(z)>q\}.
+\]
+Each positive arc $e=(u,y)$ with $\alpha(u)<\infty$ is a \emph{record} $(\alpha(u),c(e))$ of $y$; there are at most $m$ records in total.
+\begin{itemize}
+\item \emph{Entry envelope.} Radix-sort all records by the pair (head, $\alpha$) in $O(m+n)$ time. A prefix minimum over each head's list then yields $\mathrm{in}_y$ as a nonincreasing step function whose breakpoints are $\alpha$-values of its own records.
+\item \emph{Exit envelope.} Bucket-sort $F$ by $\beta$ once. For each $y$, a suffix minimum of $\Delta_{y\cdot}$ in decreasing $\beta$ yields $\mathrm{out}_y$ as a nondecreasing step function with at most $h$ breakpoints. All exit envelopes together take $O(h^2+n)$ time.
+\end{itemize}
+
+\begin{lemma}[Exact macro reduction]\label{rp:scarce:formula}
+For $q\in Q$, let $\varepsilon_+(q)$ be the minimum of $c(W)$ over walks $W$ that cross $q$ and contain at least one positive arc. Then
+\[
+\varepsilon_+(q)=\min_{y\in F}\bigl[\mathrm{in}_y(q)+\mathrm{out}_y(q)\bigr].
+\]
+\end{lemma}
+
+\begin{proof}
+($\le$) Fix $y$ with both envelope terms finite.
+\begin{itemize}
+\item Take a record $e=(u,y)$ attaining $\mathrm{in}_y(q)$, and a zero walk from $S_{\alpha(u)}$ to $u$.
+\item Take $z$ with $\beta(z)>q$ attaining $\mathrm{out}_y(q)=\Delta_{yz}$, and a shortest macro path $y=x_0,\dots,x_r=z$.
+\item Lift each macro arc $x_{l-1}\to x_l$ to its witness: a zero walk from $x_{l-1}$ to $u_l$, followed by a positive arc $(u_l,x_l)$ of cost $M_{x_{l-1}x_l}$.
+\item Append a zero walk from $z$ to $T_{\beta(z)}$.
+\end{itemize}
+The concatenation is a walk from $S_{\alpha(u)}$ to $T_{\beta(z)}$ with $\alpha(u)\le q<\beta(z)$. It contains the positive arc $e$, and its cost is $\mathrm{in}_y(q)+\Delta_{yz}$. So every candidate value is attained, and the formula never underestimates.
+
+($\ge$) Let $W$ cross $q$ and contain positive arcs $a_1,\dots,a_r$ ($r\ge1$), with $a_l=(u_l,y_l)$. Write $W=Z_0a_1Z_1\cdots a_rZ_r$, where every $Z_l$ is a possibly empty zero walk.
+\begin{itemize}
+\item $Z_0$ runs from some $S_i$ with $i\le q$ to $u_1$, so $\alpha(u_1)\le q$ and $c(a_1)\ge\mathrm{in}_{y_1}(q)$.
+\item For $l\ge2$, $Z_{l-1}$ runs from $y_{l-1}\in F$ to $u_l$, so $c(a_l)\ge M_{y_{l-1}y_l}$.
+\item $Z_r$ reaches some $T_j$ with $j>q$, so $\beta(y_r)>q$.
+\end{itemize}
+Hence
+\[
+c(W)\ \ge\ \mathrm{in}_{y_1}(q)+\Delta_{y_1y_r}\ \ge\ \mathrm{in}_{y_1}(q)+\mathrm{out}_{y_1}(q).\qedhere
+\]
+\end{proof}
+
+Every crossing walk is either entirely zero or contains a positive arc. Therefore $\varepsilon(q)=\min\{\varepsilon_0(q),\varepsilon_+(q)\}$, where $\varepsilon_0(q)\in\{0,\infty\}$ is decided by Lemma~\ref{rp:scarce:zero}.
+
+\paragraph{Interval offers.} For each $y$, merge the breakpoints of $\mathrm{in}_y$ and $\mathrm{out}_y$. This partitions $Q$ into at most $r_y+h+1$ intervals, where $r_y$ is the number of records of $y$. On each interval $\mathrm{in}_y+\mathrm{out}_y$ is constant, and we emit it as an offer whenever it is finite.
+
+Together with the zero offers, the total number of offers is $\ell=O(m+h^2+k)$. A segment tree over $Q$ with lazy range minima, followed by a final push-down, returns $\varepsilon(q)=\min\{\text{offers containing } q\}$ for every $q$ in $O(\ell\log(k+2)+k)$ comparisons. We output $\mathrm{rd}(q)=D+\varepsilon(q)$, which is $\infty$ if $\varepsilon(q)=\infty$.
+
+\begin{proof}[Proof of Theorem~\ref{rp:scarce:thm}]
+Correctness follows from Lemmas~\ref{rp:scarce:detour}, \ref{rp:scarce:zero} and~\ref{rp:scarce:formula}. The costs are:
+\begin{itemize}
+\item reweighting: $O(m+n\log n)$;
+\item building $H$, condensing $H_0$ and computing labels: $O(N)$;
+\item computing $M$: $O(hN)$;
+\item all-pairs distances on the macro graph: $O(h^3)$;
+\item envelopes: $O(m+n+h^2)$;
+\item range minima: $O((m+h^2+k)\log(k+2))$.
+\end{itemize}
+Only $M$, $\Delta$ and $O(N)$ further words are stored.
+
+For a witness, keep with every offer the triple (record, $y$, $z$). Expanding the macro path, which has at most $h-1$ arcs, costs one $H_0$-traversal of $O(N)$ time per arc, plus one traversal each for the entry and exit walks. Lemma~\ref{rp:scarce:detour} then converts the resulting walk into a simple replacement path in $O(N)$ time. We never expand the paths of all $q$.
+\end{proof}
+
+\paragraph{Example (continued).} In the motivating example, $\varphi(s)=\varphi(a)=\varphi(t)=0$ and $\varphi(x)=1$.
+\begin{itemize}
+\item \emph{Arcs of $H$.} $S_0\to x$ costs $9$, $S_1\to x$ costs $0$, $x\to T_2$ costs $11$, and $x\to T_0$ costs $2$.
+\item \emph{Labels.} The only zero arc is $S_1\to x$, so $\alpha(x)=1$ and $\beta(x)=-\infty$, and there are no zero offers. The heads of positive arcs are $F=\{x,T_2,T_0\}$, with $\beta(T_2)=2$ and $\beta(T_0)=0$.
+\item \emph{Macro graph.} $M_{xT_2}=11$ and $M_{xT_0}=2$, so $\Delta_{xT_2}=11$.
+\item \emph{Envelopes.} $\mathrm{in}_x\equiv 9$ and $\mathrm{out}_x\equiv 11$. For $T_2$, $\mathrm{in}_{T_2}(0)=\infty$, $\mathrm{in}_{T_2}(1)=11$ and $\mathrm{out}_{T_2}\equiv0$. Finally $\mathrm{out}_{T_0}\equiv\infty$.
+\end{itemize}
+Hence $\varepsilon(0)=20$ and $\varepsilon(1)=\min\{20,11\}=11$. These match the replacement paths $s,x,t$ for the failure of $(s,a)$ and $s,a,x,t$ for the failure of $(a,t)$.
+
+\subsection{Optional word-mask construction of the macro graph}
+
+This subsection is not needed for Theorem~\ref{rp:scarce:thm}. We work in a hybrid model:
+\begin{itemize}
+\item real weights are only added, subtracted and compared exactly;
+\item a word RAM with $w=\Theta(\log N)$-bit words supports AND, OR, NOT and lowest-set-bit, the last being standard via multiplication.
+\end{itemize}
+Real keys are never sorted in constant time, and no bit-packing of reals is assumed.
+
+\paragraph{Reachability masks.} Split $F$ into $\lceil h/w\rceil$ groups of at most $w$ heads. For a group $B$, give each head of $B$ one bit. Propagate these bits along the zero condensation in topological order by OR-ing the masks of predecessor components. This yields, for every vertex $u$, the exact mask of the heads $x\in B$ with $x\leadsto u$ in $H_0$; it is exact because a component shares its reachability. The cost is $O(N)$ word operations per group. Processing the groups one at a time keeps memory at $O(N)$ words.
+
+Fix a group $B$ and a head $y$. Every positive arc $(u,y)$ whose mask is nonzero becomes a record (key $c(e)$, mask of $u$). The entries $M_{xy}$ for $x\in B$ are exactly the minima of the keys over the records containing bit $x$.
+
+\begin{lemma}[Masked minima]\label{rp:scarce:mask}
+Given $L$ records with real keys and $w$-bit masks, the minimum key for every bit can be computed in $O(L\log(w+1))$ comparisons and word operations. Listing all finite outputs costs $O(\min\{w,L\})$ extra time.
+\end{lemma}
+
+\begin{proof}
+\emph{Block compression.} Take a block of at most $2w$ records and sort it by key. Sweep the block in ascending order with an unassigned mask $U$, initially all ones. For each record with mask $\mu$, set $A=\mu\wedge U$; if $A\neq0$, keep the pair (key, $A$) and set $U\leftarrow U\wedge\neg A$.
+
+\emph{Invariant.} The kept masks are disjoint and there are at most $w$ of them. For every bit, the unique kept record containing it carries the minimum key of the block for that bit. Hence compression preserves the per-bit minima. Per-bit minima of a union are the minima over its parts, so we may concatenate compressed blocks and recompress.
+
+\emph{Geometric decrease.} Partition a list of length $L'>2w$ into blocks of $2w$ plus a remainder of length $r$; the remainder compresses to at most $\min\{w,r\}$ records. The new length is at most $L'/2+\min\{w,r\}/2\le 3L'/4$. The sorting work is $O(\log(w+1))$ per record per round, so the total over all rounds is $O(L\log(w+1))$.
+
+\emph{Output.} One final compression leaves at most $w$ disjoint masks. Enumerating their set bits reports each finite output exactly once.
+
+Lists of fewer than $2w$ records are sorted at their actual length, and no universe is preallocated.
+\end{proof}
+
+\begin{proposition}\label{rp:scarce:wordprop}
+In the hybrid model, the matrix $M$ can be built in time
+\[
+O\bigl(N\lceil h/w\rceil+m\lceil h/w\rceil\log(w+1)+h^2\bigr).
+\]
+The total time of Theorem~\ref{rp:scarce:thm} then becomes
+\[
+O\bigl(N\log N+N\lceil h/w\rceil+m\lceil h/w\rceil\log(w+1)+h^3\bigr).
+\]
+\end{proposition}
+
+\begin{proof}
+There are at most $m\lceil h/w\rceil$ records over all pairs (group, head). By Lemma~\ref{rp:scarce:mask}, each finite entry of $M$ is written once, which accounts for the $O(h^2)$ term together with initialization. Arcs are bucketed by head once.
+\end{proof}
+
+The gain over $O(hN)$ is about a factor $w/\log w$, and only in the term for building $M$. It therefore matters only when $hN$ dominates $h^3$, that is, roughly when $h^2<N$.
+
+This block argument adapts to real keys an argument we used previously for word-sized keys. The proof given here is self-contained. An unpublished companion note sketches a Las Vegas $O(N+h^2)$ construction for $h=O(\log N)$; we neither use nor claim it. For integer keys that fit in a word, faster small-set sorting could replace the $\log(w+1)$ factor, subject to the precise model of that sorting result; we do not use this.
+
+\subsection{Scope and synthesis}
+
+\paragraph{Exactness and extensions.}
+\begin{itemize}
+\item All tests above are on exact reduced costs.
+\item If original weights may be negative but a feasible potential is available, the same proofs apply after reweighting by that potential, provided $P$ is shortest. The cost of obtaining the potential must be added.
+\end{itemize}
+
+\paragraph{Use inside localization.} The parameter $h$ is unrelated to attachment ambiguity, inversion area, width and rank-jump volume. The routine can be applied to a local subproblem created by the off-path localization or separator steps used elsewhere in the paper. In that case, boundary information must be supplied by sentinel arcs that carry exact arrival or exit labels. Such sentinels are weighted arcs, so their positive heads count towards the local $h$. Summarization may create positive heads, so sparsity of positive heads is not automatically preserved by it.
+
+\paragraph{Relation to prior work.} Compressing tight arcs and retaining only scarce positive arcs resembles techniques for zero-cover and arborescence problems. The difference here is that the objective reduces to time-indexed entry and exit envelopes over failure indices rather than to dual structures. We claim no novelty for the compression step as such.
+
+\paragraph{Relation to lower bounds.}
+\begin{itemize}
+\item \emph{Conditional lower bound of~\cite{lvw}.} Theorem~\ref{rp:scarce:thm} solves every family of instances with $h=n^{o(1)}$ in $N^{1+o(1)}$ time. Consequently, the sparse hard instances of~\cite{lvw}, which arise from the minimum-weight-clique hypothesis via the subdivision reduction recalled in Section~\ref{rp:main}, must have many positive heads after reweighting if that hypothesis holds. See also~\cite{ar} for related sparse fine-grained reductions.
+\item \emph{Comparison-model lower bound of~\cite{hsb}.} That bound is specific to its path-comparison model. We do not discuss whether our algorithm lies within that model, and we claim nothing for instances with large $h$.
+\end{itemize}
+Nothing here implies generic quadratic hardness or a generic subquadratic algorithm for sparse graphs.
+
+\paragraph{Synthesis of adaptive bounds.} Let $T_{\mathrm{area}},T_{\mathrm{piv}},T_{\mathrm{width}},T_{\mathrm{rank}}$ be the bounds of Sections~\ref{rp:area}, \ref{rp:pivots}, \ref{rp:width} and~\ref{rp:rank}, and let $T_{\mathrm{scarce}}$ be the bound of Theorem~\ref{rp:scarce:thm}.
+\begin{itemize}
+\item The width bound $b^*$ is elementary and needs no fast flow algorithm. Optimal ranks may optionally use integer minimum-cost flow~\cite{cklp}, and the nested ordered head cuts follow the parametric framework of~\cite{ggt}.
+\end{itemize}
+Each of these algorithms is deterministic and produces the exact output. Run them in round-robin, one step at a time, on a common machine model after the shared preprocessing, and stop at the first one that finishes. This answers every instance in time
+\[
+O\bigl(\min\{T_{\mathrm{area}},T_{\mathrm{piv}},T_{\mathrm{width}},T_{\mathrm{rank}},T_{\mathrm{scarce}}\}\bigr)
+\]
+plus the preprocessing. The constant factor is the number of algorithms run, and no parameter needs to be known in advance; $h$ itself is available in $O(N)$ time, so the scarce-head routine can also be selected directly. The word-mask variant may join the round-robin only if the hybrid model is adopted. The minimum is a genuine parametrized bound; it is not an unrestricted improvement over $O(k(m+n\log n))$, which is obtained by one Dijkstra run per failure. Faster algorithms for the general weighted directed case~\cite{cn} and for the unweighted case~\cite{ht} are complementary to these parametrized bounds. We do not treat all-target variants.
+
+\begin{thebibliography}{99}
+\bibitem{gl} Z. Gotthilf and M. Lewenstein. Improved algorithms for the k simple shortest paths and the replacement paths problems. \emph{Information Processing Letters}, 109(7), 2009.
+\bibitem{ar} U. Agarwal and V. Ramachandran. Fine-grained complexity and conditional hardness for sparse graphs. \url{https://arxiv.org/abs/1611.07008}.
+\bibitem{lvw} A. Lincoln, V. Vassilevska Williams, and R. Williams. Tight hardness for shortest cycles and paths in sparse graphs. SODA 2018. \url{https://arxiv.org/abs/1712.08147}.
+\bibitem{hsb} J. Hershberger, S. Suri, and A. Bhosle. On the difficulty of some shortest path problems. \emph{ACM Transactions on Algorithms}, 3(1), 2007.
+\bibitem{bhosle} A. M. Bhosle. Improved algorithms for replacement paths problems in restricted graphs. \emph{Operations Research Letters}, 33(5), 459--466, 2005.
+\bibitem{cn} S. Chechik and O. Nechushtan. Simplifying and unifying replacement paths algorithms in weighted directed graphs. ICALP 2020. \url{https://doi.org/10.4230/LIPIcs.ICALP.2020.29}.
+\bibitem{rz} L. Roditty and U. Zwick. Replacement paths and k simple shortest paths in unweighted directed graphs. ICALP 2005.
+\bibitem{acc} N. Alon, S. Chechik, and S. Cohen. Deterministic combinatorial replacement paths and distance sensitivity oracles. ICALP 2019. \url{https://doi.org/10.4230/LIPIcs.ICALP.2019.12}.
+\bibitem{ht} K. Harada and T. Terao. Simplified and faster algorithms for the directed single/dual-failure replacement paths via modulo-layer hitting sets. 2026. \url{https://arxiv.org/abs/2610.24817}.
+\bibitem{sedeno} A. Sede\~no-Noda. Second shortest simple paths in directed graphs: a crossing decomposition and a span-adaptive exact algorithm. 2026. \url{https://ssrn.com/abstract=7118647}.
+\bibitem{ggt} G. Gallo, M. D. Grigoriadis, and R. E. Tarjan. A fast parametric maximum flow algorithm and applications. \emph{SIAM Journal on Computing}, 18(1), 1989.
+\bibitem{cklp} L. Chen, R. Kyng, Y. P. Liu, R. Peng, M. Probst Gutenberg, and S. Sachdeva. Maximum flow and minimum-cost flow in almost-linear time. FOCS 2022. \url{https://arxiv.org/abs/2203.00671}.
+\bibitem{dijkstra} E. W. Dijkstra. A note on two problems in connexion with graphs. \emph{Numerische Mathematik}, 1, 269--271, 1959.
+\bibitem{ft} M. L. Fredman and R. E. Tarjan. Fibonacci heaps and their uses in improved network optimization algorithms. \emph{Journal of the ACM}, 34(3), 1987.
+\bibitem{tarjan} R. E. Tarjan. Depth-first search and linear graph algorithms. \emph{SIAM Journal on Computing}, 1(2), 1972.
+\end{thebibliography}
+\end{document}
+
