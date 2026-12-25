@@ -1,0 +1,1105 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\title{Polynomial-Flow-Value Sensitivity Oracles for Directed Graphs}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study exact fault-tolerant oracles for a fixed source--sink pair $(s,t)$ in a unit-capacity directed graph $G$ with $n$ vertices and maximum-flow value $\lambda$. After preprocessing, a query names a set $F$ of at most $f$ failed edges. The oracle must return the maximum-flow value of $G-F$, and possibly also a minimum cut or a maximum flow.
+
+Ahi et al.\ (ITCS 2026) built such oracles for every fixed $f$ using directed flow augmentation. Their oracle size is exponential in $(\lambda+f)^4$, and they asked whether polynomial dependence on $\lambda$ is possible for $f>2$. We answer this affirmatively for every fixed $f$.
+
+The key step is simple. Fix one integral maximum flow together with a path decomposition. At query time, cancel the at most $f$ paths hit by $F$. The surviving flow is feasible in $G-F$, and the remaining residual instance has maximum-flow value at most $f$. Flow augmentation therefore only has to handle cuts of size at most $2f$. We precompute one small residual oracle for each of the $O_f((\lambda+1)^f)$ possible sets of canceled paths. This gives a Las Vegas polynomial-time construction with the following guarantees:
+\begin{itemize}
+\item size $O_f((\lambda+1)^f n\log n)$;
+\item value queries in $O_f(\log n)$ time;
+\item reporting a minimum cut in $O_f(n)$ additional time.
+\end{itemize}
+
+We also give a flow-difference oracle of size $O_f((\lambda+1)^f n)$. It reports a maximum flow of $G-F$ in $O_f(n)$ time, as a compact difference from a stored path decomposition. Finally, we give a sparsity statement for near-minimum cuts, with an associated preserver. All bounds are polynomial in $\lambda$ for each fixed $f$. We make no claim of joint polynomiality in $\lambda$ and $f$.
+\end{abstract}
+
+\section{Introduction}\label{fl:sec:intro}
+
+\par\smallskip\noindent\textbf{Model.}\quad 
+Let $G=(V,E)$ be a directed multigraph with $n=|V|$ vertices, $m=|E|$ arcs and unit capacities.
+\begin{itemize}
+\item Parallel arcs are distinct elements of $E$, each with its own identifier in $[m]$. A failure removes one arc.
+\item Fix terminals $s\neq t$. For $X\subseteq V$, let $\delta^+_G(X)$ be the set of arcs leaving $X$.
+\item An \emph{$st$-set} is a set $X$ with $s\in X$ and $t\notin X$. Its capacity is $|\delta^+_G(X)|$.
+\item Let $\lambda(G)$ be the minimum capacity of an $st$-set. By the max-flow min-cut theorem, this equals the $(s,t)$-maximum-flow value. Write $\lambda=\lambda(G)$.
+\item An \emph{$st$-cut} is a set $Z\subseteq E$ such that $G-Z$ has no $s$--$t$ path.
+\end{itemize}
+
+An \emph{$f$-fault oracle} receives a query $F\subseteq E$ with $|F|\le f$ and must support three operations:
+\begin{itemize}
+\item return $\lambda(G-F)$ (a \emph{value} query);
+\item return an $st$-set $X$ with $|\delta^+_{G-F}(X)|=\lambda(G-F)$ (a \emph{cut report});
+\item return a maximum flow of $G-F$ (a \emph{flow report}).
+\end{itemize}
+We work in the word RAM with words of $\Theta(\log(n+m))$ bits, and measure space in words.
+
+\par\smallskip\noindent\textbf{Prior work.}\quad 
+Ahi et al.~\cite{ahi26} study exactly this problem.
+\begin{itemize}
+\item For one or two failures they give oracles of size $O(\lambda n)$ with constant query time. Our results do not improve on these.
+\item For general $f$, their Theorem~8.4 uses the directed flow augmentation technique of Kim, Kratsch, Pilipczuk and Wahlstr\"om~\cite{augment}. It yields an oracle of size $2^{O((\lambda+f)^4\log(\lambda+f))}\,n\log n$.
+\item In Section~9, they ask whether, for $f>2$, the exponential dependence on $\lambda$ can be replaced by a polynomial one. They also ask whether a flow can be output in $O_f(n)$ time.
+\end{itemize}
+Choudhary, Kumar and Saggi~\cite{cks26} take an algebraic approach that handles arbitrary $\lambda$. Their oracle uses $\tilde O((fn)^2)$ space and has query time polynomial in $f$. This is a separate tradeoff:
+\begin{itemize}
+\item their bound is independent of $\lambda$ and polynomial in $f$, but quadratic in $n$;
+\item our bound is near-linear in $n$ for each fixed $f$, but grows like $\lambda^f$.
+\end{itemize}
+For fixed $f$, our oracle is smaller whenever $(\lambda+1)^f\log n=o(n)$. One can always use the better of the two.
+
+\par\smallskip\noindent\textbf{The key step: cancel the paths that are hit.}\quad 
+Fix an integral acyclic maximum flow $\varphi$ of $G$ and decompose it into $\lambda$ arc-disjoint $s$--$t$ paths $P_1,\dots,P_\lambda$. A query $F$ with $|F|\le f$ meets at most $|F|$ of these paths, because each arc lies on at most one path. Let $B$ be the set of indices of the hit paths, and let $q=|B|\le f$.
+
+We cancel exactly these paths. The remaining flow $g_B=\sum_{i\notin B}P_i$ has value $\lambda-q$ and uses no failed arc, so it is feasible in $G-F$. By the residual theorem,
+\[
+\lambda(G-F)=(\lambda-q)+\lambda(R_B-F),
+\]
+where $R_B$ is the residual graph of $G$ with respect to $g_B$. Before the failures, $\lambda(R_B)=q\le f$.
+
+So the large flow value $\lambda$ is absorbed by the surviving paths, and only a residual instance of value at most $f$ remains. In that instance, all relevant cuts have size at most $q+f\le 2f$. This is exactly the regime where flow augmentation is efficient. The set $B$ depends on $F$ only through the paths it hits. Hence there are only $\sum_{q\le f}\binom{\lambda}{q}\le(\lambda+1)^f$ residual instances, and we precompute an oracle for each one.
+
+\par\smallskip\noindent\textbf{Contributions.}\quad 
+\begin{enumerate}
+\item \emph{Value and cut oracle} (Theorem~\ref{fl:value} below).
+\item \emph{Flow-difference oracle} (Section~\ref{fl:sec-report}).
+ \begin{itemize}
+ \item It has size $O_f((\lambda+1)^f n)$ and deterministic polynomial preprocessing for fixed $f$. It builds on fault-tolerant reachability structures~\cite{ftrs}.
+ \item Given $F$, it reports a maximum flow of $G-F$ in $O_f(n)$ time.
+ \item The flow is described as the stored decomposition, with the canceled paths removed, together with an explicit set of $O_f(n)$ changed arcs. It never lists the $\Theta(\lambda n)$ arcs of the flow itself.
+ \end{itemize}
+\item \emph{Near-minimum-cut sparsity and a preserver} (Section~\ref{fl:sec-sparse}). This part is independent of the oracle constructions.
+\end{enumerate}
+
+\begin{theorem}\label{fl:value}
+Fix an integer $f\ge 1$. There is a Las Vegas algorithm with the following input and output.
+\begin{itemize}
+\item \emph{Input:} a unit-capacity directed multigraph $G$ with $n$ vertices and $m$ arcs, and terminals $s,t$ with $\lambda=\lambda(G)$.
+\item \emph{Preprocessing:} expected time polynomial in $n+m$, with degree depending on $f$.
+\item \emph{Output:} a data structure of $O_f\big((\lambda+1)^f\,n\log(n+2)\big)$ words.
+\end{itemize}
+For every $F\subseteq E$ with $|F|\le f$, given $F$, the structure
+\begin{itemize}
+\item returns $\lambda(G-F)$ in $O_f(\log(n+2))$ worst-case time, and then
+\item returns, in $O_f(n)$ further time, an $st$-set $X$ with $|\delta^+_{G-F}(X)|=\lambda(G-F)$.
+\end{itemize}
+All answers are always correct. The dependence on $f$ hidden in $O_f(\cdot)$ is $2^{O(f^4\log(f+2))}$.
+\end{theorem}
+
+\par\smallskip\noindent\textbf{Organization.}\quad 
+\begin{itemize}
+\item Section~\ref{fl:sec:reduction} proves the cancellation reduction.
+\item Section~\ref{fl:sec:small} gives a complete oracle for residual instances of value at most $f$. This is the small-$\lambda$ regime of~\cite[Theorem~8.4]{ahi26}. We reprove it with a direct forced-side test that needs no assumption on the structure of $s$--$t$ paths.
+\item Section~\ref{fl:sec:proof} assembles the proof of Theorem~\ref{fl:value}.
+\item Sections~\ref{fl:sec-report} and~\ref{fl:sec-sparse} treat flow reporting and near-minimum-cut sparsity.
+\end{itemize}
+
+\section{Residual cancellation}\label{fl:sec:reduction}
+
+Let $g\colon E\to\{0,1\}$ be an integral $s$--$t$ flow in $G$ with value $|g|$. The \emph{residual graph} $R_g$ has vertex set $V$ and one arc for every $e=(u,v)\in E$, carrying the identifier of $e$:
+\begin{itemize}
+\item the \emph{forward copy} $(u,v)$ if $g(e)=0$;
+\item the \emph{reverse copy} $(v,u)$ if $g(e)=1$.
+\end{itemize}
+Thus $R_g$ is again a unit-capacity multigraph with $m$ arcs.
+
+\begin{lemma}\label{fl:lem:residual}
+For every $st$-set $X$, $|\delta^+_{R_g}(X)|=|\delta^+_G(X)|-|g|$. Consequently $\lambda(R_g)=\lambda(G)-|g|$, and the minimum $st$-sets of $R_g$ and of $G$ coincide.
+\end{lemma}
+
+\begin{proof}
+The arcs leaving $X$ in $R_g$ are of two kinds:
+\begin{itemize}
+\item forward copies of arcs $e\in\delta^+_G(X)$ with $g(e)=0$;
+\item reverse copies of arcs $e\in\delta^-_G(X)$ with $g(e)=1$.
+\end{itemize}
+Their number is $|\delta^+_G(X)|-g(\delta^+_G(X))+g(\delta^-_G(X))$. By flow conservation, $g(\delta^+_G(X))-g(\delta^-_G(X))=|g|$, which gives the identity. The other claims follow by minimizing over $X$.
+\end{proof}
+
+Fix an integral maximum flow of $G$ and cancel flow cycles until its support is acyclic; call the result $\varphi$. Decompose $\varphi$ into $\lambda$ paths $P_1,\dots,P_\lambda$.
+\begin{itemize}
+\item The paths are arc-disjoint, since capacities are $1$.
+\item They are vertex-simple, since a repeated vertex would give a cycle in the acyclic support. Hence each path has at most $n-1$ arcs.
+\end{itemize}
+For $B\subseteq[\lambda]$, define
+\[
+g_B=\sum_{i\notin B}\mathbf 1_{P_i}, \qquad R_B=R_{g_B}.
+\]
+For $F\subseteq E$, let $B(F)=\{i:E(P_i)\cap F\neq\emptyset\}$.
+
+\begin{lemma}\label{fl:lem:cancel}
+Let $F\subseteq E$ and $B=B(F)$, and let $q=|B|$. Then:
+\begin{enumerate}
+\item $q\le|F|$;
+\item $g_B$ vanishes on $F$;
+\item $\lambda(R_B)=q$;
+\item for every $st$-set $X$,
+\[
+|\delta^+_{G-F}(X)|=(\lambda-q)+|\delta^+_{R_B-F}(X)|,
+\]
+where $R_B-F$ deletes the arcs of $R_B$ whose identifiers lie in $F$. All of these are forward copies.
+\end{enumerate}
+In particular, $\lambda(G-F)=\lambda-q+\lambda(R_B-F)$, and every minimum $st$-set of $R_B-F$ is a minimum $st$-set of $G-F$.
+\end{lemma}
+
+\begin{proof}
+\begin{enumerate}
+\item The paths are arc-disjoint, so each arc of $F$ lies on at most one of them. Hence $q\le|F|$.
+\item If $g_B(e)=1$, then $e$ lies on some $P_i$ with $i\notin B$, so $e\notin F$.
+\item By Lemma~\ref{fl:lem:residual}, $\lambda(R_B)=\lambda-(\lambda-q)=q$.
+\item By item~2, $g_B$ is a flow in $G-F$, and its residual graph there is exactly $R_B-F$. Every arc of $F$ is unused by $g_B$, so the deleted copies are forward copies. Applying Lemma~\ref{fl:lem:residual} to $G-F$ and $g_B$ gives the identity.\qedhere
+\end{enumerate}
+\end{proof}
+
+Before failures, the residual instance has value $q\le f$. After failures, its value $\lambda(R_B-F)$ is also at most $q\le f$. What remains is to answer value and cut queries in a unit-capacity digraph of value at most $f$, under at most $f$ arc deletions.
+
+\section{An oracle for small residual instances}\label{fl:sec:small}
+
+Throughout this section:
+\begin{itemize}
+\item $H$ is a unit-capacity directed multigraph on $V$ with $|V|=n$;
+\item $\lambda(H)=q$ with $1\le q\le f$;
+\item $L=q+f\le 2f$.
+\end{itemize}
+We do \emph{not} assume that every vertex of $H$ lies on a simple $s$--$t$ path. The analysis in~\cite{ahi26} is stated under such an assumption (their Assumption~2.5), and the residual graphs $R_B$ need not satisfy it.
+
+\subsection{Capping multiplicities}
+
+\begin{lemma}\label{fl:lem:cap}
+Let $H'$ be obtained from $H$ by keeping, for every ordered pair $(u,v)$, at most $L+1$ of the parallel arcs from $u$ to $v$ (chosen arbitrarily). Let $F\subseteq E(H)$ with $|F|\le f$, and let $F'=F\cap E(H')$. Then:
+\begin{itemize}
+\item $\lambda(H')=q$;
+\item $\lambda(H'-F')=\lambda(H-F)$;
+\item every minimum $st$-set of $H'-F'$ is a minimum $st$-set of $H-F$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+Call a pair $(u,v)$ \emph{heavy} if $H$ has more than $L+1$ arcs from $u$ to $v$, and say that an $st$-set $X$ \emph{splits} $(u,v)$ if $u\in X$ and $v\notin X$. Only heavy pairs are trimmed. Consider an $st$-set $X$.
+\begin{itemize}
+\item If $X$ splits no heavy pair, then $\delta^+_H(X)=\delta^+_{H'}(X)$. Hence its capacities in $H-F$ and in $H'-F'$ agree.
+\item If $X$ splits a heavy pair, then its capacity is at least $L+2-f>q$ in $H-F$ and at least $L+1-f=q+1$ in $H'-F'$.
+\end{itemize}
+A minimum $st$-set of $H$ has capacity $q\le L$, so it splits no heavy pair. It therefore has capacity at most $q$ in both $H-F$ and $H'-F'$.
+
+So in both graphs the optimum is at most $q$ and is attained only by sets that split no heavy pair. On those sets the two capacity functions agree. This proves the last two claims, and taking $F=\emptyset$ gives the first.
+\end{proof}
+
+After capping, $|E(H')|\le(L+1)n^2\le(2f+1)n^2$. In particular, $\log(|E(H')|+1)=O(\log(n+2)+\log(f+2))$.
+
+\subsection{Flow augmentation and Las Vegas preparation}
+
+For a set $A\subseteq V\times V$, let $H+A$ denote $H$ with every pair in $A$ added as a new arc of capacity $L+1$. An inclusion-minimal $st$-cut $Z\subseteq E(H)$ is a \emph{minimum $st$-cut of $H+A$} if:
+\begin{itemize}
+\item $(H+A)-Z$ has no $s$--$t$ path, and
+\item $|Z|=\lambda(H+A)$.
+\end{itemize}
+
+\begin{theorem}[Directed flow augmentation~\cite{augment}; see~{\cite[Theorem~8.2]{ahi26}}]\label{fl:thm:augment}
+There is a randomized polynomial-time algorithm with the following input and guarantee.
+\begin{itemize}
+\item \emph{Input:} a directed graph $H$, vertices $s,t$, and an integer $k\ge1$.
+\item \emph{Output:} a set $A\subseteq V\times V$.
+\item \emph{Guarantee:} for every inclusion-minimal $st$-cut $Z$ of $H$ with $|Z|\le k$, with probability at least $p_k=2^{-O(k^4\log(k+2))}$, $Z$ remains an $st$-cut after adding $A$ as undeletable arcs, and is a minimum $st$-cut there.
+\end{itemize}
+\end{theorem}
+
+We apply the theorem with $k=L$. Replacing ``undeletable'' by capacity $L+1$ is harmless. Any $st$-set whose boundary contains an added arc has capacity at least $L+1>|Z|$. Every other $st$-set has the same capacity in both versions. Hence $Z$ is a minimum $st$-cut of $H+A$ in our sense.
+
+\begin{lemma}\label{fl:lem:cover}
+Let $m_H=|E(H)|$, $p=p_L$, and
+\[
+R=\left\lceil \frac{L\ln(m_H+1)+1}{p}\right\rceil .
+\]
+Draw $A_1,\dots,A_R$ independently by Theorem~\ref{fl:thm:augment}, and let $K_i=H+A_i$.
+\begin{enumerate}
+\item With probability at least $1-1/e$, the following \emph{coverage} event holds: every inclusion-minimal $st$-cut $Z$ of $H$ with $|Z|\le L$ is a minimum $st$-cut of some $K_i$.
+\item Coverage can be verified deterministically in $m_H^{O(L)}$ time.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\begin{enumerate}
+\item There are at most $\sum_{j\le L}\binom{m_H}{j}\le(m_H+1)^L$ candidate sets $Z$. A fixed $Z$ is missed by all samples with probability at most
+\[
+(1-p)^R\le e^{-pR}\le e^{-1}(m_H+1)^{-L}.
+\]
+A union bound over all candidates gives failure probability at most $1/e$.
+\item To verify, enumerate all $Z\subseteq E(H)$ with $|Z|\le L$. For each, decide in polynomial time whether $Z$ is an inclusion-minimal $st$-cut of $H$: check that $Z$ is an $st$-cut and that $Z\setminus\{z\}$ is not, for every $z\in Z$. For each such $Z$, check whether some $K_i$ satisfies both conditions: $K_i-Z$ has no $s$--$t$ path, and $\lambda(K_i)=|Z|$.\qedhere
+\end{enumerate}
+\end{proof}
+
+\par\smallskip\noindent\textbf{Preparation.}\quad 
+We repeat the sampling until verification succeeds. The expected number of rounds is at most $e/(e-1)$. We then keep only the samples with $\mu_i=\lambda(K_i)\le L$; the others can never witness a cut of size at most $L$. Since $H\subseteq K_i$, every kept sample satisfies
+\[
+q\le\mu_i\le L .
+\]
+The augmented graphs themselves are not stored. For each kept $K=K_i$ with $\mu=\mu_i$, we store only the compact structure described next.
+
+\subsection{The forced-side test}
+
+Fix a kept $K$ and an integral maximum flow $h$ of $K$ of value $\mu$. Let $D$ be the residual graph of $K$ with respect to $h$:
+\begin{itemize}
+\item it has an arc $(u,v)$ for every arc $a=(u,v)$ with $h(a)<c(a)$;
+\item it has an arc $(v,u)$ for every arc $a=(u,v)$ with $h(a)>0$.
+\end{itemize}
+Call $Y\subseteq V$ \emph{closed} if no arc of $D$ leaves $Y$. Let $\mathrm{Reach}_D(Y)$ be the set of vertices reachable from $Y$ in $D$; it is the smallest closed set containing $Y$.
+
+For a set $F_0$ of arcs of $H$, define the \emph{forced sides}
+\[
+S(F_0)=\{s\}\cup\{\mathrm{tail}(e):e\in F_0\}, \qquad T(F_0)=\{t\}\cup\{\mathrm{head}(e):e\in F_0\}.
+\]
+
+\begin{lemma}\label{fl:lem:forced}
+The following are equivalent:
+\begin{enumerate}
+\item[(a)] some minimum $st$-set $X$ of $K$ satisfies $F_0\subseteq\delta^+_K(X)$;
+\item[(b)] $\mathrm{Reach}_D(S(F_0))\cap T(F_0)=\emptyset$.
+\end{enumerate}
+If they hold, then $X^\ast=\mathrm{Reach}_D(S(F_0))$ is such a set, and every arc of $F_0$ is saturated by $h$.
+\end{lemma}
+
+\begin{proof}
+For an $st$-set $X$, flow conservation gives
+\[
+c(\delta^+_K(X))-\mu=\sum_{a\in\delta^+_K(X)}\big(c(a)-h(a)\big)+\sum_{a\in\delta^-_K(X)}h(a).
+\]
+The right-hand side is the total residual capacity leaving $X$. So $X$ is a minimum $st$-set exactly when it is closed in $D$.
+
+(a)$\Rightarrow$(b): Suppose $X$ is as in (a). Then $X$ is closed and contains $S(F_0)$, so $\mathrm{Reach}_D(S(F_0))\subseteq X$. Moreover $X$ is disjoint from $T(F_0)$.
+
+(b)$\Rightarrow$(a): The set $X^\ast$ is closed. It contains $s$ but not $t$, so it is a minimum $st$-set. It contains every tail of an arc of $F_0$ and no head, so $F_0\subseteq\delta^+_K(X^\ast)$.
+
+Saturation: every arc leaving a closed set has $c(a)=h(a)$.
+\end{proof}
+
+The saturation consequence lets the test be implemented without any structural assumption on $H$. If $F_0$ contains an unsaturated arc, we reject immediately. Otherwise, every forced vertex is an endpoint of a saturated arc, or equals $s$ or $t$. All such vertices lie on the paths of the flow decomposition used next.
+
+\par\smallskip\noindent\textbf{Path labels.}\quad 
+Make $h$ acyclic by canceling flow cycles, and decompose it into $s$--$t$ paths $Q_1,\dots,Q_\mu$. This is possible because $\mu\ge q\ge1$. Two remarks:
+\begin{itemize}
+\item The paths may share augmentation arcs, which have capacity $L+1$.
+\item Every original arc $e$ with $h(e)=1$ lies on exactly one path, since its capacity is $1$.
+\end{itemize}
+The support of $h$ is acyclic, so each $Q_j=(x^j_0,\dots,x^j_{\ell_j})$ is vertex-simple, with $x^j_0=s$ and $x^j_{\ell_j}=t$.
+
+Every arc of $Q_j$ carries positive flow, so $D$ contains the reverse arc $(x^j_{i+1},x^j_i)$ for every $i$. In other words, $D$ contains the reversed path from $t$ back to $s$. For $y\in V$, define
+\[
+\rho_j(y)=\max\{i:x^j_i\in\mathrm{Reach}_D(y)\}, \qquad
+\sigma_j(y)=\min\{i:y\in\mathrm{Reach}_D(x^j_i)\},
+\]
+with $\max\emptyset=-1$ and $\min\emptyset=\ell_j+1$.
+
+\begin{lemma}\label{fl:lem:labels}
+For all $y$, $j$ and $0\le i\le\ell_j$:
+\begin{itemize}
+\item $x^j_i\in\mathrm{Reach}_D(y)$ if and only if $i\le\rho_j(y)$;
+\item $y\in\mathrm{Reach}_D(x^j_i)$ if and only if $i\ge\sigma_j(y)$.
+\end{itemize}
+All labels can be computed in $O(\mu(n+|E(D)|))$ time.
+\end{lemma}
+
+\begin{proof}
+Along the reversed path, $x^j_i$ reaches $x^j_{i'}$ for every $i'\le i$. Hence the positions on $Q_j$ reachable from $y$ form a prefix $\{0,\dots,\rho_j(y)\}$. Likewise, the positions that reach $y$ form a suffix $\{\sigma_j(y),\dots,\ell_j\}$.
+
+For the running time, contract the strongly connected components of $D$. Then compute $\rho_j$ by a maximum-propagating dynamic program in reverse topological order, separately for each $j$. Compute $\sigma_j$ by the symmetric program on the reversed condensation.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Stored structure for $K$.}\quad 
+For each kept $K$ we store:
+\begin{enumerate}
+\item the values $\mu$ and $\ell_1$;
+\item a static dictionary $\Sigma_K$ that maps the identifier of every original arc $e$ with $h(e)=1$ to $(j,i,\mathrm{tail}(e),\mathrm{head}(e))$, where $e=(x^j_i,x^j_{i+1})$. It has at most $\mu(n-1)$ entries;
+\item the arrays $\rho_j$ and $\sigma_j$ for all $j\le\mu$.
+\end{enumerate}
+This takes $O(\mu n)=O(fn)$ words. We implement the dictionaries with perfect hashing. Construction takes expected linear time, which is compatible with Las Vegas preprocessing, and lookups take worst-case $O(1)$ time. Under $\Sigma_K$, every forced vertex has a known position:
+\begin{itemize}
+\item $s=x^1_0$ and $t=x^1_{\ell_1}$;
+\item the endpoints of a saturated arc are located by its dictionary entry.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Test.}\quad 
+Given $F_0$, we proceed as follows.
+\begin{enumerate}
+\item If some identifier of $F_0$ is missing from $\Sigma_K$, reject. By Lemma~\ref{fl:lem:forced} this is correct, and it also covers identifiers of arcs that are not in $H$.
+\item Otherwise, for every $a\in S(F_0)$ and every $b=x^{j}_{i}\in T(F_0)$, check whether $i\le\rho_{j}(a)$.
+\item Accept if and only if no check succeeds.
+\end{enumerate}
+By Lemmas~\ref{fl:lem:forced} and~\ref{fl:lem:labels}, this decides condition~(a) in $O((|F_0|+1)^2)$ time.
+
+If the test accepts, we can compute
+\[
+X^\ast=\{y\in V:\ \exists\,a=x^j_i\in S(F_0)\text{ with } i\ge\sigma_j(y)\}
+\]
+in $O((|F_0|+1)n)$ time.
+
+\subsection{The small-residual oracle}
+
+\begin{theorem}\label{fl:thm:small}
+Fix $f\ge1$. Let $H$ be a unit-capacity directed multigraph on $n$ vertices with $\lambda(H)=q$, where $1\le q\le f$. Assume at most $2f+1$ parallel arcs join any ordered pair of vertices. Then a Las Vegas algorithm with expected running time $n^{O(f)}$ builds a structure of $O_f(n\log(n+2))$ words with the following guarantee.
+
+Let $F$ be any set of at most $f$ arc identifiers; identifiers outside $E(H)$ are ignored. Given $F$, the structure returns $\lambda(H-F)$ in $O_f(\log(n+2))$ time. It then returns, in $O_f(n)$ further time, an $st$-set $X$ with $|\delta^+_{H-F}(X)|=\lambda(H-F)$.
+\end{theorem}
+
+\begin{proof}
+\emph{Construction.} Prepare the kept samples as above and store the structure for each.
+
+\emph{Query.} For every kept $K$ and every $F_0\subseteq F$, run the test. If it accepts, record the candidate value $\mu_K-|F_0|$. Return the minimum candidate. The pair $(K,F_0)$ with $F_0=\emptyset$ is always accepted, so the minimum exists. Let $\lambda^\ast=\lambda(H-F)$.
+
+\emph{Every candidate is at least $\lambda^\ast$.} Suppose the test accepts $(K,F_0)$, and let $X^\ast$ be its closure. By Lemma~\ref{fl:lem:forced}, $\delta^+_K(X^\ast)$ has capacity $\mu_K\le L$, so it contains no augmentation arc. Hence it is a set of $\mu_K$ arcs of $H$ that contains $F_0$. Therefore
+\[
+|\delta^+_{H-F}(X^\ast)|\le\mu_K-|F_0|.
+\]
+
+\emph{Some candidate equals $\lambda^\ast$.} Let $X$ be a minimum $st$-set of $H-F$, and let $C=\delta^+_H(X)$. Then $C$ is an $st$-cut of $H$ with $|C\setminus F|=\lambda^\ast$. Choose an inclusion-minimal $st$-cut $Z\subseteq C$.
+\begin{itemize}
+\item Size: $|Z|\le|C|\le\lambda^\ast+f\le q+f=L$.
+\item Value: $Z\setminus F$ is an $st$-cut of $H-F$, so $|Z\setminus F|\ge\lambda^\ast$. Also $Z\setminus F\subseteq C\setminus F$, so $|Z\setminus F|\le\lambda^\ast$. Hence $|Z\setminus F|=\lambda^\ast$.
+\item Witness: by coverage, some sample $K$ has $Z$ as a minimum $st$-cut, so $\mu_K=|Z|\le L$ and $K$ was kept. Let $Y$ be the set of vertices reachable from $s$ in $K-Z$. Then $\delta^+_K(Y)\subseteq Z$. Its capacity is at least $\mu_K=|Z|$, so $\delta^+_K(Y)=Z$.
+\end{itemize}
+Thus $F_0=Z\cap F$ satisfies condition~(a) of Lemma~\ref{fl:lem:forced}, and its candidate is $|Z|-|Z\cap F|=\lambda^\ast$.
+
+\emph{Cut report.} For the minimizing pair $(K,F_0)$, the closure $X^\ast$ satisfies $|\delta^+_{H-F}(X^\ast)|\le\lambda^\ast$, so it is optimal.
+
+\emph{Bounds.} We have $|E(H)|\le(2f+1)n^2$, so
+\[
+R=2^{O(f^4\log(f+2))}\log(n+2).
+\]
+\begin{itemize}
+\item Query time: $O(2^f f^2R)=O_f(\log(n+2))$.
+\item Reporting time: $O(fn)$.
+\item Space: $O(RfN)$ words, which is $O_f(n\log(n+2))$, where $N=n$.
+\item Preparation: each round takes polynomial time per sample plus the $|E(H)|^{O(L)}=n^{O(f)}$ verification of Lemma~\ref{fl:lem:cover}, and the expected number of rounds is $O(1)$.\qedhere
+\end{itemize}
+\end{proof}
+
+\section{Proof of Theorem~\ref{fl:value}}\label{fl:sec:proof}
+
+\par\smallskip\noindent\textbf{Preprocessing.}\quad 
+\begin{enumerate}
+\item Compute $\varphi$ and its decomposition $P_1,\dots,P_\lambda$.
+\item Store a static dictionary $\Pi$ mapping each arc used by $\varphi$ to the index of its path. It has at most $\lambda(n-1)$ entries.
+\item Store one minimum $st$-set $X_0$ of $G$.
+\item For every $B\subseteq[\lambda]$ with $1\le|B|=q\le f$:
+ \begin{enumerate}
+ \item build $R_B$;
+ \item cap it as in Lemma~\ref{fl:lem:cap} with $L=q+f$, obtaining $R'_B$. At most $q+f+1\le 2f+1$ parallel arcs remain per pair, and $\lambda(R'_B)=q$;
+ \item build the oracle $\mathcal O_B$ of Theorem~\ref{fl:thm:small} for $R'_B$.
+ \end{enumerate}
+ Arcs keep their identifiers, so no translation table is needed.
+\item Index the oracles $\mathcal O_B$ by a trie of depth at most $f$ over the sorted tuple of $B$, with a perfect-hash table at each node.
+\end{enumerate}
+There are $\sum_{q=1}^{f}\binom{\lambda}{q}\le(\lambda+1)^f$ sets $B$. Since $\lambda\le m$, the expected preprocessing time is $(\lambda+1)^f\big(O(m)+n^{O(f)}\big)$, which is polynomial in $n+m$.
+
+\par\smallskip\noindent\textbf{Query.}\quad 
+\begin{enumerate}
+\item Compute $B=B(F)$ with $|F|$ lookups in $\Pi$. Arcs absent from $\Pi$ are unused by $\varphi$ and contribute nothing to $B$.
+\item If $B=\emptyset$, return $\lambda$ and $X_0$. This is correct because $\varphi$ is feasible in $G-F$, so $\lambda(G-F)=\lambda$, and $|\delta^+_{G-F}(X_0)|\le\lambda$.
+\item Otherwise, sort $B$, find $\mathcal O_B$ in $O(f)$ time, and query it with $F$. Return $\lambda-q$ plus its answer, and pass on its cut.
+\end{enumerate}
+
+\par\smallskip\noindent\textbf{Correctness.}\quad 
+By Lemma~\ref{fl:lem:cancel}, $\lambda(G-F)=\lambda-q+\lambda(R_B-F)$, and minimum $st$-sets of $R_B-F$ are minimum in $G-F$. The oracle effectively sees only $F'=F\cap E(R'_B)$, since identifiers dropped by capping are ignored. Lemma~\ref{fl:lem:cap} gives $\lambda(R'_B-F')=\lambda(R_B-F)$ and transfers minimum $st$-sets from $R'_B-F'$ to $R_B-F$. Theorem~\ref{fl:thm:small} answers exactly for $R'_B-F'$.
+
+\par\smallskip\noindent\textbf{Bounds.}\quad 
+\begin{itemize}
+\item Space: $(\lambda+1)^f\cdot O_f(n\log(n+2))$ words for the oracles, $O(\lambda n)$ for $\Pi$, $O((\lambda+1)^f)$ for the trie, and $O(n)$ for $X_0$.
+\item Value query: $O_f(\log(n+2))$ time.
+\item Cut report: $O_f(n)$ additional time.
+\end{itemize}
+The $f$-dependence comes from Theorem~\ref{fl:thm:augment} with $k=L\le 2f$, and is $2^{O(f^4\log(f+2))}$. \qed
+
+\par\smallskip\noindent\textbf{Remarks.}\quad 
+\begin{itemize}
+\item The exponent $f$ of $\lambda$ comes only from enumerating canceled path sets. Flow augmentation is never applied to cuts larger than $2f$.
+\item For $f\in\{1,2\}$, the $O(\lambda n)$ oracles of~\cite{ahi26} remain preferable, so the new bound matters for $f\ge3$.
+\item The bound is polynomial in $\lambda$ for each fixed $f$. It is not polynomial jointly in $\lambda$ and $f$.
+\end{itemize}
+Section~\ref{fl:sec-report} reuses the cancellation reduction to report maximum flows compactly. Section~\ref{fl:sec-sparse} turns to near-minimum-cut sparsity.
+
+\section{Exact flow reporting under multiple edge failures}\label{fl:sec-report}
+
+This section proves the flow-difference oracle (Theorem~\ref{fl:report}). The proof uses one idea. Before each query, we cancel the at most $f$ paths of a fixed maximum flow that the failures hit. This makes the old flow feasible again, and the residual network that must be repaired then has maximum flow at most $f$. Bounded-connectivity fault-tolerant reachability preservers apply in exactly this regime, and their size does not depend on $m$ or $\lambda$.
+
+\par\smallskip\noindent\textbf{Model and conventions.}\quad 
+Let $G=(V,E)$ be a directed multigraph with $n=|V|$ and $m=|E|$. Every edge occurrence $e\in E$ has an identifier in $[m]$ and capacity~$1$. Parallel and antiparallel occurrences are allowed. The source $s$ and sink $t$ are fixed. For $H\subseteq G$ we write $\lambda_H(s,t)$ for the maximum $s$-$t$ flow value, and we set $\lambda=\lambda_G(s,t)$. With unit capacities this equals the maximum number of edge-disjoint $s$-$t$ paths. A query is a set $F\subseteq E$ of failed occurrences with $|F|\le f$, where $f\ge 1$ is a fixed integer. All flows are integral, so a flow is a map $\varphi\colon E\to\{0,1\}$ satisfying conservation at every vertex other than $s$ and $t$; its value is $\operatorname{val}(\varphi)$. We work in the word RAM with $\Theta(\log(n+m))$-bit words.
+
+For a flow $\varphi$ in $G$, the residual graph $G_\varphi$ has exactly one unit-capacity arc $\rho_\varphi(e)$ for each $e=(u,v)\in E$:
+\begin{itemize}
+  \item the forward arc $(u,v)$ with sign $\sigma_\varphi(e)=+1$ if $\varphi(e)=0$;
+  \item the reverse arc $(v,u)$ with sign $\sigma_\varphi(e)=-1$ if $\varphi(e)=1$.
+\end{itemize}
+The map $\rho_\varphi$ is a bijection from $E$ to the arcs of $G_\varphi$. If $\delta$ is a flow in a subgraph of $G_\varphi$, extend it by $0$ to all of $G_\varphi$ and define
+\[
+ (\varphi\oplus\delta)(e)\;=\;\varphi(e)+\sigma_\varphi(e)\,\delta(\rho_\varphi(e)).
+\]
+We use the following standard facts about unit-capacity networks. The map $\varphi\oplus\delta$ is a flow in $G$ of value $\operatorname{val}(\varphi)+\operatorname{val}(\delta)$. Moreover, $\lambda_G(s,t)=\operatorname{val}(\varphi)+\lambda_{G_\varphi}(s,t)$ for every flow $\varphi$ in $G$.
+
+\begin{theorem}[Exact $f$-fault flow reporting]\label{fl:report}
+Let $f\ge 1$ be an integer. There is a deterministic algorithm that, given $G,s,t$ as above, runs in time $O\big((\lambda+1)^f f^3 4^{2f} m(m+n)\big)$ and builds two things:
+\begin{itemize}
+  \item a fixed integral maximum flow $\varphi_0$ of $G$, stored as $\lambda$ edge-disjoint simple $s$-$t$ paths;
+  \item a data structure of $O\big((\lambda+1)^f f^2 4^{2f} n\big)$ words, which includes the storage of $\varphi_0$.
+\end{itemize}
+Given any $F\subseteq E$ with $|F|\le f$, the data structure returns
+\begin{enumerate}
+  \item the exact value $\lambda_{G-F}(s,t)$, and
+  \item the list of all pairs $(e,D(e))$ with $D(e)\neq 0$, where $D\colon E\to\{-1,0,+1\}$ is such that $\psi=\varphi_0+D$ is an integral maximum $s$-$t$ flow of $G-F$.
+\end{enumerate}
+The list has at most $f(n-1)+2f^2 4^{2f} n$ entries. The query time is $O\big(f^3 4^{2f} n+f\log(n+m)\big)$. This is $O_f(n)$ whenever $m\le 2^n$, and in particular for every multigraph of polynomial size.
+\end{theorem}
+
+The output describes $\psi$ relative to the stored baseline $\varphi_0$. Listing the support of $\psi$ explicitly could require $\Theta(\lambda n)$ edges, whereas $D$ has $O_f(n)$ nonzero entries. The space bound grows like $\lambda^f$ in $\lambda$. It is therefore polynomial in $\lambda$ for each fixed $f$, but it is not polynomial jointly in $\lambda$ and $f$. The query time does not depend on $\lambda$ or $m$, except for the additive dictionary term $f\log(n+m)$.
+
+\subsection{Path cancellation}\label{fl:sec-cancel}
+
+Compute an integral maximum flow of $G$ and cancel flow around cycles until its support is acyclic. The result, $\varphi_0$, decomposes into $\lambda$ edge-disjoint $s$-$t$ paths $P_1,\dots,P_\lambda$. Each $P_i$ is simple, because a repeated vertex would close a cycle in the acyclic support, so each $P_i$ has at most $n-1$ edges. For $B\subseteq[\lambda]$ let $E(B)=\bigcup_{i\in B}E(P_i)$, and let $\varphi_B$ be $\varphi_0$ with the paths in $B$ removed:
+\[
+ \varphi_B(e)=1 \iff e\in E(P_i)\text{ for some } i\notin B.
+\]
+We abbreviate $R_B=G_{\varphi_B}$, $\rho_B=\rho_{\varphi_B}$ and $\sigma_B=\sigma_{\varphi_B}$. For a query $F$, the set of hit paths is
+\[
+ B(F)=\{\,i\in[\lambda] : E(P_i)\cap F\ne\emptyset\,\}.
+\]
+Its size satisfies $|B(F)|\le\min(|F|,\lambda)\le\min(f,\lambda)$, because the paths are edge-disjoint and so each failed occurrence lies on at most one of them.
+
+\begin{lemma}[Cancellation]\label{fl:cancel}
+Let $B\subseteq[\lambda]$ with $|B|=q$. Then:
+\begin{enumerate}
+  \item $\varphi_B$ is a flow of value $\lambda-q$ and $\lambda_{R_B}(s,t)=q$.
+  \item Let $F\subseteq E$ satisfy $B(F)\subseteq B$, and write $\rho_B(F)=\{\rho_B(e):e\in F\}$. Then $\varphi_B$ vanishes on $F$, every arc of $\rho_B(F)$ is a forward arc, and the residual graph of $G-F$ with respect to $\varphi_B$ is exactly $R_B-\rho_B(F)$. Consequently,
+  \[
+   \lambda_{G-F}(s,t)=\lambda-q+\lambda_{R_B-\rho_B(F)}(s,t),
+  \]
+  and for every flow $\delta$ in $R_B-\rho_B(F)$, the map $\varphi_B\oplus\delta$ is a flow of $G-F$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (i), removing $q$ of the $\lambda$ edge-disjoint paths leaves a flow of value $\lambda-q$. The second fact above with $\varphi=\varphi_B$ gives $\lambda=(\lambda-q)+\lambda_{R_B}(s,t)$.
+
+For (ii), take $e\in F$. If $\varphi_0(e)=1$, then $e$ lies on some $P_i$ with $i\in B(F)\subseteq B$, so $\varphi_B(e)=0$. If $\varphi_0(e)=0$, then $\varphi_B(e)=0$ trivially. Hence $\varphi_B$ is a flow of $G-F$, and each $\rho_B(e)$ with $e\in F$ is a forward arc. The residual graph of $G-F$ consists of the residual arcs of the surviving occurrences, which is $R_B-\rho_B(F)$. Applying both standard facts to the network $G-F$ gives the displayed identity. Finally, $\varphi_B\oplus\delta$ vanishes on $F$, because these forward arcs are absent from $R_B-\rho_B(F)$, so $\delta$ carries no flow on them.
+\end{proof}
+
+The cancellation step is essential. The uncancelled flow $\varphi_0$ is infeasible in $G-F$ whenever $F$ hits a flow edge, and a residual arc that does not exist cannot be ``deleted.'' Cancelling the hit paths restores feasibility. The price is that $\lambda_{R_B}(s,t)$ grows from $0$ to $q\le f$, and a residual maximum flow bounded by $f$ is exactly what bounded-connectivity preservers can sparsify. Since $B(F)$ is not known in advance, we prepare one certificate for each candidate set~$B$.
+
+\subsection{Small residual certificates}\label{fl:sec-cert}
+
+We use the bounded-connectivity fault-tolerant reachability preserver of Lokshtanov, Misra, Saurabh and Zehavi~\cite{ftrs}.
+
+\begin{lemma}[{\cite[Theorem~1]{ftrs}}]\label{fl:ftrs}
+Let $H$ be a directed graph with source $s$, and let $r,f\ge 1$ be integers. One can compute deterministically, in time $O(4^{r+f}(r+f)^2(|E(H)|+|V(H)|)|E(H)|)$, a subgraph $H_r\subseteq H$ with the following properties:
+\begin{itemize}
+  \item every vertex has in-degree at most $(r+f)4^{r+f}$ in $H_r$;
+  \item for every $X\subseteq E(H)$ with $|X|\le f$ and every vertex $v$, the graph $H_r-X$ contains $r$ edge-disjoint $s$-$v$ paths if and only if $H-X$ does.
+\end{itemize}
+\end{lemma}
+
+Later arguments use only the in-degree bound and the preservation property. To apply the lemma to residual multigraphs without increasing the number of vertices that count toward the size bound, we subdivide.
+
+\begin{lemma}[Residual certificate]\label{fl:cert}
+Let $B\subseteq[\lambda]$ with $|B|=q\le f$. One can compute deterministically, in time $O(f^3 4^{2f} m(m+n))$, a set $C_B$ of arcs of $R_B$ with the following properties:
+\begin{itemize}
+  \item $|C_B|\le q(q+f)4^{q+f}n\le 2f^2 4^{2f} n$;
+  \item for every set $Y$ of at most $f$ arcs of $R_B$,
+  \[
+   \lambda_{C_B-Y}(s,t)=\lambda_{R_B-Y}(s,t).
+  \]
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+If $q=0$, let $C_B=\emptyset$. Both sides equal $0$, because the right-hand side is at most $\lambda_{R_B}(s,t)=0$.
+
+For $q\ge1$, build $R'$ from $R_B$ by replacing every arc $a=(u,v)$ with a new vertex $x_a$ and the two arcs $(u,x_a)$ and $(x_a,v)$. The graph $R'$ has no parallel arcs, $n+m$ vertices and $2m$ arcs. For each $r=1,\dots,q$, let $H_r$ be the subgraph given by Lemma~\ref{fl:ftrs} for $H=R'$. Define
+\[
+ C_B=\{\,a=(u,v): (x_a,v)\in H_r \text{ for some } r\le q\,\}.
+\]
+Every arc $(x_a,v)$ enters an original vertex~$v$. Hence $|C_B|$ is at most $n$ times the sum of the in-degree bounds, which is
+\[
+ |C_B|\;\le\; n\sum_{r\le q}(r+f)4^{r+f}\;\le\; q(q+f)4^{q+f}n.
+\]
+
+Now fix $Y$ with $|Y|\le f$, let $Y'=\{(x_a,v):a=(u,v)\in Y\}$, and let $k=\lambda_{R_B-Y}(s,t)$. Then $k\le\lambda_{R_B}(s,t)=q$, and $C_B\subseteq R_B$ gives $\lambda_{C_B-Y}(s,t)\le k$. If $k=0$ we are done, so assume $k\ge 1$.
+
+Edge-disjoint $s$-$t$ paths in $R_B-Y$ become edge-disjoint paths in $R'-Y'$ after subdivision. By Lemma~\ref{fl:ftrs} with $r=k$, the graph $H_k-Y'$ also contains $k$ edge-disjoint $s$-$t$ paths. Contract each such path back to $R_B$. A path through $x_a$ uses $(x_a,v)\in H_k\setminus Y'$, so $a\in C_B\setminus Y$. Since $x_a$ has in-degree $1$ in $R'$, at most one path passes through it. The contracted paths are therefore $k$ edge-disjoint $s$-$t$ paths in $C_B-Y$.
+
+There are $q\le f$ applications of Lemma~\ref{fl:ftrs}, each on a graph with $O(n+m)$ vertices and $O(m)$ arcs and with $r+f\le 2f$. Their total time is $O(f^3 4^{2f}m(m+n))$.
+\end{proof}
+
+The bound $\lambda_{R_B}(s,t)\le q$ is what makes $q$ thresholds enough. Without the cancellation in Lemma~\ref{fl:cancel}, the residual connectivity would be unbounded, and the union over thresholds would not have size independent of~$\lambda$.
+
+\subsection{The data structure}\label{fl:sec-ds}
+
+The structure stores the following.
+
+\begin{enumerate}
+  \item \emph{Baseline.} For each $i\in[\lambda]$, the array $P_i[1..|P_i|]$ of edge identifiers in path order. In addition, a sorted array of the pairs $(e,i)$ over all $e\in E(P_i)$ and all $i$. This dictionary has at most $\lambda(n-1)$ entries, and every occurrence outside it has $\varphi_0(e)=0$. Total: $O(\lambda n)$ words.
+
+  \item \emph{Certificate index.} For each $q\le\min(f,\lambda)$, an array $T_q$ of length $\binom{\lambda}{q}$. A set $B=\{i_1<\dots<i_q\}$ is stored at position
+  \[
+   \iota(B)=\sum_{k=1}^q\binom{i_k-1}{k}
+  \]
+  of $T_q$. This combinatorial number system is a bijection from the $q$-subsets of $[\lambda]$ onto $\{0,\dots,\binom{\lambda}{q}-1\}$. A table of the binomials $\binom{a}{k}$ with $a<\lambda$ and $k\le f$ uses $O(f\lambda)$ words.
+
+  \item \emph{Certificates.} For each $B$ with $|B|\le\min(f,\lambda)$, a record for $C_B$ from Lemma~\ref{fl:cert}. For every arc $a\in C_B$, the record stores:
+  \begin{itemize}
+    \item its tail and head in residual orientation;
+    \item the identifier $e(a)$ of the occurrence with $\rho_B(e(a))=a$;
+    \item the sign $\sigma(a)=\sigma_B(e(a))$;
+    \item a \emph{cancellation pointer} $\pi(a)=(k,j)$ if $e(a)=P_{i_k}[j]$ for some $i_k\in B$, and $\pi(a)=\bot$ otherwise.
+  \end{itemize}
+  The record also contains out- and in-adjacency lists over $V$. It uses $O(n+|C_B|)=O(f^2 4^{2f}n)$ words.
+\end{enumerate}
+
+The number of certificates is
+\[
+ \sum_{q=0}^{\min(f,\lambda)}\binom{\lambda}{q}\le\sum_{q=0}^{f}\binom{f}{q}\lambda^q=(\lambda+1)^f,
+\]
+using $\binom{\lambda}{q}\le\lambda^q\le\binom fq\lambda^q$. Since $\lambda n\le(\lambda+1)^f n$, the total space is $O\big((\lambda+1)^f f^2 4^{2f}n\big)$ words.
+
+Computing $\varphi_0$ takes $\lambda+1$ augmenting-path searches, which is $O((\lambda+1)(m+n))$ time; cycle cancellation and path decomposition take $O(\lambda n+m)$. Each record takes $O(m+n)$ time to form $R_B$, plus the time of Lemma~\ref{fl:cert}. Over all $(\lambda+1)^f$ sets this gives the stated preprocessing time. No step uses randomness.
+
+\subsection{Query and exact output}\label{fl:sec-query}
+
+Given $F$ with $|F|\le f$, the query runs five steps.
+
+\begin{enumerate}
+  \item \emph{Hit paths.} Binary-search each $e\in F$ in the baseline dictionary. This yields $B=B(F)$ and $q=|B|$ in $O(f\log(\lambda n))=O(f\log(n+m))$ time, using $\lambda\le m$.
+
+  \item \emph{Certificate.} Sort $B$, compute $\iota(B)$ in $O(f)$ time, and retrieve $C_B$ from $T_q[\iota(B)]$.
+
+  \item \emph{Failures.} Mark every arc $a\in C_B$ with $e(a)\in F$ as deleted. Comparing each arc with the at most $f$ identifiers takes $O(f|C_B|)$ time. The unmarked arcs form $C_B-\rho_B(F)$, since $C_B\cap\rho_B(F)$ consists exactly of these arcs.
+
+  \item \emph{Augmentation.} Run Ford--Fulkerson with breadth-first search on $C_B-\rho_B(F)$, starting from $\delta\equiv0$. In the auxiliary graph, an arc with $\delta(a)=0$ is traversed forward, and an arc with $\delta(a)=1$ is traversed backward. Let $k=\operatorname{val}(\delta)$ when no augmenting path remains, and return the value $\lambda-q+k$.
+
+  \item \emph{Reporting.} For each $i_k\in B$, initialise an array $M_k[1..|P_{i_k}|]$ to $-1$. For each arc $a$ with $\delta(a)=1$:
+  \begin{itemize}
+    \item if $\pi(a)=(k,j)$, set $M_k[j]\gets0$;
+    \item otherwise output $(e(a),\sigma(a))$.
+  \end{itemize}
+  Finally, output $(P_{i_k}[j],-1)$ for every entry with $M_k[j]=-1$.
+\end{enumerate}
+
+\begin{lemma}[Correctness]\label{fl:correct}
+The returned value equals $\lambda_{G-F}(s,t)$. The output list is exactly $\{(e,D(e)):D(e)\ne0\}$ for $D=\psi-\varphi_0$, where $\psi=\varphi_B\oplus\delta$ is an integral maximum $s$-$t$ flow of $G-F$. Every edge occurs in the list at most once.
+\end{lemma}
+
+\begin{proof}
+Step~4 computes a maximum flow $\delta$ of $C_B-\rho_B(F)$, so
+\[
+ k=\lambda_{C_B-\rho_B(F)}(s,t)=\lambda_{R_B-\rho_B(F)}(s,t),
+\]
+where the second equality is Lemma~\ref{fl:cert} with $Y=\rho_B(F)$, which is valid because $|Y|\le f$. By Lemma~\ref{fl:cancel}(ii), the map $\psi=\varphi_B\oplus\delta$ is a flow of $G-F$, and its value $\lambda-q+k$ equals $\lambda_{G-F}(s,t)$.
+
+Write $\delta_e=\delta(\rho_B(e))$, which is $0$ when $\rho_B(e)\notin C_B$ or the arc is deleted. Each edge $e$ falls into one of three cases.
+\begin{itemize}
+  \item $e\in E(B)$. Then $\varphi_0(e)=1$, $\varphi_B(e)=0$, $\sigma=+1$, so $\psi(e)=\delta_e$ and $D(e)=\delta_e-1$. Every arc of $C_B$ from such an edge has a pointer. Step~5 therefore outputs $(e,-1)$ exactly when $\delta_e=0$, and nothing when $\delta_e=1$.
+  \item $\varphi_0(e)=1$ and $e\notin E(B)$. Then $\varphi_B(e)=1$, $\sigma=-1$, so $\psi(e)=1-\delta_e$ and $D(e)=-\delta_e$. The pointer is $\bot$, so Step~5 outputs $(e,-1)$ exactly when $\delta_e=1$.
+  \item $\varphi_0(e)=0$. Then $\sigma=+1$, the pointer is $\bot$, and $D(e)=\delta_e$. Step~5 outputs $(e,+1)$ exactly when $\delta_e=1$.
+\end{itemize}
+
+Failed edges need no special case. A failed edge on a hit path has its forward arc deleted, so $\delta_e=0$ and it is reported with $D(e)=-1$, which is correct because $\psi(e)=0$. A failed edge outside $E(\varphi_0)$ is never reported. Since $\rho_B$ is injective, each edge contributes at most one arc of $C_B$ and at most one array cell, so there are no duplicates.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Query time and output size.}\quad 
+Each breadth-first search costs $O(n+|C_B|)$. There are at most $k+1\le q+1\le f+1$ searches, because $k\le\lambda_{R_B}(s,t)=q$. Steps~3--5 also cost $O(f|C_B|+qn)$. Together with Step~1 this totals $O(f^3 4^{2f}n+f\log(n+m))$. No search, sort or hash table touches more than $O_f(n)$ items, and the term $f\log(n+m)$ is $O(fn)$ when $m\le 2^n$.
+
+The output has at most $q(n-1)$ entries with value $-1$ from the arrays $M_k$, plus at most $|C_B|$ entries from arcs carrying $\delta$. This proves Theorem~\ref{fl:report}. \qed
+
+The last search also yields the set of vertices reachable from $s$. This set is a minimum cut of $C_B-\rho_B(F)$, but it need not be a minimum cut of $G-F$, because arcs outside $C_B$ may leave it. Minimum cuts are therefore reported by the separate value--cut oracle, not by this structure.
+
+\subsection{Relation to prior oracles}\label{fl:sec-prior}
+
+\par\smallskip\noindent\textbf{Ahi et al.}\quad 
+For one or two failures, Ahi et al.~\cite{ahi26} give $O(\lambda n)$ space and $O(n)$ query time. Their space bound is stronger than ours at $f\le2$. In Section~9 they ask for a compact oracle that updates the maximum flow after $f>2$ failures in $O_f(n)$ time. Theorem~\ref{fl:report} answers this question in the following precise sense: for every fixed $f$, the space is polynomial in $\lambda$ and linear in $n$, and the query is $O_f(n)$. The exponent of $\lambda$, however, is $f$. Two stronger forms remain open: space $O_f(\lambda n)$, and an exponent of $\lambda$ independent of~$f$. We make no claim of bounds polynomial jointly in $\lambda$ and~$f$.
+
+Like the augmentation approach of~\cite[Theorem~8.4]{ahi26}, our structure repairs a precomputed flow by residual augmentation. Here the augmentation runs on a precomputed residual certificate whose size, $O(f^2 4^{2f}n)$, is independent of $m$ and $\lambda$. Ahi et al.\ also point out obstacles to storing, for every dual-failure query, an optimal flow drawn from a fixed family. These obstacles do not apply to our structure. It never stores the optimum of a query. It stores only the non-optimal cancelled flows $\varphi_B$, implicitly through the paths, together with correction certificates.
+
+\par\smallskip\noindent\textbf{Algebraic oracles.}\quad 
+Choudhary, Kumar and Saggi~\cite{cks26} give an algebraic fixed-pair oracle with $\tilde O((fn)^2)$ space and $\tilde O(f^{3\omega})$ query time for the value, with variants for cut reporting and minimum cost. Their oracle handles arbitrary $\lambda$ at quadratic space in $n$ with a fast query. Ours is purely combinatorial, is linear in $n$ for fixed $\lambda$ and $f$, and reports an exact flow difference. The two tradeoffs are incomparable.
+
+\par\smallskip\noindent\textbf{Terminology.}\quad 
+The augmentation used here is the classical residual one. It should not be confused with the directed flow-augmentation of Kim, Kratsch, Pilipczuk and Wahlstr\"om~\cite{augment}, which adds arcs so that an unknown small $s$-$t$ cut becomes a minimum cut.
+
+\section{Scope: insertions and costs}\label{fl:sec-scope}
+
+Theorem~\ref{fl:report} depends on three restrictions: failures only, unit capacities, and no edge costs. The two elementary information-theoretic barriers below show that the first and third restrictions cannot simply be dropped. We claim no priority for them.
+
+\begin{proposition}[Two insertions]\label{fl:ins-lb}
+Let $r\ge1$ and $\lambda\ge0$. There is a family of $2^{r^2}$ multigraphs on $n=2r+2$ vertices, each with $\lambda_G(s,t)=\lambda$, for which the following holds. Any data structure that returns $\lambda_{G+\{(s,a_i),(b_j,t)\}}(s,t)$ for all $i,j\in[r]$ must use at least $r^2=\Omega(n^2)$ bits on some member of the family. The same $\Omega(n^2)$ bound holds for data structures that answer each query correctly with probability at least $2/3$.
+\end{proposition}
+
+\begin{proof}
+Let $A=\{a_1,\dots,a_r\}$ and $B=\{b_1,\dots,b_r\}$. For a matrix $M\in\{0,1\}^{r\times r}$, let $G_M$ consist of the arcs $(a_i,b_j)$ for $M_{ij}=1$ together with $\lambda$ parallel arcs $(s,t)$; then $\lambda_{G_M}(s,t)=\lambda$.
+
+After inserting $(s,a_i)$ and $(b_j,t)$, consider any $s$-$t$ path that does not use an arc $(s,t)$. It must start with $s\to a_i$, continue to some $b$, and end with $b_j\to t$, because vertices in $A$ have out-arcs only into $B$ and vertices in $B$ have no out-arcs before insertion. So the only such path is $s\to a_i\to b_j\to t$, and the new value is $\lambda+M_{ij}$.
+
+Distinct matrices therefore give distinct answer tables, so they need distinct memory states, and some state has at least $r^2$ bits. For the randomized bound, the stored structure is a one-way message from which the receiver recovers any chosen bit $M_{ij}$ with probability at least $2/3$. The standard randomized lower bound for the Index problem then requires $\Omega(r^2)$ bits.
+\end{proof}
+
+Thus, already for $\lambda\in\{0,1\}$, no space bound of the form $g(\lambda)\,n$ can hold once two arbitrary insertions are allowed. This is consistent with the quadratic space of algebraic oracles such as~\cite{cks26}.
+
+\begin{proposition}[Minimum cost, two failures]\label{fl:cost-lb}
+Let $L\ge3$. There is a family of $2^{(L-1)^2}$ directed graphs on $n=2L+4$ vertices with the following properties:
+\begin{itemize}
+  \item unit capacities, nonnegative integer costs at most $4L$, and $\lambda_G(s,t)=1$;
+  \item any data structure that returns the exact minimum cost of a maximum $s$-$t$ flow in $G-F$, for all $F$ with $|F|=2$, must use $\Omega(n^2)$ bits on some member.
+\end{itemize}
+The same holds for the exact $s$-$t$ distance in $G-F$.
+\end{proposition}
+
+\begin{proof}
+The graph has the following arcs:
+\begin{itemize}
+  \item two paths $r\to P_1\to\dots\to P_L\to z$ and $r\to Q_1\to\dots\to Q_L\to z$, with internally disjoint vertex sets and all arcs of cost $0$;
+  \item the arcs $(s,r)$ and $(z,t)$, of cost $0$;
+  \item a cross arc $(P_p,Q_q)$ for every $p,q\in[L]$, with cost $2\big((L-p)+q\big)+b_{pq}$, where the bits $b_{pq}\in\{0,1\}$ are arbitrary.
+\end{itemize}
+There are no arcs from $Q$ to $P$. The arc $(s,r)$ forces $\lambda_G(s,t)=1$, and every cost is at most $2(2L-1)+1\le 4L$.
+
+For $i\in[L-1]$ and $j\in\{2,\dots,L\}$, fail $(P_i,P_{i+1})$ and $(Q_{j-1},Q_j)$, where $Q_1$ is entered from~$r$. A path staying on $P$ cannot reach $P_{i+1}$. A path entering $Q$ directly from $r$ stops at $Q_{j-1}$, since $Q$ has no arcs back to $P$. Every surviving $s$-$t$ path therefore uses exactly one cross arc $(P_p,Q_q)$ with $p\le i$ and $q\ge j$, and every such pair yields a surviving path. Hence the flow value is still $1$.
+
+Every pair $(p,q)$ with $p\le i$ and $q\ge j$ satisfies $(L-p)+q\ge (L-i)+j$, with equality only for $(p,q)=(i,j)$. Any other pair raises the dominant term $2((L-p)+q)$ by at least $2$, while the bits can differ by at most $1$. The minimum cost is therefore exactly $2\big((L-i)+j\big)+b_{ij}$, and it reveals $b_{ij}$.
+
+Each choice of the $(L-1)^2$ bits $b_{ij}$ with $i\le L-1$ and $j\ge2$ is distinguished by some query, so some member needs $(L-1)^2=\Omega(n^2)$ bits. Since the flow is a single path, the minimum cost equals the $s$-$t$ distance.
+\end{proof}
+
+Proposition~\ref{fl:cost-lb} shows that unweighted fault-tolerant reachability preservers, such as Lemma~\ref{fl:ftrs}, cannot yield exact weighted flow oracles: costs carry quadratic information even at $\lambda=1$ and $f=2$. Neither proposition says anything about deletion-only unweighted flow reporting, which Theorem~\ref{fl:report} provides, nor about approximate costs.
+
+\section{Near-minimum-cut sparsity and path-source fault-tolerant reachability}\label{fl:sec-sparse}
+
+This paper makes three contributions. The first two are oracles, and both use Las Vegas polynomial-time preprocessing for every fixed $f$.
+
+\begin{itemize}
+\item A \emph{value--cut oracle} with $O_f((\lambda+1)^f n\log n)$ space. For every set $F$ of at most $f$ failed edges, it reports $\lambda_{G-F}(s,t)$ in $O_f(\log n)$ time and a minimum $s$-$t$ cut of $G-F$ in $O_f(n)$ time.
+\item A \emph{flow-difference oracle} with $O_f((\lambda+1)^f n)$ space. In $O_f(n)$ time it reports a maximum flow of $G-F$ as a compact edge difference relative to a stored path decomposition of one fixed maximum flow. It does not list the up to $\lambda n$ edges of the flow.
+\end{itemize}
+
+This section proves the third contribution, which is structural. Fix an excess $k$. All inclusion-minimal $s$-$t$ cuts of size at most $\lambda+k$ together contain only $O_k((\lambda+1)^{k+1}n)$ edges. Consequently, $G$ has a subgraph with $O_f((\lambda+1)^{f+1}n)$ edges that preserves the exact maximum-flow value after every set of at most $f$ edge failures.
+
+The main tool is a fault-tolerant reachability preserver whose source is an entire undeletable path (Theorem~\ref{fl:pathftrs}). It is applied after the step shared by all three contributions: cancellation of the flow paths that are hit.
+
+\subsection{Model, notation, and cancellation}\label{fl:ssec-model}
+
+\par\smallskip\noindent\textbf{Graphs and cuts.}\quad 
+Let $G=(V,E)$ be a directed multigraph with $n=|V|$. Every edge occurrence has unit capacity and its own identity, so parallel and antiparallel occurrences are allowed and are never merged. Fix distinct vertices $s$ and $t$.
+
+A set $C\subseteq E$ is an \emph{$s$-$t$ cut} if $G-C$ has no $s$-$t$ path. We write $\lambda=\lambda_G(s,t)$ for the minimum size of a cut, which equals the maximum flow value.
+
+For a digraph $H$ and $X\subseteq V$:
+\begin{itemize}
+\item $\delta^+_H(X)$ and $\delta^-_H(X)$ are the occurrences leaving and entering $X$;
+\item $H[X]$ is the subgraph of occurrences with both ends in $X$;
+\item for $S\subseteq V$, $R_H(S)$ is the set of vertices reachable from $S$ in $H$.
+\end{itemize}
+For an integer $k\ge 0$, let $\mathcal C_k$ consist of the inclusion-minimal $s$-$t$ cuts of size at most $\lambda+k$. Define
+\[
+E_k(G):=\bigcup_{C\in\mathcal C_k} C.
+\]
+
+\par\smallskip\noindent\textbf{The fixed flow and residual networks.}\quad 
+Fix an integral maximum flow $f_0$ whose support contains no directed cycle; such a flow is obtained from any integral maximum flow by cancelling cycles. Decompose $f_0$ into $\lambda$ edge-disjoint simple $s$-$t$ paths $P_1,\dots,P_\lambda$. Let $E(f_0)$ be the set of occurrences they use, so $|E(f_0)|\le\lambda(n-1)$.
+
+For an integral flow $g$, the residual network $R_g$ on $V$ has exactly one arc per occurrence $e=(x,y)$:
+\begin{itemize}
+\item the forward arc $(x,y)$ if $g(e)=0$;
+\item the reverse arc $(y,x)$ if $g(e)=1$.
+\end{itemize}
+Each arc inherits the identity of its occurrence.
+
+For $B\subseteq[\lambda]$, let $g_B:=\sum_{j\notin B}\chi_{P_j}$. This is an integral $s$-$t$ flow of value $\lambda-|B|$. For $j\notin B$ we call $P_j$ \emph{clean}. The arcs of a clean path appear in $R_{g_B}$ reversed and form a simple $t$-$s$ path, which we denote $\overleftarrow{P_j}$.
+
+\begin{lemma}[Cancellation]\label{fl:cancel-sparse}
+Let $F\subseteq E$, let $B_F=\{j: E(P_j)\cap F\neq\emptyset\}$, let $q=|B_F|\le|F|$, and let $g=g_{B_F}$. Then:
+\begin{enumerate}
+\item $g$ is a feasible flow in $G-F$, and every occurrence of $F$ is a forward arc of $R_g$;
+\item $\lambda_{G-F}(s,t)=\lambda-q+\mu$, where $\mu$ is the maximum $s$-$t$ flow value in $R_g-F$;
+\item in particular, $\mu\le q\le|F|$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Only paths in $B_F$ use edges of $F$, and these paths were cancelled. Hence $g$ avoids $F$, and $g(e)=0$ for every $e\in F$, so each such $e$ is a forward arc.
+
+It follows that the residual network of $g$ inside $G-F$ is exactly $R_g-F$. The maximum flow value of a network equals the value of any feasible flow plus the maximum flow value of its residual network; this gives the identity in~(2). Finally, $\lambda_{G-F}\le\lambda$ yields $\mu\le q$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{The key conceptual step.}\quad 
+After cancellation, the failures in $F$ never touch a clean path. Each reversed clean path $\overleftarrow{P_j}$ is a $t$-$s$ path of $R_g-F$ that behaves like an undeletable backbone.
+
+Without cancellation this fails, and the failure is costly. Remark~\ref{fl:path-fail} shows that a path source whose own arcs may fail forces quadratically many edges.
+
+The proof of Theorem~\ref{fl:sparse} uses the same step with one change: the set of cancelled paths is determined by a cut rather than by a failure set.
+
+\subsection{Important separators with undeletable arcs}\label{fl:ssec-imp}
+
+Let $H$ be a directed multigraph, let $A\subseteq E(H)$ be a set of \emph{undeletable} arcs, let $S\subseteq V$, and let $v\notin S$.
+
+\begin{itemize}
+\item An \emph{$(S,v)$-separator} is a set $X\subseteq E(H)\setminus A$ with $v\notin R_{H-X}(S)$. We write $R(X):=R_{H-X}(S)$.
+\item Every arc leaving $R(X)$ must have been deleted. Hence $\delta^+_H(R(X))\subseteq X$, and in particular no arc of $A$ leaves $R(X)$.
+\item Let $\lambda_H(S,v)$ be the minimum size of an $(S,v)$-separator, with value $\infty$ if none exists.
+\item A separator $X$ is \emph{important} if it is inclusion-minimal and no $(S,v)$-separator $X'$ satisfies $|X'|\le|X|$ and $R(X)\subsetneq R(X')$.
+\end{itemize}
+
+\begin{lemma}\label{fl:imp}
+For every $b\ge 0$ the following hold.
+\begin{enumerate}
+\item[(a)] There are at most $4^b$ important $(S,v)$-separators of size at most $b$.
+\item[(b)] For every $(S,v)$-separator $X$ there is an important $(S,v)$-separator $Y$ with $|Y|\le|X|$ and $R(X)\subseteq R(Y)$.
+\item[(c)] For fixed $b$, all important separators of size at most $b$ can be listed in $|E(H)|^{O(b)}$ time.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Replace every arc of $A$ by $b+1$ parallel copies. Consider an inclusion-minimal separator of size at most $b$ in the new multigraph. Suppose it contained a copy of some arc. Not all copies are deleted, so dropping that copy leaves reachability unchanged, contradicting minimality. Hence such separators use no copies. Reachable sets are also unchanged, so the important separators of size at most $b$ are the same in both multigraphs. The standard $4^b$ bound for important directed edge separators, as used in~\cite{ftrs}, applies to the new multigraph.
+
+(b) Consider the family of separators $Y$ with $|Y|\le|X|$ and $R(X)\subseteq R(Y)$; it contains $X$. Choose $Y$ in this family with $R(Y)$ inclusion-maximal and, subject to that, $|Y|$ minimum.
+\begin{itemize}
+\item Suppose some separator $Y'\subsetneq Y$ existed. Then $R(Y')\supseteq R(Y)$, so maximality forces $R(Y')=R(Y)$. This contradicts the minimum size of $Y$. Hence $Y$ is inclusion-minimal.
+\item Suppose some separator $Y'$ had $|Y'|\le|Y|$ and $R(Y)\subsetneq R(Y')$. Then $Y'$ lies in the family, contradicting maximality.
+\end{itemize}
+So $Y$ is important.
+
+(c) Enumerate all subsets of $E(H)\setminus A$ of size at most $b$. Test each against the definition by computing reachability.
+\end{proof}
+
+\subsection{Fault-tolerant reachability from a permanent path}\label{fl:ssec-ftrs}
+
+Throughout, $\kappa(b):=b(b+1)4^b$.
+
+\begin{theorem}[Path-source FTRS]\label{fl:pathftrs}
+Let $H$ be a directed multigraph on $n$ vertices. Let $P=(p_1,\dots,p_a)$ be a simple directed path in $H$ with arc set $A$. Let $f\ge 0$ and $b=f+1$.
+
+Then there is a subgraph $H'\subseteq H$ with $A\subseteq E(H')$ and $|E(H')\setminus A|\le\kappa(b)\,n$ such that
+\[
+R_{H'-F}(p_i)=R_{H-F}(p_i)
+\quad\text{for every } i\in[a] \text{ and every } F\subseteq E(H)\setminus A \text{ with } |F|\le f.
+\]
+For every fixed $f$, $H'$ is computable in polynomial time.
+\end{theorem}
+
+The arcs of $P$ never fail, so the source $p_i$ is equivalent to the nested suffix $S_i:=\{p_i,\dots,p_a\}$. Precisely, $R_{H-F}(p_i)=R_{H-F}(S_i)$ for every $F$ disjoint from $A$, because $p_i$ reaches all of $S_i$ along $P$.
+
+\par\smallskip\noindent\textbf{Representative suffixes for a fixed vertex.}\quad 
+Fix a vertex $v$ and let $I(v)=\{i: v\notin S_i\}$. If $v\in S_i$, then $v$ is reachable from $p_i$ along $P$ under every allowed failure set, so these indices impose no constraint.
+
+For $i\in I(v)$, let $\ell_i:=\lambda_H(S_i,v)$, computed with undeletable set $A$. If $i<j$, then $S_j\subseteq S_i$, and every $(S_i,v)$-separator is also an $(S_j,v)$-separator. Hence $\ell_j\le\ell_i$: the level is monotone in the suffix.
+
+For each level $\ell\in\{0,\dots,b\}$ attained by some $\ell_i$, let $r_\ell:=\min\{i\in I(v):\ell_i=\ell\}$. Then $S_{r_\ell}$ is the largest suffix at level $\ell$. Let $\mathcal I_\ell(v)$ be the family of important $(S_{r_\ell},v)$-separators of size at most $b$. Define
+\[
+Y_H(v):=\bigcup_{\ell}\ \bigcup_{Y\in\mathcal I_\ell(v)}Y.
+\]
+There are at most $b+1$ levels, each contributing at most $4^b$ separators of size at most $b$. Hence $|Y_H(v)|\le\kappa(b)$.
+
+\begin{lemma}[Domination within a level]\label{fl:dom}
+Let $i\in I(v)$ with $\ell:=\ell_i\le b$, and let $r=r_\ell$. For every $(S_i,v)$-separator $X$ with $|X|\le b$, there is an important $(S_r,v)$-separator $Y$ with $|Y|\le|X|$ and $R_{H-X}(S_i)\subseteq R_{H-Y}(S_r)$.
+\end{lemma}
+
+\begin{proof}
+For $Z\subseteq V$, define the weighted out-cut
+\[
+d(Z):=|\delta^+_H(Z)\setminus A|+(b+1)\,|\delta^+_H(Z)\cap A|.
+\]
+This is a nonnegative combination of directed cut functions, so it is submodular:
+\[
+d(Z_1\cup Z_2)+d(Z_1\cap Z_2)\le d(Z_1)+d(Z_2).
+\]
+
+We first observe a lower bound. Suppose $W\supseteq S_i$ and $v\notin W$.
+\begin{itemize}
+\item If $\delta^+_H(W)$ contains an arc of $A$, then $d(W)\ge b+1$.
+\item Otherwise $\delta^+_H(W)$ is an $(S_i,v)$-separator, so $d(W)\ge \ell$.
+\end{itemize}
+Since $\ell\le b$, in both cases $d(W)\ge\ell$.
+
+Next, set up the two sets to combine.
+\begin{itemize}
+\item Let $R_X:=R_{H-X}(S_i)$. Then $d(R_X)\le|X|$, because $\delta^+_H(R_X)\subseteq X$.
+\item Let $X^*$ be a minimum $(S_r,v)$-separator, so $|X^*|=\ell$, and let $M:=R_{H-X^*}(S_r)$. Then $\delta^+_H(M)\subseteq X^*$, so $d(M)\le\ell$.
+\end{itemize}
+Put $U:=R_X\cup M$ and $W:=R_X\cap M$. We have $S_i\subseteq S_r\subseteq M$ and $S_i\subseteq R_X$, so $W\supseteq S_i$ and $v\notin W$. Submodularity and the lower bound give
+\[
+d(U)\le d(R_X)+d(M)-d(W)\le |X|+\ell-\ell=|X|\le b.
+\]
+
+Because $d(U)\le b$, no arc of $A$ leaves $U$. Hence $X_U:=\delta^+_H(U)$ is an $(S_r,v)$-separator with $|X_U|\le|X|$; note that $S_r\subseteq U$ and $v\notin U$.
+
+Every $x\in R_X$ is reached from $S_i\subseteq S_r$ by a path whose vertices all lie in $R_X\subseteq U$. Such a path uses no arc of $\delta^+_H(U)$, so $R_X\subseteq R_{H-X_U}(S_r)$. Applying Lemma~\ref{fl:imp}(b) to $X_U$ yields $Y$.
+\end{proof}
+
+\begin{lemma}[Safe deletion]\label{fl:prune}
+Let $e=(u,v)\in E(H)\setminus A$ with $e\notin Y_H(v)$. Then
+\[
+R_{H-e-F}(p_i)=R_{H-F}(p_i)
+\quad\text{for all } i \text{ and all } F\subseteq E(H)\setminus A \text{ with } |F|\le f.
+\]
+\end{lemma}
+
+\begin{proof}
+If $e\in F$, there is nothing to prove. Otherwise suppose, for contradiction, that some $w\in R_{H-F}(p_i)$ is not reachable in $H-e-F$.
+
+Take a simple $p_i$-$w$ path in $H-F$. It must use $e$, and it uses $e$ exactly once.
+\begin{itemize}
+\item Its prefix ending at $u$ avoids $e$, so $u$ is reachable in $H-e-F$.
+\item If $v$ were also reachable in $H-e-F$, the suffix from $v$, which avoids $e$, would reach $w$. So $v$ is not reachable.
+\end{itemize}
+
+In particular $v\notin S_i$, so $i\in I(v)$. Let $X:=F\cup\{e\}\subseteq E(H)\setminus A$. Then $X$ is an $(S_i,v)$-separator with $|X|\le b$ and $u\in R_{H-X}(S_i)$. Therefore $\ell_i\le|X|\le b$.
+
+Lemma~\ref{fl:dom} gives an important $(S_{r_{\ell_i}},v)$-separator $Y$ with $|Y|\le b$ and $u\in R_{H-Y}(S_{r_{\ell_i}})\not\ni v$. Then $e\in\delta^+_H(R_{H-Y}(S_{r_{\ell_i}}))\subseteq Y\subseteq Y_H(v)$, a contradiction.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{fl:pathftrs}]
+\emph{Construction.} Start with $H_0:=H$. While some arc $e_j\in E(H_j)\setminus A$ with head $v$ satisfies $e_j\notin Y_{H_j}(v)$, set $H_{j+1}:=H_j-e_j$. The sets $Y_{H_j}(\cdot)$ are recomputed in the current graph.
+
+\emph{Correctness.} Let $F\subseteq E(H)\setminus A$ with $|F|\le f$, and put $F_j:=F\cap E(H_j)$. Removing absent arcs changes nothing, so $H_{j+1}-F=(H_j-e_j)-F_j$. Lemma~\ref{fl:prune}, applied to $H_j$ with failure set $F_j$, gives
+\[
+R_{H_{j+1}-F}(p_i)=R_{H_j-F_j}(p_i)=R_{H_j-F}(p_i).
+\]
+Induction over $j$ yields the claim for the final graph $H'$.
+
+\emph{Size.} The process stops after at most $|E(H)|$ steps. At termination, every arc of $E(H')\setminus A$ entering $v$ lies in $Y_{H'}(v)$, so $v$ has at most $\kappa(b)$ such arcs. Summing over $v$ gives $|E(H')\setminus A|\le\kappa(b)\,n$.
+
+\emph{Running time.} Each round computes the levels $\ell_i$ by maximum-flow computations, with weight $b+1$ on the arcs of $A$, and lists important separators via Lemma~\ref{fl:imp}(c). Both steps are polynomial for fixed $f$.
+\end{proof}
+
+The proof uses the path only through the identity $R_{H-F}(p_i)=R_{H-F}(S_i)$. Hence it applies verbatim to any chain of nested source sets in which each queried source reaches its whole set through undeletable arcs. The case $a=1$ is ordinary single-source fault-tolerant reachability, which~\cite{ftrs} also obtain by important-separator pruning. The new ingredients are the nested suffixes and the domination of same-level suffixes by the largest one (Lemma~\ref{fl:dom}).
+
+\begin{remark}[Failures on the path are not allowed]\label{fl:path-fail}
+The undeletability of $A$ is essential. Let $H$ consist of the path $p_1\cdots p_a$, fresh vertices $x_1,\dots,x_a$, and all arcs $(p_j,x_l)$, so that $n=2a$.
+
+Allow a single failure on $P$. For $j<a$, failing $(p_j,p_{j+1})$ leaves $R(p_j)=\{p_j,x_1,\dots,x_a\}$, and each $x_l$ is then reached only through $(p_j,x_l)$. Hence all $a(a-1)=\Theta(n^2)$ such arcs are necessary.
+
+If instead $P$ is undeletable, keeping the arcs $(p_{a-1},x_l)$ and $(p_a,x_l)$ for every $l$ suffices for $f=1$.
+\end{remark}
+
+\subsection{Edge sparsity of near-minimum cuts}\label{fl:ssec-sparse}
+
+\begin{theorem}[Near-mincut sparsity]\label{fl:sparse}
+Let $G$ be a unit-capacity directed multigraph on $n$ vertices with terminals $s\ne t$ and $\lambda=\lambda_G(s,t)$. Let $k\ge 0$ be an integer.
+
+For every fixed $k$, a deterministic polynomial-time algorithm computes a set $E'_k\supseteq E_k(G)$ with the following size bounds.
+\begin{itemize}
+\item If $k=0$: $E'_0=E(f_0)$, so $|E'_0|\le\lambda(n-1)$.
+\item If $k\ge 1$:
+\[
+|E'_k|\;\le\;\lambda(n-1)+\kappa(2k)\,n\sum_{q=0}^{k}\binom{\lambda}{q}(\lambda-q+1)\;\le\;\lambda(n-1)+(k+1)\,\kappa(2k)\,(\lambda+1)^{k+1}n.
+\]
+\end{itemize}
+In particular, the edges of all inclusion-minimal $s$-$t$ cuts of size at most $\lambda+k$ number $O_k((\lambda+1)^{k+1}n)$.
+\end{theorem}
+
+The second inequality follows from $\binom{\lambda}{q}\le(\lambda+1)^q$ and $\lambda-q+1\le\lambda+1$. The algorithm does not enumerate minimal cuts, and $E'_k$ may contain edges that lie in no near-minimum cut.
+
+\par\smallskip\noindent\textbf{Construction.}\quad 
+Let $k\ge1$. For every $B\subseteq[\lambda]$ with $|B|\le k$, let $g=g_B$ and build the following certificates in $H=R_g$, each with failure budget $2k-1$ (so $b=2k$):
+\begin{itemize}
+\item for each clean index $j\notin B$, the certificate $H'_{B,j}\subseteq R_g$ of Theorem~\ref{fl:pathftrs} with path $\overleftarrow{P_j}$;
+\item the certificate $H'_{B,s}$ of Theorem~\ref{fl:pathftrs} with the one-vertex path $(s)$.
+\end{itemize}
+Let $E'_k$ consist of $E(f_0)$ together with every occurrence of $G$ whose residual arc lies in some certificate.
+
+\par\smallskip\noindent\textbf{Size of the construction.}\quad 
+The path arcs of the certificates are reversed occurrences of $E(f_0)$. Each certificate therefore contributes at most $\kappa(2k)\,n$ new occurrences. A set $B$ with $|B|=q$ yields $\lambda-q+1$ certificates, which gives the stated bound. There are $O(\lambda^k)$ choices of $B$, and each certificate costs polynomial time for fixed $k$.
+
+The certificate $H'_{B,s}$ is needed only when no path is clean. Otherwise $s$ lies on every $\overleftarrow{P_j}$.
+
+\par\smallskip\noindent\textbf{Two standard facts.}\quad 
+
+\begin{lemma}[Witnesses of minimality]\label{fl:minwit}
+Let $C$ be an inclusion-minimal $s$-$t$ cut, let $S:=R_{G-C}(s)$, and let $T:=V\setminus S$. Then:
+\begin{enumerate}
+\item $C=\delta^+_G(S)$;
+\item for every $e=(u,v)\in C$ there are a simple $s$-$u$ path in $G[S]$ and a simple $v$-$t$ path in $G[T]$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) An occurrence that leaves $S$ and is not in $C$ would extend $S$. Hence $\delta^+_G(S)\subseteq C$. Since $\delta^+_G(S)$ is itself an $s$-$t$ cut, minimality gives equality.
+
+(2) By minimality, $G-(C\setminus\{e\})$ has an $s$-$t$ path. Any such path uses $e$; choose a simple one, which uses $e$ exactly once.
+\begin{itemize}
+\item Its prefix ending at $u$ avoids $C$, so all its vertices lie in $S$.
+\item Suppose its suffix starting at $v$ entered $S$. To reach $t\in T$ it would then have to leave $S$ through $\delta^+_G(S)=C$, but it avoids $C$. Hence the suffix lies in $T$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Residual cut size]\label{fl:count}
+Let $g$ be an integral $s$-$t$ flow of value $\ell$, and let $s\in S$, $t\notin S$. Then $|\delta^+_{R_g}(S)|=|\delta^+_G(S)|-\ell$.
+\end{lemma}
+
+\begin{proof}
+The residual arcs leaving $S$ are of two kinds:
+\begin{itemize}
+\item occurrences of $\delta^+_G(S)$ with $g=0$;
+\item occurrences of $\delta^-_G(S)$ with $g=1$.
+\end{itemize}
+Their number is
+\[
+|\delta^+_G(S)|-g(\delta^+_G(S))+g(\delta^-_G(S))=|\delta^+_G(S)|-\ell,
+\]
+because the net flow across $S$ equals $\ell$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{fl:sparse}]
+\emph{Step 1: the cut and the cancelled paths.}
+Let $C$ be an inclusion-minimal $s$-$t$ cut with $|C|=\lambda+i$, where $0\le i\le k$. Let $S,T$ be as in Lemma~\ref{fl:minwit}, and fix $e=(u,v)\in C$.
+
+If $f_0(e)=1$, then $e\in E(f_0)\subseteq E'_k$, and we are done. Assume from now on that $f_0(e)=0$.
+
+Let $\beta$ be the number of occurrences of $\delta^-_G(S)$ used by $f_0$ (the \emph{back-crossings}), and let $\rho$ be the number of unused occurrences of $C$. By Lemma~\ref{fl:count} for $f_0$, we have $\beta+\rho=i$.
+
+Let $B$ be the set of indices of $f_0$-paths containing a back-crossing, and let $q:=|B|$. Each back-crossing lies on exactly one path, so $q\le\beta\le i\le k$. Hence $B$ was enumerated. Let $g=g_B$.
+
+\emph{Step 2: shape of the clean paths and of the residual cut.}
+A clean path $P$ starts in $S$, ends in $T$, and never uses an occurrence of $\delta^-_G(S)$. Hence it crosses from $S$ to $T$ exactly once and never returns:
+\[
+P=P^S\cdot(x_P,y_P)\cdot P^T,
+\]
+where $P^S$ lies in $G[S]$, $(x_P,y_P)\in C$, and $P^T$ lies in $G[T]$.
+
+Let $Z:=\delta^+_{R_g}(S)$. Since no clean path uses an occurrence of $\delta^-_G(S)$, $Z$ contains no reverse arcs. So $Z$ consists exactly of the forward arcs of the $g$-unused occurrences of $C$. In particular:
+\begin{itemize}
+\item $Z$ is disjoint from every $\overleftarrow{P_j}$ with $j\notin B$;
+\item $e\in Z$, because $g(e)\le f_0(e)=0$;
+\item by Lemma~\ref{fl:count}, $|Z|=|C|-(\lambda-q)=i+q\le 2k$.
+\end{itemize}
+
+\emph{Step 3: a residual walk through $e$.}
+Let $\pi$ be the $s$-$u$ path and $\sigma$ the $v$-$t$ path from Lemma~\ref{fl:minwit}. We transform each into a residual walk.
+
+\emph{From $\pi$, a $z$-$u$ walk in $R_g[S]$.}
+\begin{itemize}
+\item If $\pi$ contains no $g$-used occurrence, it is a forward residual path, and we set $z=s$.
+\item Otherwise, let $(x,y)$ be the last $g$-used occurrence on $\pi$. It lies on a clean path $P$. Both its ends lie in $S$, so it is an arc of $P^S$, and $y$ lies on $P^S$ at or before $x_P$. In $R_g$, the reversed segment of $P^S$ leads from $x_P$ to $y$ inside $S$. From $y$, the remainder of $\pi$ consists of $g$-unused occurrences, which are forward arcs inside $S$. Set $z=x_P$, a vertex of $\overleftarrow{P}$.
+\end{itemize}
+
+\emph{From $\sigma$, a $v$-$w$ walk in $R_g[T]$.}
+\begin{itemize}
+\item If $\sigma$ contains no $g$-used occurrence, it is a forward residual path, and we set $w=t$.
+\item Otherwise, let $(x',y')$ be the first $g$-used occurrence on $\sigma$. It lies on the segment $P'^T$ of some clean path $P'$. The part of $\sigma$ from $v$ to $x'$ is forward and lies in $T$. In $R_g$, the reversed segment of $P'^T$ leads from $x'$ back to $y_{P'}$ inside $T$. Set $w=y_{P'}$.
+\end{itemize}
+
+\emph{Step 4: applying a certificate.}
+Concatenate the two walks with $e$ to obtain a $z$-$w$ walk in $R_g$. Its only arc leaving $S$ is $e$. Let $F:=Z\setminus\{e\}$; then $|F|\le 2k-1$ and $F$ avoids all reversed clean paths. Two facts follow:
+\begin{itemize}
+\item $w\in R_{R_g-F}(z)$, since the walk avoids $F$;
+\item in $R_g-F$, every $z$-$w$ path leaves $S$ and must therefore use $e$, the only remaining arc of $\delta^+_{R_g}(S)$.
+\end{itemize}
+
+Choose a certificate:
+\begin{itemize}
+\item if $z=x_P$, take $H'_{B,j}$ where $P=P_j$;
+\item if $z=s$, take $H'_{B,s}$.
+\end{itemize}
+In either case $z$ is a vertex of the certificate's path. By Theorem~\ref{fl:pathftrs}, applied with failure set $F$, the certificate preserves $w\in R(z)$. It therefore contains a $z$-$w$ path of $R_g-F$, and hence contains the forward arc of $e$. So $e\in E'_k$.
+
+\emph{Case $k=0$.} Here $i=0$, and then $|Z|=i+q=0$. So $Z=\emptyset$, which contradicts $e\in Z$. Hence the case $f_0(e)=0$ cannot occur, and $E_0(G)\subseteq E(f_0)$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Why cancellation is necessary.}\quad 
+Two features of the proof matter.
+\begin{itemize}
+\item The set $Z$ need not be a minimal cut of $R_g$, and the terminals $z,w$ depend on $e$. The argument requires reachability from \emph{every} vertex of a reversed clean path, which is exactly what Theorem~\ref{fl:pathftrs} provides.
+\item The failures $Z\setminus\{e\}$ never lie on the reversed clean paths, because every path that crosses back was cancelled. Without cancellation, the failures could hit the source path, and Remark~\ref{fl:path-fail} shows this would force quadratic size.
+\end{itemize}
+The union over all cancellation sets $B$ with $|B|\le k$ is what contributes the factor $\sum_{q\le k}\binom{\lambda}{q}(\lambda-q+1)$.
+
+\subsection{An exact fault-tolerant flow preserver}\label{fl:ssec-pres}
+
+\begin{lemma}\label{fl:onestep}
+Let $H$ satisfy $\lambda_H(s,t)=\lambda$, and let $e\in E(H)\setminus E_f(H)$. Then $\lambda_{H-e-F}=\lambda_{H-F}$ for every $F\subseteq E(H)$ with $|F|\le f$.
+\end{lemma}
+
+\begin{proof}
+If $e\in F$, there is nothing to prove. Otherwise suppose $\lambda_{H-e-F}<\lambda_{H-F}$; deleting one occurrence lowers the value by at most one, so $\lambda_{H-e-F}=\lambda_{H-F}-1$. Let $C''$ be a minimum cut of $H-e-F$, so $|C''|=\lambda_{H-F}-1$.
+
+The set $C''\cup F\cup\{e\}$ is an $s$-$t$ cut of $H$ of size at most $\lambda_{H-F}+f\le\lambda+f$. It contains an inclusion-minimal cut $D$ of $H$.
+\begin{itemize}
+\item If $e\notin D$, then $C''\cup F$ is a cut of $H$. Hence $C''$ is a cut of $H-F$ of size $\lambda_{H-F}-1$, which is impossible.
+\item Therefore $e\in D$. Since $|D|\le\lambda+f$, this gives $e\in E_f(H)$, a contradiction. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{corollary}[Flow preserver]\label{fl:preserver}
+For every fixed $f\ge1$, a deterministic polynomial-time algorithm computes $H\subseteq G$ with
+\[
+|E(H)|\le\lambda(n-1)+(f+1)\,\kappa(2f)\,(\lambda+1)^{f+1}n
+\]
+such that $\lambda_{H-F}(s,t)=\lambda_{G-F}(s,t)$ for every $F\subseteq E(G)$ with $|F|\le f$. For $f=0$, the support of $f_0$ suffices.
+\end{corollary}
+
+\begin{proof}
+\emph{Construction.} Start with $H:=G$. Repeat the following: compute $E'_f(H)$ by Theorem~\ref{fl:sparse} applied to $H$; if some occurrence of $H$ lies outside $E'_f(H)$, delete it. Stop when $E(H)\subseteq E'_f(H)$.
+
+\emph{Correctness.} A deleted occurrence lies outside $E'_f(H)\supseteq E_f(H)$. Lemma~\ref{fl:onestep} with $F=\emptyset$ shows that $\lambda_H=\lambda$ is maintained, so the lemma applies at every round. As in the proof of Theorem~\ref{fl:pathftrs}, each round preserves all failure values, after intersecting $F$ with the current edge set.
+
+\emph{Size and time.} There are at most $|E|$ rounds. At termination the size bound of Theorem~\ref{fl:sparse} applies to $H$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Why the excess is $f$ and not $f-1$.}\quad 
+If $\lambda_{G-F}\le\lambda-1$, lifting a minimum cut of $G-F$ by $F$ gives a minimal cut of excess at most $f-1$. So excess $f-1$ suffices to locate the original cuts whose value strictly drops. Lemma~\ref{fl:onestep}, however, must also certify that deletions do not lower $\lambda_{H-F}=\lambda$ when $F$ does not reduce the value. In that case the lifted cut has size up to $\lambda+f$.
+
+\par\smallskip\noindent\textbf{Using the preserver.}\quad 
+After the failure set $F$ is known, $\lambda_{G-F}$, a minimum cut, and a maximum flow of $G-F$ are obtained by a maximum-flow computation on $H-F$. For example, $\lambda$ augmenting-path searches take $O(\lambda\,|E(H)|)$ time.
+
+\subsection{Scope, limitations, and relation to other results}\label{fl:ssec-scope}
+
+\par\smallskip\noindent\textbf{Exact limitations.}\quad 
+\begin{itemize}
+\item \emph{Dependence on the parameters.} The bounds are polynomial in $\lambda$ only for fixed $k$ or $f$. The factor $\kappa(2k)=2k(2k+1)16^k$ is exponential, and the binomial sum makes the dependence $(\lambda+1)^{k+1}$. No bound jointly polynomial in $\lambda$ and $f$ is claimed, and no matching lower bound is claimed.
+\item \emph{Union bound only.} Theorem~\ref{fl:sparse} bounds the union of the near-minimum cuts, through a superset that may contain edges lying in no such cut. It says nothing about the number of near-minimum cuts.
+\item \emph{Failure model.} The model has unit capacities and failures of individual edge occurrences. A capacitated edge whose failure removes all its parallel units is not covered.
+\item \emph{Undeletable path.} Theorem~\ref{fl:pathftrs} requires the source path to be undeletable, and Remark~\ref{fl:path-fail} shows that this requirement cannot be dropped.
+\item \emph{No fast queries.} The preserver supports no sublinear query. Answering a query requires a scan of $H-F$.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Relation to the oracles of this paper.}\quad 
+\begin{itemize}
+\item The value--cut oracle and the flow-difference oracle use the same cancellation (Lemma~\ref{fl:cancel-sparse}). After cancellation, at most $f$ units of residual flow remain to be found.
+\item The oracles achieve $O_f((\lambda+1)^f n\log n)$ and $O_f((\lambda+1)^f n)$ space together with fast queries.
+\item The preserver is a subgraph of $G$ with one more factor $\lambda+1$ and only linear-time queries. It neither implies nor follows from the oracle bounds.
+\item The flow-difference oracle does not rely on Theorem~\ref{fl:pathftrs}.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Relation to previous work.}\quad 
+\begin{itemize}
+\item For more than two failures, Section~9 of~\cite{ahi26} poses as open whether polynomial dependence on $\lambda$ is achievable for fixed $f$. Their general oracle, \cite[Theorem~8.4]{ahi26}, builds on directed flow augmentation~\cite{augment} and uses $2^{O((\lambda+f)^4\log(\lambda+f))}\,n\log n$ space.
+\item Theorem~\ref{fl:sparse} and Corollary~\ref{fl:preserver} achieve polynomial dependence on $\lambda$ for fixed excess at the level of sparse subgraphs, and our oracles achieve it at the level of queries.
+\item For one and two failures, \cite{ahi26} obtain $O(\lambda n)$ bounds. Ours are weaker there: for $k=1$, Theorem~\ref{fl:sparse} gives $O(\lambda^2 n)$. In this direction, \cite[Lemma~2.4]{ahi26} bounds by $2n$ the number of edges that are unused by the flow and lie in minimal cuts of size $\lambda+1$.
+\item The algebraic oracle of~\cite{cks26} uses $\tilde O((fn)^2)$ space and $\mathrm{poly}(f)$ query time, independently of $\lambda$. This is a separate tradeoff. It is preferable when $\lambda$ is large, whereas our bounds are linear in $n$ when $\lambda$ and $f$ are small.
+\item Theorem~\ref{fl:pathftrs} extends the important-separator pruning of~\cite{ftrs} from a single source to the nested sources of an undeletable path.
+\end{itemize}
+
+\begin{thebibliography}{99}
+\bibitem{ahi26} M. Ahi, K. Choudhary, S. Pande, Pushpraj, and L. Saggi. Maximum-flow and minimum-cut sensitivity oracles for directed graphs. ITCS 2026. \url{https://arxiv.org/abs/2512.00153}.
+\bibitem{augment} E. J. Kim, S. Kratsch, M. Pilipczuk, and M. Wahlstr{\"o}m. Flow-augmentation I: Directed graphs. \url{https://arxiv.org/abs/2111.03450}.
+\bibitem{ftrs} D. Lokshtanov, P. Misra, S. Saurabh, and M. Zehavi. A brief note on single source fault tolerant reachability. \url{https://arxiv.org/abs/1904.08150}.
+\bibitem{cks26} K. Choudhary, A. Kumar, and L. Saggi. Sensitivity oracles for matroid packing, matroid covering, and matching problems with applications. \url{https://arxiv.org/abs/2609.01283}.
+\end{thebibliography}
+\end{document}
