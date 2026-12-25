@@ -29,7 +29,7 @@ For binary ERP with $g\notin[0,1]$ we give $n+1$ fixed queries of length $n$ tha
 \item if $g\notin S$, recovery uses $O(\sigma n)$ queries over a fixed palette of at most $2\sigma$ values;
 \item if $g\in S$, recovery is impossible.
 \end{itemize}
-For ordinary DTW, adjacent-midpoint probes give at most $\sigma+(\sigma-1)(5n-2)$ queries of length at most $n$, using only $\sigma-1$ fixed auxiliary values. For $p>1$ we give $n+2$ queries with two fixed auxiliary values. For any scalar alphabet of size at least three, ordinary DTW with only one extra query symbol cannot identify all length-six inputs, even adaptively. Thus for ternary alphabets our two-midpoint construction is palette-optimal. Finally, we separate high-precision and growing-palette (CRT) variants that trade query count against numerical precision.
+For every $p\ge1$, an asymmetric step construction recovers even an arbitrary bounded real input using exactly $n$ queries of length at most $n$ and two fixed outside values. The query count is optimal for continuous real inputs. An alternative ordinary-DTW construction uses only adjacent midpoints of the input alphabet. For any scalar alphabet of size at least three, ordinary DTW with only one extra query symbol cannot identify all length-six inputs, even adaptively. Thus the two-outside-value construction is palette-optimal for every scalar alphabet of size at least three. Finally, we separate high-precision and growing-palette (CRT) variants that trade query count against numerical precision.
 \end{abstract}
 
 \section{Introduction}
@@ -66,7 +66,7 @@ For every fixed finite $S\subset\mathbb R$, there is a fixed nonadaptive family 
 For every fixed finite $S\subset\mathbb R$ and every $p>1$, there is a fixed nonadaptive family of $n+2$ queries with two fixed auxiliary real values, depending only on $S$ and $p$, whose exact $\mathrm{DTW}_p$ values determine every nonempty $s\in S^{\le n}$.
 \end{theorem}
 
-Theorems~\ref{rec:dtw} and~\ref{rec:p} are proved in the subsequent sections; Theorem~\ref{rec:adjacent-main} gives a smaller palette for ordinary DTW. Here we prove Theorem~\ref{rec:main} and the precision tradeoffs of Section~\ref{rec:erp-precision}.
+Theorems~\ref{rec:dtw} and~\ref{rec:p} are proved in the subsequent sections; Theorem~\ref{rec:asymmetric-main} is the strongest DTW result for every $p\ge1$: two auxiliary values and $n$ queries, with scalar monotone-inversion decoding. Theorem~\ref{rec:adjacent-main} gives the alternative adjacent-midpoint palette. Here we prove Theorem~\ref{rec:main} and the precision tradeoffs of Section~\ref{rec:erp-precision}.
 
 \par\smallskip\noindent\textbf{Relation to prior work.}\quad 
 Hu et al.~\cite{hu23} (ITCS 2023, arXiv:2209.05676) already use step probes for binary inputs \cite[Theorem~6.14, Lemmas~6.15, 6.18--6.19]{hu23} and a prime/CRT encoding \cite[Appendix~D]{hu23}. We use both as tools and claim neither.
@@ -79,7 +79,7 @@ In that outside case both input bits lie on the same side of $g$, so the mirror 
 \item the resulting query families and decoders;
 \item the precision tradeoffs.
 \end{itemize}
-Sections~\ref{rec:adjacent} and the auxiliary lower bound answer the ordinary-DTW ternary extension with the optimal number of extra symbols.
+Section~\ref{rec:asymmetric} and the auxiliary lower bound answer the ordinary-DTW finite-alphabet extension with the optimal number of extra symbols, and the upper bound applies even to bounded real inputs.
 
 \section{The matching reformulation}
 
@@ -737,6 +737,160 @@ List the alphabet as $a_1<\cdots<a_\sigma$, $\sigma\ge3$. Positive affine transf
 If the auxiliary value is at least $a_2$, or absent, the lowest pair has precisely the first property. Otherwise the sole new value lies below $a_2\le a_{\sigma-1}$, so the highest pair has the reflected property. This proves the existence of an invisible length-six pair in every case. Since all answers are equal, the pair also yields identical transcripts for any adaptive algorithm using the same randomness.
 \end{proof}
 The binary non-identifiability result in \cite[Theorem~6.1]{hu23} concerns binary queries. The one-sided lemma above permits arbitrarily many high-side real values and implies a ternary auxiliary-alphabet obstruction. The open extension of the binary probe--guard method in \cite[Appendix~G]{hu26} does not explicitly require the ternary alphabet to have just one extra symbol; our theorem identifies why preserving that particular restriction is impossible. It applies to ordinary DTW only, consistent with the finite-$p>1$ constructions above.
+
+
+\section{Optimal two-symbol recovery with an asymmetric step}
+\label{rec:asymmetric}
+
+The strongest scheme uses two values strictly outside the known input
+range. An expensive prefix and a cheaper final row force a canonical
+alignment, even when the input length is unknown. The argument
+works for every power \(p\ge1\).
+
+\begin{theorem}\label{rec:asymmetric-main}
+Fix \(p\ge1\), \(R\ge0\), and a length bound \(n\).
+Every nonempty real word \(s\in[-R,R]^{\le n}\) can be recovered
+exactly from \(n\) nonadaptive \(\mathrm{DTW}_p\) queries, each
+of length at most \(n\), over just two fixed outside values
+depending only on \(R,p\). Decoding uses \(O(n)\) scalar
+operations and inversions of strictly monotone one-variable functions.
+For \(p=1\) each inversion uses ordinary arithmetic. For a given
+finite alphabet of size \(\sigma\), inversion can instead be
+implemented by binary search in a sorted alphabet, giving
+\(O(n\log(\sigma+1))\) operations.
+
+For bounded real inputs with nonempty interior, \(n\) probes are
+necessary in the nonadaptive model. For ordinary DTW on any finite
+alphabet of size at least three, the two auxiliary values are
+necessary for \(n\ge6\), even with unlimited adaptive probes.
+\end{theorem}
+
+\begin{proof}
+Choose \(M>\max\{2R,4Rp\,5^{p-1}\}\), with \(M>0\), and set
+\(H=2M\), \(L=-M\). Define the two local cost functions
+\[
+ a(x)=(H-x)^p,\qquad b(x)=(M+x)^p,\qquad d(x)=a(x)-b(x).
+\]
+On \([-R,R]\), \(d\) is positive and strictly decreasing, while
+\(b\) is strictly increasing. Let \(A=\min a(x)\) and
+\(D=\max d(x)\) on this interval. Then \(A>D\):
+indeed the range of \(a\) is at most
+\(2Rp(2M+R)^{p-1}\), by the mean-value theorem, less than
+\((M-R)^p\le b(x)\) under the stated choice.
+In particular \(\max a-\min b<\min a\).
+The functions and these bounds are public.
+
+Use precisely the following \(n\) queries:
+\[
+ Q_t=H^t L,\qquad t=0,\ldots,n-1 ,
+\]
+where a power denotes repetition. Write \(C_t=\mathrm{DTW}_p(Q_t,s)\)
+for their answers. Let the unknown input length be \(m\), and
+\(B_s=\sum_{j=1}^m b(s_j)=C_0\).
+
+\par\smallskip\noindent\textbf{Before the length threshold.}\quad
+For \(0\le t<m\), we prove
+\[
+ C_t=B_s+\sum_{j=1}^t d(s_j).                 \tag{2}\label{eq:asym}
+\]
+The candidate alignment consumes the first \(t\) input symbols
+one-to-one in the high rows, followed by the remaining suffix
+in the final low row. For \(t=0\) the formula is the singleton
+answer. For \(1\le t<m\), consider any alignment and let \(r\)
+be the last input column visited in the high rows. The high part
+visits precisely the first \(r\) input columns, with \(t+h\)
+cells for some \(h\ge0\), so \(v=t+h-r\ge0\) extra visits repeat
+input columns. Let \(o=1\) if the low row begins by sharing
+column \(r\), and \(o=0\) if it begins at \(r+1\).
+The cost is
+\[
+ B_s+\sum_{j=1}^r d(s_j)
+ +\sum_{\text{extra high visits}} a(s_j)+o\,b(s_r).
+\]
+If \(r\ge t\), the difference from (2) is nonnegative since \(d>0\).
+If \(r<t\), then \(v\ge t-r\), and the difference is bounded below by
+\[
+ -(t-r)D+v A+o\,b(s_r)
+ \ \ge\ (t-r)(A-D)>0.
+\]
+Thus the candidate is optimal. The strict inequalities rule out
+any extra visits or overlap in an optimal alignment before the
+threshold.
+
+\par\smallskip\noindent\textbf{Detecting the unknown length.}\quad
+For \(t\ge m\), consider the possible high-prefix endpoints
+\(r=1,\ldots,m\). Because all high rows equal \(H\), the minimum
+cost of their alignment to the prefix of length \(r\) is
+\[
+ \sum_{j=1}^r a(s_j)+(t-r)\min_{1\le j\le r} a(s_j).
+\]
+The lower bound follows from counting the required rows and
+columns, and is attained by vertically repeating a minimum-cost
+column. If \(r<m\), the final low row can start at \(r+1\);
+if \(r=m\), it must share the last column.
+These are the cheapest possibilities, since any unnecessary
+low-row overlap adds positive cost. Each candidate cost is
+affine in \(t\), with slope at least \(A\). Their minimum hence
+increases by at least \(A\) per unit increment of \(t\).
+
+It remains to show the first large increment at \(t=m\). For
+\(r<m\), the same candidate is available at \(t=m-1\), where
+its cost is at least \(C_{m-1}\); increasing \(t\) adds at least
+\(A\). For \(r=m\) the cost at \(t=m\) is
+\(\sum_{j=1}^m a(s_j)+b(s_m)=C_{m-1}+a(s_m)\), also at least
+\(C_{m-1}+A\), using (2). This also handles \(m=1\)
+(the \(r<m\) case is then empty). In contrast, for \(1\le t<m\)
+the increment is \(d(s_t)\le D<A\).
+
+Consequently the first index \(t\in\{1,\ldots,n-1\}\) with
+\(C_t-C_{t-1}\ge A\) is exactly \(m\). If there is no such
+index then \(m=n\). For each \(1\le t<m\), invert
+\(d(s_t)=C_t-C_{t-1}\), and recover the final symbol by inverting
+\[
+ b(s_m)=C_0-\sum_{j=1}^{m-1}b(s_j).
+\]
+For \(m=1\) the empty sum is zero.
+All queries have length at most \(n\), and are fixed independently
+of the responses. When \(p=1\), \(d(x)=H-M-2x\), \(b(x)=M+x\),
+so the decoder needs no nonlinear inversion. For a finite
+alphabet the function evaluations on the sorted alphabet
+are monotone and can be searched.
+
+The palette lower bound for ordinary DTW is
+Theorem~\ref{rec:ternarylower}. For the query-count lower bound
+on bounded real inputs, restrict to words of known length \(n\)
+in the open box \((-R,R)^n\), where \(R>0\).
+Each fixed DTW answer is continuous: it is the minimum of
+finitely many continuous alignment cost functions. An injective
+continuous map from this open subset of \(\mathbb R^n\) to
+\(\mathbb R^q\) with \(q<n\) does not exist, by invariance of
+domain (pad the map by zero coordinates). Thus a nonadaptive
+reconstruction scheme needs \(q\ge n\). In the ordinary
+\(p=1\) case an elementary argument also suffices: finitely
+many fixed queries give piecewise-affine answers, so their
+joint map is affine on some open set, with rank at most \(q<n\).
+This query-count lower bound is for real signals, not a claim
+of exact query-count optimality on finite alphabets.
+\end{proof}
+
+\begin{example}
+With \(p=1\), \(R=2\), use \(M=10\), \(H=20\), and
+\(s=(2,-1,1)\). The first three answers are \(32,38,50\).
+They give increments \(6,12\), both below \(A=18\).
+If \(n>3\), the next increment is at least \(18\), so the
+decoder detects length three. The first two symbols are
+\((10-6)/2=2\) and \((10-12)/2=-1\), and the last follows
+from \(C_0=30+\sum_j s_j\).
+\end{example}
+
+The key to the asymmetric step is that extending the expensive
+prefix by repeating a column costs more than the maximum possible
+gain from moving the split. This extends binary step probes,
+already present in \cite{hu23}, to arbitrary bounded scalar
+signals with only two outside values. The next section gives
+a different construction when one wishes to use only
+adjacent midpoint auxiliaries instead.
+
 
 
 \section{Recovery with adjacent midpoints}\label{rec:adjacent}
