@@ -1,0 +1,562 @@
+\begin{abstract}
+We study the directed single-source widest path problem, also called the bottleneck path problem. The input is a directed graph with $n$ vertices and $m$ arcs, a source $s$, and arc capacities taken from a totally ordered set. Capacities may only be compared and copied. For every vertex $v$ we must output the largest value, over all $s$--$v$ paths, of the smallest capacity on the path.
+
+We give a Las Vegas algorithm with the following guarantees.
+\begin{itemize}
+\item It is always exact.
+\item On every input it runs in expected time $O(n+m\log\log(n+2))$. More precisely, the bound is $O(n+m+m'\log\log(n+2))$ after merging parallel arcs of the same direction.
+\item It uses $O(n+m)$ words of space.
+\end{itemize}
+The only randomized step is the choice of a sample of input capacities, called \emph{clocks}. This step uses $O(\log\log(n+2))$ fair random bits. For every fixed sample the rest of the algorithm is deterministic, and we prove an explicit bound on its running time in terms of the sample.
+
+The algorithm settles true values layer by layer, from the largest downward. Each vertex holds a lower bound, and these lower bounds are forwarded along maximum outgoing pointers. Cycles of pointers are contracted into \emph{bags} with weighted parent arcs. The sorted clocks measure how far below the current threshold a request lies, and alarms on the clocks block repeated forwarding. A convexity argument over the streams of inputs arriving at each point shows that the number of requests, alarms and route switches is linear. Forwarding is accelerated with priority chains that are stored in weighted sequences.
+
+
+\end{abstract}
+
+\section{Introduction}\label{g:sec-intro}
+
+\subsection{The problem}\label{g:sec-intro-problem}
+
+Let $G=(V,E)$ be a directed graph with a source $s\in V$. Every arc carries a capacity from a totally ordered set. We write $\wedge$ for minimum and $\vee$ for maximum. The value of a path is the $\wedge$ of its arc capacities, and the empty path has value $+\infty$. The \emph{widest value} $d(v)$ is the $\vee$ of the values of all $s$--$v$ paths, with $\vee\emptyset=-\infty$. The goal is to output $d(v)$ for every vertex, indexed by vertex number.
+
+The algorithm treats capacities only through comparisons and copying. In particular, it never reads the bits of a capacity.
+
+\subsection{Background}\label{g:sec-intro-background}
+
+There is a classical Dijkstra-like algorithm for this problem. It keeps a priority queue of tentative values, and with Fibonacci heaps \cite{ft} it runs in $O(m+n\log n)$ comparisons. On sparse graphs this is the cost of sorting the vertices.
+
+Duan, Lyu, Wu and Xie \cite{duan2018} gave the first algorithm that beats sorting for sparse graphs. Their algorithm runs in expected time $O(m\sqrt{\log n})$.
+
+Bounds for the single-pair version of the problem, which asks for the bottleneck value between one fixed pair $s,t$, concern a different problem. They do not give all-destination outputs, and we do not compare against them.
+
+Our bound replaces the $\sqrt{\log n}$ factor by $\log\log(n+2)$ on the merged arcs. It adds only linear work on the raw input.
+
+\subsection{Main result and model}\label{g:sec-intro-result}
+
+\paragraph{Model.} We use a word RAM with words of $\Theta(\log(n+m+2))$ bits. Words support addressing by index and arithmetic on auxiliary small integers.
+
+Capacities are opaque. They are only compared and copied.
+
+Every small mask used by the algorithm has $O(\log L)$ bits, where $L=\Theta(\log(n+m+2))$ is defined in Section~\ref{g:sec-input}. Operations on these masks use precomputed tables. Each table has size bounded by a fixed-degree polynomial in $L$.
+
+\paragraph{Randomness.} Randomness is used for exactly one purpose: choosing the set of clocks among the input capacities. No other step is random.
+
+\begin{theorem}[Main theorem]\label{g:thm-main}
+Consider directed single-source widest paths with arbitrary comparison capacities. Let $m'$ denote the number of arcs after parallel arcs of the same direction are merged. There is a Las Vegas algorithm with the following properties.
+\begin{enumerate}
+\item It always outputs the exact widest value of every vertex.
+\item On every input its expected running time is $O(n+m+m'\log\log(n+2))$.
+\item It uses $O(n+m)$ words of space.
+\item Its only random choice is the clock sample, which uses $O(\log\log(n+2))$ fair random bits.
+\end{enumerate}
+\end{theorem}
+
+The deterministic core of Theorem~\ref{g:thm-main} is the following bound for a fixed sample. The quantities $N$, $u$, $|S|$ and $g_i$ are defined in Section~\ref{g:sec-input}.
+
+\begin{theorem}[Fixed-sample bound]\label{g:thm-ledger}
+Let $S$ be any fixed set of finite original keys that are still in use after preprocessing. Use $S$ as the clock set. Then the algorithm is exact and runs deterministically in time
+\begin{equation}\label{g:eq-ledger}
+ O\Big(n+m+Nu+|S|\log_2(|S|+2)+\sum_i g_i\log_2(g_i+2)\Big),
+\end{equation}
+using $O(n+m)$ words.
+\end{theorem}
+
+Two further remarks fix the scope of these results.
+\begin{itemize}
+\item The expectation of the last two terms of \eqref{g:eq-ledger}, over the clock distribution, is bounded in a later section.
+
+\end{itemize}
+
+\subsection{Ideas through small examples}\label{g:sec-intro-examples}
+
+\paragraph{Layers from the top.} Take arcs $s\to a$ of capacity $9$, $s\to b$ of $4$, $a\to b$ of $6$, $b\to a$ of $8$, $b\to c$ of $7$, and $a\to c$ of $3$. Then:
+\begin{itemize}
+\item $d(a)=9$;
+\item $d(b)=4\vee(9\wedge 6)=6$;
+\item $d(c)=(6\wedge 7)\vee(9\wedge 3)\vee(4\wedge 7)=6$.
+\end{itemize}
+After the source is removed, its outgoing capacities become initial values: $a$ starts with $9$, $b$ with $4$, and $c$ with $-\infty$.
+
+The true values form two \emph{layers}: $\{a\}$ at value $9$ and $\{b,c\}$ at value $6$. Our algorithm settles one layer at a time, starting from the largest remaining true value. Settling a layer must never miss a vertex of that layer. Section~\ref{g:sec-nomiss} shows that it does not.
+
+\paragraph{Requests, maximum pointers and bags.} Every point holds a lower bound $H\le d$. Every active representative points along its outgoing record of maximum nominal capacity.
+
+A \emph{request} carries a value $h$ forward. It continues along pointers whose value is strictly larger than $h$, and it stops at the first structural obstacle.
+
+As an example, let $x\to y$ have capacity $8$, $y\to x$ capacity $6$, and $y\to z$ capacity $3$. Suppose $H(x)=2$. A request with $h=2$ leaves $x$ along $x\to y$ (since $8>2$) and sets $H(y)=2$. It then leaves $y$ along $y\to x$, which is $y$'s maximum pointer and satisfies $6>2$. The request now returns to $x$, closing a cycle.
+
+The weakest arc on this cycle has value $6$, and it is $y$'s selected record. Here the nominal value equals the weakest value. So we delete the record and absorb $y$ into the \emph{bag} of $x$, with a \emph{parent arc} $y\to x$ of value $6$. The parent arc records a fact: $x$ and $y$ reach each other through paths of width at least $6$.
+
+After this, $y$ is passive. Lower bounds held by $y$ are handed over to $x$. Repeated handovers form a handoff chain, which Lemma~\ref{g:lem-handoff} keeps sound.
+
+\paragraph{Clocks, scales and alarms.} The clocks are a sorted sample of keys, $\theta_1>\theta_2>\cdots$. Suppose $t$ clocks have already been passed, and $r(h)$ clocks lie strictly above a request value $h$. The request is then $r(h)-t$ clocks below the current threshold. Its \emph{scale} is $k=\lfloor\log_2(r(h)-t)\rfloor$.
+
+A point that blocks requests of scale $k$ sets an alarm at clock $t+2^k$. Until that clock is passed, every later request of the same scale can safely stop there.
+
+\paragraph{Priority chains.} Suppose pointers $p_1\to p_2\to p_3\to p_4$ were all used by one request of scale $3$. Then these points form a \emph{priority chain}
+\[
+p_1P_1p_2P_2p_3P_3p_4P_4,
+\]
+where each $P_j$ is a step-free \emph{guard} that stays attached to $p_j$. The chain's common working value and the common scale $b=3$ are stored once, on the chain.
+
+Now let a request of scale $1$ enter $p_3$ through some other pointer. Then the suffix $p_3P_3p_4P_4$ is cut off, its drop is $g=3-1=2$, and it is relabelled with scale $1$. The guard $P_2$ stays with the old prefix.
+
+If a later request again passes $p_2\to p_3$, the joint between the two pieces is \emph{ordinary}. Its cost is charged to the logarithmic decrease $\ln\frac{1+g}{1+g'}$ of the drops, and these charges telescope. Weighted sequences turn these logarithmic charges into running time.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{priority-chains.pdf}
+\caption{The graph algorithm maintains bags, shown as small rooted trees, and the acceleration layer groups successive real forwardings into priority chains. The dotted records are not priority connections. A new request entering a chain can take over the indicated suffix as one weighted-sequence operation; a structural stop may truncate that suffix. The diagram is schematic, not a decomposition of the input graph.}
+\label{fig:chains}
+\end{figure}
+
+\subsection{Organization}\label{g:sec-intro-org}
+
+The rest of the paper is organized as follows.
+\begin{itemize}
+\item Section~\ref{sec:ssbp-graph} gives the graph algorithm: reduction and model (Section~\ref{g:sec-input}), invariants on bags and records (Section~\ref{g:sec-bags}), forwarding and alarms (Section~\ref{g:sec-forward}), completeness of each layer (Section~\ref{g:sec-nomiss}), and the linear count of requests, alarms and switches (Section~\ref{g:sec-count}).
+
+\item Section~\ref{sec:ssbp-accounting} treats priority chains and true ages in detail.
+\item Section~\ref{sec:ssbp-weighted} gives the weighted sequence data structure.
+\item Later sections give the implementation of bag tables, the recovery of final values, verification and output, and the expectation over clock samples.
+\end{itemize}
+
+Readers who want to check only correctness can do so with Sections~\ref{g:sec-input}--\ref{g:sec-count} and the bag-table implementation, by simply walking up to $D$ steps one point at a time for every request. Sections~\ref{sec:ssbp-accounting} and \ref{sec:ssbp-weighted} only accelerate forwarding.
+
+\section{The graph algorithm}\label{sec:ssbp-graph}
+
+\subsection{Input, ground truth and the fixed-sample bound}\label{g:sec-input}
+
+\paragraph{Preprocessing.} The input is prepared in four steps.
+\begin{enumerate}
+\item Scan the adjacency lists by tail. Merge parallel arcs in linear time using head indices and timestamps, keeping the maximum key in each group of parallel arcs. Merging this way does not change any widest value.
+\item Order keys lexicographically by the pair (real key, fixed original arc identity). Identities are erased on output. Under this order, finite real keys are distinct. An artificial copy of a key keeps the identity of the key it copies.
+\item Delete self-loops, vertices not reachable from the source, and arcs into the source.
+\item Turn each outgoing arc of the source into an initial value at its head, and then remove the source. Every other vertex has initial value $-\infty$.
+\end{enumerate}
+After this, the true value $d$ of every reachable non-source vertex is a finite original key.
+
+\paragraph{Parameters.} Let $n_0$ be the number of reachable vertices, including the source. Then $n_0\le m'+1$. If only the source is reachable, the output is immediate. Otherwise set
+\[
+ N=n_0+m'+2,\qquad L=\lceil\log_2N\rceil,\qquad u=\lceil\log_2(L+2)\rceil,\qquad B=L,\qquad D=8B.
+\]
+
+\paragraph{Physical points.} For every remaining original vertex, create one \emph{physical copy} for each port and one for its initial value. A vertex with neither keeps a single copy. Connect the copies of one vertex by a one-way cycle of $+\infty$ arcs.
+
+This construction has the following properties.
+\begin{itemize}
+\item The total number of physical points is $O(N)$.
+\item Every physical point has constant native in-degree and out-degree.
+\item True values are unchanged.
+\end{itemize}
+
+\paragraph{Clocks and gaps.} Choose any $|S|$ of the finite original keys that are still in use as clocks. Sort them by comparisons as $\theta_1>\cdots>\theta_{|S|}$. Add sentinels $\theta_0=+\infty$ and $\theta_{|S|+1}=-\infty$.
+
+For $1\le i\le|S|+1$, let $g_i$ be the number of original keys $\kappa$ with $\theta_i\le\kappa<\theta_{i-1}$. In other words, a real clock belongs to the gap whose lower end it is.
+
+Theorem~\ref{g:thm-ledger} asserts the bound \eqref{g:eq-ledger} for every fixed sample.
+
+\paragraph{Where the terms of \eqref{g:eq-ledger} come from.} The terms are paid as follows.
+\begin{itemize}
+\item $n+m$ pays for preprocessing.
+\item $|S|\log_2(|S|+2)$ pays for sorting the clocks.
+\item $Nu$ pays for computing scales (Section~\ref{g:sec-forward}) and, through Section~\ref{sec:ssbp-accounting}, for accelerated forwarding.
+\item The gap term pays for the local heaps of true-layer candidates. Each gap heap holds at most $g_i$ candidates, after deduplication by original key.
+\end{itemize}
+
+\subsection{Preserving true widest values}\label{g:sec-bags}
+
+\begin{definition}[Bags, representatives, parent arcs]\label{g:def-bags}
+The physical points that are still present are partitioned into \emph{bags}. Each bag has exactly one \emph{active representative}, also called its \emph{root}. The other points of the bag are \emph{passive}. They point along \emph{parent arcs} toward the root.
+
+A parent arc of value $c$ certifies that its two endpoints are joined, in both directions, by original-graph paths of value at least $c$.
+
+For a point $p$ we use the following notation.
+\begin{itemize}
+\item $R(p)$ is the root of $p$'s bag.
+\item $\beta(p)$ is the minimum value on the parent path from $p$ to $R(p)$. At a root, $\beta=+\infty$.
+\end{itemize}
+These definitions give
+\begin{equation}\label{g:eq-beta}
+ d(p)\wedge\beta(p)=d(R(p))\wedge\beta(p).
+\end{equation}
+\end{definition}
+
+\paragraph{Marked roots.} When two small bags merge and the new bag has size at least $B$, its root is \emph{marked} permanently. A marked root never merges again and never exits early. It exits only when its true value is settled.
+
+Since each of the two merging bags had fewer than $B$ points, every bag has fewer than $2B$ physical points. In total $O(N/B)$ marked roots are created.
+
+\begin{definition}[Records and the effective graph]\label{g:def-records}
+An \emph{in-service record} $(p,q,w)$ consists of the following.
+\begin{itemize}
+\item Fixed physical endpoints $p$ and $q$.
+\item A \emph{nominal value} $w$.
+\item An \emph{actual representative arc} $R(p)\to R(q)$, with \emph{effective value} $a=w\wedge\beta(q)$.
+\end{itemize}
+Every record satisfies two conditions:
+\[
+\beta(p)\ge w,\qquad\text{and the original graph contains a $p$--$q$ path of value at least $w$.}
+\]
+
+The initial records are the physical arcs. Each active representative $r$ has an \emph{in-graph initial value} $H_0(r)$. The \emph{effective graph} has the active representatives as vertices and the effective arcs as edges. Every effective arc has an original-path witness. Witnesses are used only in the proofs and are never stored.
+\end{definition}
+
+\begin{definition}[Invariants]\label{g:def-invariants}
+The algorithm maintains two invariants.
+
+\textbf{Strong invariant.} For every active representative, its widest value in the effective graph, computed from the seeds $H_0$ at all representatives, equals its true value $d$.
+
+\textbf{Lower-bound invariant.} Every physical point $p$ has a working lower bound $H(p)\le d(p)$, which only increases and starts at the point's initial value. These bounds satisfy
+\[
+H(r)\ge H_0(r)\quad\text{for every root } r,\qquad H(p)\wedge\beta(p)\le H(R(p))\quad\text{for every point } p.
+\]
+Raising $H_0$ also raises $H$. Raising $H$ alone does not change the graph.
+
+The values $H$ of all marked roots are kept in a max-heap that supports increase-key, for example a Fibonacci heap \cite{ft}.
+\end{definition}
+
+\paragraph{Maximum outgoing pointers.} Every unmarked representative selects, among the in-service out-records of its bag, the one with the highest nominal value. Ties are broken by a fixed rule, and self-loops are allowed. The selected record $(p,q,w)$ gives a \emph{physical pointer} from the representative directly to $q$, with value $w$.
+
+Passive points point to their parents. Marked roots, and roots with no out-record, have no pointer.
+
+A \emph{pointer lifetime} ends whenever the record, direction, value or role of the pointer changes. If the pointer is later changed back, this starts a new lifetime.
+
+\begin{lemma}[Single deletion and early exit]\label{g:lem-delete}
+Let $r$ be an unmarked root and $h=H(r)$. Both of the following operations preserve the strong invariant and the lower-bound invariant.
+\begin{enumerate}
+\item \emph{Single deletion.} Suppose the selected record $(p,q,w)$ of $r$ has $w>h$ but effective value $a\le h$. Delete the record and set $H_0(R(q))\gets H_0(R(q))\vee a$.
+\item \emph{Early exit.} Suppose every nominal out-value of $r$'s bag is at most $h$. Let the whole bag exit. Send the effective value of every outward record to the $H_0$ of the corresponding head representative, using $\vee$. Remove all records incident to the bag. Record the floor $h$ for $r$, without asserting $d(r)=h$.
+\end{enumerate}
+A self-loop can always be deleted directly.
+\end{lemma}
+
+\begin{proof}
+\textit{New seeds are valid.} Every new seed is witnessed by an original path. For an outward record $(p,q,w)$ from a root $r$ with $H(r)\le d(r)$, we have $\beta(p)\ge w$. So the original graph contains a path from $r$ to $p$, and then to $q$, of value at least $w$.
+
+\textit{No true path is lost.} Consider any optimal path of the old effective graph that uses the deleted record or the exiting bag. Take the last position at which it leaves the deleted record or the bag. The new seed placed at that head is at least the value of the path up to that point. Hence the seed at the head is sufficient.
+
+\textit{Self-loops.} A self-loop never lies on a widest path, so it can be removed.
+
+\textit{Lower bounds.} Raising $H_0$ raises $H$ at the same time, so the lower-bound invariant is kept.
+
+The true values of the points that exited are not asserted here. They are determined by the recovery procedure of the later sections.
+\end{proof}
+
+\paragraph{Cycles along pointers.} Section~\ref{g:sec-forward} guarantees two facts about any cycle closed by a request with value $h$:
+\begin{itemize}
+\item every forwarding value on the cycle is strictly larger than $h$;
+\item every root on the cycle has $H=h$.
+\end{itemize}
+Every such cycle contains at least one root.
+
+\begin{lemma}[Resolving a cycle]\label{g:lem-cycle}
+Let a request with value $h$ close a pointer cycle that satisfies the two facts above. The following procedure preserves both invariants.
+
+If the cycle contains only one root, delete that root's selected self-loop.
+
+Otherwise:
+\begin{enumerate}
+\item Let $c$ be the minimum value on the physical cycle, with ties broken by physical tail index.
+\item Attribute $c$ to the selected record $e$ that covers this step. Here $e$ covers one root pointer together with all passive steps from its head up to the head's root. If the cycle starts at a passive point, wrap around inside the cycle to find the preceding root.
+\item Let $e$ have nominal value $w$ and go from the bag of root $x$ to the bag of root $v$. Then the effective value of $e$ is exactly $c$, and the cycle shows that $x$ and $v$ reach each other in both directions with width at least $c$.
+\end{enumerate}
+Then exactly one of two cases applies, depending on how $w$ compares with $c$.
+\begin{itemize}
+\item \emph{Case $w=c$.} Delete $e$. Absorb $x$ into $v$'s bag, with parent $v$ and parent value $c$. Set $H_0(v)\gets H_0(v)\vee(H_0(x)\wedge c)$ and $H(v)\gets H(v)\vee H(x)$.
+\item \emph{Case $w>c$.} Delete $e$ and create the two records $(x,v,c)$ and $(v,x,c)$.
+\end{itemize}
+Each native record causes at most one such pair creation.
+\end{lemma}
+
+\begin{proof}
+\textit{The effective value of $e$ is $c$.} The effective value of $e$ is the minimum over the steps that $e$ covers, namely $w\wedge\beta(\text{head})$. This range of steps contains the cycle minimum $c$, and $c$ is the minimum over the whole cycle. Hence the effective value of $e$ is exactly $c$.
+
+\textit{Case $w=c$, tail side.} Since $e$ was a maximum selection, every remaining nominal out-value of $x$ is at most $c$. Hence the tail-side constraint $\beta\ge w$ is not violated after the new cut by $c$.
+
+\textit{Case $w=c$, records into $x$.} An old effective value into $x$ is cut by $c$ only once more.
+
+\textit{Case $w=c$, old paths.} Consider an old path that passes through $x$ and leaves again. Its exit value is at most $c$, so rerouting it through $v$ suffices. Every new lower bound has a true witness.
+
+\textit{Case $w=c$, lower bounds.} We have $H(x)=h<c$. This guarantees that the lower-bound invariant holds after the handover.
+
+\textit{Case $w>c$.} The record $(x,v,c)$ reproduces the deleted effective arc. The record $(v,x,c)$ is witnessed by the return path along the cycle.
+
+\textit{Case $w>c$, stability of the pair.} Suppose the two ends are still in different bags, and one of them is absorbed. At that moment it still has an out-record of nominal value $c$, so its cut value is at least $c$. Therefore neither head's cut ever falls below $c$. It follows that neither new record can be singly deleted because its head side was cut low, and neither can trigger another pair. Hence each native record causes at most one pair.
+
+\textit{Case $w>c$, later life of the pair.} After the two bags merge, both records are self-loops. If either end exits, both records are removed together.
+\end{proof}
+
+\begin{lemma}[Settling a true layer]\label{g:lem-layer}
+Suppose it is known that every present root has true value at most $\theta$. Flood from all roots with $H_0=\theta$ along effective arcs of value at least $\theta$. The roots reached are exactly the roots with $d=\theta$; this set may be empty.
+
+The layer is then settled in two steps.
+\begin{enumerate}
+\item Record the values of the whole layer.
+\item Send every outgoing effective value to the $H_0$ of the surviving head, using $\vee$. Then remove the layer and its incident records.
+\end{enumerate}
+Every outgoing effective value is strictly below $\theta$. After this, the remaining graph is still exact.
+\end{lemma}
+
+\begin{proof}
+To find the starting roots, maintain a table from original key indices to the roots whose current $H_0$ has that key. The whole layer is processed without interleaving any search.
+
+By the strong invariant, the roots reached by the flood have $d\ge\theta$, and therefore $d=\theta$. Conversely, consider a root with $d=\theta$. By the strong invariant it is reached from some seed with $H_0\ge\theta$ along arcs of value at least $\theta$. Since $H_0\le d\le\theta$, that seed has $H_0=\theta$.
+
+An outgoing arc of value at least $\theta$ would put its head into the layer. So every outgoing effective value is below $\theta$.
+
+Finally, consider an optimal path of the remaining graph that passes through the layer. Take its last exit from the layer. The new seed placed at that exit's head shows that the remaining graph is exact.
+\end{proof}
+
+\begin{lemma}[Structural events]\label{g:lem-structural-count}
+In total, the algorithm performs $O(N)$ of each of the following: record creations and deletions, absorptions, physical pointer changes, root exits, and $H_0$ updates.
+\end{lemma}
+
+\begin{proof}
+There are $O(N)$ native records, and by Lemma~\ref{g:lem-cycle} each causes at most one pair creation. There are $O(N)$ physical points, and each is absorbed or exits at most once. Every pointer change and every $H_0$ update is caused by one of these events.
+
+A merge of two bags only needs to choose between the two previous first choices of the bags. The tables are actually moved as described in a later section.
+
+These counts do not include the repeated increases of $H$ during physical forwarding.
+\end{proof}
+
+\subsection{Forwarding, alarms and true layers}\label{g:sec-forward}
+
+Throughout, $t$ is the number of clocks that have already been passed.
+
+\paragraph{Requests.} The following events each register an unordered request:
+\begin{itemize}
+\item every initial finite $H_0$;
+\item every increase of an $H_0$;
+\item every pointer change of an unmarked root;
+\item every root that receives a handover by absorption.
+\end{itemize}
+A marked root does not get a request; only its heap key is increased.
+
+In addition, when an in-record is removed, the tail root may be listed again if it is still present. Alarms that expire also become requests.
+
+A registration does not store a value. It refers to the current $H$ of the current representative.
+
+If a merge would affect a pending request, that request must either be replaced by a later request with handoff value at least as high, or be cancelled because the whole bag exits. An alternative is to store the original physical position of each queued request. When the request is taken out, we find the current representative, and we skip the request if that position has exited.
+
+\begin{definition}[Clock rank and scale]\label{g:def-scale}
+For a value $h$, let $r(h)$ be the number of clocks strictly greater than $h$.
+
+Consider a request whose root $r$ is still present, unmarked, and has finite $h=H(r)$. Since all earlier layers were settled correctly, $r(h)\ge t$.
+
+\emph{Case $r(h)=t$.} Register $h$ as a true-layer candidate in the local max-heap of the current gap, deduplicated by original key index, and stop immediately. If $h$ is itself the next clock, this is done only once.
+
+\emph{Case $r(h)>t$.} Set
+\[
+k=\lfloor\log_2(r(h)-t)\rfloor,\qquad \tau=t+2^k.
+\]
+Then $\theta_\tau>h$. The value of $k$ is found by binary search over the sequence $\theta_{t+1},\theta_{t+2},\theta_{t+4},\dots$, with $-\infty$ used beyond the table; this takes $O(u)$ time. All real forwarding steps of one request share the same $k$ and $h$.
+\end{definition}
+
+\paragraph{Last forwarding scale and in-routes.} Every point stores the scale $b$ of its last real forwarding. Initially $b=K+1$, where $K=L$.
+
+The \emph{in-route} of a forwarding step at a point is the lifetime of the physical pointer used to enter that point. The first point of every segment receives a fresh one-element in-route.
+
+\begin{lemma}[Monotone scales]\label{g:lem-scale-mono}
+At every point the real forwarding value never decreases. Consequently $b$ never increases.
+
+Moreover, suppose a request of scale $k$ reaches a point whose last forwarding had value $h'$ at time $t'$ with scale $b<k$. Then $r(h')-t'<2^k\le r(h)-t$, and the old $H$ satisfies $H\ge h'>h$.
+
+This scale constraint stays valid when the point changes role.
+\end{lemma}
+
+\begin{proof}
+\textit{Forwarding values do not decrease.} After forwarding value $h$, the point holds $H=h$. A later request with a smaller value stops at this larger old $H$.
+
+\textit{The scale bound.} Since $b<k$, we have $r(h')-t'<2^{b+1}\le 2^k\le r(h)-t$. Because $t'\le t$, this gives $r(h')<r(h)$, and hence $h'>h$. Since $H\ge h'$, the request stops at the old $H$.
+
+\textit{Roles.} Neither argument depends on whether the point is a root or passive.
+\end{proof}
+
+\begin{lemma}[Alarms]\label{g:lem-block}
+Let a position $z$ have received $h$, and let its current representative also have received at least $h$. Set an alarm at $z$ with scale $k$, to be released when clock $\tau=t+2^k$ is passed. Then the following hold.
+\begin{enumerate}
+\item Every later request of the same scale $k$ that reaches $z$ while the alarm is set has value $h'<\theta_\tau$, so it may stop at $z$.
+\item After $\tau$, a request with value at least $h$ must have a smaller scale, or go straight to the local heap.
+\end{enumerate}
+A request of smaller scale may pass $z$ early, and the old alarm still expires as usual. When the alarm is released and $z$ is still present, its current representative is listed again. Each point has at most one alarm per scale.
+\end{lemma}
+
+\begin{proof}
+\textit{First claim.} The later request arrives at time $t'\ge t$. Its scale is $k$, so $r(h')\ge t'+2^k\ge\tau$, which gives $h'<\theta_\tau$.
+
+\textit{Second claim.} Once $\tau$ has passed, a value at least $h$ has $r(\cdot)\le r(h)<t+2^{k+1}$. Its offset from the current $t\ge\tau$ is therefore less than $2^k$, so its scale is smaller than $k$ or its offset is zero.
+\end{proof}
+
+\paragraph{Clock blocks.} Three causes block a request.
+\begin{enumerate}
+\item \emph{Switch limit.} Consecutive real forwardings at a point with the same scale may change in-route $R_\star$ times, where $R_\star$ is a sufficiently large absolute constant. When the next forwarding would change in-route once more, the request stops and an alarm is set.
+\item \emph{Repointing.} Once a point that has really forwarded changes its pointer, it may no longer forward with its old $b$. This prohibition takes effect at once. An alarm is set only when a request actually wants to forward at that scale.
+\item \emph{Step limit.} A request stops after it has really forwarded through $D$ distinct physical points. An alarm is then set at an active representative that has already forwarded, chosen anywhere among positions $2B+1$ through $4B$ of this segment.
+
+Such a representative exists: consecutive passive points lie inside one bag, so fewer than $2B$ of them occur in a row.
+\end{enumerate}
+When a request meets an old block again, it does not set a new alarm.
+
+\paragraph{Stepwise semantics.} A request with value $h$ advances point by point. At each step the rules below are applied in priority order.
+\begin{enumerate}
+\item If $D$ distinct points have already been forwarded, stop. This rule takes priority over the coincidence check that follows.
+\item If the next point already lies in the current request's forwarding segment, resolve the first cycle by Lemma~\ref{g:lem-cycle}, and the request ends.
+\item If no coincidence has occurred and the request meets a marked root, or a point whose old $H$ exceeds $h$, it stops (a \emph{structural stop}). At a marked root, its heap key is raised.
+\item At an unmarked root that has no pointer, or whose maximum nominal value is at most $h$, raise $H$ to $h$ and perform early exit (Lemma~\ref{g:lem-delete}).
+\item If the request meets a block, or would exceed the switch limit, act as described under ``Clock blocks''.
+\item Otherwise the physical pointer used to forward must have value greater than $h$. Set the point's $H$ to $h$, record this in-route and the scale, and advance.
+\end{enumerate}
+An ordinary stop point also receives the value, with $\vee$. After the step limit is reached, the head arrived at only acts as a stop point that receives the value. The middle block of a long segment is still set.
+
+Setting $H\gets h$ in rule~6 is sound. A root pointer with value $w>h$ comes from a record $(p,q,w)$ with $\beta(p)\ge w$, and the original graph contains a path from the root through $p$ to $q$ of value at least $w$. A parent step of value greater than $h$ has a bidirectional witness.
+
+\begin{lemma}[Passive stops]\label{g:lem-passive-stop}
+Along the way, a request inspects only the value of each single parent step. Suppose it is about to stop at a passive point $z$, for any reason: weak value, old $H$, block, or step limit. Then it first checks $\beta(z)$.
+\begin{itemize}
+\item If $\beta(z)\le h$: find the record through which this pass entered the bag, and its physical head $q$. Perform the single deletion of Lemma~\ref{g:lem-delete}. No alarm is set at such a weak stop.
+\item If $\beta(z)>h$: hand $h$ directly to the current representative.
+\end{itemize}
+After every request ends, the lower-bound invariant holds.
+\end{lemma}
+
+\begin{proof}
+\textit{Case $\beta(z)\le h$.} Every parent step walked from $q$ to $z$ has value greater than $h$. Hence $a=\beta(q)=\beta(z)\le h<w$, so the single deletion applies.
+
+The passive points that were just raised to $h$ lie between $q$ and $z$. Each of them has $\beta=\beta(z)=a$, so it passes at most $a$ to its root. The root receives $a$ through the single deletion.
+
+\textit{Case $\beta(z)>h$.} Here the representative receives $h$ directly. If the stop happened at a larger old $H(z)$, the root already had $H\ge H(z)\wedge\beta(z)>h$.
+
+\textit{First coincidence at a passive point.} If the first coincidence occurs at a passive point, the segment from that point to its root has already been walked on the cycle. So the root has already received the value.
+\end{proof}
+
+\paragraph{Implementation of a pass.} A pass may first determine its real forwarding segment on the old graph and commit all of that segment's modifications together. Only then does it perform the stop actions, the blocks and the physical changes.
+
+\paragraph{Settling layers.} Once the unordered requests are exhausted, let $\theta$ be the largest of three values: the top of the marked-root heap, the next clock, and the top of the current gap heap. Settle the layer of $\theta$ by Lemma~\ref{g:lem-layer}. If a clock is passed, increase $t$ by one and release the corresponding alarms.
+
+Only the current gap needs a local heap. An isolated candidate may stay in it even if its originating request no longer exists. If there is no candidate at all, then, as Section~\ref{g:sec-nomiss} shows, no point is present any more.
+
+\subsection{Why the highest true value is never missed}\label{g:sec-nomiss}
+
+\begin{lemma}[Handoff]\label{g:lem-handoff}
+Suppose the starting root of a request has received a value $h$. Then, as long as its physical position is present, its current representative has $H\ge h$. We say that the position is still \emph{covered} by $h$.
+\end{lemma}
+
+\begin{proof}
+Absorption is the only event that moves the position's root. When the position is an active root and is absorbed, its cut value satisfies $c>H\ge h$, and the receiving root gets a lower bound that is at least as large. The same argument applies to every later receiver along the handoff chain.
+\end{proof}
+
+\begin{lemma}[No layer is missed]\label{g:lem-nomiss}
+Consider a moment when the work list has just become empty and some root is still present. Let $\lambda$ be the largest true value among the present points. Then the next selected value satisfies $\theta\ge\lambda$.
+
+Consequently, if $\theta>\lambda$ the settled layer is empty, and if $\theta=\lambda$ exactly the whole layer is removed. By induction, every layer is settled correctly.
+\end{lemma}
+
+\begin{proof}
+\textit{Setup.} By the strong invariant, at least one active root has $H_0=\lambda$. Every layer passed earlier was settled correctly, by induction, so all present roots have true values strictly below all passed layers.
+
+If some marked root holds $H=\lambda$, the heap top is at least $\lambda$, and we are done. So assume that no marked root holds $\lambda$.
+
+\textit{The chosen request.} Among the processed requests whose original start is still covered, take the last one with start value at least $\lambda$. Such a request exists: the creation or handover of $H_0=\lambda$ was registered, and the work list is now empty.
+
+Its start value is exactly $\lambda$, because every lower bound is at most its true value. Any later registration of value at least $\lambda$ that is still covered would produce a later-processed request, or a full-value marked root. Both contradict the choice.
+
+\textit{The start was not absorbed.} If the start had later been absorbed, the receiving root would have made a later registration. This contradicts the choice.
+
+\textit{The first changed pointer.} Follow the real forwarding path of that request as it was at the time. Look for the first pointer that was changed later. The prefix before it is unchanged, so it leads from the start, which is still active, to the tail of that pointer. In-service pointers never point to exited points.
+
+Passive parent pointers disappear only together with the whole bag. So at the time of the change, the tail was an active root. It had received $\lambda$. Repointing, absorption and marking each produce a later registration or a heap key of value at least $\lambda$. This holds even if the pointer was later changed back. Each outcome contradicts the choice or gives a heap top of at least $\lambda$.
+
+\textit{The old path was kept.} Suppose no pointer on the path changed. We go through every way the request can have ended.
+\begin{itemize}
+\item \emph{Stop at a larger old $H$.} This is impossible. The stop point would carry a strictly larger covered value, which contradicts the maximality of $\lambda$.
+\item \emph{Stop at a marked root.} That root's heap key is at least $\lambda$.
+\item \emph{Entry into the local heap.} Then $\lambda$ has not yet been passed, so the gap heap top is at least $\lambda$.
+\item \emph{Block or long-segment stop.} The clock that blocked $\lambda$ is strictly above $\lambda$. If that clock has not been passed, the next clock already gives $\theta\ge\lambda$. If it has been passed, its release listed the point again, and the resulting later request contradicts the choice. The middle alarm point of a long segment lies on the old path.
+\item \emph{Single deletion, cycle resolution or early exit.} Each of these changes the pointer at a position that has forwarded, or makes the original start exit. Both are excluded here.
+\end{itemize}
+
+These cases are exhaustive, so $\theta\ge\lambda$.
+
+\textit{The layer.} Every candidate value is at most $\lambda$, except possibly the next clock. If $\theta>\lambda$, no root has $H_0=\theta$, so the layer is empty. If $\theta=\lambda$, Lemma~\ref{g:lem-layer} removes exactly the layer.
+\end{proof}
+
+\subsection{Counting through the stream of real inputs}\label{g:sec-count}
+
+All statements in this subsection hold for every finite prefix of an execution.
+
+\begin{lemma}[Long segments]\label{g:lem-long}
+Fix a scale $k$. The first $2B$ forwarded points of two distinct long segments of scale $k$ are disjoint. Consequently each scale has $O(N/B)$ long segments, and all scales together have $O(N)$. Alarms caused by repointing also number only $O(N)$.
+\end{lemma}
+
+\begin{proof}
+\textit{Disjointness.} Suppose the two segments share a point among their first $2B$ forwarded points. From that point, following the earlier segment, at most $4B$ more steps reach its middle alarm.
+
+If nothing changed in between, the later segment meets that alarm within $2B+4B=6B<8B=D$ steps.
+
+If something changed, take the tail of the first pointer on the old path that changed.
+\begin{itemize}
+\item If its last scale is still $k$, it was already blocked at the same scale.
+\item If its last scale is smaller, its old $H$ is strictly higher, by Lemma~\ref{g:lem-scale-mono}.
+\end{itemize}
+An early entry into a point that has since exited must also have been changed first.
+
+In both cases the later segment cannot reach $D$ steps, a contradiction.
+
+\textit{Counting.} By disjointness, each scale has at most $O(N)/(2B)$ long segments. There are $K+2=O(B)$ scales, so the total is $O(N)$.
+
+\textit{Repointing alarms.} By Lemma~\ref{g:lem-structural-count} there are $O(N)$ pointer changes, and each causes $O(1)$ alarms.
+\end{proof}
+
+\paragraph{Notation for the count.} Let $Q$ be the number of requests and $\mathcal A$ the number of new alarms. Let $S_0$ be the total number of same-scale in-route switches between consecutive real forwardings at the same point.
+
+By Lemma~\ref{g:lem-structural-count}, $Q\le C_0N+\mathcal A$ for an absolute constant $C_0$.
+
+\paragraph{Streams of inputs.} The second blocking cause has a useful consequence. For each pair (point, $k$), all real forwardings use physical pointers of a single lifetime.
+
+Every forwarding segment sends one item to each of its points.
+\begin{itemize}
+\item The input to the first point forms a stream of its own.
+\item Every other input comes from the predecessor in the segment.
+\item The last point of a segment does not pass anything into a further real forwarding.
+\end{itemize}
+Hence, over the whole graph, at most $Q$ items are \emph{leaked}, that is, not passed on.
+
+\begin{lemma}[Convex merging]\label{g:lem-convex}
+Let $F(x)=x\ln x$ for $0\le x\le R_\star$, with $F(0)=0$, extended linearly along its tangent beyond $R_\star$. For integer arguments, the increments of $F$ lie between $0$ and $1+\ln R_\star$.
+
+Suppose a pair (point, $k$) merges input streams of sizes $m_i$ into $m=\sum_i m_i$, and let $y=m-\max_i m_i$. Then
+\begin{equation}\label{g:eq-convex}
+ F(m)-\sum_i F(m_i)\ \ge\ c_0\min(R_\star,y),
+\end{equation}
+where $c_0>0$ is an absolute constant.
+\end{lemma}
+
+\begin{proof}
+\emph{The largest stream has more than half the items.} Merge all other streams into one stream of size $y$; this can only decrease the left side of \eqref{g:eq-convex}. By convexity, the left side is then at least $F(2y)-2F(y)$, which is at least $c_0\min(R_\star,y)$.
+
+\emph{Otherwise.} Split the streams into two sides, each containing at least $m/4$ items, and apply the same argument.
+\end{proof}
+
+\begin{lemma}[Linear counts]\label{g:lem-linear}
+$S_0\le C_1Q(1+\ln R_\star)$ for an absolute constant $C_1$. Consequently $Q$, $\mathcal A$ and $S_0$ are all $O(N)$. The number of layers is also linear. Since these bounds hold for every finite prefix, the execution is finite.
+\end{lemma}
+
+\begin{proof}
+\textit{Switches at one pair.} At a pair (point, $k$), the number of consecutive in-route switches is at most $2y$ and at most $R_\star$. Summing \eqref{g:eq-convex} over all pairs therefore bounds $S_0$ by a constant times the total gain.
+
+\textit{Total gain.} The same-lifetime input stream that is actually sent to the next point is exactly subtracted from the upstream total. A first point forms a single stream with $F(1)=0$. Each leaked item loses at most $1+\ln R_\star$. Hence the total gain is at most $Q(1+\ln R_\star)$, and $S_0\le C_1Q(1+\ln R_\star)$.
+
+This count sums over the items actually present in the streams, so it remains valid when pointers form cycles.
+
+\textit{Alarms.} Every alarm set because of a switch is paid by $R_\star$ switches that are not reused. Together with Lemma~\ref{g:lem-long}, this gives $\mathcal A\le S_0/R_\star+O(N)$.
+
+\textit{Choosing $R_\star$.} Fix $R_\star$ so large that $C_1(1+\ln R_\star)/R_\star<1/2$. Then
+\[
+Q\le C_0N+\mathcal A\le O(N)+\frac{C_1(1+\ln R_\star)}{R_\star}\,Q< O(N)+\tfrac12Q,
+\]
+so $Q=O(N)$. It follows that $S_0=O(N)$ and $\mathcal A=O(N)$.
+
+\textit{Layers.} Every clock is passed once. Every candidate, deduplicated by original key, is settled at most once. Every non-empty settled layer contains a real exit. So the number of layers is linear.
+\end{proof}
+

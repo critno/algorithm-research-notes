@@ -1,0 +1,602 @@
+% =====================================================================
+\section{Weighted sequences with minimum heights}
+\label{sec:ssbp-weighted}
+% =====================================================================
+
+This appendix implements the weighted sequences that store the priority chains of Section~\ref{sec:ssbp-accounting}. It also closes the accounting that pays for every cut, join, refresh and explicit level change performed on these chains. Subsections~\ref{w:sec-interface}--\ref{w:sec-proof-interface} prove a self-contained data-structure theorem (Theorem~\ref{w:thm-interface}). Subsection~\ref{w:sec-ages} connects its operations to the true and stored ages, base levels and weights of the chains.
+
+\paragraph{No double counting.}
+Section~\ref{sec:ssbp-accounting} defines the budget quantities $R_x$, $\Delta_i$ and $T_i$ and states their totals. Subsection~\ref{w:sec-ages} connects the proved data-structure bounds to those totals. The budget is the same budget; no event is charged both in Section~\ref{sec:ssbp-accounting} and here.
+
+\paragraph{What the structure replaces, and what it does not.}
+One natural implementation stores a chain in a randomized Cartesian tree. In such a tree the entry and the adjacent old guard have equal weight, and the hidden right spine of the left subtree has constant expected length. We use instead a deterministic ordered tree with \emph{minimum heights}: every element has height at least its base level. In this tree every promoted element must have a supporting neighbour on \emph{both} sides.
+
+The only difficulty is the following. Cutting off a very light suffix may leave the heavy prefix missing support along a long upward chain. Gaps of size one and five serve as potential that pays for this chain.
+
+The structure uses no randomness. The randomly sampled clocks of the main algorithm are untouched. 
+
+% ---------------------------------------------------------------------
+\subsection{The interface and the machine model}
+\label{w:sec-interface}
+% ---------------------------------------------------------------------
+
+\begin{definition}[Weighted sequences]\label{w:def-seq}
+Elements are arranged into pairwise disjoint \emph{strings}. Each element $z$ has:
+\begin{itemize}
+\item a \emph{base level} $r_z\in\{0,1,\dots,R_0\}$ and \emph{weight} $w_z=2^{r_z}$;
+\item a \emph{summary} drawn from a fixed associative operation that need not be commutative. A summary occupies a constant number of words, and the empty segment has an identity summary.
+\end{itemize}
+For a segment $X$ write $W(X)=\sum_{z\in X}w_z$. Every string has at most $d_{\max}$ elements, and we put
+\[
+ J \;=\; 1+R_0+\lceil\log_2(d_{\max}+1)\rceil .
+\]
+Every existing element has a direct handle.
+\end{definition}
+
+\paragraph{Model.}
+The following each cost $O(1)$:
+\begin{itemize}
+\item a word operation;
+\item a pointer access;
+\item a constant number of summary combinations.
+\end{itemize}
+The auxiliary integers (levels in $[0,J]$) and bitmasks over $J$ levels fit in one word or a constant number of words. The lowest set bit of such a mask is found in $O(1)$ time. The structure never reads bits of the actual capacities; capacities enter only through summaries.
+
+A \emph{legal descent} is the usual top-down search in which, at each step, a constant number of tests on the summaries of the current subtrees or elements decides where to continue, or updates an accumulated state.
+
+\begin{theorem}[Weighted-sequence interface]\label{w:thm-interface}
+In the model above there is a deterministic data structure for weighted sequences supporting the operations below. All bounds are amortized over an arbitrary finite sequence of operations; strings may be initialized as singletons, and initialization is charged. The space is $O(n+J)$ words, where $n$ is the total number of elements; this includes one temporary table of $O(J)$ words that is reused.
+\begin{enumerate}
+\item[\textup{(C)}] \emph{Cut.} Given a handle to $x$, split its string into the prefix before $x$ and the suffix $S$ starting at $x$.
+ \begin{itemize}
+ \item If $x$ is not the first element, its immediate predecessor must have the same base level $r=r_x$. The amortized cost, including identifying the string, is $O(1+\log_2(W(S)/2^r))$.
+ \item If $x$ is the first element, the whole string is obtained directly in $O(1)$.
+ \end{itemize}
+\item[\textup{(J)}] \emph{Join.} Concatenate $U$ followed by $V$, where the two seam elements (last of $U$, first of $V$) have the same base level $r$. Let $w_U$ be the weight of the first element of $U$. The amortized cost is
+ \[
+ O\bigl(1+\log_2(W(U)/2^r)+\log_2(W(U)/w_U)\bigr),
+ \]
+ independent of the length or weight of $V$. An empty $U$ or $V$ is handled in $O(1)$.
+\item[\textup{(E)}] \emph{End change.} Changing the base level of an end element from $i$ to $i'$, possibly together with its summary, costs $O(1+|i-i'|)$ amortized. Changing only the summary of an end element costs $O(1)$ amortized.
+\item[\textup{(B)}] \emph{Batch refresh at threshold $j$.} This may change only elements whose old base level is at least $j$, and their new base levels must also be at least $j$. The cost, including changing the summaries of these elements, is
+ \[
+ O\Bigl(1+\sum_{z}\min(1,w_z/2^j)\Bigr)
+ \]
+ with old weights, the sum ranging over the string. The operation may enumerate all elements that need inspection and decide individually whether to change each.
+\item[\textup{(Q)}] \emph{Queries.} The whole-string summary and both end elements are available in $O(1)$. Each of the following costs $O(J)$:
+ \begin{itemize}
+ \item read-only identification of the string containing a given element;
+ \item a legal descent;
+ \item a position lookup or a range summary.
+ \end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Preconditions are part of the statement.}
+The biased bounds of (C) and (J) are promised only at seams satisfying the stated equal-base-level conditions; at other seams nothing is promised. Base levels may be changed individually only at ends. No constant-cost level change of an interior element is offered. Batch refresh requires that the list of elements at or above the threshold stays the same. Using this structure in place of an ordinary balanced tree therefore requires first proving that these conditions hold; for priority chains this is done in Subsection~\ref{w:sec-ages}.
+
+% ---------------------------------------------------------------------
+\subsection{Heights, gaps and the weight lower bound}
+\label{w:sec-heights}
+% ---------------------------------------------------------------------
+
+\paragraph{A small example.}
+Take eight elements, all of base level $0$, with heights $(0,1,0,0,2,0,1,0)$ (positions $1$ to $8$).
+\begin{itemize}
+\item At level $0$ the separators are the elements of height $>0$, namely positions $2,5,7$, plus two virtual boundaries. The level-$0$ gaps consist of the height-$0$ elements between consecutive separators: $\{1\},\{3,4\},\{6\},\{8\}$.
+\item At level $1$ the only real separator is position $5$, and the gaps (elements of height exactly $1$) are $\{2\}$ and $\{7\}$.
+\item At level $2$ there is the single gap $\{5\}$.
+\end{itemize}
+Each promoted element sees a nonempty gap on both sides at every level it was promoted through. For instance, position $5$ has neighbours $\{3,4\},\{6\}$ at level $0$ and $\{2\},\{7\}$ at level $1$. The rightmost element $5$ of height $2$ is followed by elements $5,\dots,8$ of total weight $4=2^2$, which illustrates Lemma~\ref{w:lem-segment}.
+
+\begin{definition}[Heights and gaps]\label{w:def-heights}
+Every element $z$ carries an integer \emph{height} $h_z\ge r_z$. Fix an integer level $i\ge 0$.
+\begin{itemize}
+\item The \emph{separators at level $i$} are the elements with $h>i$, together with a virtual left boundary and a virtual right boundary.
+\item The \emph{$i$-gap} between two consecutive separators consists of the elements of height exactly $i$ lying between them. Lower elements are ignored. If there is no real separator, the whole string forms one gap.
+\item A real separator $z$ is \emph{raised at level $i$} if $r_z\le i<h_z$. It is \emph{forced} at level $i$ if $r_z>i$.
+\end{itemize}
+The structure maintains, at every level $i$:
+\begin{enumerate}
+\item[\textup{(G1)}] every $i$-gap has at most five elements;
+\item[\textup{(G2)}] every real separator raised at level $i$ has at least one element in each of its two adjacent $i$-gaps.
+\end{enumerate}
+Virtual boundaries need no support.
+\end{definition}
+
+\begin{lemma}\label{w:lem-endheight}
+An end element $z$ of a string has $h_z=r_z$.
+\end{lemma}
+
+\begin{proof}
+Suppose $h_z>r_z$. Then $z$ is raised at level $r_z$. Its outer $r_z$-gap lies between $z$ and the virtual boundary and is empty, contradicting (G2).
+\end{proof}
+
+\begin{lemma}[Segment weight]\label{w:lem-segment}
+Let $h_x\ge j$. The \emph{right $j$-segment} of $x$ runs from $x$ (inclusive) to just before the next element with $h\ge j$ (or to the end of the string). It has weight at least $2^j$. The same holds for the left $j$-segment.
+\end{lemma}
+
+\begin{proof}
+We use induction on $j$.
+
+\emph{Case $r_x\ge j$.} Then $w_x\ge 2^j$ and we are done.
+
+\emph{Case $r_x<j$.} Fix $i\in\{r_x,\dots,j-1\}$. Then $x$ is raised at level $i$, so by (G2) its right $i$-gap is nonempty.
+
+Let $z_i$ be the first element to the right of $x$ with height at least $i$; it exists by nonemptiness of the gap. We claim $h_{z_i}=i$. Otherwise $z_i$ would be the next separator at level $i$, and the gap between $x$ and $z_i$ would be empty.
+
+By the induction hypothesis (with $i<j$), the right $i$-segment of $z_i$ has weight at least $2^i$. These segments are pairwise disjoint and occur in order after $x$, for the following reason. The element $z_{i+1}$ has height $\ge i$ and is not $z_i$. Hence the right $i$-segment of $z_i$ ends no later than just before $z_{i+1}$.
+
+All these segments lie inside the right $j$-segment of $x$, because the next element of height $\ge j$ also has height $\ge i$. Adding $w_x=2^{r_x}$ gives
+\[
+ 2^{r_x}+\sum_{i=r_x}^{j-1}2^i=2^j .
+\]
+The left version is symmetric.
+\end{proof}
+
+\begin{lemma}[Height and counting bounds]\label{w:lem-heightbounds}
+\leavevmode
+\begin{enumerate}
+\item[\textup{(a)}] Every height in a suffix $S$ is at most $\log_2 W(S)$, and the same holds for every prefix. In particular every height is smaller than $J$.
+\item[\textup{(b)}] For every $j\ge 0$,
+\[
+ \bigl|\{z:h_z\ge j\}\bigr|\;\le\;\sum_z\min\bigl(1,2^{r_z-j}\bigr)=\sum_z\min(1,w_z/2^j).
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Let $x\in S$ and apply Lemma~\ref{w:lem-segment} with $j=h_x$. The right segment of $x$ lies inside $S$, so $2^{h_x}\le W(S)$. Prefixes use left segments. For the whole string,
+\[
+ W\le d_{\max}2^{R_0}<2^{R_0+\lceil\log_2(d_{\max}+1)\rceil}=2^{J-1},
+\]
+so every height is less than $J$.
+
+(b) The right $j$-segments of the elements of height $\ge j$ are pairwise disjoint; we bound the contribution of each.
+\begin{itemize}
+\item If the head of the segment has base level $\ge j$, it contributes $\min(1,w/2^j)=1$ by itself.
+\item Otherwise every element of the segment has base level $<j$. The head has base level $<j$, and the other elements have height $<j$. Their contributions sum to $W(\text{segment})/2^j\ge 1$ by Lemma~\ref{w:lem-segment}.
+\end{itemize}
+Each segment thus contributes at least one, which proves the inequality.
+\end{proof}
+
+\begin{definition}[Gap potential]\label{w:def-phi}
+Let $\Phi$ be the number of gaps of size exactly $1$ or exactly $5$, summed over all strings and all levels.
+\end{definition}
+
+\begin{lemma}\label{w:lem-phi}
+$0\le\Phi\le n$.
+\end{lemma}
+
+\begin{proof}
+Each nonempty gap at level $i$ contains at least one element of height exactly $i$. Each element lies in exactly one gap, namely at the level equal to its height. Hence the number of nonempty gaps is at most $n$.
+\end{proof}
+
+The amortized analysis uses $c_\Phi\Phi$ for a sufficiently large constant $c_\Phi$. This is added to the independent potential of the two-ended tables of Subsection~\ref{w:sec-tables}.
+
+% ---------------------------------------------------------------------
+\subsection{Two-ended tables with handle splitting}
+\label{w:sec-tables}
+% ---------------------------------------------------------------------
+
+Each outer spine of the trees in Subsection~\ref{w:sec-tree} is stored in a \emph{two-ended table}. Such a table supports the following operations:
+\begin{itemize}
+\item insertion and deletion at both ends;
+\item changing the summary of an end item;
+\item \emph{split-and-delete} at a given item, which removes the item and divides the table into the part before it and the part after it;
+\item direct reading of the whole-table summary.
+\end{itemize}
+We do \emph{not} assume that two arbitrary tables can be concatenated in constant time, and the implementation does not offer this operation.
+
+\paragraph{A small example.}
+Push items $1,\dots,8$ one by one at the left end of an empty table. When the left array reaches length eight, its four innermost items $\{5,6,7,8\}$ become one block. This block is pushed onto the left end of a table of the next tier, and $\{1,2,3,4\}$ stay in the left array.
+
+Now split at item $6$. Its block is split out of the next tier. Item $5$ becomes the right array of the left table, and items $7,8$ become the left array of the right table.
+
+\paragraph{Structure.}
+A table of tier $t\ge 0$ consists of three parts:
+\begin{itemize}
+\item a left end array and a right end array, each holding $0$ to $7$ tier-$t$ items in logical order;
+\item an optional \emph{middle} table of tier $t+1$.
+\end{itemize}
+Each item of the middle table is a \emph{block} of exactly four consecutive tier-$t$ items. A block stores these items, their combined summary and an owner handle.
+
+Ownership is recorded as follows. Every item records its owner, which is the end array of its table or its block. A block, being an item of tier $t+1$, records its own owner. A nested middle table records the lower-tier table it belongs to.
+
+The summary of a table is the combination of its left array, its middle table and its right array, in this order. A block summary is a constant combination.
+
+\paragraph{End operations.}
+\begin{itemize}
+\item \emph{Push.} Push at the left end. If the left array thereby reaches length $8$, its four innermost items form a new block, which is pushed onto the left end of the middle table (created if absent). The four outer items remain. The right end is symmetric.
+\item \emph{Pop.} To pop at an end whose array is empty:
+ \begin{itemize}
+ \item if the middle table is nonempty, first pull back the block at the same end of the middle table (a recursive pop), unpack it into four items of this array, and then pop one;
+ \item if the middle table is empty, the other array has at most $7$ items; move it as a whole to this end, then pop.
+ \end{itemize}
+ Empty recursive tiers are freed immediately.
+\item \emph{Summaries.} Summaries are recomputed on the way back, only on the tiers actually changed.
+\item \emph{Summary change of an end item.} This costs $O(1)$ if the item is in a top-tier end array. If the needed end item still lies inside the middle table, a block is first pulled back; this is charged as an end operation.
+\end{itemize}
+
+\paragraph{Split-and-delete at a given item $y$.}
+\begin{itemize}
+\item \emph{$y$ lies in an end array.} Split that array at $y$. The middle table and the other end array go, unchanged, to the side that contains them. No table concatenation is performed.
+\item \emph{$y$ lies in a block $Q$ of the middle table.}
+ \begin{enumerate}
+ \item Recursively split-and-delete $Q$ in the tier-$(t+1)$ table.
+ \item The at most three items of $Q$ before $y$ become the right end array of the left table; the at most three items after $y$ become the left end array of the right table.
+ \item The original left and right arrays go to the corresponding tables.
+ \end{enumerate}
+ The block $Q$ and the item $y$ disappear; all other items keep their identities.
+\end{itemize}
+Per tier, only a constant number of end-array and block pointers with owners are rewritten. After the split only the root links and a constant number of item pointers change. Summaries are recomputed tier by tier on the way back.
+
+\paragraph{Finding the owner.}
+From an item, climb through owning blocks, then follow the table links back to the top-tier table and its chain descriptor. A read-only find costs $O(1+\log(\text{length}+1))$. If the same item is split-and-deleted immediately afterwards, both the find path and the split path consist of exactly the tiers reached by that split, so the two are charged together.
+
+\begin{lemma}[Tables]\label{w:lem-tables}
+Over any sequence of operations on any number of independent tables, the total time of all end operations, summary changes of end items and split-and-delete operations is linear in their number; a find followed by a split of the same item is included. The space is linear. Flattening a table of $m$ items into an array costs $O(m)$.
+\end{lemma}
+
+\begin{proof}
+\emph{Excess potential.} For each tier $t$, let $\Psi_t=\sum\max(0,\text{len}-4)$ over all end arrays of tier $t$. We check how each step changes $\Psi_t$:
+\begin{itemize}
+\item an ordinary external insertion raises $\Psi_t$ by at most one;
+\item a promotion takes an array from length $8$ to $4$, consuming $4$;
+\item pulling four items back into an empty end does not increase $\Psi_t$;
+\item moving the other array as a whole when the middle is empty does not increase it;
+\item cutting inside an end array does not increase it, since the excesses of the two parts sum to at most the original excess;
+\item a recursive split of a middle block hands at most three items to each new end, so it does not increase it either.
+\end{itemize}
+These facts hold for any number of mutually independent tables.
+
+\emph{Geometric decrease of creations.} Let $I_0$ be the number of end insertions at the outer tier. This count includes initialization and the reinsertion of moved items into another table. For $t\ge1$, let $I_t$ be the number of block items created by promotions in tier $t-1$ and inserted into tier $t$. The potential $\Psi_t$ is raised only by the $I_t$ insertions, and each promotion consumes $4$ of it. Hence $4I_{t+1}\le I_t$, and the total number of creations decreases geometrically.
+
+\emph{Pull-backs and splits.} The potential $\Psi$ alone cannot pay for pull-backs, so these are counted separately. A tier-$t$ item keeps its identity whether it sits in a tier-$t$ end array or inside a higher block. It is permanently destroyed at tier $t$ only when it is deleted from a tier-$t$ end, or split at tier $t$.
+\begin{itemize}
+\item Pulling back a block from tier $t+1$ destroys exactly one tier-$(t+1)$ item.
+\item A recursive split destroys exactly one item at each tier it reaches.
+\end{itemize}
+Hence the total number of deletions, pull-backs and recursive splits over all tiers is at most $\sum_t I_t$. Empty-end checks at the outer tier add $O(\text{number of external operations})$.
+
+The unpacked lower-tier items existed before; they are not new items of that tier. If they are later promoted into a new block, that block is counted as a new creation.
+
+\emph{Conclusion.} All top-tier end operations and true splits cost linear time in total, and the attached finds are paid. The number of items simultaneously present in a tier decreases geometrically with the tier, and empty tiers are not kept, so the space is linear. Flattening enumerates $O(m)$ nodes of the block tree, hence costs $O(m)$.
+\end{proof}
+
+% ---------------------------------------------------------------------
+\subsection{Repairing heights after a cut}
+\label{w:sec-cut}
+% ---------------------------------------------------------------------
+
+Consider a cut between adjacent elements $y$ and $x$ of the same base level $r$. Let $\hat h$ denote the maximum height in the suffix before the cut. Throughout this appendix $\hat h$ is a local symbol and is unrelated to the labels $H_0,H$ of the main text.
+
+We repair the right end of the prefix; the left end of the suffix is symmetric. This subsection counts \emph{level steps}, potential changes and demotion lengths. Subsection~\ref{w:sec-tree} realizes each level step by a constant number of local edits, and each demotion from $h$ to $i$ by a walk of length $O(1+h-i)$.
+
+\begin{lemma}[Cut repair]\label{w:lem-cutrepair}
+After the cut, (G1) and (G2) can be restored on both sides. The repair takes $O(1+\hat h-r)$ amortized level steps, including the potential change, plus demotion walks of total length $O(1+\hat h-r)$.
+\end{lemma}
+
+\begin{proof}
+\emph{Levels below $r$.} For $i<r$, both $y$ and $x$ have base level $r>i$, so they are forced separators at level $i$. No element lies between them. The new outer boundary needs no support. Hence all levels $i<r$ remain valid.
+
+The initial cut raises $\Phi$ only at levels $i\in[r,\hat h]$, by a constant at each. Above $\hat h$ the suffix has no element, and the last gap of the prefix is unchanged.
+
+\emph{The procedure.} We process the right end of the prefix at levels $i=r,r+1,\dots$ in turn. Let $\mathcal L_i$ be the ordered list of retained prefix elements whose \emph{original} height is at least $i$. Let $\mathcal L'_i$ be the current list of prefix elements of height at least $i$ when level $i$ is about to be processed. We maintain:
+
+\smallskip
+\noindent\textup{(I$_i$)} $\mathcal L'_i$ arises from $\mathcal L_i$ by possibly deleting its last element and possibly appending, after all remaining elements, one element of current height exactly $i$ (a newly promoted element). Apart from this, old separators and old gaps keep their order.
+\smallskip
+
+Under (I$_i$), only the current rightmost $i$-gap can violate the constraints. At level $i=r$ the invariant is obvious.
+
+Let $t$ be the size of the rightmost $i$-gap. Then $t\le 6$, for three reasons:
+\begin{itemize}
+\item deleting an element of height $i$ decreases the gap by one;
+\item deleting the last high separator exposes its old left gap, which has size at most five, and no element of height $\ge i$ originally lay further right;
+\item an appended promoted element adds at most one.
+\end{itemize}
+The repair rule at level $i$ is:
+\begin{enumerate}
+\item[\textup{(R1)}] If $t=6$, promote an interior element to $i+1$, splitting the gap into parts of sizes $2$ and $3$. Both sides of the new separator are supported.
+\item[\textup{(R2)}] If $t=0$ and the last separator $z$ is raised at level $i$ ($r_z\le i<h_z$), demote $z$ to height $i$ and merge it with its old left $i$-gap. That gap has size $s\in[1,5]$ by the old support. If $s+1\in\{2,3,4\}$, keep the merged gap. If $s+1\in\{5,6\}$, promote one \emph{interior} element, never the last element $z$, splitting the gap into $2,2$ or $2,3$. Thus a demoted element is never immediately re-promoted.
+\item[\textup{(R3)}] Otherwise do nothing.
+\end{enumerate}
+Changes made at level $i$ (promotions $i\to i+1$ and demotions $h\to i$) do not cross any lower level. Hence separator identities, raised status and gaps at all lower levels stay unchanged, and their support is preserved.
+
+\emph{Propagation of the invariant.}
+
+\emph{Case A.} $\mathcal L'_i$ lacks the last element $u$ of $\mathcal L_i$, and the old height of $u$ exceeds $i$. Then $u$ was a separator at level $i$. Let $z$ be the separator to its left at level $i$. If $z$ is raised, the old height-$i$ element that lay between $z$ and $u$ is still present. Hence the last gap is nonempty and $z$ is not demoted at level $i$.
+
+\emph{Case B.} Otherwise, nothing was deleted, or the deleted element had old height exactly $i$. Then the element demoted at level $i$, if any, is the last element of $\mathcal L_{i+1}$.
+
+In both cases at most one new element is promoted at level $i$, and it lies after all remaining old elements. This yields (I$_{i+1}$).
+
+\emph{Disjointness of demotions.} Suppose $z$ is demoted at level $i$ from old height $h$. At every later level $i'$ with $i<i'<h$, Case A applies to $z$, so no other old high element is demoted. Consequently the intervals $(i,h]$ crossed by different demotions are disjoint.
+
+\emph{Long demotions stay below $\hat h+1$.} Suppose $z$ is demoted from $h$ to $i$ with $h>i+1$. Then $z$ is the last retained prefix element of original height $\ge i+1$. Since $r_z\le i<h-1$, $z$ was raised at level $h-1$ in the original string. It therefore had a right support of height exactly $h-1\ge i+1$, and that element can only lie in the cut-off suffix. Hence $h-1\le\hat h$, that is, $h\le\hat h+1$.
+
+The levels $r,\dots,\hat h+1$ cost $O(1)$ each, and the long demotions have disjoint intervals inside $(r,\hat h+1]$. In total, levels up to $\hat h+1$ cost $O(1+\hat h-r)$.
+
+\emph{Levels above $\hat h+1$.} Here $\mathcal L_i$ is the whole original list of this level. A demotion across more than one level is impossible by the previous paragraph. The only possible changes are the loss of a last element of original height exactly $i$, the appearance of one new element of height exactly $i$, or both.
+\begin{itemize}
+\item If the size of the last gap is unchanged, or no repair is needed, nothing changes at higher levels and the procedure stops.
+\item If $t=6$, the original last gap had size $5$, and (R1) turns it into gaps of sizes $2,3$.
+\item If $t=0$ and $z$ must be demoted, the original last gap had size $1$, and $z$ drops exactly one level. After merging and possibly splitting, all new gaps have sizes between $2$ and $4$.
+\end{itemize}
+Measure the potential of level $i$ against the potential of the whole string at level $i$ before the operation. In both continuing cases the potential of level $i$ drops by at least one, and no other gap of that level changes. The final level, where propagation stops, increases the potential by at most a constant.
+
+Below $\hat h+1$, each repair and each long demotion changes only a constant number of gaps per level crossed. Their positive potential changes are covered by the $O(1+\hat h-r)$ budget. We do not assume that every local edit decreases the potential immediately; the accounting uses the final net change of each level relative to the state before the operation. The amortized total is $O(1+\hat h-r)$.
+
+\emph{The suffix side.} The left end of the suffix is repaired by the same argument with the roles of the two ends exchanged. All its original heights are at most $\hat h$, and above $\hat h$ it was empty. Hence at most one newly promoted element remains above $\hat h$, and the procedure stops.
+\end{proof}
+
+% ---------------------------------------------------------------------
+\subsection{Repairing heights after a join or an end-level change}
+\label{w:sec-join}
+% ---------------------------------------------------------------------
+
+\begin{lemma}[Join repair]\label{w:lem-joinrepair}
+Join $U$ followed by $V$ at seam elements of base level $r$, and let $\hat h$ be the maximum height in $U$ before the join. Heights can be repaired in $O(1+\hat h-r)$ amortized level steps, including the potential change.
+\end{lemma}
+
+\begin{proof}
+\emph{Levels below $r$.} For $i<r$ no element of height $i$ lies between the two seam elements, and the seam elements are forced separators. These levels remain valid.
+
+\emph{Merging at level $i\ge r$.} At level $i$ we merge, in order:
+\begin{itemize}
+\item the rightmost old $i$-gap of $U$;
+\item the $c\le 2$ elements promoted at the seam by the previous level, which have height exactly $i$ at this moment;
+\item the leftmost old $i$-gap of $V$.
+\end{itemize}
+This gives at most $5+2+5=12$ elements. The merged sequence is handled by its size:
+\begin{itemize}
+\item at most $5$: keep it;
+\item $6$ to $9$: promote one element so that both parts have sizes between $2$ and $4$;
+\item $10$ to $12$: promote two elements so that all three parts have sizes between $2$ and $4$.
+\end{itemize}
+No old raised separator loses support: whenever its adjacent gap had to be nonempty, the corresponding merged part is nonempty. Only the seam gap changes, and the next level again receives $c\le2$.
+
+\emph{Cost up to $\hat h$.} Each level up to $\hat h$ costs a constant; levels $i<r$ are not scanned.
+
+\emph{Levels above $\hat h$.} Above $\hat h$, $U$ contributes nothing to the merged gap. At the first such level, even with $c=2$, at most one element is promoted, at constant cost. If promotion continues further up, then $c=1$, the old end gap of $V$ had size $5$, and it becomes $2,3$. Relative to the state before the join, this lowers the potential of that level by one. The level where propagation stops costs a constant.
+
+The height account is therefore $O(1+\hat h-r)$.
+\end{proof}
+
+\begin{lemma}[End-level change]\label{w:lem-endlevel}
+Raising or lowering the base level of an end element by one costs $O(1)$ amortized level steps. Its summary may be changed in the same local edit.
+\end{lemma}
+
+\begin{proof}
+We treat the right end; the left end is symmetric.
+
+\emph{Raising from $i$ to $i+1$.} By Lemma~\ref{w:lem-endheight}, the old end element has $h=r=i$. It leaves the last $i$-gap and becomes a forced new separator, keeping height $i+1$.
+
+Suppose the previous separator $z$ thereby loses support at level $i$. Then $h_z=i+1$. Indeed, if $h_z>i+1$, the original string would need, at level $h_z-1\ge i+1$, an element of height exactly $h_z-1$ to the right of $z$. But the only element of height $\ge i$ to the right of $z$ was the end element, of height $i$.
+
+Demote $z$ to $i$ and merge its left gap, splitting as needed, exactly as in Lemma~\ref{w:lem-cutrepair}. The end element keeps height $i+1$.
+
+At level $i+1$ the last part changes by a net increase of at most one element. The element $z$ may be removed, a replacement may be promoted, and the end element is added. If a replacement is added and $z$ is removed, the net increase is still one.
+
+\emph{Lowering from $i+1$ to $i$.} The old end element moves into its old left $i$-gap, which may be empty. Only an overflow promotes an interior element. At level $i+1$ the net decrease is at most one element.
+
+\emph{Above level $i+1$.} The old tail can only lose or gain one element of exactly that level. As in the high-level part of Lemma~\ref{w:lem-cutrepair}, propagation continues only when the original gap had size $1$ or $5$, and the same potential argument applies.
+
+Each one-level change therefore costs $O(1)$ amortized. A change by $|i-i'|$ levels is performed one level at a time.
+\end{proof}
+
+% ---------------------------------------------------------------------
+\subsection{Tree representation and outer spines}
+\label{w:sec-tree}
+% ---------------------------------------------------------------------
+
+\paragraph{Multiway Cartesian trees.}
+For a nonempty interval, the root node holds all elements of maximum height, in order. Each interval before, between and after these elements recursively forms a child subtree; an empty subtree has no node.
+
+The elements of a node are exactly one $i$-gap. Hence a node holds at most $5$ elements, and at most $12$ temporarily during a join. Heights strictly decrease from parent to child.
+
+Each element stores a handle to its node and slot. Each node and each subtree root has a parent pointer, which changes only when the node is actually moved.
+
+\paragraph{Outer spines and summaries.}
+The \emph{left spine} consists of the nodes reached from the root by repeatedly going to the leftmost child; it stops at an empty child and does not include the root. The \emph{right spine} is defined symmetrically. The root is stored separately. Summaries are stored as follows:
+\begin{itemize}
+\item an \emph{interior} node, which is neither the root nor on an outer spine, stores the full summary of its subtree;
+\item a non-root outer-spine node stores a \emph{compressed} summary, namely the summary of its subtree with its outer child's subtree omitted;
+\item the root stores its \emph{middle} summary, omitting both outer children.
+\end{itemize}
+The left spine is kept bottom-to-top and the right spine top-to-bottom, each in a two-ended table.
+
+\begin{lemma}[Summary composition]\label{w:lem-summary}
+The whole-string summary equals
+\[
+\sigma(\text{left table})\cdot\mathrm{mid}(\text{root})\cdot\sigma(\text{right table}).
+\]
+Moreover, for any bottom part of the left spine, the combination of its compressed summaries from bottom to top is the full summary of the subtree rooted at its top node. The symmetric statement holds for the right spine.
+\end{lemma}
+
+\begin{proof}
+We use induction up the spine. The bottom spine node has an empty outer child, so its compressed summary is its full subtree summary. Let $v$ be a higher left-spine node. Its compressed summary is the summary of everything in its subtree except its leftmost child. Combining it after the full summary of the leftmost child, which holds by induction, gives the full summary of $v$. Applying this to both spines and inserting the root's middle summary gives the whole string.
+\end{proof}
+
+Changing an outer subtree therefore never requires recomputing the summaries of all outer ancestors. A higher spine node's compressed summary does not depend on its outer child, and only the spine items actually changed are popped and pushed at the table ends.
+
+\paragraph{Chain descriptors and end pointers.}
+The root stores the chain descriptor, which a spine item can reach by a table find. The first and last elements carry direct pointers to the descriptor. During an actual cut or join, only the end markers that appear or disappear need updating. Hence a cut at the first element costs $O(1)$.
+
+\begin{lemma}[Topmost ancestor]\label{w:lem-locate}
+From the node of $x$, follow parent pointers until the first node $m$ that is a right-spine node or the root.
+\begin{enumerate}
+\item[\textup{(i)}] The height of $m$ equals the maximum height $\hat h$ of the suffix starting at $x$.
+\item[\textup{(ii)}] Every slot of every node above $m$ lies before $x$.
+\item[\textup{(iii)}] The path has length $O(1+\hat h-r)$, where $r=r_x$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) The interval of $m$ extends to the end of the string. If $x$ is not in a slot of $m$, the path enters $m$ through a non-rightmost child; otherwise it would have stopped at a right-spine node earlier. Hence at least one slot of $m$ lies after $x$. If $x$ lies in a slot of $m$, then $x$ itself is in the suffix. In either case $m$ holds the highest elements of an interval containing the whole suffix, and one of them belongs to the suffix.
+
+(ii) The nodes above $m$ reach $m$ through their rightmost subtrees, so all their slots lie before $x$.
+
+(iii) Heights strictly increase along the path, from at least $h_x\ge r$ up to $\hat h$.
+\end{proof}
+
+If $m$ is on the spine, the owner find through its spine item is charged together with the split-and-delete of $m$'s item that follows (Lemma~\ref{w:lem-tables}). No repeated $O(J)$ find is needed before an actual cut. A mere failed probe is allowed one $O(J)$ read-only query.
+
+\begin{lemma}[Tree cut]\label{w:lem-treecut}
+Before height repair, the cut at $x$ produces two trees that represent the prefix and the suffix with correct order and summaries. It touches $O(1+\hat h-r)$ tree nodes and performs $O(1+\hat h-r)$ table operations, plus one split-and-delete.
+\end{lemma}
+
+\begin{proof}
+\emph{Splitting along the path.} Split the node of $x$ at the slot of $x$. Then perform an ordinary multiway-tree split bottom-up along the path from $x$ to $m$:
+\begin{itemize}
+\item at each node, the slots and low subtrees to the left of the path go to the prefix, and those to the right go to the suffix;
+\item the two trees produced by the level below fill the respective breaks;
+\item a side with no slot simply passes the lower tree upward;
+\item a side with slots stays rooted at a node of this height.
+\end{itemize}
+If some slots of $m$ lie before $x$, the prefix side keeps a nonempty node of the same height.
+
+\emph{The node $m$ and the right spine.}
+\begin{itemize}
+\item If $m$ is not the root, its old parent, a higher right-spine node, stays in the prefix. Only the old outer child of this parent is reattached, now to the prefix part of $m$.
+\item The suffix part of $m$ is nonempty, since at least one slot of $m$ lies after $x$. It becomes the suffix root.
+\item The old right spine is split-and-deleted at $m$'s item. The higher part remains the prefix's right spine, and the lower part goes to the suffix. If $m$ is the root, the whole old right spine goes to the suffix.
+\end{itemize}
+
+\emph{The new spines.} The left spine of the suffix lies entirely on the path from $x$ to $m$ or among the nodes split off from it.
+
+The right spine of the prefix consists of the nodes split off the path together with one exposed segment. In the node of $x$, after removing the slot of $x$, the child subtree immediately preceding $x$ has no slot of that node to its right. Its right spine is therefore exposed. The last element of that subtree is the immediate predecessor of $x$, which has base level $r$ by the precondition of (C). The exposed spine thus starts at height at most $\hat h$ and ends at a node of height at least $r$, so its length is $O(\hat h-r+1)$. This is where the equal-base-level neighbour is used.
+
+The old right spine above $\hat h$ remains an outer spine, and its inward subtrees are untouched.
+
+\emph{The left spine of the prefix.}
+\begin{itemize}
+\item If $m$ is not the root, the old left spine is untouched.
+\item If $m$ is the root, the untouched bottom part of the old left spine remains in the prefix, and the removed top part lies on the path from $x$ to $m$. A left-spine node that stays entirely inside the prefix remains on the prefix's left spine.
+\item If the prefix is empty, then $x$ is the left end and the whole string was obtained directly.
+\end{itemize}
+The identities of end elements and roots are updated separately.
+
+\emph{Table operations and summaries.} The new spines are produced only by the split-and-delete of $m$'s item and by pushes and pops at table ends; no two tables are ever concatenated. Former outer-spine nodes that become interior receive full summaries, computed bottom-up along the touched path. Untouched inward subtrees already have full summaries. The two temporary trees are semantically correct even though heights may still violate the support constraints. The cost is $O(1+\hat h-r)$ tree nodes plus amortized table operations.
+\end{proof}
+
+\paragraph{Local edits at the right end.}
+The following describes a repair step at level $i$ at the right end; the left end is symmetric. Walk the right spine from the bottom upward, treating the root separately.
+
+The last $i$-gap consists exactly of the slots of the right-spine node of height $i$; if there is no such node, the gap is empty. The last separator is the rightmost element of the next higher spine node.
+
+\emph{Overflow.} On an overflow at level $i$, one element of this short array is promoted. The two small nodes produced by the split keep their inward low subtrees unchanged. If the parent has height exactly $i+1$, the promoted element is inserted into the parent's last slot. Otherwise a new short node is created between the two levels. A constant number of slots and one parent link change. If the parent temporarily overflows, the next level handles it.
+
+\emph{Demotion of the last separator $z$ from $h$ to $i$.} Then $z$ is the last slot of a height-$h$ node, and its right neighbouring low tree has no element of height $\ge i$ (since $t=0$).
+\begin{enumerate}
+\item Follow the right spine of the subtree immediately left of $z$ down to the last $i$-gap. This gap has $s\ge1$ elements by the old support. The walk passes heights from $h-1$ down to at least $i$, so its length is $O(1+h-i)$.
+\item Make $z$ the last slot of that $i$-gap node. The former right subtree of $z$ becomes the new last low child, and the former last low child stays immediately left of $z$.
+\item If an interior slot must be promoted, reattach the two low nodes and the new separator along the walked path. The higher nodes with heights between $i+1$ and $h-1$ stay in the same order; only their rightmost children are updated. They are merged into a last slot only when their height equals that of the newly promoted element.
+\item Delete the old slot of $z$. If the height-$h$ node is still nonempty, its new rightmost child is the reattached subtree. If it is empty, it is replaced by the root of its new subtree.
+\item If $h=i+1$ and a new element is promoted again, it is inserted directly as the last slot.
+\end{enumerate}
+The edit visits only the walked path and the short arrays.
+
+When an end element is forcibly lowered, the left gap may be empty. In that case the two neighbouring low trees are sandwiched directly around a new height-$i$ node, and the result is reattached in the same way. All newly exposed subpaths become the new right spine.
+
+\paragraph{Spine items during repair.}
+The inspected spine items are popped from the bottom end of the table onto a temporary stack. Of the already repaired low segment, only its upper connection point is kept, and the items are pushed back in the new order at the end. The right spine of a neighbouring subtree is walked only when a level borrows the preceding gap, and that walk is paid by the height difference of the demotion. Hence the whole repaired low spine is never re-walked at every level. Each changed spine item needs only a constant number of inward child summaries.
+
+\paragraph{Root changes.}
+If the root splits, disappears or is replaced, the top of the other spine may change. The old root enters or leaves only at the highest connection point of the left or right spine.
+\begin{itemize}
+\item If the root's only last slot is demoted and the root becomes empty, the new root is its former left child, and the top item of the old left spine becomes the root.
+\item If a new root is promoted from below, this is one of the constant local reattachments on the demotion path already paid for.
+\end{itemize}
+The untouched bottom part of the other spine is not traversed. No untouched higher ancestor needs a full summary update.
+
+\begin{lemma}[Local edits]\label{w:lem-localedits}
+Each level step of Lemmas~\ref{w:lem-cutrepair}--\ref{w:lem-endlevel} is realized with $O(1)$ tree edits and table operations. Each demotion from $h$ to $i$ is realized with $O(1+h-i)$ of them. End-level changes trigger only these operations.
+\end{lemma}
+
+\begin{proof}
+This follows from the descriptions above. The total number of tree edits has the same order as the level counts and height-difference charges of Subsections~\ref{w:sec-cut} and~\ref{w:sec-join}. The table operations are a constant multiple of these, and they are amortized by Lemma~\ref{w:lem-tables}.
+\end{proof}
+
+\paragraph{Joining by exposing two paths from the bottom.}
+We never descend blindly from a high root of $V$. Instead we take:
+\begin{itemize}
+\item the right spine of $U$ and its root;
+\item the bottom part of the left spine of $V$, up to height $\hat h$, the maximum height of $U$;
+\item further segments of $V$'s left spine only as far as the upward chain actually reaches.
+\end{itemize}
+The two paths are merged by increasing height. We maintain the left and right partial trees whose roots are not yet closed, together with the one or two separators promoted by the level below.
+
+At level $i$, the two old gaps are the slots of the spine nodes of height $i$ on the two sides; a missing node means an empty gap. Their inward low subtrees come along unchanged. Only the last low child of $U$'s side and the first low child of $V$'s side have already been joined at lower levels. The two slot arrays and the pending separators are merged in order and split as in Lemma~\ref{w:lem-joinrepair}.
+\begin{itemize}
+\item Without promotion, the current low tree becomes the seam-side child of the next higher level still to be processed.
+\item With promotion, the small new nodes are sandwiched in order between the one or two promoted separators.
+\end{itemize}
+A level has at most $12$ slots, and the step is an ordinary merge of two multiway trees of equal height.
+
+If only one side has old slots at level $i$, its other inward subtrees are kept and only its seam-side child is replaced by the result from below. If neither side has old slots and nothing is promoted, the level needs no tree edit.
+
+Above $\hat h$:
+\begin{itemize}
+\item without promotion, the result is attached directly as the outer child of the first untaken higher left-spine node of $V$, without touching any higher node;
+\item with promotion, only the levels reached are processed, as in Lemma~\ref{w:lem-joinrepair}.
+\end{itemize}
+Every changed child link maintains the parent pointer of the actual low tree root.
+
+\begin{lemma}[Tree join]\label{w:lem-treejoin}
+A join costs $O(1+\hat h-r+\hat h-r_U)$ amortized, where $r_U$ is the base level of the first element of $U$.
+\end{lemma}
+
+\begin{proof}
+\emph{Untouched parts.} The inward subtrees of the untaken higher part of $V$'s left spine are unchanged. The old right spine of $V$ still runs along the right end of the whole string; only the root and the top of this spine may change, through a split at the highest level.
+
+\emph{Moving $U$'s left spine.} The old left spine of $U$ may have to move below the retained higher left spine of $V$. This is not done by concatenating tables. Instead the items of $U$'s left spine are popped one by one and pushed again; newly exposed local segments are also handled by end operations. The last element of this spine is the first element of $U$, of base level $r_U$, so the spine has length at most $\hat h-r_U+1$.
+
+\emph{Summaries.} When the old left spine of $U$ becomes the left child of $U$'s root, its full summary is the whole-table summary of that spine (Lemma~\ref{w:lem-summary}). The old right spine of $V$ is handled similarly; its long right spine need not be traversed. All taken nodes that become interior receive full summaries, computed from low to high. Every untaken high outer-spine node changes only its outer child link, not its compressed summary.
+
+\emph{Total.} The tree steps and table operations cost $O(1+\hat h-r+\hat h-r_U)$ in total, by Lemmas~\ref{w:lem-joinrepair}, \ref{w:lem-localedits} and~\ref{w:lem-tables}.
+\end{proof}
+
+\begin{lemma}[Read-only queries]\label{w:lem-readonly}
+Identifying the string of an element, a legal descent, a position lookup and a range summary each cost $O(J)$.
+\end{lemma}
+
+\begin{proof}
+\emph{Finding the string.} Following parent pointers to the root takes $O(J)$ steps, since heights strictly decrease along child edges and all heights are below $J$ (Lemma~\ref{w:lem-heightbounds}(a)).
+
+\emph{Descents and ranges.} First flatten the two outer spine tables in $O(J)$ time (Lemma~\ref{w:lem-tables}). Accumulating their summaries in the respective outward direction yields the full summary of every outer-spine subtree, indexed through the flattened temporary table (Lemma~\ref{w:lem-summary}). Interior subtrees already store full summaries.
+
+The tree height is $O(J)$ and each node has $O(1)$ slots, so a standard position or summary descent costs $O(J)$. A range query uses only two boundary paths and also costs $O(J)$.
+
+Avoiding separate aggregate queries per outer ancestor prevents an $O(J^2)$ cost. The whole-string summary needed by external callers is available directly.
+\end{proof}
+
+\subsection{Batch refresh}\label{w:sec-batch}
+
+\begin{lemma}[Refreshing at one threshold]\label{w:lem-batch}
+If each changed base level is at least $j$ both before and after the operation, a batch refresh costs
+\[
+ O\left(1+\sum_z\min(1,w_z/2^j)\right)
+\]
+amortized, with weights measured before the refresh.
+\end{lemma}
+\begin{proof}
+Let $q$ be the number of elements whose old height is at least $j$. Expand only the old nodes of height at least $j$, starting from the root. The number of nodes visited and low subtrees exposed at their boundary is $O(1+q)$, since nodes have a constant number of slots and children. List the $q$ high elements in order, retaining the intervening low subtrees as opaque objects. Every element that is eligible for a base-level change belongs to this list. Change exactly the requested base levels and summaries, and temporarily set each listed element's height to $\max(j,r_z)$.
+
+The ordered list at height at least $j$ does not change. Consequently the gaps, support conditions and gap potential at levels below $j$ are unchanged: at those levels, every listed element remains a separator. It suffices to reconstruct the heights and gaps at or above $j$.
+
+Put each listed element into a temporary bucket indexed by its provisional height. Maintain the candidates in a doubly linked list in their original order. At each step use a nonempty-level mask to locate the lowest nonempty bucket $i$. Process each maximal consecutive run of candidates of height exactly $i$. Its boundaries are higher candidates (forced separators at this level) or a string boundary. For a run of length at most five, promote nothing. For a longer run, repeatedly leave two items and promote the next item until the remaining tail has length between three and five. All promoted items retain their positions in the list and move to bucket $i+1$. All unpromoted items are removed from the candidate list for the rest of the reconstruction. The resulting gaps have size at most five, and each new promotion has support on both sides. Preexisting candidates with base level greater than $i$ are forced separators and do not require support at level $i$.
+
+At each level, locate runs by traversing only their current-bucket members and inspecting their immediate neighbours. Mark members with a level timestamp so a run is not processed twice. There is no scan of all higher, already separated candidates at every level. At most one third of the candidates processed at a level are promoted to the next level; the total number of candidate visits, including their initial insertions, is therefore $O(q)$. Empty levels are skipped using the mask.
+
+Having fixed the heights, rebuild the high portion of the multinary Cartesian tree by a monotone stack in its original order, grouping equal-height elements not separated by a higher one into the same node. Reattach every retained low subtree to the same gap. Each high element and each exposed boundary is processed only a constant number of times. Of the retained low trees, only the two at the ends of the whole string can contain an old outer-spine segment, and those remain the corresponding ends. Remove the old high portions from the tops of the spine tables and push the new high portions back. Recompute summaries of all new high interior nodes in bottom-up order and compressed summaries of the new outer nodes. If a retained end subtree needs its full summary, the remaining outer-spine table supplies it. No untouched low subtree is traversed.
+
+Every new nonempty gap at level at least $j$ contains at least one listed element at its exact final height, so the positive increase in the gap potential is at most $q$. The independent table potential pays for the end operations on the spine tables. The actual and amortized time is $O(1+q)$, and the temporary space is $O(q+J)$, reused between refreshes. Apply Lemma~\ref{w:lem-heightbounds}(b) to bound $q$ by the old-weight sum in the statement.
+\end{proof}
+
+\subsection{Proof of the sequence interface}\label{w:sec-proof-interface}
+The tree representation and its two outer spines use linear space. The temporary level buckets and query tables use $O(J)$ words, while the temporary lists contain at most the elements of the string. Singleton initialization has linear total cost. For (C), if the cut is nontrivial then the predecessor has the same base level as the entry. Lemmas~\ref{w:lem-treecut} and~\ref{w:lem-heightbounds}(a) turn the height-range cost $O(1+H-r)$ into $O(1+\log_2(W(S)/w_x))$. A first-element handle gives the descriptor directly. For (J), Lemmas~\ref{w:lem-treejoin} and~\ref{w:lem-heightbounds}(a) similarly bound the two relevant height ranges by the two logarithms of $W(U)$ divided by the seam and first weights. End-level changes use Lemmas~\ref{w:lem-endlevel} and~\ref{w:lem-localedits}, and summary-only changes are local. Lemmas~\ref{w:lem-batch} and~\ref{w:lem-readonly} give (B) and (Q). Both independent potentials are nonnegative and are bounded by a constant times the total space, so these bounds hold for arbitrary finite operation sequences. This proves Theorem~\ref{w:thm-interface}.
+
+\subsection{Application to the forwarding chains}\label{w:sec-ages}
+The hypotheses of this interface have been established in Section~\ref{sec:ssbp-accounting}. In particular, the guard immediately preceding a real element at a cut matches its stored age and base level; the explicit endpoint resets make the seam levels of a subsequent join equal. Lemma~\ref{a:lem:stored} bounds stored age within a factor of two of true age, while the threshold refresh described there changes only elements whose old and new base levels lie at or above the chosen threshold. Hence it is a legal batch refresh, not an arbitrary collection of internal relevel operations. The bound of Lemma~\ref{w:lem-batch} is precisely the quantity charged in Lemma~\ref{a:lem:refresh-total}. The logarithmic cut and join costs are paid by Lemma~\ref{a:lem:cutjoin}; individual endpoint changes and the coarse costs of exceptional events are paid by the stated age and switch counts. All other read-only probes and descents use (Q). Therefore the interface is sufficient for Theorem~\ref{a:thm:chains} and the fixed-sample time bound.

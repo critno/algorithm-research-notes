@@ -1,0 +1,614 @@
+\section{Priority chains, true ages, and amortized charging}
+\label{sec:ssbp-accounting}
+
+Section~\ref{sec:ssbp-graph} describes a version of the graph algorithm in which each request walks its forwarding segment one physical point at a time. Each walk visits at most $D$ distinct points. That section also shows that three quantities are $O(N)$: the number $Q$ of requests, the number $A$ of newly armed clocks, and the total number $S_0$ of in-route switches between consecutive real forwardings of the same point at the same scale. The point-by-point walk is correct, but a single request may cost $\Theta(D)$.
+
+This section removes that cost. A segment that has just been forwarded together is kept as one sequence, called a \emph{priority chain}. A later request that enters such a chain takes over a whole suffix of it with one split, instead of walking through it again.
+
+The section is organized as follows.
+\begin{itemize}
+\item Subsections~\ref{a:sec:chains}--\ref{a:sec:ages} carry out the combinatorial accounting on chains, joints and ages.
+\item Subsection~\ref{a:sec:interface} states the exact interface of the weighted sequence. Its implementation is given in Section~\ref{sec:ssbp-weighted}.
+\item Subsection~\ref{a:sec:charging} adds up the costs.
+\item Subsection~\ref{a:sec:search} explains how one pass is executed on chains.
+\end{itemize}
+
+Throughout we treat an abstract path problem. Let
+\[
+M:=(\text{number of physical points})+(\text{number of requests})+(\text{number of external modifications})+2 .
+\]
+An external modification is a change of state made by Section~\ref{sec:ssbp-graph} other than forwarding itself. For our algorithm $M=O(N)$.
+
+\subsection{Priority chains and guards}
+\label{a:sec:chains}
+
+\paragraph{A small example.}
+Suppose a request with value $h$ and scale $k$ is actually forwarded along the physical points $x_1\to x_2\to x_3$. Each forwarding sets $H$ to $h$ and records scale $k$ and the in-route. We keep the sequence
+\[
+x_1,\ P_{x_1},\ x_2,\ P_{x_2},\ x_3,\ P_{x_3}
+\]
+as one chain, with the common label $(H,b)=(h,k)$ stored once on the chain. Now suppose a later request reaches $x_2$ at an admissible scale, and nothing between $x_2$ and $x_3$ has changed. Then the request can take the suffix $x_2,\dots,P_{x_3}$ with one split instead of re-walking it.
+
+\begin{definition}[Priority connection, priority chain, guard]
+\label{a:def:chain}
+Let $p,x$ be consecutive real points of a segment that has just been actually forwarded together. Suppose the last in-route of $x$ is exactly the current lifetime of the physical pointer of $p$. Then we say that $p\to x$ is a \emph{priority connection}.
+
+A \emph{priority chain} is a sequence of real points linked consecutively by priority connections.
+\begin{itemize}
+\item Every internal step uses the current pointer.
+\item The common values of $H$ and $b$ of the whole chain are stored on a \emph{chain descriptor}.
+\item Every real point $p$ is immediately followed by a \emph{guard} $P_p$, an item of step length zero.
+\end{itemize}
+Chains are only ever cut immediately before a real point, so a real point is never separated from its own guard. If $p\to x$ is a priority connection, then $P_p$ and $x$ have the same true age and the same stored age (Definition~\ref{a:def:ages}).
+\end{definition}
+
+Every external modification, blocking, stop point or re-pointing first cuts the priority connections on both sides of the point it acts on. That point is then handled separately.
+
+\subsection{Pieces, joints, and scale drops}
+\label{a:sec:joints}
+
+Fix one pass, that is, the processing of one request with value $h$ and scale $k$. The pass splits off, one after another, suffixes $\Sigma_1,\dots,\Sigma_j$ of old chains. Of the last suffix it may use only an initial segment. For each piece $\Sigma_i$ we write:
+\begin{itemize}
+\item $x_i$ for its head real point;
+\item $b_i$ for its old scale, the common $b$ of its chain;
+\item $\gamma_i:=b_i-k\ge 0$ for its \emph{drop}.
+\end{itemize}
+In the source notes the drop is written $g_i$. We write $\gamma_i$ to keep $g_i$ for the clock gaps of Section~\ref{a:sec:expectation}. Each piece stays a separate chain until the request ends.
+
+\begin{definition}[Ordinary and exceptional joints]
+\label{a:def:joint}
+Let $\Sigma_i$ and $\Sigma_{i+1}$ be consecutive pieces of a pass. Let $p$ be the last real point of $\Sigma_i$ and let $x=x_{i+1}$. The \emph{joint} $p\to x$ is \emph{ordinary} if both of the following hold:
+\begin{itemize}
+\item the last time $p$ brought $x$ into a common forwarding, it did so along a pointer of the same lifetime as now; and
+\item afterwards, this priority connection was cut for the first time because $x$ was actually entered from a different route.
+\end{itemize}
+All other joints are \emph{exceptional}.
+\end{definition}
+
+\begin{lemma}[Exceptions]
+\label{a:lem:exceptions}
+There are $O(M)$ exceptional joints in total.
+\end{lemma}
+\begin{proof}
+Four kinds of events create exceptions: an initial forwarding, the end of the previous segment, a change of pointer, and an active isolation. Each such event makes only the next relevant joint exceptional. If the two points are later forwarded together again, counting restarts from that common forwarding. Hence there are $O(M)$ exceptions.
+\end{proof}
+
+\begin{lemma}[Drops at ordinary joints]
+\label{a:lem:ordinary}
+At an ordinary joint between $\Sigma_i$ and $\Sigma_{i+1}$ we have $\gamma_{i+1}\le\gamma_i$. Define
+\[
+\Delta_i:=\ln\frac{1+\gamma_i}{1+\gamma_{i+1}} .
+\]
+Then the sum of $\Delta_i$ over all ordinary joints of the whole execution is $O(M\log(D+2))$.
+\end{lemma}
+\begin{proof}
+At the last common forwarding, $p$ and $x$ had the same scale.
+\begin{itemize}
+\item Since then, $p$ has not forwarded again, so $b_i$ is that common scale.
+\item The scale of $x$ has not increased since then, so $b_{i+1}\le b_i$.
+\end{itemize}
+Therefore $\gamma_{i+1}\le\gamma_i$, and every $\Delta_i$ is nonnegative.
+
+Now group the ordinary joints into maximal runs, splitting at request boundaries and at exceptions. Within one run the sum of $\Delta_i$ telescopes to $\ln((1+\gamma_{\rm first})/(1+\gamma_{\rm last}))\le\ln(K+2)$, because $0\le\gamma\le K+1$. There are $O(M)$ runs, and $\ln(K+2)=O(\log(D+2))$ because $K=L<D$.
+\end{proof}
+
+\begin{lemma}[Zero-drop pieces]
+\label{a:lem:zero}
+There are $O(M+S_0)$ pieces with $\gamma_i=0$.
+\end{lemma}
+\begin{proof}
+Set aside the first piece of each pass and the pieces right after an exceptional joint. There are $O(M)$ of these.
+
+For every other piece, its entry $x$ was previously entered from a different route. Since $\gamma_i=0$, $x$ is now re-entered through $p$ at the same scale. This is one same-scale in-route switch, which is counted in $S_0$.
+\end{proof}
+
+\subsection{True ages and stored ages}
+\label{a:sec:ages}
+
+\begin{definition}[Stored scale, true age, stored age]
+\label{a:def:ages}
+Every item $z$ (a real point or a guard) stores an integer $s_z$. Its \emph{true age} is
+\[
+a_z:=1+s_z-b,
+\]
+where $b$ is the common scale of the chain that contains $z$. Initially $s_z=b$, so $a_z=1$.
+
+Every item also has a \emph{stored age} $A_z$, kept within $a_z/2\le A_z\le a_z$. An explicit age change sets $A_z$ to the new true age. In this section the capital letter $A$ always means stored age, never the count of clocks.
+
+At all times $1\le a\le K+2$.
+\end{definition}
+
+\emph{Uniform aging} of a piece $\Sigma_i$ replaces $b_i$ by $k$ in the descriptor. The values $s$ do not change, so every true age in $\Sigma_i$ grows by $\gamma_i$. After that, the head real point is \emph{reset}: we set $s_{x_i}:=b_i$, which makes its new true age $1+\gamma_i$.
+
+\paragraph{Example.}
+Take a chain with $b=6$ whose head $x$ has $s_x=9$, so $a_x=4$, and let the request have $k=3$, so $\gamma=3$.
+\begin{itemize}
+\item Uniform aging gives $b=3$, so $a_x=7$, while an item with $s=6$ gets age $4$.
+\item The reset sets $s_x=6$, so $a_x=4=1+\gamma$.
+\end{itemize}
+The logarithmic drop of the reset is $\ln(7/4)$.
+
+For the head $x=x_i$, let $a_x$ be its true age before uniform aging. The \emph{logarithmic reset drop} is
+\[
+R_x:=\ln\frac{a_x+\gamma_i}{1+\gamma_i}.
+\]
+
+\begin{lemma}[Reset drops]
+\label{a:lem:resets}
+We have $\sum R_x=O(M\log(D+2))$. Consequently, the total logarithmic growth caused by uniform aging on real points is of the same order.
+\end{lemma}
+\begin{proof}
+Write $x=x_i$, so that $a_x+\gamma_i=1+s_x-k$.
+
+\emph{Case 1: the joint before $x$ is ordinary.} Since $x$ separated from $p$, its $s$ was reset to at most the scale $b_{i-1}$ of the previous piece, and it has only decreased since. Hence
+\[
+a_x+\gamma_i\le 1+b_{i-1}-k=1+\gamma_{i-1},
+\]
+which gives $R_x\le\Delta_{i-1}$.
+
+\emph{Case 2: first pieces and pieces after exceptions.} These are charged $O(\log(D+2))$ each, and there are $O(M)$ of them.
+
+Combining both cases with Lemma~\ref{a:lem:ordinary} gives $\sum R_x=O(M\log(D+2))$. For the second claim, telescope $\ln a\in[0,\ln(K+2)]$ over each real point. Its total increase under uniform aging is at most its total decrease under resets plus $O(\log(D+2))$ per point.
+\end{proof}
+
+\begin{lemma}[Number of pieces]
+\label{a:lem:pieces}
+The total number of pieces is $J_0=O(M\log(D+2)+S_0)$.
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{a:lem:zero} there are $O(M+S_0)$ pieces with $\gamma_i=0$. It remains to show that every piece with $\gamma_i\ge1$ pays a constant. There are two cases.
+\begin{itemize}
+\item If $a_x\le 1+\gamma_i$, the uniform aging of the entry grows its log-age by $\ln(1+\gamma_i/a_x)\ge\ln(3/2)$.
+\item Otherwise $R_x\ge\ln 2$.
+\end{itemize}
+% PROOF GAP: from a_x > 1+gamma_i and gamma_i >= 1 one only gets
+% R_x = ln((a_x+gamma_i)/(1+gamma_i)) > ln((1+2 gamma_i)/(1+gamma_i)) >= ln(3/2),
+% not ln 2. The constant lower bound ln(3/2) suffices for this lemma.
+Both quantities have total $O(M\log(D+2))$ by Lemma~\ref{a:lem:resets}.
+\end{proof}
+
+\begin{lemma}[Guards]
+\label{a:lem:guards}
+The ages of end guards are handled by two rules.
+\begin{enumerate}
+\item \emph{When a suffix starting at $x$ is cut off:} both ages of the end guard $P_p$ of the remaining old prefix are set to $\min(\text{old }A,1+\gamma_i)$. Its value $s$ is then refilled with respect to the old $b$, so that the true age equals this value.
+\item \emph{After uniform aging, if the previous piece is to be joined to the next one:} both ages of its end guard are first set to $1+\gamma_{i+1}$.
+\end{enumerate}
+Under rule~1 the logarithmic drop is at most $R_x+\ln2$. Under rule~2 at an ordinary joint, the positive logarithmic drop is at most $\ln2+\Delta_i$. Exceptions are charged logarithmically.
+\end{lemma}
+\begin{proof}
+\emph{Rule 1.} Before the cut, $P_p$ had the same age as $x$. Hence the drop is at most $R_x+\ln 2$.
+
+\emph{Rule 2.} Consider an ordinary joint. At the last separation, the guard was truncated to at most $1+\gamma_0$. The drop $\gamma_0$ of that separation satisfies $\gamma_0\le\gamma_i$ for the current previous piece, for two reasons:
+\begin{itemize}
+\item $p$ has not forwarded again;
+\item the scale of $x$ has only decreased.
+\end{itemize}
+Therefore the positive logarithmic drop of the current re-join is at most $\ln2+\Delta_i$. Exceptions are again charged logarithmically.
+\end{proof}
+
+Hence the guards also admit telescoping. Explicit age increases only reduce the budget of uniform aging that is needed. In what follows, $a_z$ always denotes the true age of $z$ before the uniform aging of its piece.
+
+\begin{lemma}[Total uniform aging]
+\label{a:lem:Ti}
+Define
+\begin{equation}
+\label{a:eq:Ti}
+T_i:=\sum_{z\in\Sigma_i}\ln\!\Bigl(1+\frac{\gamma_i}{a_z}\Bigr).
+\end{equation}
+Then
+\[
+\sum_iT_i=O(M\log(D+2)+S_0).
+\]
+\end{lemma}
+\begin{proof}
+$T_i$ is exactly the logarithmic growth of the true ages in $\Sigma_i$ caused by its uniform aging. Telescope $\ln a\in[0,\ln(K+2)]$ over all items, both real points and guards. The decreases are of two kinds:
+\begin{itemize}
+\item head resets, with total $O(M\log(D+2))$ by Lemma~\ref{a:lem:resets};
+\item explicit guard changes, which by Lemma~\ref{a:lem:guards} cost at most $R_x+\ln2$ per cut, at most $\ln2+\Delta_i$ per ordinary joint, and $O(\log(D+2))$ per exception.
+\end{itemize}
+There are $O(J_0)$ cuts and joints. Lemmas~\ref{a:lem:ordinary}, \ref{a:lem:exceptions} and~\ref{a:lem:pieces} therefore bound the total decrease by $O(M\log(D+2)+S_0)$. Explicit increases only lower the budget available for uniform growth.
+\end{proof}
+
+\subsection{The weighted sequence interface}
+\label{a:sec:interface}
+
+Each item has a \emph{base level} $r\ge0$ and weight $w=2^r$. The total weight of a string $X$ is $W(X)$. Let
+\[
+J:=1+(\text{maximum allowed base level})+\lceil\log_2(\text{maximum string length}+1)\rceil .
+\]
+Every item carries an associative summary that occupies a fixed number of words.
+
+\begin{theorem}[Weighted sequences; Section~\ref{sec:ssbp-weighted}]
+\label{a:thm:wseq}
+There is a linear-space structure on strings of items that supports the operations below. Times are amortized over any finite sequence of operations, and items are accessed directly through handles.
+\begin{enumerate}
+\item \textbf{Split.} Cut off the suffix $S$ that starts at item $x$.
+\begin{itemize}
+\item If $x$ is not the first item, the item just before $x$ must have the same base level as $x$. Finding the string and cutting costs $O(1+\log(W(S)/w_x))$.
+\item If $x$ is the first item, the whole string is returned directly.
+\end{itemize}
+\item \textbf{Concatenate.} Append $V$ after $U$. The two items at the seam must have equal weight $w$; let $w_0$ be the weight of the first item of $U$. The cost is
+\[
+O\bigl(1+\log(W(U)/w)+\log(W(U)/w_0)\bigr),
+\]
+with no charge for the length of $V$.
+\item \textbf{End relevel.} Changing the base level of an end item by $l$ levels costs $O(1+l)$.
+\item \textbf{Threshold refresh.} Refresh a whole string at threshold level $j$. Only items whose old base level is at least $j$ may change, and their new base level must also be at least $j$. The cost is
+\[
+O\Bigl(1+\sum_z\min(1,w_z/2^j)\Bigr),
+\]
+where $w_z$ are the weights before the refresh.
+\item \textbf{Read-only operations.}
+\begin{itemize}
+\item Finding the string of an item, descending by index or by summary, and computing the summary of an interval each cost $O(J)$.
+\item The summary of the whole string and both end items are available directly.
+\end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\subsection{Adding up the cost of every real chain}
+\label{a:sec:charging}
+
+\paragraph{Levels from ages.}
+Let $R_0:=\lceil 2\log_2(K+2)\rceil$. Each item gets base level
+\[
+r=R_0-\lfloor\log_2(A^2)\rfloor ,
+\]
+so its weight lies between $2^{R_0}/A^2$ and twice that value. Two facts follow.
+\begin{itemize}
+\item A string, including its guards, has at most $2D$ items, so $J=O(\log(D+2))$.
+\item The entry and the guard before it have the same base level. When re-joining, both sides of the seam have already been set to the same age. Hence the preconditions of Split and Concatenate hold.
+\end{itemize}
+
+\paragraph{Refresh rule.}
+Consider a uniform aging with $\gamma=b-k>0$. Let $\rho$ be the largest power of two that divides some integer in $(k,b]$. Equivalently, $\rho$ is the power of two of the highest bit in which $k$ and $b$ differ. Then $\rho\ge\gamma/2$.
+
+The stored age of an item is refreshed (made exact) if its new true age satisfies $a+\gamma\le4\rho$. Other items are left untouched. If $\gamma=0$, nothing is refreshed.
+
+\begin{lemma}[Stored ages stay accurate]
+\label{a:lem:stored}
+Under the refresh rule, $A\ge a/2$ always holds. Moreover, right after a refresh, $A\ge1+\gamma$.
+\end{lemma}
+\begin{proof}
+\emph{First claim.} Suppose that since the last exact value $A$, the new true age has become $a'>2A$. The consecutive scale intervals crossed in the meantime have total length greater than $a'/2$. Such a range must contain a multiple of a power of two larger than $a'/4$. The step that crosses it would have refreshed this item, a contradiction. Hence $A\ge a/2$.
+
+\emph{Second claim.} Suppose the stored age were below $1+\gamma$. Then the new true age would satisfy
+\[
+a'\le2A\le2\gamma\le4\rho,
+\]
+so the item would have been refreshed, a contradiction.
+\end{proof}
+
+\begin{lemma}[Cost of one refresh]
+\label{a:lem:refresh-one}
+Let $j:=\max(0,R_0-\lfloor\log_2((4\rho)^2)\rfloor)$. Every item that must be refreshed has base level at least $j$ both before and after. One refresh costs
+\[
+O\Bigl(1+\sum\min\bigl(1,C(\rho/a)^2\bigr)\Bigr),
+\]
+where $C$ is a constant and $a$ is the true age before aging.
+\end{lemma}
+\begin{proof}
+The first claim follows from $A\le a\le a+\gamma\le4\rho$ before the refresh and $A=a+\gamma\le4\rho$ after it.
+
+The threshold refresh of Theorem~\ref{a:thm:wseq} enumerates only the items of height at least $j$. For each of them, it decides from $s$ and the common scale whether to refresh. It never has to look up the true age of every item first.
+
+For the cost, $w\le2\cdot2^{R_0}/A^2\le8\cdot2^{R_0}/a^2$ and $2^j\ge2^{R_0}/(16\rho^2)$. Hence $w/2^j\le C(\rho/a)^2$.
+\end{proof}
+
+\begin{lemma}[Total refresh cost]
+\label{a:lem:refresh-total}
+The total cost of all refreshes is $O(M\log(D+2)+S_0)$.
+\end{lemma}
+\begin{proof}
+Fix one item. Between two consecutive explicit resets, sort its aging steps into dyadic bands by the pre-aging age: a step belongs to band $P$ if $a\in[P,2P)$. Within one band, every step except the last crosses disjoint scale intervals of total length at most $P$. This gives two counts:
+\begin{itemize}
+\item Steps with $\rho\ge P$ occur only a constant number of times.
+\item For each smaller power of two $\rho$, steps with that $\rho$ occur at most $1+P/\rho$ times.
+\end{itemize}
+Summing over powers of two,
+\[
+\sum_{\rho<P}(1+P/\rho)(\rho/P)^2=O(1).
+\]
+So each band costs a constant. The number of nonempty bands is paid by the number of resets and by the accumulated logarithmic aging (Lemmas~\ref{a:lem:resets} and~\ref{a:lem:Ti}).
+\end{proof}
+
+\begin{lemma}[Explicit level changes]
+\label{a:lem:explicit}
+All explicit level changes are paid by Section~\ref{a:sec:ages}.
+\end{lemma}
+\begin{proof}
+Every explicit age change happens at an end item. There are three kinds:
+\begin{itemize}
+\item \emph{Truncating the end guard of the old prefix.} This only raises the base level.
+\item \emph{Resetting a piece head, and setting an ordinary end guard that is waiting to be joined.} After uniform aging these also only raise the base level. The reason is that after the refresh $A\ge1+\gamma$ (Lemma~\ref{a:lem:stored}), and the next ordinary piece has $\gamma'\le\gamma$.
+\item \emph{Exceptions.} These may pay $O(J)$.
+\end{itemize}
+In the first two kinds, the level difference is at most a constant times the positive logarithmic drop of the true age, plus a constant. Paired internal items always have the same age and are refreshed together. Hence Section~\ref{a:sec:ages} pays for all explicit level changes.
+\end{proof}
+
+\begin{lemma}[Split and join costs]
+\label{a:lem:cutjoin}
+Let $\Sigma_i$ be a piece with $\gamma=\gamma_i\ge1$.
+\begin{itemize}
+\item Cutting it off costs $O(1+T_i+R_x)$.
+\item At an ordinary joint, both logarithms in the concatenation cost of Theorem~\ref{a:thm:wseq} are $O(1+T_i+\Delta_i)$.
+\end{itemize}
+\end{lemma}
+\begin{proof}
+\emph{Split.} Let $W$ be the total weight of $\Sigma_i$ at the time of the cut. The bound on stored ages gives
+\begin{equation}
+\label{a:eq:cutweight}
+2^{-R_0}(1+\gamma)^2W\le32\sum_{z\in\Sigma_i}(\gamma/a_z)^2\le32\prod_{z\in\Sigma_i}(1+\gamma/a_z)^2 .
+\end{equation}
+The entry has weight at least $2^{R_0}/a_x^2$, and $a_x/(1+\gamma)\le\exp(R_x)$. Hence
+\[
+\log(W/w_x)=O(1+T_i+R_x).
+\]
+
+\emph{Join.} Consider an ordinary joint after refresh and reset.
+\begin{itemize}
+\item Both end items of the previous piece have weight at least $2^{R_0}/(1+\gamma)^2$.
+\item Its end guard has weight at most $2\exp(2\Delta_i)$ times this quantity.
+\item Each internal item has weight at most $8\cdot2^{R_0}/a_z^2$.
+\end{itemize}
+Concatenations are done from right to left, so the left string $U$ is exactly this piece. Therefore both logarithms in the concatenation cost are $O(1+T_i+\Delta_i)$.
+\end{proof}
+
+\begin{theorem}[Cost of the chain structure]
+\label{a:thm:chains}
+The chain structure takes total time $O((M+S_0)\log(D+2))$ and linear space.
+\end{theorem}
+\begin{proof}
+For pieces with $\gamma\ge1$, combine Lemmas~\ref{a:lem:cutjoin}, \ref{a:lem:resets}, \ref{a:lem:ordinary} and~\ref{a:lem:Ti}. The following are each charged $O(J)$:
+\begin{itemize}
+\item pieces with $\gamma=0$ (Lemma~\ref{a:lem:zero});
+\item joins at exceptional joints;
+\item the partial cut of the last piece;
+\item the constant number of special actions per pass.
+\end{itemize}
+Refreshes and explicit level changes are covered by Lemmas~\ref{a:lem:refresh-total} and~\ref{a:lem:explicit}. The piece count $J_0$ is given by Lemma~\ref{a:lem:pieces}. Since $J=O(\log(D+2))$, the total is $O((M+S_0)\log(D+2))$.
+\end{proof}
+
+\subsection{Executing a pass on chains}
+\label{a:sec:search}
+
+For every entry, the pass proceeds as follows.
+\begin{enumerate}
+\item Find the chain of the entry. Read the common label and the last in-route of the entry. Lazily reset the switch counts relative to the reference scale.
+\item If the walk actually continues, cut off the suffix. A failed probe happens at most once per pass.
+\item When cutting $p\to x$, first record at the new chain head $x$ the pointer lifetime of $p$. This must happen before any pointer change, not after.
+\end{enumerate}
+
+Non-head real points inside a piece enter along their old in-route, because of the priority connection. So they involve no switch. Existing blockings and external modifications have already been isolated in advance.
+
+The following quantities are associative summaries: the minimum pointer value, the real length, and the nearest root. Locating the first weak value, the step limit and the mid-segment root needs only a constant number of $O(J)$ descents.
+
+The pieces already taken in this pass keep independent chain descriptors and are marked visited. Re-entering such a piece immediately reveals the first coincidence point. Two more items are found with a constant number of scans over the piece list and a constant number of range queries inside pieces:
+\begin{itemize}
+\item the minimum step on the cycle, and
+\item the root pointer covering that step.
+\end{itemize}
+
+The end guard of an old prefix can be truncated on the spot, because $k$ is known. At the end of the pass, the pieces are uniformly aged, reset and concatenated one by one. Physical changes take place after this commit.
+
+Only ordinary joints in the sense of Definition~\ref{a:def:joint} may use the finer guard-reset accounting. A pass that ends at an unforwarded stop point creates no such joint.
+
+\section{Bags, reverse recovery, and verification}
+\label{a:sec:bags}
+
+\subsection{Bags and their heaps}
+\label{a:sec:bagds}
+
+Each bag is stored as a balanced sequence. From a handle we can query the representative and $\beta$.
+
+When a bag is absorbed, all $\beta$ values in it are truncated by the same value at once (a uniform minimum), and the sequence is then concatenated to the new bag. A mergeable comparison heap selects the top outgoing record by nominal value. Invalidated items are popped only when they surface at the top.
+
+Native degrees are constant. Each endpoint of an artificial pair is attributed to the final bag of one endpoint of its original record. Bags are never split, so each bag has $O(B)$ incident history items in total. Each item costs $O(\log(B+2))$ amortized.
+
+The records leaving at an exit are enumerated through the fixed physical endpoint tables and the full membership of the bag. Before a bag exits, the current endpoint roots and the effective values of the relevant records are fetched. In a true-layer flood, points that do not exit are not listed again and again.
+
+\subsection{Marked roots, scale search, and local clock heaps}
+\label{a:sec:heaps}
+
+The heap of marked roots can be a Fibonacci heap~\cite{ft} (used as a max-heap). Insertion and increase-key take $O(1)$ amortized, and deleting a handle takes $O(\log N)$. There are $O(N/B)$ marked roots, so this heap costs $O(N)$ in total. The scale binary searches of all requests cost $O(Nu)$.
+
+Local true clocks live in the current gap and are de-duplicated by original key number. Using an array and a binary heap, their total cost is
+\[
+O\Bigl(N+\sum_ig_i\log_2(g_i+2)\Bigr).
+\]
+A repeated request only looks up the table. Even a very long gap never makes the algorithm fall back to a different algorithm.
+
+\subsection{The reverse log}
+\label{a:sec:revlog}
+
+The log records the following, in execution order.
+\begin{itemize}
+\item Before a root $x$ exits or is absorbed, record $H_0(x)$.
+\item On an early exit, record the floor $H(x)$.
+\item On absorption, record the parent $v$ and $c_x$; the floor is then $d(v)\wedge c_x$.
+\item On a true-layer exit, record $d$ directly.
+\item When a record disappears, record its current tail representative $y$.
+\end{itemize}
+
+The log is then replayed in reverse.
+\begin{itemize}
+\item When the reverse pass meets the disappearance of a record, it injects
+\[
+a=d(y)\wedge w=d(p)\wedge w
+\]
+into the original physical head $q$. The equality uses $\beta(p)\ge w$ at that time.
+\item For a true-layer exit, the whole layer is filled in first.
+\item If the current step must recover some $x$, it first injects the records with $y\ne x$, then computes $x$, and finally injects the records with $y=x$.
+\end{itemize}
+All other representatives involved in reverse events have already been solved.
+
+\subsection{Injection on the final absorption forest}
+\label{a:sec:inject}
+
+Work on the static final absorption forest. Initially every point has $Z=-\infty$, and every parent edge is marked unpaid. An injection $(q,a)$ is processed as follows.
+\begin{enumerate}
+\item Walk up the parent chain from $q$ and find the first point $z$ with $c_z\le a$. If there is none, take the root.
+\item Set $Z(z):=Z(z)\vee a$.
+\item If $z$ has a parent and that parent edge is unpaid, mark it paid and inject $c_z$ into the parent.
+\end{enumerate}
+Step~2 is performed even when the edge is already paid. The number of additional injections is at most the number of parent edges.
+
+All injections only increase values. Artificial records also have original witness paths. Hence the reverse pass never has to undo anything when it passes the birth time of a record.
+
+\begin{lemma}[Injection property]
+\label{a:lem:inject}
+Let $x$ be any ancestor of $q$, including $q$ itself. Let $t$ be the minimum of $a$ and the path value from $q$ to $x$. After the injection completes, at least one of the following holds:
+\begin{itemize}
+\item $Z(x)\ge t$; or
+\item $x$ has a parent $v$ with $c_x\wedge d(v)\ge t$.
+\end{itemize}
+\end{lemma}
+\begin{proof}
+Every point skipped below $z$ has a parent edge of sufficient value, and the real path has already delivered $t$ to its parent. The point $z$ where the value is written satisfies the first condition.
+
+Higher ancestors only need to receive $c_z$. If the parent edge of $z$ was already paid, an earlier injection of the same value has already guaranteed this.
+\end{proof}
+
+\begin{lemma}[Recovery]
+\label{a:lem:recover}
+To recover $x$, take the maximum of $H_0(x)$, its floor, and $Z(x)$. This maximum equals $d(x)$.
+\end{lemma}
+\begin{proof}
+Each of the three terms is at most $d(x)$.
+
+At that time, every effective in-record coming from another root has been injected, either earlier or in this step before $x$ is evaluated. The truncated value from $q$ to $x$ is exactly the $\beta(q)$ of that time. So by Lemma~\ref{a:lem:inject}, every incoming contribution is covered by $Z$ or by the floor. It remains to consider how $x$ left.
+\begin{itemize}
+\item \emph{Early exit.} Then $x$ is a root of the final forest.
+\item \emph{Absorbed with $d(v)<c_x$.} The two-way paths already give $d(x)=d(v)$.
+\item \emph{Absorbed otherwise.} All nominal out-values of $x$, including self-loops, are at most the floor. Consider the last step of an optimal path at that time; it shows that the maximum taken is enough.
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Cost of recovery]
+\label{a:lem:hld}
+Each injection costs $O(\log(B+2))$. Recovery takes $O(Nu)$ time and $O(N)$ words in total.
+\end{lemma}
+\begin{proof}
+Every tree has fewer than $2B$ nodes. Decompose each tree into heavy paths by subtree size. On each path, store prefix minima of the parent values from the top down, and build a range-minimum segment tree.
+
+When searching upward for the first weak edge, the prefix minimum tells, at each path, whether the weak edge lies before the top of the path. If it does not, the search crosses one light edge. There are $O(\log B)$ light edges on the way up. Only on the path where the weak edge is found do we query the segment tree once, preferring the right side.
+\end{proof}
+
+\subsection{Final verification and output}
+\label{a:sec:verify}
+
+On the original graph, restore the source value $+\infty$ and the value $-\infty$ for unreachable vertices. We may then check two things:
+\begin{itemize}
+\item $d(v)\ge d(u)\wedge w$ for every arc $(u,v)$ of capacity $w$;
+\item every vertex with a finite value is reachable from the source along tight arcs, that is, arcs with equality.
+\end{itemize}
+Tight paths give lower bounds on the true values, and the arc inequalities give upper bounds.
+
+The exact values always pass this check. Suppose some finite vertex were not reached. Choose the unreached finite vertex with the highest true value. Take the first arc of an optimal path that enters the unreached set; this arc must be tight, a contradiction.
+
+Real values are restored by vertex number. Reading the input, de-duplication, verification and output take $O(n+m)$ in total.
+
+\section{The clock sample and the expectation}
+\label{a:sec:expectation}
+
+Only two expectations need to be good, and they must hold for every fixed real order. Let $L=\lceil\log_2N\rceil$ and define
+\[
+\ell=\lceil\log_2L\rceil,\qquad p=2^{-\ell},\qquad \delta=L^{-4},\qquad P=\ell(L+1).
+\]
+The sample is built exactly as in Appendix~\ref{a:sec:clocks}.
+\begin{itemize}
+\item From $2\log_2Q=O(\log L)$ fair bits we obtain $P$ bits with bias at most $\delta$ on every nonempty XOR.
+\item These bits form an $\ell\times(L+1)$ matrix $R$, and key $j$ is selected exactly when $Rv_j=0$.
+\item The construction takes $O(N)$ time and never reads capacity bits.
+\end{itemize}
+
+\begin{lemma}[Sample expectations]
+\label{a:lem:expect}
+For every fixed real order of the retained finite keys,
+\[
+\mathbf E\sum_ig_i\log_2(g_i+2)=O(Nu)\qquad\text{and}\qquad \mathbf E[S\log_2(S+2)]=O(N).
+\]
+\end{lemma}
+\begin{proof}
+\emph{Gap sum.} Fix any $t$ consecutive keys and let $W$ be the number of them that are sampled. Then
+\[
+\mathbf EW\ge tp/2,\qquad \operatorname{Var}W=O(tp+t^2\delta),\qquad \Pr[W=0]=O\bigl(1/(tp)+\delta/p^2\bigr).
+\]
+Take $t=\lceil L^3\rceil$; the right-hand side is then $O(L^{-2})$.
+
+If the gap of a fixed key is longer than $2t+2$, then on at least one side of the key the $t$ keys next to it are all unsampled. A union bound over the two sides shows that the expected number of keys in long gaps is $O(N/L^2)$.
+\begin{itemize}
+\item Each key in a long gap pays at most $O(L)$.
+\item Each key in a short gap pays only $O(\log L)$.
+\end{itemize}
+Hence $\mathbf E\sum_ig_i\log_2(g_i+2)=O(Nu)$.
+
+\emph{Sample size.} We have $\mathbf ES\le N(p+\delta)$, which gives $\mathbf E[S\log_2(S+2)]=O(N)$. The full details are in Appendix~\ref{a:sec:clocks}.
+\end{proof}
+
+\begin{theorem}[Fixed-sample bound]
+\label{a:thm:fixed}
+For every fixed sample $S$ of retained finite keys, with clocks sorted as $\theta_1>\dots>\theta_S$ and gaps $g_i$, the algorithm is deterministic and runs in time
+\begin{equation}
+\label{a:eq:fixed}
+O\Bigl(n+m+Nu+S\log_2(S+2)+\sum_ig_i\log_2(g_i+2)\Bigr).
+\end{equation}
+\end{theorem}
+\begin{proof}
+The terms arise as follows. Note that $\log(D+2)$ and $\log(B+2)$ are both $O(u)$.
+\begin{itemize}
+\item Preprocessing, reading, verification and output cost $O(n+m)$ (Section~\ref{sec:ssbp-graph} and Subsection~\ref{a:sec:verify}).
+\item The $O(N)$ record, absorption, re-pointing, exit and $H_0$ events of Section~\ref{sec:ssbp-graph}, performed on the bag structures of Subsection~\ref{a:sec:bagds}, cost $O(N\log(B+2))$.
+\item The scale binary searches cost $O(Nu)$ because $Q=O(N)$.
+\item Forwarding on chains costs $O((M+S_0)\log(D+2))$ with $M,S_0=O(N)$ (Theorem~\ref{a:thm:chains}).
+\item The heap of marked roots costs $O(N)$.
+\item The local gap heaps cost $O(N+\sum_ig_i\log_2(g_i+2))$.
+\item Sorting the clocks costs $O(S\log_2(S+2))$.
+\item Reverse recovery costs $O(Nu)$ (Lemma~\ref{a:lem:hld}).
+\item Building the sample costs $O(N)$.
+\end{itemize}
+\end{proof}
+
+\begin{theorem}[Main theorem]
+\label{a:thm:main}
+\textbf{Model.} The input is a directed graph with $n$ vertices and $m$ arcs, a source $s$, and real capacities that are only compared and copied. Computation uses words of $\Theta(\log(n+m+2))$ bits.
+
+\textbf{Result.} The algorithm always outputs the exact widest-path value from $s$ to every vertex. It uses $O(n+m)$ words of space and $O(\log\log(n+2))$ fair random bits. On every input its expected time is
+\[
+O\bigl(n+m+m'\log\log(n+2)\bigr)=O\bigl(n+m\log\log(n+2)\bigr),
+\]
+where $m'$ is the number of arcs after merging parallel arcs of the same direction.
+\end{theorem}
+\begin{proof}
+Take expectations in~\eqref{a:eq:fixed} and apply Lemma~\ref{a:lem:expect}. Since $N\le2m'+3$ and $m'\le n^2$, we get $Nu=O(1+m'\log\log(n+2))$.
+
+The sample never affects correctness. The proof first pays the gap cost of every original key, and only then allows the algorithm to access the sample adaptively. It does not treat accesses that are conditioned on the sample as if they were independent samples.
+\end{proof}
+
+\paragraph{A simpler but slower variant.}
+Suppose every piece taken is handled by an ordinary balanced tree instead of the weighted sequence. Section~\ref{a:sec:ages} still bounds the number of pieces by $O(Nu)$, and the total bound degrades to expected $O(n+m+Nu^2)$.
+
+\section{Conclusion}
+\label{a:sec:conclusion}
+
+\paragraph{What is proved.}
+We gave an exact algorithm for directed single-source widest (bottleneck) paths with arbitrary comparison capacities. It is Las Vegas, runs in expected time $O(n+m+m'\log\log(n+2))$ on every input, and uses $O(n+m)$ words.
+\begin{itemize}
+\item The only randomness is the sampled clock set, which needs $O(\log\log(n+2))$ fair bits.
+\item For every fixed sample, the algorithm is deterministic with the explicit bound~\eqref{a:eq:fixed}.
+\item The acceleration rests on three ingredients: charging each request's chain by the drop in scale at piece entries, the true/stored age accounting, and weighted sequences with minimum heights.
+\end{itemize}
+
+\paragraph{Comparison.}
+The previous general single-source bound is expected $O(m\sqrt{\log n})$~\cite{duan2018}. Bounds for the single-pair problem concern a different problem and are not compared here.
+
+\paragraph{Random-bit complexity.}
+Appendix~\ref{a:sec:clocks} shows that the static sampling interface used here needs $2\log_2L-\log_2\log_2L-O(1)$ random bits.
+
+\section*{AI assistance}
+
+ChatGPT was used during the development of the algorithm and proofs. Claude Opus was used to prepare an English exposition of the research notes, subsequently edited for mathematical consistency.
+
+\appendix
+

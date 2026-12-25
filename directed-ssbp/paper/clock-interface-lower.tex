@@ -1,0 +1,17 @@
+\section{Random bits for the static clock interface}\label{a:sec:clocks}
+The sampling theorem also admits a matching order-of-growth lower bound for this particular static interface. Let $M$ distinct input keys receive fixed identities before their order is known, and let $L=\lceil\log_2(M+2)\rceil$. Consider any sample generator which does not compare the keys, has at most $W$ possible outputs, and, for every total order of the keys, satisfies
+\[
+ {\mathbb E}|S|\le CM/L,\qquad
+ {\mathbb E}\sum_i g_i\log_2(g_i+2)\le CM\log_2 L
+\]
+for a constant $C\ge1$.
+
+By Markov's inequality, outputs of size at most $2CM/L$ have total probability at least $1/2$. Choose the $b=\lfloor L/(4C)\rfloor$ most probable outputs among those, or all of them if fewer exist. Their total probability is at least $\frac12\min(1,b/W)$, and their union contains at most $M/2$ identities. Arrange every identity outside this union consecutively in the unknown key order. Whenever one of the chosen outputs occurs, the consecutive run belongs to a single gap of length at least $M/2$. Its contribution is $\Omega(ML)$, and thus the assumed gap-cost bound implies
+\[
+ \min(1,b/W)=O(\log L/L).
+\]
+For large $L$ this forces $W=\Omega(L^2/\log L)$. A generator reading at most $s$ fair random bits has $W\le2^s$; in particular,
+\[
+ s\ge 2\log_2 L-\log_2\log_2 L-O(1).
+\]
+This establishes the $\Theta(\log\log M)$ order for the specified static sampling interface, not for every widest-path algorithm.

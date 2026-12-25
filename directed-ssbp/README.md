@@ -1,5 +1,7 @@
 # Directed Single-Source Bottleneck Paths (SSBP)
 
+**Formal English manuscript:** [PDF (44 pages)](paper/main.pdf) | [LaTeX source and rebuild notes](paper/README.md). Research provenance and implementation scope are documented in the paper directory.
+
 ## Abstract / 摘要
 
 给定有向图、源点 \(s\) 与任意可比较容量，求每个顶点的 \(\max_{P:s\leadsto v}\min_{e\in P}w(e)\)。研究稿通过动态块合并、最大出口链和随机阈值调度，给出期望 \(O(n+m+m'\log\log(n+2))\) 时间、\(O(n+m)\) 字空间的算法；\(m'\) 为去重后的边数。其中的关键接口是带权序列的切拼与摊还计费（证明稿第 6–8 节及[完整补证](proof-support/WEIGHTED-SEQUENCE-COMPLETION.md)）。

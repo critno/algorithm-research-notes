@@ -1,0 +1,37 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1.02in]{geometry}
+\usepackage[cmex10]{amsmath}
+\usepackage{amssymb,amsthm,graphicx,microtype,xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!55!black]{hyperref}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{claim}[theorem]{Claim}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\allowdisplaybreaks[2]
+\title{Directed Single-Source Bottleneck Paths in Double-Logarithmic Time per Edge}
+\author{Xiangle Chen\\Tsinghua University\\{\small\href{mailto:chenxiangle25@mails.tsinghua.edu.cn}{chenxiangle25@mails.tsinghua.edu.cn}}}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+
+\input{graph-core.tex}
+\input{accounting-core.tex}
+\input{sequence-complete.tex}
+\input{clock-interface-lower.tex}
+\begin{thebibliography}{9}
+\bibitem{duan2018}
+R. Duan, K. Lyu, H. Wu, and Y. Xie.
+\newblock Single-source bottleneck path algorithm faster than sorting for sparse graphs.
+\newblock \emph{arXiv:1808.10658}, 2018. Conference version, ICALP 2018.
+\bibitem{ft}
+M. L. Fredman and R. E. Tarjan.
+\newblock Fibonacci heaps and their uses in improved network optimization algorithms.
+\newblock \emph{Journal of the ACM}, 34(3):596--615, 1987.
+\end{thebibliography}
+\end{document}
