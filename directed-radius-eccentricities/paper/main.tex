@@ -1,0 +1,1067 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\title{Additive Certificate-Sensitive Algorithms for Directed Eccentricities}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study exact eccentricity problems in directed graphs with $n$ vertices, $m$ arcs and arbitrary nonnegative real arc costs, and we write $N=n+m$. The out-eccentricity $e(v)$ of a vertex $v$ is its largest distance to any vertex. It is $+\infty$ if some vertex is unreachable from $v$.
+
+Our algorithms are Las Vegas. They use exact additions and comparisons of reals and uniform random sampling, and they never err. Their running time adapts to the size of a smallest certificate of the answer, and this size need not be known.
+
+For the radius we introduce a \emph{lexicographic basis}. This is a set of targets that certifies the lexicographically least center once distances are paired with vertex identifiers. If such a basis of size $b$ exists, we compute this center and the radius in expected $O(bN\log^4(n+2))$ time. We also output a lexicographic basis of size $O(b\log^2(n+2))$. If instead an upper bound $b_0$ on the size of an ordinary weak radius basis is known, a variant computes the radius value in expected $O(b_0N\log^4(n+2))$ time.
+
+For all eccentricities we state an algorithm with expected time $\widetilde O((b_L+b_U+1)N)$. Here $b_L$ and $b_U$ are the minimum sizes of tight lower and tight upper eccentricity certificates. The dependence on these sizes is additive, whereas the previous certificate-based bound is a product.
+
+The common tool is a batched greedy set cover over a uniform sample of candidates. It is combined with a threshold search that is safe even though greedy success is not monotone. We make no claim of subquadratic time on arbitrary graphs: the bounds are useful exactly when small certificates exist.
+\end{abstract}
+
+\section{Introduction}\label{ecc:sec:intro}
+
+The \emph{out-eccentricity} of a vertex in a directed graph is its largest distance to any vertex. The \emph{radius} is the minimum eccentricity, and a vertex attaining it is a \emph{center}. With nonnegative real costs, all eccentricities follow from one single-source shortest-path (SSSP) computation per vertex. We do not try to improve this bound on every graph.
+
+Following the certificate viewpoint of Dragan, Ducoffe, Habib and Viennot~\cite{ddhv}, we ask instead for algorithms that are fast whenever the answer has a short proof. This should hold even if neither the proof nor its size is known in advance.
+
+Why should short proofs exist? An upper bound $e(v)\le\rho$ is witnessed by a single SSSP computation from $v$. A matching lower bound on the radius is harder: it needs, for \emph{every} vertex $v$, some target that is far from $v$. In many graphs a few peripheral vertices are far from almost everybody. A small set of targets then witnesses the lower bound for all vertices at once. The size of such a set is the parameter that governs our running times.
+
+\par\smallskip\noindent\textbf{Model.}\quad 
+Let $G=(V,E)$ be a directed graph with arc costs $c\colon E\to\mathbb{R}_{\ge0}$, and let $n=|V|$, $m=|E|$ and $N=n+m$. Write $d(v,t)$ for the distance from $v$ to $t$, with $d(v,t)=+\infty$ if $t$ is unreachable from $v$. Define
+\[
+e(v)=\max_{t\in V}d(v,t), \qquad r=\min_{v\in V}e(v).
+\]
+Targets always range over all of $V$.
+
+We work on a real RAM with additions and comparisons of reals. The only random operation is drawing a uniformly random subset of prescribed size from an explicit set.
+
+An algorithm is \emph{Las Vegas} if its output is always correct; we bound the expectation of its running time on every input.
+
+A \emph{forward} SSSP computation from $v$ yields $d(v,t)$ for all $t$. A \emph{reverse} one from $t$, run on reversed arcs, yields $d(v,t)$ for all $v$. Either takes $O(N\log(n+2))$ time with Dijkstra's algorithm.
+
+Section~\ref{ecc:sec:prelim} reduces every instance in $O(N)$ time to one of two cases:
+\begin{itemize}
+\item a set $C$ of candidates, namely the unique source component of the condensation, all of which have finite eccentricity;
+\item the trivial case in which every eccentricity is infinite.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Results.}\quad 
+\begin{enumerate}
+\item \emph{Radius, unknown basis size} (Theorem~\ref{ecc:thm-radius-lex}). We pair each distance $d(v,t)$ with the identifier of $v$. This turns the radius into the problem of finding the lexicographically least center $v^*$. Let $b$ be the minimum size of a set of targets that certifies $v^*$ in this order. Without knowing $b$, we output $v^*$, $r$ and a certificate of size $O(b\log^2(n+2))$, in expected $O(bN\log^4(n+2))$ time.
+\item \emph{Radius value, known weak-basis bound} (Theorem~\ref{ecc:thm-radius-weak}). Suppose we are given $b_0$ at least the size of an ordinary weak basis, that is, a set $B$ with $\min_v\max_{t\in B}d(v,t)=r$. Then $r$ is computed in expected $O(b_0N\log^4(n+2))$ time. This variant does not necessarily identify a center, and it cannot certify its output without the promise.
+\item \emph{All eccentricities} (Theorem~\ref{ecc:thm-allecc}, proved in Section~\ref{ecc:sec-all}). We compute all eccentricities, with tight lower and upper certificates, in expected $\widetilde O((b_L+b_U+1)N)$ time.
+\end{enumerate}
+
+We also note a structural fact about upper certificates. Once all eccentricities are known, a \emph{minimum} tight upper certificate can be extracted in $O(N)$ time from the sink strongly connected components of the subgraph of tight arcs (Section~\ref{ecc:sec:extract}). Section~\ref{ecc:approx} treats approximate variants in which every reported upper estimate is an actual, certified upper bound.
+
+When certificates are large, all our bounds degrade to the trivial one. We claim no results for the diameter and no lower bounds in any oracle model.
+
+\par\smallskip\noindent\textbf{Technique.}\quad 
+The algorithms maintain a set $W$ of candidates not yet excluded and proceed in rounds. Each round has three steps:
+\begin{enumerate}
+\item Draw a uniform sample $Y\subseteq W$ of $s=\Theta(b\log^2n)$ candidates and compute their complete distance rows.
+\item Binary-search a threshold $\tau$ among the sampled values such that greedy covers $Y$ with at most $k=O(b\log n)$ targets. Here a target covers a sampled candidate if their value is at least $\tau$.
+\item Run reverse SSSPs from the chosen targets. These exclude, from all of $W$, every candidate shown to be worse than $\tau$.
+\end{enumerate}
+
+Two properties drive the analysis.
+\begin{itemize}
+\item \emph{Safety.} If the current guess is at least the basis size, the threshold never falls below the optimum. Hence the optimal center is never excluded. This holds deterministically, although greedy success is not monotone in $\tau$.
+\item \emph{Progress.} The excluded set is a union of at most $k$ sets from a family of $n^{O(k)}$ sets that is fixed before sampling, and it contains almost all of $Y$. A union bound over the family shows that it then contains at least half of $W$ with probability at least $3/4$. A round failing this progress test, which is checked explicitly, is discarded. Hence $O(\log n)$ rounds suffice in expectation.
+\end{itemize}
+
+Pairing distances with identifiers makes ties occur at a single sampled vertex. Strict exclusion therefore loses at most one sampled vertex per round. This lets $v^*$ survive and lets the algorithm certify its own output, which removes the need to know~$b$.
+
+\par\smallskip\noindent\textbf{An illustration.}\quad 
+Let $G$ be a bidirected path $v_1,\dots,v_n$ with unit costs, identifiers equal to indices, and $n\ge3$. Then
+\[
+e(v_i)=\max\{i-1,\,n-i\}=\max\{d(v_i,v_1),\,d(v_i,v_n)\},
+\]
+so the two endpoints form a lexicographic basis. No single target $t$ suffices, because $(d(t,t),\mathrm{id}(t))=(0,\mathrm{id}(t))$ is too small. Hence $b=2$.
+
+Consider a round with guess at least $2$. Every threshold above the best sampled value $\min_{y\in Y}(e(y),\mathrm{id}(y))$ cannot cover the best sampled vertex. Every threshold at or below it is covered by the two endpoints, so greedy succeeds there. The search therefore returns exactly the best sampled value. Whatever targets greedy picks, each excluded vertex is provably worse than the best sampled vertex. The vertices better than it, about $|W|/(s+1)$ of them in expectation, are all kept. One round thus costs $s+O(\log n)$ SSSP computations instead of $|W|$.
+
+\subsection{Relation to prior work}\label{ecc:sec:prior}
+
+\par\smallskip\noindent\textbf{Dragan, Ducoffe, Habib and Viennot.}\quad 
+Dragan et al.~\cite{ddhv} introduced certificate-sensitive algorithms for radius, diameter and eccentricities. We cite theorem numbers from arXiv:1803.04660v6 and quote all bounds as stated there:
+\begin{itemize}
+\item Theorem~9 is a Monte Carlo $O(\ell m\log^3n)$-time algorithm for the radius of unweighted undirected graphs with a weak radius certificate of size $\ell$.
+\item Theorem~12 is a Las Vegas $O(\ell^*m\log^2n)$-time algorithm. Here $\ell^*$ is the size of a strict radius certificate, which must exclude every noncenter at distance larger than the radius.
+\item Theorem~13 computes all eccentricities in $O(m\ell^*|U^{\preceq}|\log^2n)$ time in terms of tight lower and upper certificates.
+\end{itemize}
+Their Section~9 introduced the scheme we build on: sample candidates, choose a threshold from sampled distances, and solve an implicit set cover on the sample. Radius algorithms that are linear in the size of a certificate were thus known for undirected unweighted graphs. We do not claim linear dependence as such to be new.
+
+Our differences are as follows.
+\begin{itemize}
+\item Our setting is directed with real costs.
+\item Each round selects a \emph{batch} of targets by greedy cover. The threshold search is safe without monotonicity, and an explicit progress test makes every accepted round remove a constant fraction of $W$.
+\item Lexicographic pairs make strict exclusion lose at most one sample. This yields self-certification and hence independence from an unknown~$b$.
+\item A lexicographic basis may exploit distance exactly $r$ for candidates with larger identifier, so it can be smaller than a strict certificate. Conversely, if $v^*$ is the only center, a set strictly excluding all noncenters becomes a lexicographic basis after adding one eccentric vertex of $v^*$.
+\item For all eccentricities, the notions of lower and upper certificates are from~\cite{ddhv}. Our contribution is to replace their product by a sum, through an amortized elimination in which batches failing their progress test are rare and are discarded. The certificates we output have approximately, not necessarily exactly, minimum size.
+\end{itemize}
+% Editorial note: compare with the final journal version of [ddhv] before stating novelty publicly.
+
+\par\smallskip\noindent\textbf{Funke, Proissl and Storandt.}\quad 
+Funke, Proissl and Storandt~\cite{fps} formulate the radius of weighted directed graphs as an LP-type problem and obtain $\widetilde O(d^3m)$ time (their Theorem~4). Here $d$ is the maximum basis size over subproblems, under an assumption that ties are resolved.
+
+Our parameter $b$ concerns only the full instance under a fixed lexicographic tie rule. It is at most the size of any basis of the full problem under that rule, hence at most the corresponding combinatorial dimension, and it may be much smaller. Our dependence on it is linear rather than cubic. The parameters are comparable only under the same tie convention.
+
+\par\smallskip\noindent\textbf{Organization.}\quad 
+Section~\ref{ecc:sec:prelim} gives the reduction, the certificate notions and the all-eccentricities theorem. Section~\ref{ecc:sec:cover} proves the sampled set-cover lemmas, and Section~\ref{ecc:sec:radius} proves the radius theorems.
+
+\section{Preliminaries}\label{ecc:sec:prelim}
+
+\begin{lemma}\label{ecc:lem-source}
+Let $H$ be the condensation of $G$.
+\begin{enumerate}
+\item If $H$ has exactly one source component $S$, then every vertex of $S$ reaches every vertex of $G$, and every vertex outside $S$ has infinite eccentricity.
+\item Otherwise, every vertex has infinite eccentricity.
+\end{enumerate}
+The relevant case can be determined in $O(N)$ time.
+\end{lemma}
+
+\begin{proof}
+Every component of the finite acyclic graph $H$ is reachable from some source component: follow entering arcs backwards until none exists.
+
+Suppose $S$ is the unique source. Then every component is reachable from $S$, and since $S$ is strongly connected, each vertex of $S$ reaches all of $V$. No arc enters $S$ from outside. Hence a vertex outside $S$ cannot reach $S$, and its eccentricity is infinite.
+
+Suppose instead there are two distinct sources $S_1,S_2$. A vertex $v$ reaches $S_i$ only if $v\in S_i$, so $v$ misses at least one of them.
+
+Components and $H$ are computed in $O(N)$ time.
+\end{proof}
+
+We let $C=S$ in the first case and $C=\emptyset$ otherwise. If $C=\emptyset$, then $r=+\infty$ and all eccentricities are infinite, so assume $C\neq\emptyset$. For $v\in C$, every $d(v,t)$ is finite, and $r=\min_{v\in C}e(v)$. If $G$ is strongly connected, then $C=V$.
+
+\par\smallskip\noindent\textbf{Certificates for all eccentricities.}\quad 
+By the triangle inequality, every $L\subseteq V$, $U\subseteq C$ and $v\in C$ satisfy
+\[
+\max_{t\in L}d(v,t)\;\le\;e(v)\;\le\;\min_{u\in U}\bigl(d(v,u)+e(u)\bigr).
+\]
+
+\begin{definition}\label{ecc:def-tight}
+\begin{itemize}
+\item $L\subseteq V$ is a \emph{tight lower certificate} if $\max_{t\in L}d(v,t)=e(v)$ for all $v\in C$.
+\item $U\subseteq C$ is a \emph{tight upper certificate} if $\min_{u\in U}(d(v,u)+e(u))=e(v)$ for all $v\in C$.
+\end{itemize}
+Let $b_L$ and $b_U$ denote their minimum sizes; both are at most $n$.
+\end{definition}
+
+Given such a pair $(L,U)$, all eccentricities are verified with $|L|$ reverse SSSPs from $L$ and $|U|$ forward and $|U|$ reverse SSSPs from $U$.
+
+\begin{theorem}[All eccentricities; proved in Section~\ref{ecc:sec-all}]\label{ecc:thm-allecc}
+There is a Las Vegas algorithm with the following properties.
+\begin{itemize}
+\item It is given $G$ and no information about $b_L$ or $b_U$.
+\item It outputs $e(v)$ for every $v\in V$, together with a tight lower certificate $L$ and a tight upper certificate $U$ such that $|L|+|U|=\widetilde O(b_L+b_U+1)$.
+\item Its expected running time is $\widetilde O((b_L+b_U+1)N)$.
+\end{itemize}
+\end{theorem}
+
+The proof uses the tools of Section~\ref{ecc:sec:cover} for simultaneous lower and upper batches. A batch is accepted only after its actual progress has been measured. Batches failing this test are discarded; Lemma~\ref{ecc:lem-sample} makes them rare, and their cost is charged in expectation. Guesses for the unknown parameters are doubled, and an attempt that exceeds its time budget is aborted.
+
+\section{Sampled set cover}\label{ecc:sec:cover}
+
+\begin{lemma}[Budgeted greedy]\label{ecc:lem-greedy}
+Let $|Y|=s$, and for $t\in V$ let $U_t\subseteq Y$ be sets with $O(1)$-time membership tests. For a budget $k$, greedy repeatedly picks a set covering the most uncovered elements. It stops when $Y$ is covered (\emph{success}) or after $k$ picks (\emph{failure}).
+\begin{enumerate}
+\item Greedy runs in $O(ns+n)$ time.
+\item If some $b$ sets cover $Y$ and $k\ge\lceil b\ln(s+1)\rceil$, it succeeds.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Running time.} Build incidence lists in both directions and the counts $c_t=|U_t|$ in $O(ns)$ time. Store the sets in buckets indexed by $c_t\in\{0,\dots,s\}$. Counts only decrease, so the maximum nonempty bucket index is nonincreasing, and a pointer scanning it downwards moves at most $s$ times. When an element becomes covered, decrement the counts of its sets; each incidence is processed once.
+
+\emph{Coverage.} Let $u_i$ be the number of uncovered elements after $i$ picks. The $b$ covering sets cover these $u_i$ elements, so one of them covers at least $u_i/b$. Hence $u_{i+1}\le u_i(1-1/b)$, and
+\[
+u_k\le s\,e^{-k/b}\le s/(s+1)<1,
+\]
+that is, $u_k=0$.
+\end{proof}
+
+Failure thus refutes only covers with few sets; it is not a proof of infeasibility.
+
+\begin{lemma}[Sampling]\label{ecc:lem-sample}
+Let $|W|=w$, $1\le s\le w$, and let $Y$ be a uniformly random $s$-subset of $W$. Let $\mathcal F$ be a family of at most $M$ subsets of $W$, fixed before $Y$ is drawn. Then for $0\le\alpha<\beta\le1$,
+\[
+\Pr\bigl[\exists F\in\mathcal F:\ |F|<\alpha w\text{ and }|F\cap Y|\ge\beta s\bigr]\le M\,e^{-2(\beta-\alpha)^2s}.
+\]
+\end{lemma}
+
+\begin{proof}
+Fix $F$ with $|F|<\alpha w$. Then $X=|F\cap Y|$ is hypergeometric with mean below $\alpha s$. Hoeffding's inequality holds verbatim for sampling without replacement, so
+\[
+\Pr[X\ge\beta s]\le\Pr[X-\mathbb E X\ge(\beta-\alpha)s]\le e^{-2(\beta-\alpha)^2s}.
+\]
+Apply the union bound over $\mathcal F$.
+\end{proof}
+
+In our algorithms $\mathcal F$ depends on the history, that is, on the current $W$, but not on $Y$. We therefore apply the lemma conditionally on the history.
+
+For $W\subseteq C$, a subset $T\subseteq V$ and a threshold $\tau$, define the sets
+\[
+D^{>}_W(T,\tau)=\{v\in W:\exists t\in T,\ f_t(v)\succ\tau\}, \qquad D^{\ge}_W(T,\tau)=\{v\in W:\exists t\in T,\ d(v,t)\ge\tau\}.
+\]
+Here $f_t$ and $\succ$ are defined in Section~\ref{ecc:sec:radius}. Let
+\[
+\Lambda_W=\{f_t(v):v\in W,\,t\in V\}, \qquad \Delta_W=\{d(v,t):v\in W,\,t\in V\}.
+\]
+Both have at most $n^2$ elements.
+
+\begin{corollary}\label{ecc:cor-sample}
+Let $b_0\ge1$, $s=\lceil56\,b_0\ln^2(n+2)\rceil$ with $s<|W|$, and $k=\lceil b_0\ln(s+1)\rceil+1$. Let $\mathcal F$ be either
+\[
+\{D^{>}_W(T,\tau):|T|\le k,\ \tau\in\Lambda_W\} \quad\text{or}\quad \{D^{\ge}_W(T,\tau):|T|\le k,\ \tau\in\Delta_W\}.
+\]
+Then, with probability at least $3/4$, every $F\in\mathcal F$ with $|F\cap Y|\ge s-1$ satisfies $|F|\ge|W|/2$.
+\end{corollary}
+
+\begin{proof}
+\emph{Applying Lemma~\ref{ecc:lem-sample}.} The number of choices of $T$ is at most $(n+1)^k$, so $M\le n^2(n+1)^k$. Since $s\ge56\ln^23>4$, we have $s-1\ge3s/4$. Apply Lemma~\ref{ecc:lem-sample} with $\alpha=1/2$ and $\beta=3/4$, so that $2(\beta-\alpha)^2s=s/8$. It remains to show $Me^{-s/8}\le1/4$.
+
+\emph{Bounding $\ln(4M)$.} Let $x=\ln(n+2)\ge\ln3>1$. Since $s<|W|\le n$, we have $k\le b_0x+2$. Hence
+\[
+\ln(4M)\le\ln4+2x+(b_0x+2)x.
+\]
+Using $\ln4<2x^2$ and $2x\le2x^2$ twice, this gives $\ln(4M)\le(b_0+6)x^2\le7b_0x^2\le s/8$.
+\end{proof}
+
+Section~\ref{ecc:sec-all} uses the same argument with $(\alpha,\beta)=(1/6,1/3)$ and with $M$ replaced by $M^2$ for pairs of lower and upper batches. This changes only the constant~$56$.
+
+\section{Exact radius}\label{ecc:sec:radius}
+
+Fix distinct identifiers $\mathrm{id}\colon V\to\{1,\dots,n\}$. Order pairs lexicographically by $\preceq$, and let $+\infty$ exceed every pair. For $v\in C$ and $t\in V$, set
+\[
+f_t(v)=(d(v,t),\mathrm{id}(v)), \qquad F(v)=\max_tf_t(v)=(e(v),\mathrm{id}(v)), \qquad R^*=\min_{v\in C}F(v).
+\]
+The values $F(v)$ are pairwise distinct. Hence $R^*=(r,\mathrm{id}(v^*))$, where $v^*$ is the center with the least identifier.
+
+\begin{definition}\label{ecc:def-lex}
+\begin{itemize}
+\item $B\subseteq V$ is a \emph{lexicographic basis} if $\min_{v\in C}\max_{t\in B}f_t(v)=R^*$; let $b=b_{\mathrm{lex}}(G)$ be the minimum size of one.
+\item $B$ is a \emph{weak basis} if $\min_{v\in C}\max_{t\in B}d(v,t)=r$; let $b_w(G)$ be the minimum size of one.
+\end{itemize}
+\end{definition}
+
+Since $\max_{t\in B}f_t(v^*)\preceq F(v^*)=R^*$, a set $B$ is a lexicographic basis if and only if every $v\in C$ has some $t\in B$ with $f_t(v)\succeq R^*$. For $v^*$ this means that $B$ contains an eccentric vertex of $v^*$. For $v\neq v^*$ it means $d(v,t)>r$, or $d(v,t)=r$ and $\mathrm{id}(v)>\mathrm{id}(v^*)$.
+
+Similarly, $B$ is a weak basis if and only if every $v\in C$ has some $t\in B$ with $d(v,t)\ge r$. Thus every lexicographic basis is a weak basis, and $1\le b_w\le b\le n$.
+
+\subsection{The algorithm}
+
+$\textsc{Attempt}(b_0)$ sets $s=\lceil56\,b_0\ln^2(n+2)\rceil$, $k=\lceil b_0\ln(s+1)\rceil+1$, $W\leftarrow C$ and $\Lambda\leftarrow+\infty$. It then proceeds as follows.
+
+\begin{enumerate}
+\item[(R)] While $|W|>s$, perform a \emph{round}:
+\begin{enumerate}
+\item Draw a uniform $s$-subset $Y\subseteq W$. Run forward SSSPs from all $y\in Y$.
+\item Sort the distinct values $f_t(y)$, for $y\in Y$ and $t\in V$, as $P_0\prec\dots\prec P_{q-1}$, and let $P_q=+\infty$. For a threshold $\tau$, let $\mathrm{Cover}(\tau)$ be budgeted greedy (Lemma~\ref{ecc:lem-greedy}) with budget $k$ on $Y$ and the sets $U_t(\tau)=\{y\in Y:f_t(y)\succeq\tau\}$.
+
+Set $lo=0$ and $hi=q$. While $hi-lo>1$, let $mid=\lfloor(lo+hi)/2\rfloor$; set $lo\leftarrow mid$ if $\mathrm{Cover}(P_{mid})$ succeeds, and $hi\leftarrow mid$ otherwise. Finally let $\tau=P_{lo}$, and let $T$ be the set chosen by $\mathrm{Cover}(\tau)$.
+\item Run reverse SSSPs from all $t\in T$. Let $M=D^{>}_W(T,\tau)$.
+\item If $|M|\ge|W|/2$, \emph{accept}: set $W\leftarrow W\setminus M$ and $\Lambda\leftarrow\min(\Lambda,\tau)$, and keep $T$. Otherwise discard the round.
+\end{enumerate}
+\item[(F)] If $W=\emptyset$, return \textsc{fail}. Otherwise run forward SSSPs from all $v\in W$ and let $v_c=\arg\min_{v\in W}F(v)$. If $F(v_c)\preceq\Lambda$, return $v_c$, $e(v_c)$, and the certificate
+\[
+\hat B=\bigcup_{\text{accepted rounds}}T\ \cup\ \{\text{an eccentric vertex of each }v\in W\}.
+\]
+Otherwise return \textsc{fail}.
+\end{enumerate}
+
+The binary search is well defined. $\mathrm{Cover}(P_0)$ succeeds, because $P_0$ is the minimum and any single set equals $Y$. $\mathrm{Cover}(P_q)$ fails, because all its sets are empty. The search keeps the invariant that $\mathrm{Cover}(P_{lo})$ succeeds and $\mathrm{Cover}(P_{hi})$ fails.
+
+Success of greedy need not be monotone in the threshold, so the returned $\tau$ need not be the largest successful value. The next lemma shows that this does not matter.
+
+\begin{lemma}[Safe threshold]\label{ecc:lem-safe}
+If $b_0\ge b$, every round returns $\tau\succeq R^*$.
+\end{lemma}
+
+\begin{proof}
+\emph{The ceiling of $R^*$.} Let $B$ be a lexicographic basis with $|B|=b$. Every $y\in Y$ has some $t\in B$ with $f_t(y)\succeq R^*$, and this value is a finite sampled value. Hence the smallest sampled value $\succeq R^*$, namely $P_c$, exists, and $c<q$.
+
+\emph{Every index up to $c$ succeeds.} Let $j\le c$.
+\begin{itemize}
+\item If $P_j\preceq R^*$, then $U_t(P_j)\supseteq\{y:f_t(y)\succeq R^*\}$.
+\item If $j=c$, no sampled value lies in $[R^*,P_c)$, so $U_t(P_c)=\{y:f_t(y)\succeq R^*\}$.
+\end{itemize}
+In both cases the sets $U_t(P_j)$ with $t\in B$ cover $Y$. Since $k\ge\lceil b\ln(s+1)\rceil$, $\mathrm{Cover}(P_j)$ succeeds by Lemma~\ref{ecc:lem-greedy}.
+
+\emph{Conclusion.} The index $hi$ always points to a failure, so $hi>c$ throughout. At termination $lo=hi-1\ge c$, and hence $\tau=P_{lo}\succeq P_c\succeq R^*$.
+\end{proof}
+
+\begin{lemma}[Progress]\label{ecc:lem-round}
+For every $b_0$, conditionally on the history, a round is accepted with probability at least $3/4$. Every accepted round removes at least half of $W$.
+\end{lemma}
+
+\begin{proof}
+$\mathrm{Cover}(\tau)$ succeeded, so every $y\in Y$ has some $t\in T$ with $f_t(y)\succeq\tau$. Equality $f_t(y)=\tau$ forces $\mathrm{id}(y)$ to equal the second component of $\tau$, which holds for at most one $y$. Hence $|M\cap Y|\ge s-1$.
+
+Moreover, $|T|\le k$ and $\tau\in\Lambda_W$, so $M$ belongs to the first family of Corollary~\ref{ecc:cor-sample}. That family is determined by $W$ alone. The corollary therefore gives $|M|\ge|W|/2$ with conditional probability at least $3/4$, and this is exactly the acceptance test.
+\end{proof}
+
+\begin{lemma}[Correctness]\label{ecc:lem-correct}
+\begin{enumerate}
+\item If $\textsc{Attempt}(b_0)$ returns $v_c$, then $v_c=v^*$ and $\hat B$ is a lexicographic basis.
+\item If $b_0\ge b$, then $\textsc{Attempt}(b_0)$ returns.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Part~1: $v_c=v^*$.} Every removed $v$ was removed in a round with some threshold $\tau$, and has some $t\in T$ with
+\[
+F(v)\succeq f_t(v)\succ\tau\succeq\Lambda\succeq F(v_c).
+\]
+Every surviving $v$ satisfies $F(v)\succeq F(v_c)$ by the choice of $v_c$. Since the values $F$ are distinct, $v_c=v^*$ and $F(v_c)=R^*$.
+
+\emph{Part~1: $\hat B$ is a basis.} By the same inequalities, $\hat B$ gives every removed vertex a value $\succ R^*$ and every survivor its value $F(v)\succeq R^*$. This is the characterization after Definition~\ref{ecc:def-lex}.
+
+\emph{Part~2.} We have $f_t(v^*)\preceq R^*\preceq\tau$ in every round by Lemma~\ref{ecc:lem-safe}, so $v^*$ is never removed. Hence $W\neq\emptyset$ and $F(v_c)=R^*$ at the end. Every recorded $\tau$ satisfies $\tau\succeq R^*$, so $\Lambda\succeq F(v_c)$ and the attempt returns.
+\end{proof}
+
+\begin{lemma}[Cost]\label{ecc:lem-cost}
+For every $b_0$, $\textsc{Attempt}(b_0)$ has the following costs:
+\begin{itemize}
+\item expected time $O(b_0N\log^4(n+2))$;
+\item expected $O(b_0\log^3(n+2))$ SSSP computations;
+\item space $O(N+n\min\{n,s\})$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+\emph{Cost of one round.} Recall that $s<|W|\le n$ during rounds and that $k\le b_0\ln(n+2)+2\le s$. A round consists of:
+\begin{itemize}
+\item $s+k\le2s$ SSSPs, costing $O(sN\log(n+2))$;
+\item sorting at most $ns$ values, costing $O(ns\log(n+2))$;
+\item $O(\log(ns+2))$ greedy runs, each $O(ns)$ by Lemma~\ref{ecc:lem-greedy};
+\item marking, costing $O(kn)$.
+\end{itemize}
+In total a round costs $O(sN\log(n+2))=O(b_0N\log^3(n+2))$.
+
+\emph{Expected number of rounds.} Each accepted round halves $|W|$ and rounds run only while $|W|>s\ge1$, so there are at most $\lceil\log_2n\rceil$ accepted rounds. By Lemma~\ref{ecc:lem-round}, the number of rounds between consecutive acceptances is dominated by a geometric variable with mean at most $4/3$, conditionally on the past. Hence the expected number of rounds is at most $\tfrac43\lceil\log_2n\rceil$.
+
+\emph{Final step and space.} Step~(F) costs at most $s$ SSSPs. Only the current rows, at most $\min\{n,s\}$ of length $n$, and one reverse array at a time are stored.
+\end{proof}
+
+\begin{theorem}[Exact radius, unknown lexicographic basis]\label{ecc:thm-radius-lex}
+There is an algorithm that, given $G$ with $C\neq\emptyset$ but not $b=b_{\mathrm{lex}}(G)$, always outputs $v^*$, $r=e(v^*)$ and a lexicographic basis of size $O(b\log^2(n+2))$. It runs in expected time $O(bN\log^4(n+2))$, performs expected $O(b\log^3(n+2))$ SSSP computations, and uses $O(N+n\min\{n,b\log^2(n+2)\})$ space.
+\end{theorem}
+
+\begin{proof}
+\emph{Algorithm and correctness.} Run $\textsc{Attempt}(b_0)$ for $b_0=1,2,4,\dots$ until one returns. Outputs are correct by Lemma~\ref{ecc:lem-correct}.
+
+\emph{When the doubling stops.} If $s\ge|C|$, the attempt performs no round and returns with $\Lambda=+\infty$. By Lemma~\ref{ecc:lem-correct}, the attempt also returns once $b_0\ge b$. So every executed attempt has $b_0<2b$.
+
+\emph{Cost.} Lemma~\ref{ecc:lem-cost} applies to each attempt regardless of whether $b_0\ge b$. The geometric sum gives expected time $O(bN\log^4(n+2))$ and expected $O(b\log^3(n+2))$ SSSPs; the space bound follows likewise.
+
+\emph{Certificate size.} The certificate consists of at most $\lceil\log_2n\rceil$ accepted batches of size at most $k$, plus at most $s$ eccentric vertices. Hence $|\hat B|=O(b\log^2(n+2))$.
+\end{proof}
+
+The certificate can be checked independently. Compute $\max_{t\in\hat B}f_t(v)$ for all $v$ with $|\hat B|$ reverse SSSPs. Then check that its minimum over $C$ equals $F(v^*)$, which one forward SSSP from $v^*$ confirms.
+
+\subsection{Weak basis with a known bound}
+
+Suppose $b_0\ge b_w(G)$ is given. Modify $\textsc{Attempt}(b_0)$ as follows.
+\begin{itemize}
+\item Use the scalar values $d(y,t)$ instead of pairs, and the sets $U_t(\tau)=\{y:d(y,t)\ge\tau\}$.
+\item Use non-strict removal $M=D^{\ge}_W(T,\tau)$.
+\item In Step~(F), output $\min\{\Lambda,\min_{v\in W}e(v)\}$, with $\min\emptyset=+\infty$.
+\end{itemize}
+There is no failure branch.
+
+\begin{theorem}[Exact radius value, known weak-basis bound]\label{ecc:thm-radius-weak}
+Given $G$ with $C\neq\emptyset$ and an integer $b_0\ge b_w(G)$, the modified attempt always outputs $r$. It runs in expected $O(b_0N\log^4(n+2))$ time and uses $O(N+n\min\{n,b_0\log^2(n+2)\})$ space. The time bound holds for every $b_0$, but if $b_0<b_w(G)$ the output may be wrong.
+\end{theorem}
+
+\begin{proof}
+\emph{Safe threshold.} The proof of Lemma~\ref{ecc:lem-safe} carries over verbatim with $d$ in place of $f$ and $r$ in place of $R^*$. It uses that every $y\in C$ has some $t$ in a weak basis with $d(y,t)\ge r$. Hence every $\tau\ge r$, and $\Lambda\ge r$.
+
+\emph{Cost.} Every sampled vertex now lies in $M$. Also $M$ belongs to the second family of Corollary~\ref{ecc:cor-sample}, which is determined by $W$ alone, because $\tau\in\Delta_W$. Lemmas~\ref{ecc:lem-round} and~\ref{ecc:lem-cost} therefore hold unchanged, and they do not use the promise.
+
+\emph{Correctness.} The output is at least $r$, since $\Lambda\ge r$ and $e(v)\ge r$ for all $v$. Consider two cases.
+\begin{itemize}
+\item Some center $v$ is removed in a round with threshold $\tau$. Then $\tau\le d(v,t)\le e(v)=r$ for some $t\in T$, so $\tau=r$ and $\Lambda=r$.
+\item No center is removed. Then a center survives, and $\min_{v\in W}e(v)=r$.
+\end{itemize}
+In both cases the output equals $r$.
+\end{proof}
+
+When a center is removed, this algorithm does not identify one. If $b_0<b_w$, a threshold may fall below $r$, and the run gives no evidence of this. Unknown $b_w$ therefore cannot be handled by doubling here. This is the reason for the lexicographic pairs and strict removal in Theorem~\ref{ecc:thm-radius-lex}.
+
+\section{All eccentricities with an additive certificate bound}\label{ecc:sec-all}
+
+\par\smallskip\noindent\textbf{Setting.}\quad 
+Let $G=(V,E,w)$ be directed with $w:E\to\mathbb{R}_{\ge 0}$. Write $N=n+m$, $\lambda=\ln(n+2)$, and $e(v)=\max_{t\in V}d(v,t)\in\mathbb{R}_{\ge0}\cup\{\infty\}$.
+
+A vertex has finite eccentricity iff it reaches every vertex. Hence the set $F$ of such vertices is the source component of the condensation of $G$ if the condensation has a unique source, and $F=\emptyset$ otherwise. We compute $F$ in $O(N)$ time and set $e(v)=\infty$ for $v\notin F$. From now on we assume $F\neq\emptyset$; for $x\in F$ all distances $d(x,\cdot)$ are finite.
+
+An \emph{SSSP} is Dijkstra's algorithm and costs $T_{\mathrm{sp}}=O(m+n\log n)$ comparisons and additions. A \emph{forward} SSSP from $x$ yields the row $d(x,\cdot)$ and $e(x)$. A \emph{reverse} SSSP from $t$, run in the reversed graph, yields the column $d(\cdot,t)$.
+
+\begin{definition}[tight certificates]\label{ecc:def-cert}
+A set $L\subseteq V$ is a \emph{tight lower certificate} if every $v\in F$ has some $t\in L$ with $d(v,t)=e(v)$. A set $U\subseteq F$ is a \emph{tight upper certificate} if every $v\in F$ has some $u\in U$ with $d(v,u)+e(u)=e(v)$. Let $b_L$ and $b_U$ denote the minimum sizes, and fix minimum certificates $L^*$ and $U^*$.
+\end{definition}
+
+Both certificates exist: take one farthest vertex of every $v\in F$, respectively $U=F$. Zero weights are allowed, and witnesses need not be unique. For all $v,u\in F$ and $t\in V$ we have
+\begin{equation}\label{ecc:eq-sandwich}
+d(v,t)\;\le\; e(v)\;\le\; d(v,u)+e(u),
+\end{equation}
+where the second inequality follows from $d(v,t)\le d(v,u)+d(u,t)\le d(v,u)+e(u)$ for every $t$.
+
+\par\smallskip\noindent\textbf{Motivation and an illustration.}\quad 
+We maintain lower and upper bounds that sandwich $e$, and we fix all vertices whose bounds meet.
+
+Given sampled rows $d(\sigma,\cdot)$, good lower targets are visible directly: they are the farthest vertices of the sampled rows. Good upper hubs are not visible. Whether $u$ is tight for a sampled row $\sigma$ depends on $e(u)$, which is unknown until an SSSP from $u$ is run. The rows only give an estimate $r_u\le e(u)$, and $u$ \emph{looks} tight exactly on a set $A_u$. The appearance is honest iff $r_u=e(u)$.
+
+Suppose a pool of $1000$ candidates contains only $10$ honest ones.
+\begin{itemize}
+\item Uniform probing pays about $100$ SSSPs per useful hub.
+\item Refuting impostors individually through their lower witnesses couples the two certificate sizes multiplicatively.
+\item In contrast, one reverse SSSP from a target $t\in L^*$ exposes \emph{every} impostor $u$ with $d(u,t)>r_u$ simultaneously.
+\end{itemize}
+Finding such targets requires a batch of $s$ sampled impostor rows. We therefore trigger a batch only after an impostor is found, and then only with probability $1/s$. A batch then costs $O(1)$ SSSPs per attempt in expectation. While impostors are the majority, each attempt still removes a constant fraction of the pool with probability $\Omega(1/s)$. The resulting bound is $O(s\lambda)$ attempts while impostors dominate plus $O(b_0)$ attempts otherwise: a sum, not a product.
+
+\par\smallskip\noindent\textbf{Prior work.}\quad 
+This follows the sampling scheme of Dragan, Ducoffe, Habib and Viennot~\cite{ddhv}. Their bounds for all eccentricities (Theorems~9, 12 and~13 of~\cite{ddhv}, arXiv:1803.04660v6) are stated in terms of the product of the two certificate sizes. Theorem~\ref{ecc:all} replaces the product by the sum.
+
+\subsection{Two sampling tools}
+
+\begin{lemma}[budgeted greedy cover]\label{ecc:greedy}
+Let $X$ be a ground set with $|X|=k\le s$. Let $n$ sets be given by incidence lists of total size $I\le nk$. Greedy (repeatedly pick a set covering the most uncovered elements) runs in $O(I+n+k)$ time. If $X$ is covered by some $b$ of the sets, greedy covers $X$ within $\lceil b\ln(k+1)\rceil\le B:=\lceil b\ln(s+1)\rceil+1$ picks. Consequently, if greedy has not finished after $B$ picks, no $b$ sets cover $X$.
+\end{lemma}
+
+\begin{proof}
+\emph{Implementation.} Keep uncovered counts in buckets $0,\dots,k$. When an element becomes covered, it is covered once, and we decrement the counts along its incidence list. The maximum count never increases, so the bucket pointer moves down $O(k)$ times in total.
+
+\emph{Bound.} If $b$ sets cover the $k_j$ elements uncovered after $j$ picks, some set covers at least $k_j/b$ of them. Hence $k_j\le k(1-1/b)^j\le k\,e^{-j/b}$. For $j=\lceil b\ln(k+1)\rceil$ this is less than $1$.
+\end{proof}
+
+\begin{lemma}[sample coverage]\label{ecc:sample}
+Let $|W|=w$, let $\mathcal{D}$ be a family of at most $M$ subsets of $W$, and let $S$ be a uniformly random $s$-subset of $W$ with $1\le s\le w$. Then:
+\begin{enumerate}
+\item[(a)] $\Pr[\exists D\in\mathcal{D}:\ |D|<w/2,\ S\subseteq D]\le M2^{-s}$;
+\item[(b)] $\Pr[\exists D\in\mathcal{D}:\ |D|<w/6,\ |D\cap S|\ge s/3]\le Me^{-s/18}$;
+\item[(c)] every fixed $D'$ with $|D'|\ge w/2$ satisfies $\Pr[|D'\cap S|<s/3]\le e^{-s/18}$.
+\end{enumerate}
+The statements remain valid conditionally on any history that fixes $W$ and $\mathcal{D}$, provided that $S$ is drawn afresh.
+\end{lemma}
+
+\begin{proof}
+For (a), $\Pr[S\subseteq D]=\prod_{i<s}\frac{|D|-i}{w-i}\le(|D|/w)^s<2^{-s}$.
+
+For (b) and (c), $|D\cap S|$ is hypergeometric. Hoeffding's inequality holds verbatim for sampling without replacement: deviations of $s/6$ from the mean $s|D|/w$ have probability at most $e^{-2s/36}$.
+
+A union bound over $\mathcal{D}$ completes the proof.
+\end{proof}
+
+\subsection{The algorithm for a guess $b_0$}
+
+Fix a guess $b_0\ge1$, intended to satisfy $b_0\ge\max(b_L,b_U)$. Set
+\[
+s=\lceil Kb_0\lambda^2\rceil,\qquad B=\lceil b_0\ln(s+1)\rceil+1,\qquad B_U=b_0(\lfloor\log_2 s\rfloor+1),
+\]
+where $K=100$.
+
+Sampling is used only when $s<|W|$ or $s<|P_0|$ (below), so only when $s<n$. In that case $\ln(s+1)\le\lambda$, $B\le b_0\lambda+2$ and $B_U\le3b_0\lambda$. Since $\lambda>1$, a direct check gives
+\begin{equation}\label{ecc:eq-K}
+(n+1)^{B}e^{-s/18}\le\tfrac18,\qquad e^{-s/18}\le\tfrac18,\qquad (n+1)^{B+B_U}2^{-s}\le\tfrac14,\qquad B\le s.
+\end{equation}
+
+\par\smallskip\noindent\textbf{Global state.}\quad 
+The algorithm maintains:
+\begin{itemize}
+\item a target set $L\subseteq V$ and a hub set $U\subseteq F$, with $e(u)$ computed exactly for every $u\in U$;
+\item for $v\in F$, the arrays $l(v)=\max_{t\in L}d(v,t)$ (with $l\equiv0$ if $L=\emptyset$) and $h(v)=\min_{u\in U}(d(v,u)+e(u))$ (with $h\equiv\infty$ if $U=\emptyset$);
+\item the unresolved set $W=\{v\in F:l(v)<h(v)\}$.
+\end{itemize}
+Adding a target or a hub costs one reverse SSSP plus $O(n)$ time.
+
+\par\smallskip\noindent\textbf{Round}\quad  (executed while $|W|>s$).
+
+\emph{R1 (sample).} Draw a uniform $s$-subset $S\subseteq W$ and run a forward SSSP from each $\sigma\in S$.
+
+\emph{R2 (lower targets).} For $t\in V$ let $X_t=\{\sigma\in S:d(\sigma,t)=e(\sigma)\}$. Run Lemma~\ref{ecc:greedy} with budget $B$. If the budget is exceeded, abort the guess. Otherwise let $T_L$ be the chosen targets.
+
+\emph{R3 (upper hubs).} For every $u\in F$ compute
+\[
+r_u=\max_{\sigma\in S}\bigl(e(\sigma)-d(\sigma,u)\bigr),\qquad A_u=\{\sigma\in S:e(\sigma)-d(\sigma,u)=r_u\},
+\]
+together with the column lists $\{u:\sigma\in A_u\}$, in $O(ns)$ time. Call $u$ \emph{true} if $e(u)=r_u$ and \emph{fake} otherwise. The values $r_u$ are fixed during the round.
+
+Initialize $Z=S$ (uncovered rows), $T_U=\emptyset$, and no hub flagged. Then run stages while $Z\neq\emptyset$:
+\begin{itemize}
+\item Set $R=|Z|$ and $\theta=\max(1,\lceil R/(2b_0)\rceil)$, and let $c(u)=|A_u\cap Z|$.
+\item Build the pool $P=\{u\in F:u\text{ unflagged},\ c(u)\ge\theta\}$ by an $O(n)$ scan, stored in a swap-delete array.
+\item While $|Z|>R/2$: if $P=\emptyset$, abort the guess; otherwise perform an \emph{attempt}.
+\end{itemize}
+
+An attempt, with pre-attempt pool $P_0=P$:
+\begin{enumerate}
+\item[(i)] Draw $u\in P$ uniformly and run a forward SSSP from $u$.
+  \begin{itemize}
+  \item If $e(u)=r_u$, add $u$ to $T_U$ and set $Z\leftarrow Z\setminus A_u$. Decrement $c$ along the column lists of the newly covered rows, and delete hubs with $c<\theta$ from $P$; this includes $u$, since now $c(u)=0$.
+  \item Otherwise flag $u$ and delete it from $P$.
+  \end{itemize}
+  In either case $u$ leaves $P$. A batch is triggered only after a fake outcome, and then only $u$ has been deleted, so $P_0=P\cup\{u\}$ is available.
+\item[(ii)] Only after a fake outcome, with independent probability $1/s$, run $\textsc{Batch}(P_0)$:
+  \begin{itemize}
+  \item Draw a uniform subset $Q\subseteq P_0$ of size $\min(s,|P_0|)$ and run a forward SSSP from each $q\in Q$. Flag the fake members $Q_f$ and delete them from $P$.
+  \item If $Q\neq P_0$ and $|Q_f|\ge s/3$, run Lemma~\ref{ecc:greedy} with budget $B$ on $Q_f$, using the sets $Y_t=\{q\in Q_f:d(q,t)>r_q\}$ for $t\in V$. If the budget is exceeded, abort the guess.
+  \item For every chosen $t$, run a reverse SSSP from $t$. Flag every $x\in F$ with $d(x,t)>r_x$ and delete it from $P$.
+  \end{itemize}
+\end{enumerate}
+
+\emph{R4 (commit check).} On copies of the arrays, add $T_L$ to $L$ and $T_U$ to $U$; their eccentricities are already known. Let $W'$ be the resulting unresolved set.
+\begin{itemize}
+\item If $|W'|\le|W|/2$, commit the copies.
+\item Otherwise discard them.
+\end{itemize}
+Flags and $r$ are discarded in both cases.
+
+\par\smallskip\noindent\textbf{Final phase}\quad  (executed once $|W|\le s$).
+For each $v\in W$, run a forward SSSP and choose a farthest vertex $f_v$. Add $f_v$ to $L$ and $v$ to $U$; the latter is tight because $d(v,v)+e(v)=e(v)$. Then output $e(v)=l(v)=h(v)$ for $v\in F$, together with $L$ and $U$.
+
+\par\smallskip\noindent\textbf{Driver.}\quad 
+For $j=0,1,2,\dots$, run the algorithm with $b_0=2^j$ from scratch, stopping it after $\Gamma(b_0)=8Cb_0N\lambda^6$ elementary operations, where $C$ is the absolute constant of Lemma~\ref{ecc:round-cost}. A run ends in one of four ways:
+\begin{itemize}
+\item a greedy budget failure,
+\item an empty pool,
+\item exhaustion of the work cap, or
+\item completion.
+\end{itemize}
+In the first three cases we proceed to $j+1$. We return the first completed run.
+
+\subsection{Soundness}
+
+\begin{lemma}[true and fake hubs]\label{ecc:truefake}
+Fix a round and its sample $S$. For every $u\in F$:
+\begin{enumerate}
+\item[(a)] $r_u\le e(u)$.
+\item[(b)] $\{\sigma\in S:d(\sigma,u)+e(u)=e(\sigma)\}$ equals $A_u$ if $u$ is true, and equals $\emptyset$ if $u$ is fake.
+\item[(c)] For every nonempty $Z\subseteq S$, some true $u\in U^*$ satisfies $|A_u\cap Z|\ge\lceil|Z|/b_U\rceil$.
+\item[(d)] If $u$ is fake, some $t\in L^*$ satisfies $d(u,t)>r_u$. If $u$ is true, no $t\in V$ satisfies $d(u,t)>r_u$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) This is~\eqref{ecc:eq-sandwich} applied to every $\sigma\in S$.
+
+(b) If $d(\sigma,u)+e(u)=e(\sigma)$, then $e(u)=e(\sigma)-d(\sigma,u)\le r_u\le e(u)$. Hence $u$ is true and $\sigma\in A_u$. Conversely, if $u$ is true and $\sigma\in A_u$, then $e(\sigma)-d(\sigma,u)=r_u=e(u)$.
+
+(c) Every $\sigma\in Z$ has a tight hub in $U^*$. By (b), such a hub is true and $\sigma$ lies in its set $A_u$. Pigeonhole over the at most $b_U$ hubs of $U^*$ gives the claim.
+
+(d) If $u$ is fake, then $u\in F$, so some $t\in L^*$ has $d(u,t)=e(u)>r_u$. If $u$ is true, then $d(u,t)\le e(u)=r_u$ for every $t$.
+\end{proof}
+
+\begin{lemma}[invariants]\label{ecc:sound}
+For every guess and every random outcome:
+\begin{enumerate}
+\item[(a)] $l\le e\le h$ on $F$ at all times.
+\item[(b)] Every flagged hub is fake, and every hub added to $T_U$ is true.
+\item[(c)] In each stage, at most $b_0$ hubs are added to $T_U$, so $|T_U|\le B_U$. Each attempt deletes its drawn hub from $P$, so every stage ends after at most $n$ attempts.
+\item[(d)] An abort other than a timeout implies $b_0<\max(b_L,b_U)$.
+\item[(e)] On completion, $l=h=e$ on $F$, and $L$ and $U$ are tight certificates with exactly known hub eccentricities.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) This follows from~\eqref{ecc:eq-sandwich}. Every hub enters $U$ only with an exactly computed eccentricity.
+
+(b) A hub is flagged either after its fake status was observed directly, or because $d(x,t)>r_x$ for some $t$, in which case $e(x)\ge d(x,t)>r_x$. A hub is selected only if $e(u)=r_u$ was observed.
+
+(c) Let $k$ be the number of selections in a stage. Selection $k$ occurs while $|Z|>R/2$, and each earlier selection removed at least $\theta$ rows of $Z$. Hence $R-(k-1)\theta>R/2$, so $k-1<R/(2\theta)\le b_0$. Since $|Z|$ at least halves per stage and starts at $s$, there are at most $\lfloor\log_2 s\rfloor+1$ stages.
+
+(d) We treat the three possible aborts in turn.
+\begin{itemize}
+\item \emph{R2 failure.} The sets $X_t$ with $t\in L^*$ cover $S$, so Lemma~\ref{ecc:greedy} gives $b_L>b_0$.
+\item \emph{Batch failure.} By (b) and Lemma~\ref{ecc:truefake}(d), the sets $Y_t$ with $t\in L^*$ cover $Q_f$, so again $b_L>b_0$.
+\item \emph{Empty pool.} Suppose $b_0\ge b_U$ and $|Z|>R/2$. Lemma~\ref{ecc:truefake}(c) gives a true $u$ with $c(u)\ge\lceil|Z|/b_0\rceil\ge\max(1,\lceil R/(2b_0)\rceil)=\theta$. This $u$ is unflagged by (b), so $u\in P$, and the pool is not empty.
+\end{itemize}
+
+(e) Completion means $W=\emptyset$, so (a) gives $l=e=h$. The finite maximum defining $l(v)$ and the finite minimum defining $h(v)$ are attained, which yields the required witnesses in $L$ and $U$.
+\end{proof}
+
+In particular, the algorithm is Las Vegas. Every returned value is certified by exactly computed distances, irrespective of wrong guesses or unlucky samples.
+
+\subsection{Rare-batch upper search}
+
+Let $G_0=1+\log_{6/5}n$.
+
+\begin{lemma}[stage cost]\label{ecc:stage}
+Let $b_0\ge\max(b_L,b_U)$, and condition on the history at the start of a stage. Then:
+\begin{itemize}
+\item the expected number of attempts in the stage is at most $3sG_0+2b_0$;
+\item the conditional expected work of each attempt, given the history before it, is $O(T_{\mathrm{sp}})$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+Within a stage, $\theta$ is fixed, $Z$ only shrinks and flags only accumulate. Hence $P$ is monotonically nonincreasing.
+
+Let $\mathcal{F}_{j}$ be the history after attempt $j$. The pre-attempt pool $P_0^{(j)}$ is $\mathcal{F}_{j-1}$-measurable. We use the following indicators:
+\begin{itemize}
+\item $H_j=1$ if attempt $j$ occurs and at least half of $P_0^{(j)}$ is fake, and $H_j=0$ otherwise;
+\item $L_j=1$ if attempt $j$ occurs and fewer than half are fake, and $L_j=0$ otherwise;
+\item $Y_j=1$ if $H_j=1$ and $|P|\le\frac56|P_0^{(j)}|$ after the attempt;
+\item $Y'_j=1$ if attempt $j$ selects a true hub.
+\end{itemize}
+
+\emph{Bounding the indicator sums.} By Lemma~\ref{ecc:sound}(c), $\sum_jY'_j\le b_0$. The pool contains at least one hub before every attempt and starts with at most $n$ hubs. Hence the $k$-th shrink event finds a pool of size at most $n(5/6)^{k-1}$ but at least $1$, so $\sum_jY_j\le G_0$.
+
+\emph{Low attempts.} If $L_j=1$, the drawn hub is true with probability greater than $\frac12$. Thus $\mathbb{E}[Y'_j\mid\mathcal{F}_{j-1}]\ge L_j/2$.
+
+\emph{High attempts.} Let $H_j=1$. The drawn hub is fake with probability at least $\frac12$, and the batch is then triggered with probability $1/s$. Its sample $Q$ is fresh and uniform in $P_0=P_0^{(j)}$, independent of $u$ and the coin. We distinguish two cases.
+
+\emph{Case $|P_0|\le s$.} Then $Q=P_0$, so all fakes of $P_0$ are flagged, which is at least half of $P_0$. Hence $Y_j=1$.
+
+\emph{Case $|P_0|>s$.} Consider two events.
+\begin{itemize}
+\item $E_1$: $|Q_f|\ge s/3$. Lemma~\ref{ecc:sample}(c), applied to the fake part of $P_0$, gives $\Pr[E_1]\ge 1-e^{-s/18}\ge\frac78$.
+\item $E_2$: every $T\subseteq V$ with $|T|\le B$ and $|D_T\cap Q|\ge s/3$ satisfies $|D_T|\ge|P_0|/6$. Here $D_T=\{x\in P_0:\exists t\in T,\ d(x,t)>r_x\}$.
+\end{itemize}
+The at most $(n+1)^B$ sets $D_T$ are determined by $\mathcal{F}_{j-1}$, because $r$ is fixed in the round. Hence Lemma~\ref{ecc:sample}(b) and~\eqref{ecc:eq-K} give $\Pr[E_2]\ge\frac78$.
+
+On $E_1\cap E_2$, greedy runs and, by Lemma~\ref{ecc:sound}(d) under the correct guess, returns some $T$ with $|T|\le B$ covering $Q_f$. Thus $Q_f\subseteq D_T\cap Q$, which gives $|D_T|\ge|P_0|/6$. All of $D_T$ is flagged, so $Y_j=1$. Therefore
+\[
+\mathbb{E}[Y_j\mid\mathcal{F}_{j-1}]\ \ge\ \tfrac12\cdot\tfrac1s\cdot\tfrac34\cdot H_j\ \ge\ H_j/(3s).
+\]
+
+\emph{Summing.} For every $J$, taking expectations of the conditional bounds gives
+\[
+\mathbb{E}\Bigl[\sum_{j\le J}H_j\Bigr]\le3s\,\mathbb{E}\Bigl[\sum_{j\le J}Y_j\Bigr]\le3sG_0,
+\qquad
+\mathbb{E}\Bigl[\sum_{j\le J}L_j\Bigr]\le2b_0.
+\]
+Monotone convergence as $J\to\infty$ gives the bound on attempts. No assumption about how the true/fake proportions evolve is needed.
+
+\emph{Work per attempt.} Step~(i) costs one SSSP plus $O(1)$ per deletion. Pool deletions number at most $n$ per stage, and count updates cost $O(ns)$ per round, since each row is covered once. A batch costs $sT_{\mathrm{sp}}$ for the rows of $Q$, $O(ns)$ for the incidences of the sets $Y_t$ and the greedy run, and $B\le s$ reverse SSSPs with $O(n)$ flag checks each. Multiplied by the trigger probability $1/s$, this is $O(T_{\mathrm{sp}})$.
+\end{proof}
+
+\begin{lemma}[round shrink and cost]\label{ecc:round-cost}
+Let $b_0\ge\max(b_L,b_U)$, and condition on the history at the start of a round. Then:
+\begin{itemize}
+\item with probability at least $\frac34$, the round commits, that is, $|W'|\le|W|/2$;
+\item its expected work is at most $C_1b_0N\lambda^5$ for an absolute constant $C_1$.
+\end{itemize}
+Consequently, the expected work of the run for $b_0$ is at most $Cb_0N\lambda^6$.
+\end{lemma}
+
+\begin{proof}
+\emph{The selected pair covers the sample.} By Lemma~\ref{ecc:sound}(d), R2 and R3 cannot abort, and R3 terminates by Lemma~\ref{ecc:sound}(c). At its end $Z=\emptyset$. By Lemma~\ref{ecc:truefake}(b), every selected hub is tight for all of $A_u$. Hence $S\subseteq D(T_L,T_U)$, where for $T_L,T_U\subseteq V$ we set
+\[
+D(T_L,T_U)=\{v\in W:\ \exists t\in T_L,\ d(v,t)=e(v),\ \text{and}\ \exists u\in T_U\cap F,\ d(v,u)+e(u)=e(v)\},
+\]
+and $|T_L|\le B$, $|T_U|\le B_U$.
+
+\emph{Shrink probability.} The sets $D(\cdot,\cdot)$ depend only on $W$ and the unknown but fixed true eccentricities, and there are at most $(n+1)^{B+B_U}$ of them. Lemma~\ref{ecc:sample}(a) and~\eqref{ecc:eq-K} give $|D(T_L,T_U)|\ge|W|/2$ with probability at least $\frac34$, whatever internal randomness R3 uses. On this event, every $v\in D$ obtains $l'(v)\ge e(v)\ge h'(v)$. Since $l$ only increases and $h$ only decreases, $W'\subseteq W\setminus D$.
+
+\emph{Round cost.} Besides the upper search, a round costs:
+\begin{itemize}
+\item $s$ forward SSSPs;
+\item $O(ns)$ for the sets $X_t$, $r_u$, $A_u$ and the greedy run;
+\item $B+B_U=O(b_0\lambda)$ reverse SSSPs;
+\item $O(n)$ for copies and pool rebuilds per stage.
+\end{itemize}
+This is $O(b_0N\lambda^3)$. There are at most $\lfloor\log_2s\rfloor+1=O(\lambda)$ stages, so Lemma~\ref{ecc:stage} bounds the expected upper-search work by
+\[
+O\bigl(\lambda(sG_0+b_0)T_{\mathrm{sp}}\bigr)=O(b_0N\lambda^5).
+\]
+Summing conditional expectations attempt by attempt gives the round bound.
+
+\emph{Run cost.} Commits number at most $\log_2n$, and each round commits with conditional probability at least $\frac34$. The argument of Lemma~\ref{ecc:stage} therefore bounds the expected number of rounds by $\frac43\log_2n+1=O(\lambda)$. The final phase costs $O(sT_{\mathrm{sp}})$. Summing the conditional round bounds gives the claim.
+\end{proof}
+
+\subsection{Main theorem}
+
+\begin{theorem}[all eccentricities]\label{ecc:all}
+There is a Las Vegas algorithm using exact real comparisons and additions and uniform sampling with the following guarantees.
+
+\emph{Output.} Given a directed graph with nonnegative real weights, it outputs $e(v)$ for all $v\in V$, together with a tight lower certificate $L$ and a tight upper certificate $U$, with $e(u)$ exact for $u\in U$.
+
+\emph{Running time.} Its expected running time is
+\[
+O\bigl((b_L+b_U+1)\,N\lambda^6\bigr)=\tilde O\bigl((b_L+b_U+1)N\bigr).
+\]
+
+\emph{Certificate size.} $|L|,|U|=O(\hat b\lambda^2)$, where $\hat b$ is the final guess. This guess satisfies $\mathbb{E}[\hat b]=O(b_L+b_U+1)$ and $\Pr[\hat b>2^{i+1}\max(b_L,b_U,1)]\le8^{-i}$.
+
+\emph{Space.} It uses $O(N+n\min(n,s))$ space.
+
+Neither $b_L$ nor $b_U$ needs to be known.
+\end{theorem}
+
+\begin{proof}
+\emph{Correctness.} Lemma~\ref{ecc:sound}(e) shows that every completed run is correct, together with $e=\infty$ outside $F$.
+
+\emph{Certificate sizes.} Each committed round halves $|W|\le n$, and $|W|>s\ge1$ before each round, so a run commits in at most $\log_2n$ rounds. Each commit adds at most $B$ targets and at most $B_U$ hubs, and the final phase adds at most $s$ of each. Hence $|L|,|U|\le(B+B_U)\log_2n+s=O(b_0\lambda^2)$.
+
+\emph{Termination.} If $s\ge|F|$, the run consists of the deterministic final phase. It costs $O(sT_{\mathrm{sp}})\le\Gamma(b_0)$, for $C$ large, and always completes. Hence the driver halts after finitely many guesses, and every incorrect guess costs at most its cap.
+
+\emph{Expected time.} Let $j^*=\lceil\log_2\max(b_L,b_U,1)\rceil$. For $j\ge j^*$, every run cannot abort structurally, by Lemma~\ref{ecc:sound}(d). By Lemma~\ref{ecc:round-cost} and Markov's inequality, it times out with probability at most $\frac18$, conditionally on all earlier runs, because it restarts with fresh randomness. Runs $j<j^*$ cost at most $\sum_{j<j^*}\Gamma(2^j)<\Gamma(2^{j^*})$. Run $j^*+i$ is executed with probability at most $8^{-i}$. Therefore
+\[
+\mathbb{E}[\text{work}]\le\Gamma(2^{j^*})\Bigl(1+\sum_{i\ge0}(2/8)^i\Bigr)=O\bigl(\Gamma(2^{j^*})\bigr)=O\bigl((b_L+b_U+1)N\lambda^6\bigr),
+\]
+since $2^{j^*}<2\max(b_L,b_U,1)$. The same tail gives the stated bounds on $\hat b$.
+
+\emph{Space.} Sampled rows and batch rows are stored only during their round.
+\end{proof}
+
+\begin{remark}[scope]\label{ecc:rem-scope}
+The radius $\min_{v}e(v)$ and the largest eccentricity are read off from the output. We claim nothing further about diameter computation, and we claim no lower bounds.
+
+The bound is additive in $b_L+b_U$. When $b_L+b_U=\Theta(n)$ it is $\tilde O(nN)$, no better than $n$ SSSPs. We make no claim of subquadratic time on general graphs.
+\end{remark}
+
+\subsection{Exact minimum tight upper certificate}\label{ecc:sec:extract}
+
+\begin{theorem}[minimum upper certificate]\label{ecc:minupper}
+Given $e$ on $F$, a minimum tight upper certificate can be computed in $O(N)$ time. Its size is the number of sink components of the tight-arc graph defined below.
+\end{theorem}
+
+\begin{proof}
+Let $H$ be the graph on $F$ with arcs $x\to y\in E$ satisfying $x,y\in F$ and $e(x)=w(x,y)+e(y)$. Every arc $x\to y$ with $y\in F$ satisfies $e(x)\le w(x,y)+e(y)$, by~\eqref{ecc:eq-sandwich}. Define $x\preccurlyeq y$ if $e(x)=d(x,y)+e(y)$, for $x,y\in F$.
+
+\emph{Claim: $x\preccurlyeq y$ iff $y$ is reachable from $x$ in $H$.}
+
+($\Leftarrow$) Take a walk $x=z_0\to\cdots\to z_k=y$ in $H$. Its cost telescopes to $e(x)-e(y)$. Hence
+\[
+e(x)\le d(x,y)+e(y)\le\text{cost}+e(y)=e(x),
+\]
+so equality holds throughout.
+
+($\Rightarrow$) Take a shortest path $z_0,\dots,z_k$ from $x$ to $y$ in $G$. Each $z_i$ reaches $y\in F$, so $z_i\in F$. The terms $w(z_i,z_{i+1})+e(z_{i+1})-e(z_i)$ are nonnegative and sum to $d(x,y)+e(y)-e(x)=0$. Hence every term vanishes, and every arc of the path lies in $H$.
+
+\emph{Minimum certificate.} By the claim, $U\subseteq F$ is a tight upper certificate iff every $x\in F$ reaches $U$ in $H$; paths of length $0$ are allowed.
+\begin{itemize}
+\item \emph{Lower bound.} Let $C$ be a sink component of $H$ and $x\in C$. The witness of $x$ is reachable from $x$, so it lies in $C$. Hence every certificate meets every sink component.
+\item \emph{Upper bound.} Every $x$ reaches some sink component in the condensation of $H$, and within a component every vertex is reachable. Hence one representative per sink component suffices.
+\end{itemize}
+
+\emph{Running time.} Building $H$ and its strongly connected components takes $O(N)$ time.
+\end{proof}
+
+\paragraph{Remarks on Theorem~\ref{ecc:minupper}.}
+\begin{itemize}
+\item Any cycle in $H$ has cost $0$. If all weights are positive, $H$ is therefore acyclic, and the maximal elements of $\preccurlyeq$ are single vertices. Zero weights may create nontrivial equivalence classes, each represented once.
+\item This is the maximal-element characterization of~\cite[Proposition~1]{ddhv}; the tight-arc graph evaluates it in linear time once $e$ is known.
+\item Combined with Theorem~\ref{ecc:all}, it yields, within the same expected time, all eccentricities and a tight upper certificate of size exactly $b_U$. This matches the output of~\cite[Theorem~13]{ddhv}. The lower certificate remains an $O(\lambda^2)$-approximation, up to the factor $\hat b/\max(b_L,b_U,1)$.
+\end{itemize}
+
+\begin{remark}[hub-type lower witnesses]\label{ecc:rem-stronglower}
+Suppose a certificate $L'\subseteq F$ may also certify $v$ via $e(v)=e(t)-d(t,v)$, which is a valid lower bound because $e(t)\le d(t,v)+e(v)$. Then the minimum size $b_L'$ of such a certificate satisfies $b_L\le2b_L'$.
+
+To see this, replace each $t\in L'$ by $t$ itself and one farthest vertex $f$ of $t$. If $e(v)=e(t)-d(t,v)$, then
+\[
+e(v)\ge d(v,f)\ge d(t,f)-d(t,v)=e(t)-d(t,v)=e(v),
+\]
+so $f$ is farthest from $v$. Theorem~\ref{ecc:all} therefore also holds with $b_L'$ in place of $b_L$.
+\end{remark}
+
+% Labels assumed from companion fragments: ecc:sec:prelim, ecc:sec-all, ecc:thm-allecc,
+% ecc:lem-greedy (greedy sample set cover), ecc:sample (uniform sampling lemma).
+
+\section{Approximate certificates}\label{ecc:approx}
+
+Tight certificates are defined by exact equalities among real distances. Which vertices realize these equalities can change under small changes of the weights. An approximate certificate tolerates such slack, so it can be much smaller than a tight one, and it can never be larger. This section shows that the algorithm of Section~\ref{ecc:sec-all} extends to approximate certificates.
+
+\begin{itemize}
+\item The running time stays additive in the two certificate sizes.
+\item The output consists of upper estimates that are certified by explicit lower and upper witnesses.
+\end{itemize}
+
+We describe only the changes relative to the exact scheme. Everything not mentioned is unchanged: the outer sampling loop, the greedy sample set cover (Lemma~\ref{ecc:lem-greedy}), the uniform sampling lemma (Lemma~\ref{ecc:sample}), commitment only on verified shrink, and the guess doubling with timeouts.
+
+Throughout, $F$ denotes the set of vertices of finite out-eccentricity. After the reduction of Section~\ref{ecc:sec:prelim}, $F$ is either empty or the vertex set of the unique candidate source SCC. Vertices outside $F$ have $e(v)=\infty$, which is reported exactly. Only vertices of $F$ are used as hubs, and targets range over all of $V$. For $s\in F$ every distance $d(s,\cdot)$ is finite. We use the directed triangle inequality
+\[
+e(v)\le d(v,u)+e(u)\qquad(v,u\in F),
+\]
+which holds because $d(v,t)\le d(v,u)+d(u,t)$ for every $t$.
+
+\begin{definition}[Approximate certificates]\label{ecc:def-approx}
+Let $\alpha,\beta\ge 1$ be reals.
+\begin{itemize}
+\item A set $T\subseteq V$ is an \emph{$\alpha$-lower certificate} if every $v\in F$ has some $t\in T$ with $d(v,t)\ge e(v)/\alpha$.
+\item A set $U\subseteq F$ is a \emph{$\beta$-upper certificate} if every $v\in F$ has some $u\in U$ with $d(v,u)+e(u)\le \beta\, e(v)$.
+\end{itemize}
+Let $b_L^\alpha$ and $b_U^\beta$ denote the minimum sizes of such certificates.
+\end{definition}
+
+Both certificates always exist: take $T=V$ with a farthest vertex for each $v$, and take $U=F$ with $u=v$. Zero distances are allowed, and no uniqueness of witnesses is assumed. Since $d(v,t)\le e(v)$ and $d(v,u)+e(u)\ge e(v)$, the case $\alpha=\beta=1$ gives exactly the tight certificates of Section~\ref{ecc:sec-all}. Hence $b_L^\alpha\le b_L$ and $b_U^\beta\le b_U$.
+
+\begin{theorem}\label{ecc:thm-approx}
+Let $\alpha,\beta\ge 1$ be given, and let the sizes $b_L^\alpha,b_U^\beta$ be unknown. There is a Las Vegas algorithm, using deterministic real arithmetic (additions, comparisons, and multiplications by $\alpha$ and $\beta$) and uniform sampling, with the following guarantees.
+\begin{enumerate}
+\item Its expected running time is $O\big((b_L^\alpha+b_U^\beta+1)\,N\log^{c}(n+2)\big)$ for a universal constant $c$.
+\item It outputs, for every $v\in F$, a value $H(v)$ with
+\[
+e(v)\le H(v)\le \alpha^2\beta\, e(v).
+\]
+\item It also outputs lists $L\subseteq V$ and $U\subseteq F$, together with the exact values $e(u)$ for $u\in U$, such that for all $v\in F$
+\[
+H(v)=\min_{u\in U}\big(d(v,u)+e(u)\big)\le \alpha^2\beta\,\max_{t\in L} d(v,t).
+\]
+\item The list sizes are $|L|,|U|=O(b_0\log^2(n+2))$, where $b_0$ is the accepted guess and $\mathbb E[b_0]=O(b_L^\alpha+b_U^\beta+1)$.
+\end{enumerate}
+\end{theorem}
+
+This is a parameterized statement. It does not claim to improve general-case approximation algorithms for directed eccentricities, and the bound is not subquadratic when $b_L^\alpha+b_U^\beta$ is close to $n$.
+
+\subsection{Invariants and resolution}
+
+The algorithm maintains a target list $L$, a hub list $U$, and two arrays:
+\[
+L(v)=\max_{t\in L} d(v,t)\ \ (0\ \text{if }L=\emptyset),\qquad
+H(v)=\min_{u\in U}\big(d(v,u)+e(u)\big)\ \ (\infty\ \text{if }U=\emptyset).
+\]
+Every $e(u)$ with $u\in U$ is computed exactly by a forward SSSP, so $L(v)\le e(v)\le H(v)$ holds at all times.
+
+A vertex $v\in F$ is \emph{resolved} if $H(v)\le\alpha^2\beta\,L(v)$, and $W$ denotes the set of unresolved vertices. This test is exact and needs no knowledge of $e(v)$. A resolved vertex satisfies $e(v)\le H(v)\le\alpha^2\beta L(v)\le\alpha^2\beta e(v)$. If $e(v)=0$, then $L(v)=0$, so resolution forces $H(v)=0$; zero eccentricities need no special treatment.
+
+As in the exact scheme, we fix a guess $b_0$, intended to satisfy $b_0\ge b:=\max(b_L^\alpha,b_U^\beta)$, and set
+\[
+s_0=s_1=\lceil Kb_0\log^2(n+2)\rceil,\qquad B_i=\lceil b_0\ln(s_i+1)\rceil+1 .
+\]
+While $|W|>s_0$, an outer round samples a set $S$ of $s_0$ distinct vertices uniformly from $W$, computes their forward distance rows and exact eccentricities, and then performs a lower phase and an upper phase on $S$.
+
+\par\smallskip\noindent\textbf{Lower phase.}\quad  The only change is the covering predicate: a target $t$ covers $s\in S$ iff $d(s,t)\ge e(s)/\alpha$. Under a correct guess, the restriction of an optimal $\alpha$-lower certificate covers $S$ with at most $b_0$ targets. Hence greedy uses at most $B_0$ targets (Lemma~\ref{ecc:lem-greedy}); exceeding $B_0$ makes the guess fail.
+
+\subsection{The upper phase with slack}
+
+In the exact scheme a hub either reproduces a sampled eccentricity exactly or is useless for it. With slack, usefulness becomes a threshold. A hub is valuable if its own eccentricity is small compared with how much room the uncovered rows leave. The upper phase still runs in dyadic stages.
+
+\par\smallskip\noindent\textbf{Stage setup.}\quad  Let $Q\subseteq S$ be the set of currently uncovered rows. At the start of a stage let $R=|Q|$ and fix
+\[
+q=\max\big(1,\lceil R/(2b_0)\rceil\big).
+\]
+The stage ends when $|Q|\le R/2$, and the phase ends when $Q=\emptyset$. For $u\in F$ and $s\in S$ define the residual
+\[
+\rho_u(s)=\beta e(s)-d(s,u),
+\]
+and let $r_u$ be the $q$-th largest value of $\rho_u(s)$ over $s\in Q$; set $r_u=-\infty$ if $|Q|<q$.
+
+\par\smallskip\noindent\textbf{Hub classes.}\quad  For a hub $u$ with $r_u\ge 0$, call $u$
+\begin{itemize}
+\item \emph{good} if $e(u)\le \alpha r_u$, and \emph{bad} otherwise;
+\item \emph{$\beta$-good} if $e(u)\le r_u$.
+\end{itemize}
+Every $\beta$-good hub is good, but not conversely when $\alpha>1$. One forward SSSP from $u$ decides good versus bad.
+
+\par\smallskip\noindent\textbf{Data structures.}\quad  For each hub $u$, the residuals $\rho_u(\cdot)$ are sorted once, and a Fenwick tree marks which of the positions lie in $Q$. Each $r_u$ is then available by order-statistic search in $O(\log s_0)$ time. Removing a row from $Q$ updates all $n$ trees in $O(n\log s_0)$ time. Since each row leaves $Q$ at most once per round, this costs $O(ns_0\log s_0)$ per round. At a stage start all $r_u$ are recomputed in $O(n\log s_0)$ time.
+
+\par\smallskip\noindent\textbf{The pool.}\quad  Within a stage the eligible pool is
+\[
+P=\{u\in F:\ r_u\ge 0,\ u\text{ not selected in this round},\ u\text{ not excluded in this stage}\},
+\]
+stored as a swap-delete array for uniform draws. Exclusion marks are reset at every stage start; the reason is given below. Selected hubs stay removed for the rest of the round.
+
+An attempt draws $u$ uniformly from the current pool $P^{\rm pre}$ and computes $e(u)$ exactly.
+\begin{enumerate}
+\item[(i)] If $u$ is good, select it: add $u$ to the round's hub set and remove from $Q$ every $s\in Q$ with $d(s,u)+e(u)\le\alpha\beta e(s)$. Recompute the values $r$, and delete from $P$ every hub with $r<0$.
+\item[(ii)] If $u$ is bad, exclude it. Then, independently with probability $1/s_1$, run a \emph{batch}.
+\begin{itemize}
+\item Sample $\min(s_1,|P^{\rm pre}|)$ distinct hubs uniformly from $P^{\rm pre}$ (reusing the answer for $u$ if it is drawn again), compute their exact eccentricities, and exclude every sampled bad hub.
+\item If all of $P^{\rm pre}$ was sampled, stop the batch.
+\item Otherwise, if at least $s_1/3$ sampled hubs are bad, greedily cover them by targets. Here $t$ covers $u$ iff $d(u,t)>r_u$. Exceeding the budget $B_1$ makes the guess fail.
+\item For each chosen $t$, run a reverse SSSP from $t$ and exclude every $u\in P$ with $d(u,t)>r_u$.
+\end{itemize}
+\end{enumerate}
+
+Every attempt removes the queried hub from $P$. A stage therefore has at most $n$ attempts, and if $P$ becomes empty while $|Q|>R/2$, the guess fails. The values $r_u$ used by a batch form a snapshot taken before the attempt; a bad outcome does not change $Q$, so this snapshot is current.
+
+\begin{lemma}[Good hubs certify $q$ rows]\label{ecc:lem-good}
+If $u$ is good, then at least $q$ rows $s\in Q$ satisfy $d(s,u)+e(u)\le\alpha\beta\, e(s)$. In particular, step~(i) removes at least $q$ rows.
+\end{lemma}
+
+\begin{proof}
+By definition of $r_u$, at least $q$ rows $s\in Q$ have $\rho_u(s)\ge r_u$, that is, $d(s,u)\le \beta e(s)-r_u$, equivalently $r_u\le\beta e(s)-d(s,u)$. For each such row, using $\alpha\ge1$ and $d(s,u)\ge0$,
+\[
+d(s,u)+e(u)\le d(s,u)+\alpha r_u\le d(s,u)+\alpha\big(\beta e(s)-d(s,u)\big)=\alpha\beta e(s)-(\alpha-1)d(s,u)\le\alpha\beta e(s). \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Monotone exclusion preserves $\beta$-good witnesses]\label{ecc:lem-witness}
+Fix a stage and assume $b_0\ge b_U^\beta$.
+\begin{enumerate}
+\item[(a)] Throughout the stage every value $r_u$ is nonincreasing. Every exclusion, once valid, remains valid for the rest of the stage.
+\item[(b)] Whenever $|Q|>R/2$, some hub $u^*$ of an optimal $\beta$-upper certificate is $\beta$-good, lies in $P$, and is good.
+\end{enumerate}
+In particular, the pool never becomes empty before the stage ends.
+\end{lemma}
+
+\begin{proof}
+(a) Within a stage $q$ is fixed and $Q$ only shrinks. The $q$-th largest element of a subset is at most the $q$-th largest element of the superset, so each $r_u$ is nonincreasing. Consider the two exclusion rules applied at time $\tau$.
+\begin{itemize}
+\item An individually queried bad hub satisfies $e(u)>\alpha r_u(\tau)\ge\alpha r_u$ at every later time, so it stays bad.
+\item A target exclusion $d(u,t)>r_u(\tau)$ implies $d(u,t)>r_u$ at every later time.
+\end{itemize}
+
+(b) Let $U_\beta$ be a $\beta$-upper certificate with $|U_\beta|\le b_0$. It $\beta$-covers every row of $Q$, so by pigeonhole some $u^*\in U_\beta$ $\beta$-covers at least
+\[
+\lceil |Q|/b_0\rceil\ \ge\ \lceil R/(2b_0)\rceil=q
+\]
+rows of $Q$. Here the inequality uses $|Q|>R/2$; the case $q=1$ is immediate. On these rows $\rho_{u^*}(s)=\beta e(s)-d(s,u^*)\ge e(u^*)$. Hence the current value satisfies $r_{u^*}\ge e(u^*)\ge 0$: the hub $u^*$ is $\beta$-good, eligible, and good. By (a), $r_{u^*}(\tau)\ge e(u^*)$ also held at every earlier time $\tau$ of the stage.
+
+It remains to show that $u^*$ was never removed from the pool.
+\begin{itemize}
+\item \emph{Not individually excluded:} that would require $e(u^*)>\alpha r_{u^*}(\tau)\ge e(u^*)$.
+\item \emph{Not target-excluded:} that would require $d(u^*,t)>r_{u^*}(\tau)\ge e(u^*)\ge d(u^*,t)$.
+\item \emph{Not selected earlier in the round:} selection removed from $Q$ all rows $\alpha\beta$-covered by $u^*$, hence all rows $\beta$-covered by $u^*$, since $\beta\le\alpha\beta$. But $u^*$ $\beta$-covers $q\ge1$ current rows. This argument also applies to selections in earlier stages of the round.
+\end{itemize}
+\end{proof}
+
+\par\smallskip\noindent\textbf{Why only $\beta$-good hubs need to survive.}\quad  Exclusions may remove good hubs, but never $\beta$-good ones. For example, take $\alpha=2$ and a hub $u$ with $r_u=10$ and $e(u)=15$. Then $u$ is good, since $15\le 20$, and selecting it would certify $q$ rows within factor $\alpha\beta$. Yet a target $t$ with $d(u,t)=12>r_u$ can exclude it.
+
+This loss is harmless. Lemma~\ref{ecc:lem-witness} relies only on hubs with $e(u)\le r_u$, and such a hub satisfies $d(u,t)\le e(u)\le r_u$ for every $t$, so no target can exclude it. Conversely, the exclusion rule must be phrased with $r_u$, not $\alpha r_u$. The only available certificates of badness come from $\alpha$-lower targets: if $e(u)>\alpha r_u$, an $\alpha$-lower target $t$ gives $d(u,t)\ge e(u)/\alpha>r_u$. This loss of a factor $\alpha$ is why good hubs are accepted up to $\alpha r_u$, which yields $\alpha\beta$ upper estimates.
+
+The reset at a stage start is necessary for the same reason. When $q$ decreases, $r_u$ may increase, and an earlier certificate $d(u,t)>r_u$ may no longer be valid.
+
+\begin{lemma}[Rare batch]\label{ecc:lem-approx-batch}
+Assume $b_0\ge b_L^\alpha$. Condition on the history before an attempt, and suppose at least half of $P^{\rm pre}$ is bad. Then, with conditional probability at least $c_1/s_1$ for a universal constant $c_1>0$, the pool after the attempt has size at most $\tfrac56|P^{\rm pre}|$.
+\end{lemma}
+
+\begin{proof}
+With probability at least $1/2$ the queried hub is bad, and independently a batch is triggered with probability $1/s_1$. The batch sample is fresh and drawn from $P^{\rm pre}$, which, like the snapshot $(r_u)$, is fixed by the history.
+
+\emph{Small pool.} If $|P^{\rm pre}|\le s_1$, the whole pool is sampled and every bad hub, at least half of $P^{\rm pre}$, is excluded.
+
+\emph{Large pool.} Otherwise, by a hypergeometric tail, the sample contains at least $s_1/3$ bad hubs with probability at least $7/8$, for $K$ large. Each bad $u$ has an $\alpha$-lower target $t$ with $d(u,t)\ge e(u)/\alpha>r_u$. So an $\alpha$-lower certificate of size at most $b_0$ covers the sampled bad hubs, and greedy succeeds within $B_1$ targets.
+
+For a target $t$ let $D_t=\{u\in P^{\rm pre}: d(u,t)>r_u\}$; these are at most $n$ sets fixed by the history. Greedy returns a set $T$ of at most $B_1$ targets such that $D(T)=\bigcup_{t\in T}D_t$ contains at least $s_1/3$ sampled hubs. Lemma~\ref{ecc:sample} takes a union bound over all choices of at most $B_1$ targets. It gives, with probability at least $3/4$ and simultaneously for all such $T$, that $D(T)$ contains at least $s_1/3$ sampled hubs only if $|D(T)|\ge|P^{\rm pre}|/6$. All of $D(T)$ is excluded.
+
+\emph{Conclusion.} The two events hold together with probability at least $5/8$. The lemma follows with $c_1=5/16$.
+\end{proof}
+
+\begin{lemma}[Expected cost of a stage]\label{ecc:lem-approx-stage}
+Assume $b_0\ge b$. A stage makes $O(s_1\log(n+2)+b_0)$ attempts in expectation and makes at most $b_0$ selections. Each attempt has conditional expected cost $O(N\log(n+2))$.
+\end{lemma}
+
+\begin{proof}
+\emph{Selections.} Before each selection $|Q|>R/2$, and by Lemma~\ref{ecc:lem-good} each selection removes at least $q\ge R/(2b_0)$ rows. After $b_0$ selections at most $R/2$ rows would remain, so at most $b_0$ selections occur.
+
+\emph{Attempts.} Call attempt $i$ \emph{high} if at least half of its pre-attempt pool is bad, and let $Z_i$ indicate that a high attempt shrinks the pool by the factor $5/6$. The pool only shrinks within a stage, so
+\[
+\sum_i Z_i\le \lambda:=\log_{6/5}(n)+1 .
+\]
+By Lemma~\ref{ecc:lem-approx-batch}, $\Pr[Z_i=1\mid\mathcal F_{i-1}]\ge (c_1/s_1)\mathbf 1[i\ \text{high}]$. Summing over the first $k$ attempts and letting $k\to\infty$ by monotone convergence gives
+\[
+\mathbb E[\#\text{high}]\le s_1\lambda/c_1 .
+\]
+A non-high attempt draws a good hub with probability at least $1/2$, and drawing a good hub means a selection. By the same summation, $\mathbb E[\#\text{non-high}]\le 2b_0$. No assumption is made that the proportion of bad hubs stays fixed.
+
+\emph{Cost per attempt.} A normal attempt costs one forward SSSP, $O(m+n\log n)$. A batch occurs with probability at most $1/s_1$ and costs:
+\begin{itemize}
+\item at most $s_1$ forward SSSPs;
+\item $O(ns_1)$ to build the incidence between sampled bad hubs and targets, and $O(ns_1\log(n+2))$ for greedy;
+\item at most $B_1\le s_1$ reverse SSSPs.
+\end{itemize}
+Thus the batch contributes $O(N\log(n+2))$ in conditional expectation. Row removals and order-statistic updates are charged to the round, as described above.
+
+The number of attempts is a stopping time with finite expectation, and the event that attempt $i$ occurs is $\mathcal F_{i-1}$-measurable. Summing conditional expectations therefore yields the bound.
+\end{proof}
+
+The key point is unchanged from the exact case. A per-hub refutation is paid with probability $1/s_1$, and only after an observed bad outcome. Consequently, about $b_L^\alpha$ targets are not spent for each upper witness. Their cost is amortized against multiplicative shrinkage of the pool, so the two sizes add rather than multiply.
+
+\subsection{Outer rounds and proof of Theorem~\ref{ecc:thm-approx}}
+
+\par\smallskip\noindent\textbf{End of a round.}\quad  At the end of a round, every selected target and every selected hub is applied by a reverse SSSP to temporary copies of the arrays:
+\[
+L(v)\gets\max\big(L(v),d(v,t)\big),\qquad H(v)\gets\min\big(H(v),d(v,u)+e(u)\big).
+\]
+Each $e(u)$ was computed when $u$ was queried. Targets used only inside batches are not added to $L$. Then every sampled row satisfies
+\[
+L(s)\ge e(s)/\alpha \quad\text{and}\quad H(s)\le\alpha\beta\, e(s),
+\]
+so $H(s)\le\alpha^2\beta L(s)$ and every sampled row is resolved.
+
+\begin{lemma}[Outer shrink]\label{ecc:lem-approx-outer}
+Assume $b_0\ge b$, and condition on the history at the start of a round with $|W|>s_0$. With probability at least $3/4$, at most $|W|/2$ vertices of $W$ remain unresolved after the round's updates.
+\end{lemma}
+
+\begin{proof}
+For a target $t$ and a hub $u$ define the sets
+\[
+X_t=\{v\in W: d(v,t)\ge e(v)/\alpha\},\qquad Y_u=\{v\in W: d(v,u)+e(u)\le\alpha\beta e(v)\}.
+\]
+They are determined by the graph, the true eccentricities, and the current $W$, so they are fixed before $S$ is drawn. The round selects a target set $T_L$ with $|T_L|\le B_0$ and a hub set $T_U$ with $|T_U|\le b_0(\log_2 s_0+1)$, both of size $O(b_0\log(n+2))$, such that
+\[
+S\subseteq D:=\Big(\bigcup_{t\in T_L}X_t\Big)\cap\Big(\bigcup_{u\in T_U}Y_u\Big).
+\]
+Each $v\in D$ becomes resolved, since $H(v)\le\alpha\beta e(v)\le\alpha^2\beta L(v)$. Lemma~\ref{ecc:sample}, applied to pairs of subsets with a union bound over $n^{O(b_0\log(n+2))}$ choices, shows that every such pair with $S\subseteq D$ has $|D|\ge|W|/2$, with probability at least $3/4$ since $s_0\gg b_0\log^2(n+2)$. This holds however the selection depended on $S$ and on the internal coins.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Commitment and the final phase.}\quad 
+\begin{itemize}
+\item The algorithm recomputes $W$ from the temporary arrays. It commits the round's targets, hubs, and arrays only if the actual number of unresolved vertices dropped to at most half. Otherwise it discards them and retries with a fresh sample, which costs a constant factor in expectation.
+\item Once $|W|\le s_0$, each remaining $v$ is evaluated by a forward SSSP. A farthest vertex of $v$ is added to $L$ and $v$ itself is added to $U$, each followed by the corresponding reverse SSSP, after which $L(v)=H(v)=e(v)$.
+\end{itemize}
+At most $\log_2 n+1$ rounds are committed, so $|L|,|U|=O(b_0\log^2(n+2))$.
+
+\begin{proof}[Proof of Theorem~\ref{ecc:thm-approx}]
+\emph{Correctness.} The output is accepted only after checking $H(v)\le\alpha^2\beta L(v)$ for every $v\in F$ on the actual arrays. The arrays use exactly computed hub eccentricities, so $L\le e\le H$ always holds. Hence every accepted output satisfies
+\[
+e(v)\le H(v)\le\alpha^2\beta L(v)\le\alpha^2\beta e(v).
+\]
+Wrong guesses, failed samples, and failed batches can only waste time. They never produce an incorrect answer, so the algorithm is Las Vegas.
+
+\emph{Time for a correct guess.} Suppose $b_0\ge b$. Then no structural failure can occur:
+\begin{itemize}
+\item both greedy calls succeed within their budgets, by the existence arguments above;
+\item the pool never empties prematurely, by Lemma~\ref{ecc:lem-witness}.
+\end{itemize}
+A round costs, in conditional expectation, $O(b_0N\log^{c}(n+2))$. This comprises $s_0$ forward SSSPs, $O(B_0+b_0\log s_0)$ reverse SSSPs, $O(ns_0\log(n+2))$ for greedy and the order-statistic structures, and $O(\log s_0)$ stages, each bounded by Lemma~\ref{ecc:lem-approx-stage}. By Lemma~\ref{ecc:lem-approx-outer}, the expected number of rounds is $O(\log(n+2))$.
+
+\emph{Unknown sizes.} As in Theorem~\ref{ecc:thm-allecc}, run guesses $b_0=1,2,4,\dots$, each from scratch. A guess is abandoned on any of the following:
+\begin{itemize}
+\item a greedy budget failure;
+\item an empty pool before its stage ends;
+\item exhaustion of a deterministic work cap equal to eight times the bound $C b_0N\log^{c}(n+2)$ valid for correct guesses.
+\end{itemize}
+By Markov's inequality, each correct guess times out with probability at most $1/8$, conditionally on the earlier restarts. Hence the costs of all guesses form a geometric sum of expected size $O((b+1)N\log^{c}(n+2))$, and the same argument gives $\mathbb E[b_0]=O(b+1)$ for the accepted guess. Once $s_0\ge n$, the algorithm evaluates every vertex directly.
+
+\emph{Space.} Space is $O(N+n\min(n,b_0\log^2(n+2)))$ for the sampled distance table, the residual structures, and the batch incidence, all of which are freed between rounds.
+\end{proof}
+
+\begin{remark}
+\begin{enumerate}
+\item \emph{Two-sided normalization.} One may prefer a symmetric two-sided estimate. The value $\widehat H(v)=H(v)/(\alpha\sqrt\beta)$ satisfies
+\[
+e(v)/(\alpha\sqrt\beta)\le\widehat H(v)\le\alpha\sqrt\beta\, e(v).
+\]
+The one-sided form above is the primary statement.
+\item \emph{Radius and diameter.} The extreme values $\min_{v\in F}H(v)$ and $\max_{v\in F}H(v)$ are upper estimates of the radius and of the largest finite eccentricity within the same factor $\alpha^2\beta$. No further claim about the diameter is made.
+\item \emph{Arithmetic.} The algorithm makes no assumption on the magnitudes of $\alpha$, $\beta$, or the weights beyond the stated real operations.
+\end{enumerate}
+\end{remark}
+
+\subsection{Comparison with the exact scheme}
+
+For $\alpha=\beta=1$ the triangle inequality gives $r_u\le e(u)$. Thus good, $\beta$-good, and tight on at least $q$ uncovered rows all coincide, and the guarantee becomes exactness. The exact algorithm of Theorem~\ref{ecc:thm-allecc} is the variant that tracks maximum residuals instead of $q$-th order statistics. Beyond this specialization, the extension changes four ingredients and nothing else.
+
+\begin{enumerate}
+\item \emph{Covering predicates.} Exact equalities are replaced by the slack predicates $d(s,t)\ge e(s)/\alpha$ and $d(s,u)+e(u)\le\alpha\beta e(s)$.
+\item \emph{Upper test.} The test ``$e(u)=r_u$ with $r_u=\max_S(e(s)-d(s,u))$'' is replaced by ``$e(u)\le\alpha r_u$'', where $r_u$ is a $q$-th order statistic over the uncovered rows. This order statistic is nonincreasing within a stage.
+\item \emph{Exclusion invariant.} Exact exclusions remove only fake hubs. Approximate exclusions may also remove good hubs, but never $\beta$-good ones (Lemma~\ref{ecc:lem-witness}), and this suffices for existence.
+\item \emph{Resolution.} The test $l=h$ is replaced by $H\le\alpha^2\beta L$, and the output consists of certified upper estimates rather than exact values.
+\end{enumerate}
+
+The rare-batch schedule, the greedy budgets, the uniform union bounds, verified commitment, and the timeout-based doubling are reused verbatim. Consequently the dependence remains additive, $\widetilde O((b_L^\alpha+b_U^\beta+1)N)$, in contrast to the product of certificate sizes in the bounds stated in \cite[Thms.~9, 12, 13]{ddhv}. The price of approximation is one extra factor $\alpha$ in the upper estimate, which comes from using $\alpha$-lower targets as certificates of badness.
+
+\begin{thebibliography}{99}
+\bibitem{ddhv} F. F. Dragan, G. Ducoffe, M. Habib, and L. Viennot. Certificates in P and subquadratic-time computation of radius, diameter, and all eccentricities in graphs. SODA 2025; version 6, January 2026. \url{https://arxiv.org/abs/1803.04660v6}.
+\bibitem{fps} S. Funke, P. Proissl, and S. Storandt. Computing the exact radius of large graphs. SEA 2025. \url{https://doi.org/10.4230/LIPIcs.SEA.2025.17}.
+\end{thebibliography}
+\end{document}
