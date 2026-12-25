@@ -1,0 +1,992 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\emergencystretch=2.5em
+\title{Faster Minimum-Cost Arborescences with Real Weights}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study the minimum-cost spanning arborescence problem on a directed graph $G$ with $n$ vertices, $m$ arcs, a designated root $r$, and arbitrary real arc costs. The algorithm uses exact comparisons, additions and subtractions of reals, and ordinary word operations on combinatorial metadata. Subtractions can be removed by pair representations if the model allows only comparisons and additions. After the least incoming cost is subtracted at every vertex, let $k+1$ be the number of \emph{zero-cover terminals}. Suppose we have an exact prefix-search engine that costs $O(h\,f(N))$ on a frozen graph with at most $N$ named vertices and constant outdegree. Then we compute an optimal arborescence, or detect that none exists, in time $O(n+m+(n+m)f(n+m)+(n+m)\log\log(k+4))$. With a localized real-weight engine this gives $O(n+m\sqrt{\log n\,\log\log n})$. With the localized lazy packed adaptation of Hu and Song \cite{hs} it gives $O(n+m\sqrt{\log n}\,(\log\log n)^{1/4})$; the space bound includes the workspace of the prefix engine.
+
+The reduction turns the arborescence problem into a metric problem on zero-cover terminals. The implicit metric problem is solved on one shared physical graph whose settled vertices stay exact under unequal contraction shifts. Lazy leftist heaps, which need only uniform offsets and melding, replace hierarchies of sorted incoming blocks.
+\end{abstract}
+
+\section{Introduction}
+
+A spanning arborescence of $G$ rooted at $r$ is a set of arcs in which every vertex other than $r$ has exactly one incoming arc and every vertex is reachable from $r$. Edmonds' contraction algorithm \cite{edmonds} solves the minimum-cost version. Gabow, Galil, Spencer and Tarjan \cite{ggst} implement it in $O(m+n\log n)$ time. Recent real-weight shortest-path techniques \cite{dm,hm,hs} supply exact \emph{prefix-search engines}: on a frozen graph they recover a canonical nearest-vertex prefix without sorting all distances. We show how to drive Edmonds-style primal--dual contraction using only such engines and cheap heap operations.
+
+\paragraph{Intuition.}
+Subtracting each vertex's least incoming cost creates many zero-cost arcs. Every vertex can then be reached at no cost from some representative \emph{terminal}. We therefore solve an equivalent problem on the terminals, whose arc lengths are shortest-path distances. This metric graph is never built. A primal--dual search grows balls of terminal groups in the metric. All metric paths are represented by a \emph{single physical reversed graph} that every group shares.
+
+The key fact is that contracting a ball shifts its child groups by different amounts, yet every physical vertex that was already settled keeps an exact label. Each original arc is therefore examined as a candidate only once. All outstanding candidates of a group sit in one binary leftist heap. A contraction then needs only a uniform offset shift and bulk melding. This gives a different implicit graph and a simple bulk-melding argument within the earlier metric-ball framework~\cite{hm}.
+
+\begin{theorem}\label{ar:thm-main}
+Let $f$ be nondecreasing, and suppose an exact prefix engine reports a prefix of $h$ vertices of a frozen graph with at most $N$ named vertices and bounded outdegree in time $O(h\,f(N))$ (Section~\ref{ar:sec-prefix}). Then a minimum-cost spanning arborescence of $G$ rooted at $r$ can be computed in time
+\[
+O\bigl(n+m+(n+m)f(n+m)+(n+m)\log\log(k+4)\bigr),
+\]
+or the algorithm reports that no spanning arborescence exists. The model allows exact real comparisons, additions and subtractions, as well as ordinary word operations on vertex and record identifiers. In particular:
+\begin{enumerate}
+\item with the localized real-weight engine, the time is $O\bigl(n+m\sqrt{\log(n+2)\log\log(n+4)}\bigr)$;
+\item with the localized lazy packed engine adapted from~\cite{hs}, the time is\[O\bigl(n+m\sqrt{\log(n+2)}\,(\log\log(n+4))^{1/4}\bigr).\]
+\end{enumerate}
+\end{theorem}
+
+Parallel arcs are coalesced first, so $\log(n+m)=O(\log(n+2))$. In the feasible case every vertex is reachable from $r$, so $m\ge n-1$. For both engines the $\log\log(k+4)$ heap term is dominated by the prefix-search cost, which gives the two stated bounds.
+
+No assumption on the magnitude of costs is needed. The same construction applies to integer costs, but there the heap term may dominate integer shortest-path search. We do not claim a linear-time integer algorithm.
+
+\paragraph{Organization.}
+Section~\ref{ar:sec-metric} normalizes the costs and reduces the problem to the terminal metric. Section~\ref{ar:sec-balls} describes the conceptual metric balls and proves the persistent settlement invariant. The shared physical search is in Section~\ref{ar:sec-graph}, the leftist-heap maintenance in Section~\ref{ar:sec-heap}, the prefix engines in Section~\ref{ar:sec-prefix}, and the recovery of an original arborescence in Section~\ref{ar:sec-recovery}.
+
+\section{Normalization and the zero-cover terminal metric}\label{ar:sec-metric}
+
+\paragraph{Normalization.}
+We first clean the input:
+\begin{itemize}
+\item Discard loops and arcs entering $r$.
+\item For each ordered pair of vertices, keep only a minimum-cost parallel arc, retaining its original identifier. An adjacency scan uses a timestamped array indexed by heads and takes linear time.
+\item Test reachability from $r$. If some vertex is unreachable, no spanning arborescence exists.
+\end{itemize}
+Otherwise, for each $v\ne r$ let $b_v$ be its least incoming cost, and subtract $b_v$ from every arc entering $v$. Every arborescence uses exactly one arc entering each $v\ne r$, so its cost changes by exactly $-\sum_{v\ne r}b_v$. The new costs $c(e)$ are nonnegative.
+
+\paragraph{Zero cover.}
+Let $Z$ be the subgraph of zero-cost arcs. Choose a terminal set $R$ that contains $r$ and one representative of every other source strongly connected component of $Z$. Since $r$ has no incoming arcs, $\{r\}$ is itself a source component.
+
+Every vertex $v$ is reachable by a zero-cost path from some terminal. Fix one such terminal $a(v)$ as the \emph{color} of $v$, with $a(a)=a$ for terminals. Fix also a forest of zero paths rooted at the terminals. It is found by a simultaneous traversal of $Z$ from all terminals, which records the arc by which each vertex is first reached; this takes linear time. Write $k=|R|-1$.
+
+Let $K$ be the directed metric closure on $R$: arc $a\to b$ has cost $D(a,b)=\operatorname{dist}_G(a,b)$ under the normalized costs, and infinite arcs are omitted. $K$ is never constructed.
+
+\begin{lemma}[Zero-cover metric lemma]\label{ar:lem-zero-cover}
+The minimum cost of a spanning arborescence of the normalized graph rooted at $r$ equals the minimum cost of an arborescence of $K$ rooted at $r$ that spans $R$.
+\end{lemma}
+
+\begin{proof}
+\emph{Original optimum at most metric optimum.} Take a terminal arborescence of $K$ and replace each of its arcs by a shortest path in $G$. The union of these paths reaches every terminal from $r$. Because costs are nonnegative, the total cost of its distinct arcs is at most the sum of the path costs. Adding the zero-cover forest makes every vertex reachable at no extra cost. A graph-search arborescence of this union then costs no more than the metric tree.
+
+\emph{Metric optimum at most original optimum.} Consider the metric closure on \emph{all} vertices. Its optimum equals the original optimum:
+\begin{itemize}
+\item replacing an original arc by the metric arc between the same endpoints does not increase its cost;
+\item expanding a metric tree by a union of shortest paths, as above, gives a rooted reachable subgraph of no greater cost.
+\end{itemize}
+
+Start from an optimal full-vertex metric arborescence and delete the nonterminals one at a time. Let $v$ be the nonterminal being deleted, $p$ its parent, and $a=a(v)$, so that $D(a,v)=0$. By the triangle inequality, $D(a,u)\le D(v,u)$ for every child $u$ of $v$.
+
+\emph{Case 1: $a$ is not in the subtree of $v$.} Reparent every child of $v$ to $a$, and delete $v$ together with its incoming arc.
+
+\emph{Case 2: $a$ lies below $v$.} Let $u_0$ be the child of $v$ on the tree path to $a$. Replace $p\to v\to u_0$ by $p\to u_0$, which costs at most the two old arcs. Reparent every other child of $v$ to $a$, which is no more expensive.
+
+In both cases the result is a rooted arborescence of no larger cost. Terminals are never deleted, so the color $a$ is always still present. After all nonterminals are gone we have a terminal arborescence of cost at most the full-vertex optimum.
+\end{proof}
+
+The second half of the proof depends on a genuine zero cover. Arbitrary directed Steiner problems do not satisfy such a metric equality.
+
+\paragraph{Physical port graph.}
+Metric paths are computed in a degree-bounded, distance-preserving expansion of $G$:
+\begin{itemize}
+\item Each vertex is replaced by a directed zero-cost cycle of ports. There is one port per incident arc, and at least one port even for an isolated vertex.
+\item Each original arc joins its two incident ports with its normalized cost.
+\end{itemize}
+Any port of a cycle reaches any other at zero cost, so terminal distances are preserved. The expansion has $N=O(n+m)$ vertices and arcs, and constant indegree and outdegree.
+
+We keep one named port per terminal. Every port is mapped to its original vertex and its color, and it inherits a fixed zero path from its color, chosen by a traversal of the expanded graph. From now on $H$ denotes the \emph{reversal} of this expanded physical graph. The port graph is used only for metric path computations; the arborescence is recovered in the original graph (Section~\ref{ar:sec-recovery}).
+
+\section{Conceptual metric balls and the persistent settlement invariant}\label{ar:sec-balls}
+
+We run the primal--dual ball algorithm of Hajiaghayi and Mittal~\cite[Sections~17 and~19]{hm} \emph{conceptually} on $K$. The physical graph $H$ answers its distance queries. This section shows that physical labels computed for one group never need to be recomputed after that group is contracted.
+
+\paragraph{Owners and potentials.}
+At any time the current \emph{owners} are disjoint groups of terminals. For each terminal $b$, let $p_b$ be the total dual increase on previously contracted sets that contain $b$. This is a mathematical quantity; the implementation stores lazy offsets instead (Section~\ref{ar:sec-heap}).
+
+Every earlier positive dual set lies inside a current owner. If the tail and head of $a\to b$ have different owners, every such set containing $b$ therefore excludes $a$. Hence the reduced slack of a crossing metric arc is exactly
+\[
+\sigma_K(a\to b)=D(a,b)-p_b\ \ge 0 .
+\]
+Internal metric arcs may not obey this formula, but crossing queries never use them.
+
+The owners form a forest of tight chosen metric arcs. Parent pointers, active roots, ball admissibility and round-start trees have the same meaning, and satisfy the same conceptual primal--dual invariants, as in \cite[Sections~17 and~19]{hm}, with vertices replaced by terminals.
+
+\paragraph{A phase.}
+Consider an active tree $T$ whose root owner is $S$. The root owner containing $r$ is never active. Reverse the crossing metric arcs among the owners of $T$, giving each its current slack as length, and let $d(B)$ be the reverse distance from $S$ to owner $B$. Define
+\[
+\tau=\min_{\substack{a\to b \text{ crossing}\\ \operatorname{own}(a)\notin T,\ \operatorname{own}(b)\in T}}\bigl[d(\operatorname{own}(b))+D(a,b)-p_b\bigr].
+\]
+Every vertex is reachable from $r$, so by Lemma~\ref{ar:lem-zero-cover} some terminal route enters $T$. Hence $\tau$ is finite.
+
+An \emph{admissible ball} is a parent-closed set of owners of $T$ with the following properties:
+\begin{itemize}
+\item it contains every owner with $d<\tau$ and only owners with $d\le\tau$;
+\item it carries reverse shortest-path next pointers toward $S$;
+\item it comes with a minimizing terminal arc entering one of its members.
+\end{itemize}
+Contracting the ball raises the nested ball duals. For every terminal $b$ of a child owner $B$ of the ball, this increases $p_b$ by $\tau-d(B)$. The contraction also makes the chosen terminal arc tight. These choices are projected onto round-start trees, and tight cycles are contracted, as in \cite[Sections~17 and~19]{hm}.
+
+We use the following established facts of the metric-ball framework~\cite[Section~17]{hm}; they depend only on the metric instance:
+\begin{itemize}
+\item every crossing metric slack stays nonnegative;
+\item every owner has an arbitrary-root expansion that respects older positive dual cuts;
+\item there are at most $k$ initial active roots, fewer than $2k$ phases, and $O(\log(k+2))$ rounds;
+\item there are fewer than $4(k+1)$ contraction-child occurrences in total.
+\end{itemize}
+
+\paragraph{Adjusted physical distances.}
+For an owner $B$ and a physical vertex $v$, define the exact adjusted distance
+\[
+D_B(v)=\min_{b\in B}\bigl(\operatorname{dist}_H(b,v)-p_b\bigr).
+\]
+The \emph{owner} of $v$ is the current owner of its color $a(v)$. For owners $A$ and $B$, define the crossing distance $d_{\mathrm{cross}}(A,B)=\min_{a\in A,\,b\in B}\bigl(D(a,b)-p_b\bigr)$.
+
+\begin{lemma}\label{ar:lem-exterior}
+If $\operatorname{own}(v)=A\ne B$, then $D_B(v)\ge d_{\mathrm{cross}}(A,B)\ge 0$.
+\end{lemma}
+
+\begin{proof}
+In $H$ the reversed zero-cover path runs from $v$ to $a(v)$ at cost zero. Hence $\operatorname{dist}_H(b,a(v))\le\operatorname{dist}_H(b,v)$ for every $b\in B$. The left side equals $D(a(v),b)$, and $a(v)\in A$, so every term of $D_B(v)$ is at least $d_{\mathrm{cross}}(A,B)$. This quantity is nonnegative because crossing slacks are nonnegative.
+\end{proof}
+
+\paragraph{The settlement invariant.}
+We maintain a set of \emph{permanently settled} physical vertices satisfying:
+\begin{enumerate}
+\item[(S1)] Each settled $v$, with owner $B$, has a stored path witness in $H$ from a terminal $b\in B$ to $v$. The witness realizes $D_B(v)$, and $D_B(v)\le0$.
+\item[(S2)] Every unsettled physical vertex $v$ with owner $B$ satisfies $D_B(v)\ge0$.
+\end{enumerate}
+
+Initially nothing is settled. Each nonroot terminal group has a single seed offer to its own named port, with key zero and the empty witness. The rooted component is never a search source.
+
+When the owner of a settled vertex is contracted, its adjusted value changes only by a uniform subtraction. The implementation neither stores nor updates these shifted values. A settled vertex's outgoing arcs are processed once, and its raw witness is all that output needs. Restoring (S2) for vertices that are still unsettled is the job of the phase search in Section~\ref{ar:sec-graph}. Here we show that (S1) survives every contraction.
+
+\begin{lemma}[Settlement stability]\label{ar:lem-stability}
+Let an admissible ball form a new owner $C$, and let $v$ be settled with owner $B\subseteq C$. After the contraction, the old witness of $v$ still realizes $D_C(v)$, and $D_C(v)\le0$. The same holds for a tight-cycle merge.
+\end{lemma}
+
+\begin{proof}
+\emph{The old witness.} Its terminal lies in $B$, whose potential rises by $\tau-d(B)$. Its new value is therefore
+\[
+D_B(v)+d(B)-\tau\ \le\ d(B)-\tau\ \le 0,
+\]
+because $D_B(v)\le0$ by (S1) and the ball contains only owners with $d\le\tau$. Witnesses from $B$ other than the old one were no smaller before the shift, and all of $B$ shifts uniformly, so none of them falls below it.
+
+\emph{Witnesses from other children.} Let $B'\ne B$ be another child of $C$. Relative to $B'$, the vertex $v$ has an exterior color, so Lemma~\ref{ar:lem-exterior} gives $D_{B'}(v)\ge d_{\mathrm{cross}}(B,B')$, with the old potentials. A crossing arc from $B$ into $B'$ is a reversed arc $B'\to B$ of the same slack, so
+\[
+d(B)\le d(B')+d_{\mathrm{cross}}(B,B').
+\]
+Every witness from $B'$ therefore has new value at least
+\[
+d_{\mathrm{cross}}(B,B')+d(B')-\tau\ \ge\ d(B)-\tau.
+\]
+This is no smaller than the shifted old witness, so the old witness attains the minimum defining $D_C(v)$, even though the children were shifted by unequal amounts.
+
+\emph{Tight-cycle merges.} These apply no shift. The old label is nonpositive, and labels from the other children are at least $d_{\mathrm{cross}}\ge0$ by Lemma~\ref{ar:lem-exterior}.
+\end{proof}
+
+By Lemma~\ref{ar:lem-stability}, a settled vertex stays settled with an exact witness, so each physical vertex is settled at most once. This is the central invariant of the metric approach. It lets all owners in a phase share the single physical graph $H$, instead of running a separate metric search for each owner; Section~\ref{ar:sec-graph} builds the phase search on it.
+
+\section{The shared physical phase graph}\label{ar:sec-graph}
+
+We maintain one heap of outstanding offers for each owner. The graph for a phase is the union of the heaps of its owners and the still-unsettled part of the reversed physical graph. The heap access arcs expose the cheapest offers first, while a settled physical vertex becomes a zero-cost return to its current owner. Thus a vertex can be explored once and its outgoing offers retained even when its owner later changes.
+
+\subsection{One heap of candidate records per owner}
+
+When $u$ first settles in owner $B$, scan the constant number of outgoing arcs $(u,v)$ of $H$. Create an offer whose target is $v$, whose immutable raw witness consists of the witness of $u$ followed by $(u,v)$, and whose key is $D_B(u)+w(u,v)$. Skip this offer if $v$ is already settled in $B$. The owner of a record is that of its originating terminal, which is also the current owner of the settled vertex that generated it. A retained record represents the adjusted cost of its particular witness, not necessarily a minimum-cost witness to its target.
+
+Apart from initial seed offers and offers produced by these scans, no other records are created. Since each physical tail settles at most once, there are $O(N+k)$ records in total. Internal and external targets belong to the same heap. Their status is determined by the current owner of the fixed color $a(v)$; we need not enumerate internalized offers after a merge.
+
+We maintain two additional invariants.
+\begin{enumerate}
+\item A removed offer has its target permanently settled in the same owner as its originating terminal. In particular, an offer on the boundary of a run of vertices settled within one owner cannot have been removed. This holds permanently, since owners only merge.
+\item Every live record has nonnegative adjusted key. The exact adjusted distance of an unsettled vertex in its own owner is also nonnegative, by (S2).
+\end{enumerate}
+Both hold initially; Section~\ref{ar:sec-recovery} proves preservation.
+
+Store the records of an owner in a binary leftist heap, ordered by the pair (key, record identifier). A node $x$ stores a key $K_x$ and a lazy addition $A_x$ for its children; $K_x$ already includes that node's own pending addition. Its effective key also includes all proper ancestor tags. A uniform heap shift changes just the root key and root tag. A standard leftist meld pushes tags as necessary, compares keys, and merges right spines. It costs $O(1+\log(s_1+s_2+1))$ for heaps of sizes $s_1,s_2$.
+
+A heap can be searched without pushing its tags. The access arc from a node $x$ to a heap child $y$ has length
+\[
+ K_y+A_x-K_x .
+\]
+Proper ancestor tags cancel in this difference; it equals the difference of effective keys and is nonnegative. Hence local adjacency of an access node is available in constant time. Each record has a stable identifier, and its current owner is found from its immutable originating terminal by the owner partition.
+
+\subsection{A frozen phase graph}
+
+Fix the active tree $T$ rooted at $S$ at the start of a phase. Freeze the heap shapes, keys, owner identities, settled flags, and membership in the round-start tree during the search. Define the following virtual directed graph.
+\begin{itemize}
+\item \emph{Owner nodes.} Each owner $B$ of $T$ has a zero-length arc to its old chosen parent, if present, and an arc of weight equal to the root key to the root of its candidate heap, if nonempty.
+\item \emph{Record nodes.} Every live record of a heap of $T$ has access arcs to its heap children, as above. If its target $v$ has color-owner outside $T$, the record itself is a terminal; its heap access arcs remain present. Otherwise there is a zero-length arc to $v$ if $v$ is unsettled, or to its current owner if it is settled. In either case store the actual target $v$ and the arriving witness in the arc metadata.
+\item \emph{Physical nodes.} An internal unsettled vertex $v$ has a zero-length arc to its color-owner. For each reversed physical arc $v\to u$, retain its length and point to $u$ if $u$ is internal and unsettled, to its current owner if internal and settled, and to a terminal node named by $u$ if exterior. That terminal has no outgoing arcs. Retain the actual arc and endpoint in the metadata.
+\end{itemize}
+
+There are only $O(N+k)$ possible named vertices. The outdegree is constant: a record has at most two access children and one target, an owner at most two arcs, and a physical vertex at most the physical outdegree plus one. Indegree is unrestricted. All lengths are nonnegative. Equal-endpoint virtual arcs can be coalesced locally by a constant number of comparisons and stable tie-breaking, preserving the metadata of the selected arc. The frozen adjacency is generated on demand, without preparing a graph-wide list.
+
+\begin{figure}[ht]
+\centering
+\[
+\setlength{\arraycolsep}{2pt}\begin{array}{rclclclcl}
+\text{owner } B & \xrightarrow{\ 3\ } & \boxed{x:3}
+ & \xrightarrow{\ 2\ } & \boxed{y:5}
+ & \xrightarrow{\ 0\ } & \text{unsettled }v
+ & \xrightarrow{\ 1\ } & \text{exterior }w\\[-1mm]
+&& \big\downarrow{\scriptstyle 0}&&&&\big\downarrow{\scriptstyle 0}\\
+&& \text{owner }A &&&& \operatorname{own}(v)
+\end{array}
+\]
+\caption{An illustrative fragment of a phase graph (only some arcs are shown).
+Heap access weights telescope: reaching offer $y$ from $B$ costs $3+2=5$.
+The zero arcs represent target and color-owner transitions, whereas the cost-one arc is an actual reversed physical edge. If $w$ is exterior it ends the search route. The graph is regenerated lazily in each phase.}
+\label{fig:phase}
+\end{figure}
+
+Every record has exactly one incoming access arc, from its parent or owner; an access path telescopes to its effective key. We rank shortest paths by real length, then hop count, then vertex identifier, with deterministic predecessor ties. Along a shortest predecessor path the rank strictly increases even on a zero arc. In particular, every access ancestor of a returned record belongs to the strict rank prefix before it.
+
+\subsection{Metric exactness of the virtual graph}
+
+\begin{lemma}[Projection]
+Any virtual walk between owners gives a walk in the reversed reduced terminal-metric phase graph of no greater length. Any virtual path reaching a terminal gives a legal terminal route of no greater length.
+\end{lemma}
+\begin{proof}
+Split the walk at its visits to owner nodes. A direct owner-parent arc represents a tight reversed metric step. Any other excursion starts by accessing a retained record in the departing owner's heap, takes the record's actual reversed physical witness, and continues along physical arcs until an actual target $v$ transitions to an owner or exterior terminal. Extend the actual path from $v$ to $a(v)$ along its fixed reversed zero path. Its adjusted length is the excursion length. The corresponding reversed metric arc from the witness origin to $a(v)$ has reduced weight at most this length. A return excursion to the same owner can be dropped, since every virtual arc is nonnegative. This argument also applies to the exterior termination, and does not require the record's witness to be shortest.
+\end{proof}
+
+\begin{lemma}[Lifting]
+A reversed metric hop or path within $T$ can be lifted into the virtual graph at no greater cost, unless the lift reaches an exterior terminal earlier at no greater cost. The same holds for a reversed physical path from a terminal of an owner to an unsettled target, with its origin subtraction.
+\end{lemma}
+\begin{proof}
+Consider a reversed shortest witness $P$ from terminal $b$ of owner $B$, with initial offset $-p_b$. If $b$ is unsettled, its seed offer remains live: its deletion would have settled it. Start from this offer, whose key is $-p_b$ and is nonnegative. Otherwise skip the maximal initial run of vertices of $P$ settled in $B$. Let $u$ be its last vertex and $v$ the following vertex if one exists. The exact $D_B(u)$ is at most the cost of the prefix of $P$ minus $p_b$. The offer created for $(u,v)$ is therefore no more expensive than that adjusted prefix and arc. The offer must remain live, by the deletion invariant, since $v$ is not settled in $B$. Access it from $B$. If all of $P$ was in the settled run, its terminal endpoint is already in $B$, or the physical target is already settled and does not fall under the assertion.
+
+Continue physically through unsettled internal vertices. On reaching a vertex $v$ settled in another internal owner $A$, transition to $A$; $D_A(v)\le 0$. Skip the next maximal run of $P$ settled in $A$, ending at $u$. The adjusted distance $D_A(u)$ is at most $D_A(v)$ plus the skipped raw path length, hence at most the raw length. The next boundary offer is live and permits continuation at no greater cost than the skipped segment and boundary arc. Each such step consumes progress along $P$, so this process terminates. If an exterior color is reached, stop at the corresponding virtual terminal; the remaining original raw arc lengths are nonnegative, so this is no more expensive. If the endpoint is an internal terminal $a$, its color is $a$, so the lift reaches its owner. Successive reversed metric steps lift consecutively, and since all crossing slacks are nonnegative, termination early cannot exceed the complete metric-route cost.
+\end{proof}
+
+\begin{corollary}[Exact phase distances]\label{ar:cor-phase-exact}
+The first-terminal distance $\widehat\tau$ in the virtual graph equals the conceptual ball distance $\tau$. For every returned owner at or before the first terminal in a strict rank prefix, its virtual distance $\widehat d(B)$ equals the metric distance $d(B)$.
+\end{corollary}
+\begin{proof}
+Projection gives $\tau\le\widehat\tau$ and $d(B)\le\widehat d(B)$. Lifting a minimum terminal route gives an exterior hit of cost at most $\tau$, establishing equality. An owner with $d(B)<\tau$ has a virtual route of no greater cost by lifting: any earlier exterior hit would contradict equality of the first-terminal distances. Consequently its virtual distance is $d(B)$. For a returned owner at virtual distance $\tau$, a strictly smaller metric distance would already have been realized by the same argument, so its metric distance also equals $\tau$.
+\end{proof}
+
+The exact prefix search therefore provides all objects strictly below $\tau$ and a sufficient subset of objects tied at $\tau$. The next section explains how to add missing tied boundary owners without exploring the entire tied layer.
+
+
+\section{Recovering a metric ball}\label{ar:sec-recovery}
+
+This section shows how one run of the exact prefix engine yields a conceptual metric ball. We start from the frozen virtual graph of Section~\ref{ar:sec-graph} and the persistent invariants of Section~\ref{ar:sec-balls}, and we never build metric adjacency.
+
+The intuition is as follows. The engine explores the virtual graph from the root owner $S$ in key order and stops at the first \emph{terminal}, at real distance $\tau$. Everything strictly closer than $\tau$ has been returned. Objects tied at $\tau$ may or may not have been returned. Our task is to sweep exactly the right tied objects into the ball, give each new owner an exact reverse metric pointer, and certify that every newly settled physical vertex, surviving record and new candidate obeys the invariants.
+
+\paragraph{The returned prefix.}
+Run the exact prefix engine until the first terminal by rank, and let $F$ be the returned \emph{strict-key} prefix through that terminal. Let $\tau$ be the terminal's distance.
+
+The set $F$ is not the whole layer of objects at real distance $\tau$. Arbitrarily many exterior records can tie at $\tau$, and only one of them may be selected. Every object of virtual distance strictly below $\tau$ lies in $F$.
+
+We write the following:
+\begin{itemize}
+\item $d(\cdot)$ for metric distances of owners from $S$;
+\item $\widehat d(\cdot)$ for exact virtual distances;
+\item $a(v)$ for the fixed color terminal of $v$, and $\operatorname{own}(v)$ for its current owner;
+\item $D_B(v)$ for the exact adjusted distance of $v$ relative to owner $B$.
+\end{itemize}
+
+\begin{definition}[Ball construction]\label{ar:def-ball-construction}
+The owner set $C$ and the added settled vertices are built in five steps.
+\begin{enumerate}
+\item Put into $C$ every owner node returned in $F$, including $S$.
+\item For every returned nonterminal record, add its target's owner to $C$ if missing.
+\item For every returned unsettled physical vertex $v$, add $\operatorname{own}(v)$ to $C$ if missing.
+\item Suppose a returned nonterminal record points to an internal unsettled physical target $v$ with $v\notin F$. Then mark $v$ as an \emph{added boundary-settled} vertex.
+\item Close $C$ under old parent pointers, as in the ball proof of Section~\ref{ar:sec-balls}.
+\end{enumerate}
+\end{definition}
+
+\begin{lemma}[Tied boundary objects]\label{ar:lem-tied-boundary}
+Every added boundary-settled vertex $v$ satisfies $\widehat d(v)=\tau$, and the stored candidate is an exact reaching witness for it. Every owner added to $C$ in steps 2--5 has $d(\cdot)=\tau$.
+\end{lemma}
+
+\begin{proof}
+Let $v$ be the target of a returned record with offer distance at most $\tau$. Then $\widehat d(v)\le\tau$. If $\widehat d(v)<\tau$, then $v$ would have been returned. Hence $\widehat d(v)$ equals the record's offer distance $\tau$, and the stored candidate attains it.
+
+The owner $A$ of the corresponding target has metric distance at most $\tau$. If $A$ is missing from the prefix, the same argument shows that it is tied at $\tau$. The same reasoning applies to cover-owners of returned physical vertices.
+
+Owners added by parent closure lie at distance $\tau$ exactly as in the main ball proof of Section~\ref{ar:sec-balls}.
+\end{proof}
+
+\subsection{Exact reverse metric witnesses and tied pointer closure}
+
+Every owner $A\in C\setminus\{S\}$ needs a pointer $\pi(A)$ realized by a tight metric arc. The pointer must lead toward an owner already in the ball.
+
+\begin{lemma}[Reverse pointers]\label{ar:lem-reverse-pointers}
+Every $A\in C\setminus\{S\}$ receives a metric arc $\pi(A)$ of exact length $d(A)-d(B)$ to an owner $B\in C$. Iterating $\pi$ from any owner of $C$ reaches $S$.
+\end{lemma}
+
+\begin{proof}
+We treat the original returned owners first.
+
+\emph{Original returned owners.} Take the virtual shortest predecessor path of $A$ from $S$. If its preceding owner $B$ connects through a direct parent arc, that arc is the stored old tight metric arc.
+
+Otherwise, consider the excursion that starts at the last preceding owner $B$. It consists of:
+\begin{itemize}
+\item a record access;
+\item a physical continuation;
+\item a transition to $A$ through some actual target physical vertex $v$ with $a(v)\in A$.
+\end{itemize}
+The record witness begins at a terminal $b\in B$. Append the traversed raw physical path to $v$, and then the reversed zero-cover path from $v$ to $a(v)$. The reduced cost of the resulting path is exactly the excursion length $d(A)-d(B)$.
+
+The actual reverse metric arc between $B$ and $A$ therefore has length at most $d(A)-d(B)$. If it were strictly smaller, it would give a shorter metric route to $A$, a contradiction. So this arc realizes the reverse shortest pointer. In the original orientation it is $a(v)\to b$, and we set it as $\pi(A)$.
+
+\emph{Tied owners.} Suppose $A$ was added in step 2 or 3 from a returned record or physical vertex. Use the last-owner excursion witness of that record or vertex in the same way. Its preceding owner $B$ was returned earlier, and the resulting metric offer attains $d(A)=\tau$ by Lemma~\ref{ar:lem-tied-boundary}.
+
+Suppose instead that $A$ was added only by parent closure. Then use the tight chosen arc of the included child as the reverse pointer toward that child.
+
+\emph{Acyclicity.} Every added pointer refers to an owner that was already included, so the added pointers cannot form a cycle. The initial pointers strictly descend in first-return rank. Hence iterating $\pi$ always ends at $S$.
+\end{proof}
+
+\begin{remark}[Witness caution]\label{ar:rem-witness-caution}
+A virtual path may be redirected at an old settled physical vertex. It then hits that vertex along an actual \emph{new} incoming physical arc, or from an arriving candidate record. To certify the preceding owner-to-owner metric hop, we use this arriving witness: its original terminal origin, then the actual physical path to the target, then the reversed zero-cover path.
+
+We do \emph{not} use the target's own previously stored settled witness, which may start at a different original terminal. Accordingly, every such virtual edge stores its actual physical target and its crossing-arc metadata. The same rule applies when a tied owner is added through a returned candidate. This care is needed for exact output reconstruction even when real weights tie.
+\end{remark}
+
+\begin{lemma}[Terminal arc]\label{ar:lem-terminal-arc}
+The first terminal yields a metric arc of total offer exactly $\tau$, and its destination owner, in the original orientation, lies in $C$.
+\end{lemma}
+
+\begin{proof}
+There are two kinds of terminal.
+\begin{itemize}
+\item If the terminal is an exterior record, use its retained witness.
+\item If it is an exterior physical terminal node, use the actual reversed edge that reaches it, together with the preceding physical witness.
+\end{itemize}
+In both cases the last-owner excursion gives a terminal metric arc of total offer $\tau$. If the weight of this metric arc were smaller than the witness weight, it would contradict the exactness of the terminal minimum (Corollary~\ref{ar:cor-phase-exact}).
+
+We retain that arc together with its original terminal endpoints and a compact path witness. By construction, its destination owner in the original orientation belongs to $C$.
+\end{proof}
+
+Lemmas~\ref{ar:lem-tied-boundary}--\ref{ar:lem-terminal-arc} establish every condition of the conceptual metric ball of Section~\ref{ar:sec-balls}. None of them requires a complete ordering of physical distances.
+
+\subsection{Exactness of newly settled physical vertices}
+
+\begin{lemma}[Settled exactness]\label{ar:lem-settled-exact}
+Let $v$ be a returned internal unsettled physical vertex, or an added boundary-settled vertex. Then
+\[
+\widehat d(v)=\min_{B'\in C}\bigl\{d(B')+D_{B'}(v)\bigr\}.
+\]
+Consequently, after the ball shift,
+\[
+D_C(v)=\widehat d(v)-\tau\le 0,
+\]
+and the immutable raw path of $v$ is a valid witness.
+\end{lemma}
+
+\begin{proof}
+First suppose $v$ is returned, so $\widehat d(v)\le\tau$. Its last-owner excursion witness begins at a child $B$ of the ball and realizes a reduced path length $\widehat d(v)-d(B)$. Hence the right-hand side is at most $\widehat d(v)$.
+
+Now suppose the right-hand side were strictly smaller. Choose an attaining $B'$ and a reverse physical path for it. Lift first a shortest metric route to $B'$, and then this physical witness. The lifted path has proposed total cost strictly below $\widehat d(v)\le\tau$. The lift has three properties:
+\begin{itemize}
+\item it cannot hit an exterior terminal, since that would contradict the exact terminal minimum $\tau$;
+\item it cannot fail before reaching the unprocessed target;
+\item it therefore yields a virtual path to $v$ cheaper than $\widehat d(v)$, which is a contradiction.
+\end{itemize}
+So equality holds, including in the tie case $\widehat d(v)=\tau$.
+
+For an added boundary-settled vertex, the same argument applies with its candidate-key witness and $\widehat d(v)=\tau$ (Lemma~\ref{ar:lem-tied-boundary}). The ball shift subtracts $\tau$, which gives $D_C(v)=\widehat d(v)-\tau\le 0$.
+
+Old settled vertices remain exact by persistent stability (Section~\ref{ar:sec-balls}).
+\end{proof}
+
+\begin{corollary}[Unsettled nonnegativity]\label{ar:cor-unsettled-nonneg}
+Every internal vertex owned by $C$ that remains unsettled has $D_C(v)\ge 0$.
+\end{corollary}
+
+\begin{proof}
+Suppose an internal unsettled vertex owned by $C$ had $D_C(v)<0$ after contraction. Lift a witness of total unshifted cost below $\tau$, exactly as in Lemma~\ref{ar:lem-settled-exact}. That vertex would then have virtual distance below $\tau$. It would therefore have been returned by the strict prefix and settled. This proves the unsettled-distance invariant for the new group.
+\end{proof}
+
+\subsection{Record updates and nonnegativity}
+
+\begin{lemma}[Record and candidate updates]\label{ar:lem-record-updates}
+After the following updates, every surviving record key and every new candidate key is nonnegative. Moreover, the deletion invariant holds.
+\begin{enumerate}
+\item Permanently delete every returned nonterminal record.
+\item If the terminal is an exterior record, keep it as an external path offer until a later merge internalizes it. A returned physical terminal is not settled.
+\item For each child owner $B$ of the ball, decrease all surviving heap keys that access through $B$ by $\tau-d(B)$. Cycle contractions use shift $0$.
+\item Scan the outgoing physical arcs of each newly settled vertex, creating candidate records.
+\end{enumerate}
+In total, only $O(N+k)$ records are ever created.
+\end{lemma}
+
+\begin{proof}
+\emph{Deletion invariant.} A returned nonterminal record has its target owner inside $C$ by step 2 of Definition~\ref{ar:def-ball-construction}. Its physical target is now settled: it is old, returned, or an added boundary target.
+
+\emph{Surviving keys.} Suppose a surviving record of child owner $B$ had a negative key after the shift. Then its virtual access distance before the shift was $d(B)+K<\tau$, so it would have been in the returned prefix. The only kept record that could have been returned is the selected exterior terminal, and it attains exactly $\tau$. Hence all surviving keys are nonnegative. No explicit updates of individual terminal values $p_b$ are needed.
+
+\emph{New candidates.} Scan an arc $(v,u)$ with $v$ newly settled. There are three cases.
+\begin{itemize}
+\item If $u$ is already settled in the new owner, discard the candidate.
+\item If $u$ is unsettled in the new owner, the key equals the true adjusted witness length $D_C(v)+w(v,u)$. This value is at least the exact adjusted distance of $u$, which is nonnegative by Corollary~\ref{ar:cor-unsettled-nonneg}.
+\item If the cover of $u$ is exterior, the crossing bound likewise gives a nonnegative exact distance.
+\end{itemize}
+
+An added boundary-settled vertex that was not actually returned has $D_C(v)=0$, so its outgoing offers satisfy the same bound directly. Each candidate's raw witness is the stored raw path of its tail, extended by the scanned arc. A returned physical terminal does not scan; its arriving candidate is generated later, when its newly settled predecessor is scanned.
+
+\emph{Record count.} Distinct settled physical tails scan only once, so the total number of created records is $O(N+k)$.
+\end{proof}
+
+Together, Lemmas~\ref{ar:lem-tied-boundary}--\ref{ar:lem-record-updates} restore every state invariant of Sections~\ref{ar:sec-graph} and~\ref{ar:sec-balls}. The conceptual metric ball or cycle operation can therefore proceed without building metric adjacency. The heap and prefix machinery that implements these steps efficiently is given in Sections~\ref{ar:sec-heap} and~\ref{ar:sec-prefix}.
+
+\section{Heap maintenance and total work}\label{ar:sec-heap}
+
+This section bounds the work left over once the prefix primitive of Section~\ref{ar:sec-prefix} has returned its exact first-terminal prefixes. That work has three parts: maintaining the candidate heaps, charging the searches, and expanding the contracted solution into an arborescence of the original graph.
+
+Each owner keeps its live candidate records in a single lazy-offset leftist heap. A phase removes an exact prefix from the top of some heaps. What remains is a set of untouched subheaps hanging below the removed part. We do not reinsert records. Instead, every exposed piece of a contraction is melded at once in a balanced tournament. One contraction may meld many heaps of very different sizes. However, a meld costs only logarithmically in its size, and the populations within one geometric round sum to $O(N)$. Jensen's inequality therefore turns the $O(\log k)$ rounds into a $\log\log k$ factor rather than a $\log k$ factor.
+
+\subsection{Exact pruning}
+
+Each record node stores a key, an additive lazy tag, and at most two children. Its effective key is its key plus the tags on its path to the root. Melding uses the standard lazy-offset leftist meld. Tags are pushed down only along the two right spines, so a meld of total size $s$ costs $O(1+\log(1+s))$.
+
+\begin{lemma}[Exact pruning]\label{ar:lem-prune}
+Let $R$ be the set of records that a completed prefix returned from one heap, with $|R|=q$, and let $t$ be its first terminal, if any. In $O(q+1)$ time we can delete $R\setminus\{t\}$, retain $t$ as a singleton heap with its effective key, and expose at most $q+1$ boundary subheaps. All of these are valid leftist heaps whose roots carry their full effective keys.
+\end{lemma}
+
+\begin{proof}
+The primitive reaches a record of the heap only from its root through child pointers. This route is the unique incoming access chain of the record, and rank increases along it. Hence $R$ is ancestor-closed.
+
+We traverse $R$ and push every lazy tag one level down. Each retained child of a node in $R$ then holds its complete effective key at its root. An ancestor-closed set of $q$ nodes in a binary tree has at most $q+1$ children outside the set. Each such child roots a subtree of a leftist heap, which is itself a leftist heap.
+
+The record $t$ is kept as a childless singleton, and its children become boundary subheaps. No descendant of $t$ lies in $R$ apart from $t$ itself, because its unique access route passes through $t$.
+\end{proof}
+
+\paragraph{Assembling a contraction.}
+Consider a ball of radius $\tau$.
+
+\begin{itemize}
+\item For every child $B$ of the ball, apply the shift $-(\tau-d(B))$ to each boundary root gathered from $B$. Each shift is one constant-time root-tag update.
+\item An unaffected child, with no visited record, contributes its intact heap with a single shifted tag.
+\item The candidates newly generated by the ball are built into one batch heap, which is appended once to the boundary list.
+\end{itemize}
+
+All gathered heaps are then combined by the multi-meld below. A cycle contraction deletes nothing and shifts nothing; it only melds the intact child heaps. Owners are resolved by union-find, so no per-record owner pointer is ever updated.
+
+\subsection{Balanced multi-meld}
+
+\begin{lemma}[Balanced multi-meld]\label{ar:lem-multimeld}
+Let $q\ge1$ nonempty leftist heaps with disjoint records have total population $M$. They can be melded into one heap in time
+\[
+O\bigl(q+q\log(1+M/q)\bigr).
+\]
+In particular, $b$ singleton records form one heap in $O(b)$ time.
+\end{lemma}
+
+\begin{proof}
+Meld the heaps in pairs, round by round, carrying an odd leftover heap to the next round. Round $j\ge0$ starts with at most $\lceil q/2^j\rceil$ heaps and occurs only if there are at least two. Hence its number of pairs is $r_j\le q/2^j$.
+
+The pair sizes $s_p$ of round $j$ satisfy $\sum_p s_p\le M$. By concavity of the logarithm, the round costs
+\[
+O\Bigl(\sum_p\bigl(1+\log(1+s_p)\bigr)\Bigr)=O\bigl(r_j+r_j\log(1+M/r_j)\bigr).
+\]
+The function $x\mapsto x\log(1+M/x)$ is increasing, and $1+2^jx\le2^j(1+x)$. Using $r_j\le q/2^j$, round $j$ therefore costs
+\[
+O\bigl(q2^{-j}\,[1+j+\log(1+M/q)]\bigr).
+\]
+Since $\sum_j 2^{-j}=2$ and $\sum_j j2^{-j}=2$, summing over $j$ gives the bound. For the second claim take $q=M=b$.
+\end{proof}
+
+Empty heaps are skipped, at an explicit $O(1)$ charge per input owner or boundary pointer.
+
+\subsection{Total heap work}
+
+For a contraction $i$, let $q_i$ count three kinds of heaps: its gathered boundary heaps, the kept terminal singleton if any, and the batch heap. One extra unit is charged per contraction and per child. Let $M_i$ be the total live population of the child heaps of contraction $i$ before pruning, plus the candidates newly created in that contraction.
+
+\begin{lemma}\label{ar:lem-QM}
+The following two bounds hold:
+\[
+Q:=\sum_i q_i=O(N+k)=O(N),
+\qquad
+M_{\rm tot}:=\sum_i M_i=O(N\log(k+2)).
+\]
+\end{lemma}
+
+\begin{proof}
+\emph{Bound on $Q$.} By Lemma~\ref{ar:lem-prune}, the term $q_i$ is at most the number of records visited in contraction $i$, plus one per child, plus two. Every visited record other than a first terminal is deleted permanently, and only $O(N)$ records are ever created. The child-count lemma bounds the contractions and child occurrences by $O(k)$.
+
+\emph{Bound on $M_{\rm tot}$.} Within one round, the ball contractions have disjoint child sets. Each extant record lies in exactly one owner heap, and each new record is created once. Hence the ball contractions of a round contribute $O(N)$ to $\sum_i M_i$. The later cycle contractions of the same round also have disjoint child sets, so they contribute another $O(N)$. There are $O(\log(k+2))$ rounds.
+\end{proof}
+
+We do not charge an $O(\log N)$ meld to each deleted record of a large heap. Lemma~\ref{ar:lem-multimeld} is applied once to each entire contraction.
+
+\begin{theorem}[Heap maintenance]\label{ar:thm-heap}
+All pruning, shifts, batch builds, and child melds of balls and cycles take
+\[
+O(N\log\log(k+4))
+\]
+time in total.
+\end{theorem}
+
+\begin{proof}
+By Lemmas~\ref{ar:lem-prune} and~\ref{ar:lem-multimeld}, and since batch builds take $O(N)$ time in total, the total work is
+\[
+O\Bigl(N+Q+\sum_i q_i\log(1+M_i/q_i)\Bigr),
+\]
+where terms with $q_i=0$ are omitted.
+
+The map $(q,M)\mapsto q\log(1+M/q)$ is the perspective of a concave function. It is therefore concave and positively homogeneous, hence superadditive. This weighted Jensen inequality gives
+\[
+\sum_i q_i\log(1+M_i/q_i)\le Q\log(1+M_{\rm tot}/Q).
+\]
+
+The right-hand side increases in $Q$. With $Q\le cN$ and Lemma~\ref{ar:lem-QM}, it is at most
+\[
+cN\log\bigl(1+O(\log(k+2))\bigr)=O(N\log\log(k+4)).
+\]
+This holds even when $Q$ is much smaller than $N$.
+\end{proof}
+
+The analysis uses no sorted runs, color maps, territory rescans, atomic dictionaries, or per-contraction $O(\log N)$ charges. The geometric ball rounds are what make it work. If the same heaps drive sequential zero-cover Edmonds contraction instead, there may be $O(k)$ unbalanced contractions rather than geometric rounds. The identical argument then gives only
+\[
+O(Nf(N)+N\log(k+2)),
+\]
+up to the same partition bookkeeping. This bound avoids an $Nk+k^2$ overhead but does not escape the ordered contraction transcript for large $k$.
+
+\subsection{Search charge and partitions}
+
+\begin{lemma}\label{ar:lem-search}
+All true first-terminal prefixes have total size $O(N+k)$. With quota doubling, the primitive of Section~\ref{ar:sec-prefix} computes all of them in total time $O(Nf(N))$.
+\end{lemma}
+
+\begin{proof}
+A prefix consists of four kinds of elements:
+\begin{itemize}
+\item owner nodes, all of which become ball children, so there are $O(k)$ in total;
+\item live records, all deleted except at most the first terminal, so $O(N)$ in total;
+\item newly settled physical vertices, each settled at most once, so $O(N)$ in total;
+\item at most one exterior terminal per phase.
+\end{itemize}
+The tied vertices that are added are used only for settlement and closure. They cost a constant per returned record, per returned owner, or per newly added ball owner.
+
+Every adjacency construction costs a constant plus a constant number of finds, and never scans unrelated heaps or territory. The temporary arenas of each trial are reclaimed through their touched and allocation lists.
+\end{proof}
+
+Current owners and round-start trees are kept by persistent union-find on original terminal IDs.
+\begin{itemize}
+\item The owner pointer is updated even for singleton contractions.
+\item The frozen round-start partition identifies exterior colors.
+\item Once a tree has a chosen parent route to the root, its component is never searched again.
+\item No global membership initialization recurs within a phase.
+\end{itemize}
+
+The rank-band bound of \cite[Lemma~17.4]{hm} applies to all finds in these partitions. Their overhead is $O(\#\text{finds}+k\log\log\log(k+16))$, which is already absorbed in the bounds above. Projected-cycle detection, parent path lifts, and contraction records cost $O(k)$ operations apart from finds, as in the ball analysis of \cite{hm}.
+
+\subsection{Immutable witnesses}
+
+Physical witnesses form a DAG of persistent predecessor records:
+
+\begin{enumerate}
+\item Each initial seed is the empty reverse path at a named original terminal.
+\item Each created candidate stores the witness of its already settled generating vertex plus one real original or port arc. There are $O(N)$ such candidates.
+\item In a completed prefix, the last-owner excursion witness of each returned physical vertex is recovered by memoized predecessor following. A record-to-physical edge starts from the stored candidate path, and a physical-to-physical edge appends its actual arc. Each physical vertex settles once, so it stores at most one permanent witness. A tied boundary addition reuses the stored candidate exactly.
+\item An owner transition or an exterior terminal may redirect at an already settled vertex. Such an event stores a separate endpoint descriptor for the \emph{arriving} path, not for the vertex's old witness. This descriptor is either the arriving record witness, or an earlier physical witness plus the actual final arc. Each recovered owner arc or selected terminal has a constant-size descriptor with three fields: its original terminal origin, its ending path reference, and the fixed cover-color endpoint for zero extension.
+\end{enumerate}
+
+A direct chosen-parent reverse edge refers to its already saved metric witness.
+
+\begin{lemma}\label{ar:lem-witness}
+The witness structure is acyclic and has size $O(N+k)$. Each selected metric arc is represented exactly at its metric cost.
+\end{lemma}
+
+\begin{proof}
+\emph{Acyclicity.} Shortest-predecessor rank strictly increases along the structure. A witness built within a prefix refers only to an earlier physical witness of that prefix or to an old candidate.
+
+\emph{Size.} There are $O(N)$ candidate and vertex witnesses. By the child-count bound, there are $O(k)$ metric next-arcs, selected arcs, and cycle records.
+
+\emph{Exactness.} A descriptor represents an original-direction metric edge in two steps: reverse its witnessed path in $H$, then prepend the zero-cover path from its color terminal to the actual endpoint. Raw lengths are stored unshifted and add directly. Each chosen metric hop is tight with respect to the exact recovered owner distance or the terminal minimum. Therefore the raw path plus the zero path attains the true metric cost, not merely an upper bound on it.
+\end{proof}
+
+\subsection{Final expansion}
+
+\begin{lemma}\label{ar:lem-expand}
+A minimum-cost arborescence of the original graph is recovered in $O(N+k)$ time.
+\end{lemma}
+
+\begin{proof}
+\emph{Selecting the metric arcs.} The conceptual terminal-metric arborescence is expanded with the ball/cycle child lists and parent choices of \cite{hm}, in $O(k)$ record work:
+\begin{itemize}
+\item number the original terminal leaves by a DFS of the contraction forest;
+\item scan each child list once to find its entry child;
+\item for a ball, select the next-path arcs and the off-path chosen arcs;
+\item for a cycle, select its arcs except the one entering the entry child.
+\end{itemize}
+
+\emph{Taking the union of paths.} Paths are not unrolled one by one. We traverse the predecessor DAG with a raw-witness visited bit, and the fixed zero-cover forest with a separate zero-forest visited bit. Reaching a visited node means its whole remaining path is already inserted, so that branch stops. The two bit sets must be kept separate, because the two witness families may share physical vertices without sharing arcs. Ports are projected back to the original graph, and artificial port arcs are dropped. The cost is $O(N+k)$, given $O(N+k)$ immutable nodes and an $O(N)$-vertex forest.
+
+\emph{Extracting the arborescence.} The metric tree reaches every terminal, so the union of its paths reaches every terminal from $r$. We add free zero-cover reachability and extract a spanning arborescence rooted at $r$ by traversal. Normalized costs are nonnegative, so its cost is at most the sum of the selected metric costs, which is the metric optimum. The metric-closure lemma gives equality. Finally, original arc IDs and normalization constants are restored.
+\end{proof}
+
+\begin{theorem}[Total work]\label{ar:thm-total}
+Assume the primitive of Section~\ref{ar:sec-prefix} computes exact first-terminal prefixes so that quota doubling costs $O(Nf(N))$ in total. Then, in the model of the preceding sections, the algorithm computes a minimum-cost arborescence in time
+\[
+O\bigl(Nf(N)+N\log\log(k+4)\bigr).
+\]
+\end{theorem}
+
+\begin{proof}
+Combine Theorem~\ref{ar:thm-heap} and Lemmas~\ref{ar:lem-search}, \ref{ar:lem-witness}, and~\ref{ar:lem-expand} with the union-find bound above.
+\end{proof}
+
+The core algorithm stores $O(N+k)$ candidate, witness, and forest records at any time. No space bound beyond that and the workspace of the chosen prefix engine is claimed; a packed local workspace as in \cite{hs} may be larger.
+
+\section{Conclusion}\label{ar:sec-conclusion}
+
+A zero-cover metric reduction, permanent settlement in a shared physical graph, and lazy leftist heap melding suffice to transfer a local real-weight distance prefix engine to exact directed minimum arborescence. The heap overhead is $O(N\log\log(k+4))$, and the next appendix adapts the packed shortest-path engine to the changing phase graphs.
+
+For integer weights the heap entropy term can dominate the faster prefix engine of~\cite{hm}. Removing that term, or avoiding the ordered transcript of a prefix algorithm, is a separate question.
+
+
+\appendix
+
+\section{Localizing the stronger prefix engine}\label{ar:sec-prefix}
+
+The local searches of the arborescence algorithm need only a short canonical distance prefix of a phase graph, never a full shortest-path tree. This appendix makes those searches faster with a nested engine.
+
+The construction has three layers:
+\begin{itemize}
+\item an outer bounded shortest-path recursion, which is kept as is;
+\item a second bounded recursion, which replaces the small local Dijkstra searches of the outer layer;
+\item micro-Dijkstra searches of depth $O(\log\log N)$ at the leaves of the second recursion.
+\end{itemize}
+A micro search becomes cheap once its root has a precomputed ranking of its short walks.
+
+The engine is the fixed-depth bootstrapping algorithm of Hu and Song~\cite{hs}, which builds on Duan et al.~\cite{dm}. Their theorem assumes a global, root-wise trie construction. That assumption does not fit our setting: a phase graph may have $N$ potential vertices while a search uses only $H\ll N$ of them, and phase graphs change between phases. Their theorem therefore cannot be cited alone for a local bound. We make three changes:
+\begin{enumerate}
+\item[(i)] we cap the root of the recursion by a quota, so that the engine returns an exact prefix;
+\item[(ii)] we localize every charge of \cite[Lemma~3.26]{hs} to the returned prefix;
+\item[(iii)] we prepare walk tables lazily, only at roots that have already paid for them.
+\end{enumerate}
+The reductions, ball certificates, sorted-block structure, tie handling and aggregate prefix bound of the main text are unchanged.
+
+\subsection{Model and statement}
+
+A \emph{phase graph} $G$ has the following properties:
+\begin{itemize}
+\item it has at most $N$ named vertices;
+\item every vertex has outdegree at most a constant $D$;
+\item arc lengths are nonnegative exact reals;
+\item an oracle returns the outgoing arcs of a queried vertex in $O(1)$ work (otherwise oracle time is charged separately).
+\end{itemize}
+The graph, the vertex identifiers and the order of adjacency slots are frozen during a search.
+
+We are given a seed $s$ and a terminal predicate testable in $O(1)$ time. A walk ending at $v$ has the \emph{canonical key} (length, hops, $\mathrm{id}(v)$). Full labels break predecessor ties coherently, as in the main text. Let $H$ be the canonical distance-order rank of the first reachable terminal, or the number of reachable vertices if no terminal is reachable.
+
+Real cells support only addition and comparison. Integers are $O(\log N)$-bit words, and no bits of input weights are manipulated. Logarithms are truncated below a positive constant.
+
+\begin{theorem}[Local prefix engine]\label{ar:thm-prefix}
+Under the assumptions above, after a graph-independent initialization of $O(N)$ time shared by all phases, one can return the exact canonical prefix of $G$ from $s$ through the first terminal. If no terminal is reachable, the output is all reachable vertices. The prefix comes with exact distances and canonical predecessor arcs. The running time is
+\[
+O\bigl(H\sqrt{\log(N+2)}\,(\log\log(N+O(1)))^{1/4}\bigr)
+\]
+unit operations, plus any graph-query costs not absorbed. The workspace obeys the same bound in words and real cells. In addition, a graph-independent direct-address store of $O(Ne)$ words is used, where $e=O(\sqrt{\log N}/(\log\log N)^{1/4})$; it is allocated once and cleared lazily.
+\end{theorem}
+
+We do not claim linear space for this implementation. The proof occupies this section and Section~\ref{ar:sec-prefix-charge}.
+
+\paragraph{Parameters.} Let
+\[
+L=\max\{4,\lceil\log_2(N+2)\rceil\},\qquad \lambda=\max\{2,\lceil\log_2 L\rceil\},\qquad g=\Theta(\sqrt{\lambda}),\qquad p=\Theta(\sqrt{Lg}),
+\]
+and set the outer parameters $t=\lceil 512p\rceil$ and $k=\max\{2,\lfloor L/p\rfloor\}$. These choices give
+\begin{equation}\label{ar:eq-param}
+\frac{k}{t}=\Theta\!\Bigl(\frac1g\Bigr),\qquad \frac{t}{k}=\Theta(g),\qquad kg=O(p),\qquad \frac{L}{t}\,g=O(p),
+\end{equation}
+and $p=\Theta(\sqrt{\log N}\,(\log\log N)^{1/4})$ is the target cost per vertex. Constants may depend on $D$. For the finitely many $N$ at which some guard below fails, we use heap-based Dijkstra.
+
+\subsection{The nested engine at constant outdegree}
+
+The engine is assembled from the following components of \cite{hs}:
+\begin{itemize}
+\item the recursive capped engine \cite[Algorithms~2 and~9]{hs};
+\item the geometric restart wrapper \cite[Algorithms~3 and~7]{hs}, which implements the outer pivot attempts;
+\item the intermediate packed-tuned engine \cite[Algorithm~6]{hs};
+\item micro searches as in \cite[Algorithm~5]{hs}.
+\end{itemize}
+
+Intermediate calls have capacity $Q_i\le ck$ with $c=O(D+1)$, so $\beta(Q_i)=O(\lambda)$. They use $t_i,k_i=\Theta(\sqrt{\beta(Q_i)})$ and $O(\sqrt{\beta(Q_i)})$ levels. All guards of \cite[Lemma~3.31]{hs} are enforced. When its ordinary Dijkstra fallback applies, it costs $O(q\sqrt{\beta(q)})$ with an absolute constant. Hence an intermediate attempt that discovers $r$ vertices costs $O(rf(r))$ with $f(k)=O(g)$.
+
+\paragraph{Outdegree.} Replacing degree~$2$ by $D$ changes only constant factors in the edge and restart capacity bounds; \cite[Lemma~3.27]{hs} already uses $2(D+1)$. Every proof relies on outdegree alone:
+\begin{itemize}
+\item the source-origin injection of \cite[Lemma~3.23]{hs} charges once per explicit insertion from a complete tail;
+\item the crossing-edge charging of \cite[Lemma~3.26]{hs} charges once per directed arc with both endpoints in the output;
+\item each tail scan reads at most $D$ arcs;
+\item a residual queue holds only unconsumed input sources and outneighbours of returned vertices;
+\item \cite[Lemma~3.19]{hs} uses a small induced graph on the admitted vertices plus their probed outneighbours, whose size depends only on outdegree.
+\end{itemize}
+No reverse scans are needed.
+
+At each queried tail, parallel arcs are removed by a constant-size minimum selection, loops are removed where harmless, and the original slot identifiers are kept. Parent--child capacities remain valid. We use the corrected block sizes $M_\ell=8t\,2^{(\ell-1)t}$ of \cite[Definition~3.14]{hs}. With the small ratio $k/t$, source expansion is then $O(kM_\ell)=O(t^2 2^{(\ell-1)t})$.
+
+\subsection{Quota-capped trials}
+
+\begin{definition}[Trial with quota $q$]\label{ar:def-trial}
+We may assume $q\le N$, since quota $N$ already yields all reachable vertices.
+\begin{itemize}
+\item If $q\le t^3$, run ordinary Dijkstra and stop after $q$ settled keys. This costs $O(q\log t)=O(qp)$.
+\item Otherwise, let $\ell$ be the least integer with $t^3 2^{\ell t}\ge q$. Run the engine at level $\ell$ with singleton root set $S=\{s\}$ and cutoff $B=\infty$. In the root call only, replace the loop condition $|U_{\mathrm{children}}|\le\Lambda_\ell$ (\cite[Algorithm~2, line~11]{hs} and its analogue in Algorithm~9) by $|U_{\mathrm{children}}|\le q$. The value $q<t^3 2^{\ell t}$ is allowed.
+\end{itemize}
+All child quotas and the regular finalization are unchanged.
+\end{definition}
+
+\begin{lemma}\label{ar:lem-trial-prefix}
+Let $U$ be the output of a trial with $q>t^3$. Then:
+\begin{enumerate}
+\item $U$ is a complete strict prefix in key order, with exact labels.
+\item Either $U$ contains every reachable vertex, or $|U|>q$.
+\item $|U|\le q+3t^3 2^{(\ell-1)t}+k=O(q)$.
+\item Every partial call $X$ satisfies $|U_X|>t|S_X|$.
+\item At each recursion depth, the sets $U_X$ are disjoint subsets of $U$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) \cite[Lemma~3.21(a)]{hs} proves the prefix and residual invariants at every child boundary and at finalization. That proof does not use the workload threshold, so it applies to the modified root.
+
+(2) The root stops only when $|U_{\mathrm{children}}|>q$ or when the reachable set is exhausted.
+
+(3) The last child has level at most $\ell-1$ and contributes at most $3t^3 2^{(\ell-1)t}$ vertices. The root's own set $W$ has at most $k$ vertices. Since $\ell$ is minimal and $q>t^3$, we have $t^3 2^{(\ell-1)t}<q$, which gives the $O(q)$ bound.
+
+(4) A partial root has $|U|>q>t^3\ge t=t|S|$. Non-root calls are unmodified and keep the invariant from \cite{hs}.
+
+(5) Disjointness at each depth is a structural property of the recursion and is unaffected by the change at the root.
+\end{proof}
+
+Let $h=|U|$ and let $E(U)$ be the set of arcs leaving $U$, so $|E(U)|\le Dh$. Costs below refer to the \emph{all-packed reference execution}, in which every micro root has its walk table available for free (see Lemma~\ref{ar:lem-transcript}).
+
+\begin{lemma}[Localized baseline]\label{ar:lem-trial-baseline}
+In the all-packed reference execution, a trial with quota $q$ costs $O(qp)$. No global graph setup is charged to the trial.
+\end{lemma}
+
+\begin{proof}
+The case $q\le t^3$ was handled in Definition~\ref{ar:def-trial}, so let $q>t^3$. We follow \cite[Lemma~3.26]{hs}, replacing the completed-run vertex count $N$ by $h$, the edge count $M_G$ by $|E(U)|$, and the top level $L_{\mathrm{rec}}$ by $\ell$. The charges localize as follows.
+
+\emph{Outputs.} By Lemma~\ref{ar:lem-trial-prefix}(5), equation~(5) of \cite{hs} becomes $\sum_X|U_X|\le h(\ell+1)$.
+
+\emph{Forests and exhausted searches.} In full calls these lie inside $U_X$ by \cite[Lemma~3.11]{hs}. In a partial call, the forest mass is at most $k|S_X|<(k/t)|U_X|$ by Lemma~\ref{ar:lem-trial-prefix}(4).
+
+\emph{Discarded roots.} Full-call occurrences of discarded roots inject into the initial seed token and the complete-tail insertion tokens (\cite[Lemma~3.23]{hs}). Every such tail lies in a returned set, hence in $U$, so these occurrences number at most $1+|E(U)|$. Partial-call discarded roots total at most $h(\ell+1)/t$.
+
+\emph{Group reselections.} In full calls, reselections charge crossing arcs with both endpoints in $U_X$, and each arc is charged once over all calls.
+
+\emph{Remaining charges.} Explicit insertions, residual merges, final scans and base heaps are charged exactly as in \cite[Lemma~3.26]{hs}.
+
+\emph{The modified root.} Its queue has size $O(Dq+1)\le O(Dt^3 2^{\ell t})$. The block size $M_\ell$ still gives $O(t)$ charge per insertion and satisfies $M_\ell\ge c\log(2+Q_{\max}/M_\ell)$. The parameter choices for unmodified calls are unchanged.
+
+\emph{Setup.} Header setup for the trial costs $O(\ell+1)\le O(qp)$. Global integer parameters are computed once.
+
+With intermediate attempts costing $O(rf(r))$, the total is
+\[
+O\bigl(h(\ell+1)g+(|E(U)|+1)kg+|E(U)|\,t+h(\ell+1)(t/k+1)+h\log t\bigr).
+\]
+By minimality of $\ell$ and $q\le N$, we have $(\ell-1)t<\log_2 N\le L$, so $\ell+1=O(L/t+1)$. By~\eqref{ar:eq-param}, the factors $(\ell+1)g$, $kg$, $t$, $(\ell+1)(t/k+1)$ and $\log t$ are all $O(p)$. Using $|E(U)|\le Dh$ and $h=O(q)$, the total is $O(hp+p)=O(qp)$.
+\end{proof}
+
+\subsection{Lazy preparation of micro roots}
+
+\paragraph{The obstacle.} In global SSSP, all short-walk order tables can be built in advance; \cite{hs} prebuilds a depth-bounded walk trie from every ambient root. Our algorithm has many changing phase graphs, each of which may need only a few closest vertices. Global preparation in every phase would swamp the intended running time.
+
+Building a trie at the first encounter of each micro root is not justified either. Partial outer calls explore tentative branches and may discover roots outside the returned prefix.
+
+\paragraph{The idea.} We use online, ski-rental-style promotion. A root first runs with a comparison heap. Only after it has spent enough work to pay for its walk table is the table built. Expensive roots thus become fast, and speculative roots never cause an uncharged preparation.
+
+\paragraph{Global tables.} Fix the trie depth
+\[
+\delta=\Theta(\log L),\qquad\text{for instance}\quad \delta=\lfloor\log_2 L/(32\log_2(D+1))\rfloor,
+\]
+with a finite small-$N$ fallback so that $\delta\ge\max_i k_i=O(\sqrt\lambda)$. A root then has at most $V_0=(D+1)^{\delta+1}=O(L^{1/32})$ trie nodes.
+
+We precompute, once, powers of two and least-set-bit lookup for masks of up to $V_0$ bits. These tables have $2^{V_0}=N^{o(1)}\le N$ entries, and every mask and index fits in a word. The tables depend only on $N$, $D$ and $\delta$, and are shared by all phases and all trial restarts. Integer rank queries use addition, subtraction and direct addressing. Ranking the trie uses only real additions and comparisons.
+
+\paragraph{Root tries.} For a root $y$, enumerate the walks from $y$ with at most $\delta$ arcs by oracle calls; vertices may repeat. For each trie node, store:
+\begin{itemize}
+\item the stable adjacency slot of its last arc;
+\item its length and hop count;
+\item its endpoint and its parent;
+\item its rank, together with an inverse rank map.
+\end{itemize}
+Sort the nodes by length, then hops, then the reverse vertex sequence, as in \cite[Lemma~3.30]{hs}. Two reverse sequences are compared by $O(\delta)$ parent steps.
+
+For a large enough global constant $C$, building a trie takes at most
+\[
+T_0=CV_0\,\delta\log(2+V_0)=O(L^{1/32}\log^2 L)=o(p)
+\]
+operations and queries, and it uses $O(V_0)$ words. Moreover $T_0$ dominates $\delta\log(\delta+2)$. A trie is kept only within the frozen trial; all owned root and rank tables are freed when the trial ends and are never reused after the phase graph changes.
+
+\paragraph{Promotion rule.} Each root $y$ has a counter $c_y$, which starts at $0$ in every trial. While $y$ is unprepared, an attempt at $y$ runs the same admission-capped Dijkstra as \cite[Algorithm~5]{hs}, but with a lazy indexed binary heap. If the attempt discovers $r$ vertices, $r\lceil\log_2(r+2)\rceil$ is added to $c_y$; this includes a final attempt that is interrupted. The counter is updated using small integer logarithms or a table indexed by $r$.
+
+Before the next attempt at $y$, if $c_y\ge T_0$, build the trie of $y$; from then on, use the packed queue of Algorithm~5 at $y$. Scratch arrays and generation marks are allocated and cleared lazily. Cleanup after an abort follows the owned records.
+
+\begin{lemma}\label{ar:lem-promotion}
+Within one trial, let $\Pi_y$ be the final value of $c_y$. The heap work plus the preparation work at $y$ is both $O(T_0)$ and $O(\Pi_y)$.
+\end{lemma}
+
+\begin{proof}
+At constant outdegree, a heap attempt that discovers $r$ vertices costs $O(r\lceil\log_2(r+2)\rceil)$. Hence the total heap work at $y$ is $O(\Pi_y)$.
+
+A heap attempt starts only when $c_y<T_0$. Each attempt admits at most $\delta$ vertices and so discovers $O(\delta)$ vertices. Therefore
+\[
+\Pi_y\le T_0+O(\delta\log(\delta+2))=O(T_0).
+\]
+The trie is built only once $c_y\ge T_0$, and its cost is at most $T_0\le\Pi_y$. This preparation cost is charged to the heap proxy already accumulated at $y$.
+\end{proof}
+
+\begin{lemma}[Identical transcript]\label{ar:lem-transcript}
+The hybrid execution performs the same mathematical operations as the all-packed reference execution. Consequently, Lemmas~\ref{ar:lem-trial-prefix} and~\ref{ar:lem-trial-baseline}, and \cite[Lemma~3.19]{hs}, hold for the hybrid. Its actual cost is the baseline cost plus $\sum_y O(\Pi_y)$.
+\end{lemma}
+
+\begin{proof}
+The heap and the packed queue select the same least scheduling key among the pending vertices. The packed table orders suffix walks sharing the common inherited prefix, and the endpoint breaks ties between distinct pending vertices.
+
+At a single endpoint, both implementations apply the same full-label relaxation and acceptance rule of \cite[Definition~3.4]{hs}, including equal updates and fresh rooted witnesses. Both perform the same stable outgoing-slot scans, notifications and interruption checkpoints.
+
+Building a trie only reads adjacency. It admits no vertex and modifies no shared label, queue or observer. Proofs can therefore be carried out on the reference execution, which is also where the small completion of \cite[Lemma~3.19]{hs} is analysed. The extra heap and preparation work is charged separately, by Lemma~\ref{ar:lem-promotion}.
+\end{proof}
+
+Two tasks remain for Section~\ref{ar:sec-prefix-charge}. The first is to bound $\sum_y\Pi_y$ over all micro roots of a trial, including roots that partial calls discover outside the returned prefix $U$. The second is to assemble the trial bounds into Theorem~\ref{ar:thm-prefix}.
+
+\subsection{Charging the lazy prefix search}\label{ar:sec-prefix-charge}
+
+The baseline accounting of a root trial already pays for the search transcript itself. What remains is the \emph{extra} work of lazy promotion: the heap work a micro-root performs before its walk trie is prepared, and the preparation itself. The charging uses two different budgets. Roots inside the exact final prefix are few, so each may receive its own preparation budget. Roots outside the prefix can be numerous, but they occur only inside \emph{partial} outer pivot attempts, and the total discovery volume of those attempts is small.
+
+Fix one completed root trial with capacity $q$, and let $U$ be the exact prefix it returns, with $h=|U|$. The notation $p,g,t,k,\ell,\lambda,L,\beta$ is that of the packed parameter choice, and $T_0=\Theta(p)$ is the promotion threshold. We use only the following consequences of that choice: $k/t=\Theta(1/g)$, $(\ell+1)g=O(p)$, $\log(\lambda+2)=O(g)$, and $\sqrt{\beta(r)}\log(\beta(r)+2)=O(g\log(\lambda+2))$ for all $r\le k$.
+
+\paragraph{Interrupted counters.}
+Every micro-root carries a persistent heap proxy, which survives aborted invocations. When an unprepared micro invocation starts, it charges its root's first admitted vertex. Whenever the number of distinct admissions of the invocation increases from $r-1$ to $r$, the proxy increases by
+\[
+\delta(r)=r\lceil\log_2(r+2)\rceil-(r-1)\lceil\log_2(r+1)\rceil .
+\]
+The values $\delta(r)$ form a graph-independent table of small integers. The update is completed before the admission-notification checkpoint at which nested frames may be aborted.
+
+\begin{lemma}\label{ar:lem-counter}
+An invocation with $r$ distinct admissions contributes exactly $r\lceil\log_2(r+2)\rceil$ to its root's proxy, whether it completes or is aborted. Once the root's proxy crosses $T_0$, it exceeds $T_0$ by at most $O(b\log(b+2))$, where $b$ is the micro capacity.
+\end{lemma}
+\begin{proof}
+The increments telescope. Each one is recorded before the checkpoint, so an aborted frame never needs to be resumed to settle its count. Equal-label writes and repeated discoveries do not increase the distinct-admission count, so they add nothing. A single invocation adds at most $b\lceil\log_2(b+2)\rceil$, which bounds the overshoot; this fits within the preparation threshold.
+\end{proof}
+
+Preparation is deferred to the next invocation from the same root and is never inserted into the mathematical admission transcript. The transcript is therefore identical to that of an all-heap execution.
+
+\paragraph{Roots in $U$.}
+By the ski-rental cap, a root $y\in U$ spends at most $O(T_0)$ on heap proxy before promotion, plus $O(T_0)$ on preparation. Any oracle visits to never-admitted nodes during preparation are included in this $O(T_0)$ per promotion. The total over $U$ is $O(hT_0)=O(hp)$.
+
+\paragraph{Roots outside $U$.}
+Every micro-root is an admitted vertex of the current intermediate phase. A new environment starts at an already admitted outer attempt root, and it is notified of every successful inner relaxation. Hence the cumulative monitor $C$ of the enclosing outer attempt counts all these vertices, even across capacity restarts. Unlike the variant of Grishin and Zabokritskiy, in \cite{hs} rejected candidate endpoints are not admitted, and no micro attempt starts at a vertex merely because it was probed \cite[Def.~3.4, Def.~3.17, Lemma~3.18]{hs}. A failed outgoing probe costs at most a constant times the number of settled or admitted tails of its micro attempt, so the heap proxy covers it. The fixed observer budget keeps each notification at constant cost \cite[Lemma~3.30(b)]{hs}.
+
+\begin{lemma}\label{ar:lem-partial-volume}
+Every micro-root outside $U$ is admitted in an outer pivot attempt of a partial outer call. The cumulative admission counts $r$ of all such attempts satisfy
+\[
+\sum r\;\le\;\frac{h(\ell+1)k}{t}\;=\;O\!\left(\frac{h(\ell+1)}{g}\right).
+\]
+\end{lemma}
+\begin{proof}
+Consider a full outer call $X$. By \cite[Lemma~3.11]{hs}, every outer pivot attempt of $X$ admits only $T(B_X,S_X)=U_X\subseteq U$, so no outside-$U$ micro-root arises there. Every remaining micro invocation therefore lies in an attempt of a partial outer call. This includes the root call itself if its quota stopped it.
+
+A partial outer call $X$ makes at most $|S_X|$ attempts, each with cumulative count $r\le k$. It also satisfies $|U_X|>t|S_X|$. The outputs of calls on one level are disjoint subsets of $U$, so on each level $\sum_{\mathrm{partial}}|S_X|<h/t$. Summing over the $\ell+1$ levels and multiplying by $k$ gives the bound. The final equality uses $k/t=\Theta(1/g)$.
+\end{proof}
+
+\begin{lemma}\label{ar:lem-reference}
+In an intermediate attempt with cumulative count $r\le k$, the total charged micro heap proxy is $O(r\sqrt{\beta(r)}\log(\beta(r)+2))=O(rg\log(\lambda+2))$.
+\end{lemma}
+\begin{proof}
+Compare with a conceptual all-heap intermediate reference. It uses the same packed-tuned $t_i,k_i$ and produces the identical transcript, but every micro attempt is an ordinary capped Dijkstra search; no trie is needed.
+
+In \cite[Lemma~3.26]{hs}, charge a direct micro cost of $r\log(2+r)$, so that $f_{\mathrm{micro}}(k_i)=O(\log(\lambda+2))$ instead of $1$. A complete intermediate phase of capacity $q_i$ then costs
+\[
+O\!\Bigl(q_i\Bigl[t_i+\tfrac{\beta(q_i)}{t_i}\log(k_i+2)+\tfrac{\beta(q_i)}{k_i}+k_i\log(k_i+2)+\log t_i\Bigr]\Bigr)
+=O\bigl(q_i\sqrt{\beta(q_i)}\log(\beta(q_i)+2)\bigr).
+\]
+
+The reference satisfies the locality condition of \cite[Lemma~3.19]{hs}: only admitted tails are scanned, and cleanup touches only touched entries. The profile $\sqrt{\beta(q)}\log(\beta(q)+2)$ is nondecreasing and stable under constant rescaling. Therefore the interrupted restart wrapper \cite[Lemma~3.27]{hs}, with the fixed observer budget, bounds the total proxy of an attempt of cumulative count $r$ by $O(r\sqrt{\beta(r)}\log(\beta(r)+2))$. Since $r\le k$, this is $O(rg\log(\lambda+2))$.
+
+The hybrid execution has the same mathematical transcript and the same proxy counters as the reference. The bound therefore holds for the heap proxy of the hybrid execution, even when most micro attempts use packed ranks.
+\end{proof}
+
+This bound is intentionally loose, since it keeps the packed-tuned parameters, but it suffices. Preparation at an outside root is paid by that root's own earlier proxy. Combining Lemmas~\ref{ar:lem-partial-volume} and~\ref{ar:lem-reference}, the total outside-$U$ overhead is
+\[
+O\!\Bigl(\tfrac{h(\ell+1)k}{t}\,g\log(\lambda+2)\Bigr)=O\bigl(h(\ell+1)\log(\lambda+2)\bigr)\le O\bigl(h(\ell+1)g\bigr)\le O(hp).
+\]
+This is precisely where naive first-touch trie preparation fails: it would pay a preparation for every outside root. The scheme above performs no global per-phase trie setup.
+
+\begin{proposition}\label{ar:prop-trial}
+A root trial of capacity $q$ costs $O(qp)$. This includes trie creation, heap comparisons, rank operations, labels and observers, and cleanup. Its own allocations use $O(qp)$ space.
+\end{proposition}
+\begin{proof}
+Add the baseline transcript cost $O(qp)$, the in-$U$ charge $O(hp)$, and the outside-$U$ charge $O(hp)$, and use $h\le q$. Space follows by counting the trial's own allocations.
+\end{proof}
+
+\paragraph{Once-only metadata.}
+The global $O(N)$ shared bit table, the graph-independent rank, $\mathrm{Pow}$ and $\mathrm{First}$ metadata, and the metadata handles are allocated once, before any search. No permanent cache across trials is needed. If an implementation instead keeps a direct-address vertex slot per recursion level, the honest setup bound is $O(N(\ell_{\mathrm{global}}+1))=O(N(\lceil L/t\rceil+1))=O(Np)$, not $O(N)$. This setup is performed once for the entire arborescence algorithm, not once per phase, and all later resets follow touched lists within charged work. The masks and prepared walk tries are separate metadata. No linear-space bound is asserted for this variant.
+
+\subsection{Completing the prefix and the arborescence bound}\label{ar:sec-prefix-finish}
+
+The trials use capacities $q=1,2,4,\dots$, each with independent scratch space and fresh per-root promotion counters. Singleton labels reset lazily, and the graph is fixed during a phase. The doubling stops once a returned exact prefix contains a terminal, or a full return reports that there is none. Let $H$ be the first-terminal prefix size. Every trial with $q\ge H$ suffices, so the geometric sum gives total cost $O(Hp)$; if $H=0$ the cost is $O(1)$. Finally, the minimum canonical terminal of the output is found and the output is restricted to keys below it, in $O(q)$ time. Keys $(\text{distance},\text{hops},\text{endpoint})$ strictly increase along canonical edges, so the result is parent-closed.
+
+Equal real-distance terminal records are \emph{not} enumerated. Arborescence charging deletes all selected nonterminal records but selects only one terminal. Instead, as required by the main note's Lemma~19.3, we add the missing tail supernode owners of the selected nonterminal records together with their parent closure. These owners have equal terminal real distance and valid witnesses. This is the phase-graph reconstruction requirement of the main note; the packed engine does not introduce it.
+
+The dynamic union-find phase oracle is charged in aggregate, $O(\#\mathrm{finds}+n\log\log\log n)$, by the main note's Lemma~17.4; no worst-case constant find time is assumed. Every graph revelation in the trials and in trie preparation is bounded by charged work, so this overhead is absorbed. The phase melds and reduced-cost representation, comparison-sorted blocks, and output expansion are accounted separately, as in the main note.
+
+\begin{theorem}\label{ar:thm-packed}
+With $p=\Theta(\sqrt{\log N}(\log\log N)^{1/4})$, the local searches of all phases cost $O(\sum H\cdot p)$, plus one additive $O(Np)$ setup when per-level slots are used. Plugging this into the real-weight phase graph and ball-contraction algorithm of the main note gives a deterministic worst-case minimum arborescence algorithm running in time
+\[
+O\!\left(n+m\sqrt{\log(n+2)}\,(\log\log(n+4))^{1/4}\right).
+\]
+Real weights are only compared, added, and subtracted exactly; the main note's pair encoding removes subtraction. Packed operations inspect only integer metadata (short-walk ranks and index masks), never bits of the input weights.
+\end{theorem}
+\begin{proof}
+The first-terminal prefix sizes of all phases sum to $O(m+n)$, so the local search contribution is $O((m+n)\sqrt{\log N}(\log\log N)^{1/4})$. With $N=O(m+n)$, the one-time $O(Np)$ setup is absorbed. The union-find term and the separately accounted costs are within the bound.
+\end{proof}
+
+The new ingredient is the per-root lazy promotion analysis on a changing phase graph, building on~\cite{dm,hs}.
+
+\subsection{A nonpacked fallback}\label{ar:sec-prefix-fallback}
+
+If the packed rank-metadata model is unacceptable, the micro attempts can use ordinary indexed heaps. Choose intermediate parameters
+\[
+t_i=\Theta\bigl(\sqrt{\beta(q)\log(\beta(q)+2)}\bigr),\qquad k_i=\Theta\bigl(t_i/\log(\beta(q)+2)\bigr).
+\]
+Then \cite[Lemmas~3.26--3.27]{hs} give $f(r)=O(\sqrt{\beta(r)\log(\beta(r)+2)})$. At the outer level take $g=\sqrt{\lambda\log(\lambda+2)}$, $p=\sqrt{Lg}$, $t=\Theta(p)$ and $k=\Theta(L/p)$, with the same root prefix cap.
+
+\begin{theorem}\label{ar:thm-nonpacked}
+The first-terminal prefix search costs $O(H\sqrt{\log N}(\log\log N\cdot\log\log\log N)^{1/4})$, and the minimum arborescence algorithm runs deterministically in time
+\[
+O\!\left(n+m\sqrt{\log(n+2)}\bigl(\log\log(n+4)\,\log\log\log(n+16)\bigr)^{1/4}\right).
+\]
+It needs no trie preparation and no packed masks, only exact real comparisons and additions and integer bookkeeping.
+\end{theorem}
+
+The simpler engine of the ICALP~2026 version remains a separate fallback with time $O(n+m\sqrt{\log(n+2)\log\log(n+4)})$, and the 2025 proof is simpler still. All four variants are deterministic and operate in the same exact real-weight model.
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical argument and preparing the manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{edmonds} Jack Edmonds. Optimum branchings. \emph{Journal of Research of the National Bureau of Standards B}, 71B:233--240, 1967.
+\bibitem{ggst} Harold N. Gabow, Zvi Galil, Thomas Spencer, and Robert E. Tarjan.
+Efficient algorithms for finding minimum spanning trees in undirected and directed graphs.
+\emph{Combinatorica}, 6:109--122, 1986.
+\bibitem{hm} MohammadTaghi Hajiaghayi and Danny Mittal.
+Directed shortest paths and minimum-cost arborescences with integer weights in $O(m\log\log\log n)$ time.
+\emph{Hexagon preprint 2612.03177}, 2026.
+\href{https://hexagonmath.org/2612.03177v1}{Hexagon:2612.03177v1}.
+\bibitem{dm} Ran Duan, Xiao Mao, Xinkai Shu, and Longhui Yin.
+A faster directed single-source shortest path algorithm.
+In \emph{ICALP 2026}, LIPIcs 374, article 81, 2026.
+\href{https://doi.org/10.4230/LIPIcs.ICALP.2026.81}{doi:10.4230/LIPIcs.ICALP.2026.81}.
+\bibitem{hs} Jerry Yao-Chieh Hu and Zhao Song.
+Fixed-depth bootstrapping for directed shortest paths.
+\emph{arXiv preprint arXiv:2611.36521}, 2026.
+\href{https://arxiv.org/abs/2611.36521v1}{arXiv:2611.36521v1}.
+\end{thebibliography}
+\end{document}
