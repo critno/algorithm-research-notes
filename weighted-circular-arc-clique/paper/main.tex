@@ -12,22 +12,20 @@
 \newtheorem{definition}[theorem]{Definition}
 \newtheorem{remark}[theorem]{Remark}
 \emergencystretch=2em
-\title{Near-Linear Time Maximum-Weight Clique in Circular-Arc Graphs}
+\title{Sparse Weighted Staircase Cores for Bichromatic Dominance}
 \author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
 \date{December 26, 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
-We give a deterministic algorithm that, given a circular-arc model of $n$ arcs with arbitrary nonnegative real weights, computes a maximum-weight clique and its weight in $O(n\log^2 n)$ time and space. The bound is independent of the number $m$ of edges and of any density parameter. The previously fastest weighted bounds are $O(n\log n+m\log\log n)$ and the density-sensitive bound $O(n\log n+dn\log\log n)$ of Moschetti, Polak and Schmidt~\cite{mps}, where $d$ is the minimum load.
+We study the mixed-difference cores of weighted staircase matrices arising from the geometric reduction of Moschetti, Polak and Schmidt~\cite{mps}. For arbitrary nonnegative real point weights, the prefix matrix and the augmented across matrix each have $O(n\log n)$ nonzero mixed differences; we give a condensed representation in $O(n\log^2 n)$ time. Our counting argument uses persistent threshold profiles and single-crossing planar path exchanges.
 
-The main ingredient is a weighted bichromatic quadrant oracle. After $O(n\log^2 n)$ preprocessing, it reports in $O(\log n)$ time the exact maximum weight of a subset of a lower-left quadrant that contains no red point strictly north-east of one of its blue points. It reconstructs one optimal subset in $O(n\log n)$ time.
-
-We also show that the weighted prefix matrix and the weighted augmented across matrix of~\cite{mps} have $O(n\log n)$ nonzero mixed differences, and that both can be constructed in $O(n\log^2 n)$ time. This resolves the weighted core question left open there. Our technique, collapsed lazy persistence of threshold profiles, rests on a single-crossing property of weighted threshold profiles and does not use Monge matrix multiplication.
+Koo and Moschetti~\cite{km} already gave the near-linear weighted bichromatic dominance algorithm and the $O(n\log^2 n)$ weighted circular-arc clique algorithm in November 2026. We independently reproduced that approach, and include an expository development of the underlying threshold-profile structure so that the core counting and extraction arguments are self-contained. The established clique and quadrant bounds are not claimed as new results.
 \end{abstract}
 
 \section{Introduction}\label{ca:sec-intro}
 
-Finding a maximum clique in a circular-arc graph is a classical problem. Moschetti, Polak and Schmidt~\cite{mps} recently gave a near-linear algorithm for the unweighted case. Their algorithm reduces the problem geometrically to bichromatic dominance questions in the plane, and then exploits sparse cores (few nonzero mixed differences) of certain matrices, in the spirit of the core-based Monge techniques of~\cite{gkk,korogi}. For weights, \cite[Section~8]{mps} identifies the size of the weighted matrix cores as the obstacle and leaves it open. Their weighted algorithm runs in $O(n\log n+dn\log\log n)$ time, where $d$ is the minimum load. They state $O(n\log n+m\log\log n)$ as the fastest previously known weighted bound \cite[Section~9]{mps}.
+Finding a maximum clique in a circular-arc graph is a classical problem. Moschetti, Polak and Schmidt~\cite{mps} gave a near-linear algorithm for the unweighted case and formulated the weighted core-size problem in Section~8. Their algorithm reduces the problem geometrically to bichromatic dominance questions in the plane. Koo and Moschetti~\cite{km}, in a subsequent preprint dated November 27, 2026, solved the weighted clique problem (in fact for the more general circle-trapezoid graphs) in $O(n\log^2 n)$ time. Their Theorem~6 gives the weighted quadrant data structure, while Lemmas~20--21 use the same essential collapsed lazy update described here. Their Section~1.1 notes the absence of a subquadratic weighted core bound, and Section~1.3 highlights the stronger linear core-size question. The focus of this note is the counting and construction of weighted staircase cores.
 
 \paragraph{Model.} Throughout, $\log n$ abbreviates $\log(2+n)$. Algorithms use exact addition, subtraction and comparison of reals, together with ordinary integer ranks and pointers. All bounds are independent of the magnitudes of the weights.
 
@@ -42,7 +40,7 @@ Let $P$ be a set of $n$ points, each colored red or blue, with pairwise distinct
 
 Zero weights cause no difficulty. Negative weights may be discarded for maximum-weight clique or independent-set objectives, since removing such an element from a feasible solution keeps it feasible and does not decrease its weight.
 
-Part~(c) combines three pieces: the weighted form of the geometric reduction of~\cite{mps}; their existing sweep; and the oracle of part~(a) (Section~\ref{ca:sec-clique}). Part~(a) is proved in Section~\ref{ca:sec-quad} and part~(b) in Section~\ref{ca:sec-core}. Both rest on Sections~\ref{ca:sec-score} and~\ref{ca:sec-lazy}.
+Parts~(a) and~(c) are established by~\cite{km}; we present their independently reconstructed proofs for context. Part~(c) combines three pieces: the weighted form of the geometric reduction of~\cite{mps}; their existing sweep; and the oracle of part~(a) (Section~\ref{ca:sec-clique}). Part~(a) is proved in Section~\ref{ca:sec-quad} and part~(b) in Section~\ref{ca:sec-core}. Both rest on Sections~\ref{ca:sec-score} and~\ref{ca:sec-lazy}.
 
 \paragraph{Intuition.} Admissibility says that a red point $q\in S$ must satisfy $q_y\le\min\{b_y : b\in S \text{ blue},\ b_x<q_x\}$. Sweeping in $x$, the selected points are therefore separated by a monotone staircase, whose height acts as a threshold that changes in only one direction. Each point earns its weight exactly when it lies on the correct side of the current threshold. This abstraction is the \emph{monotone-threshold scoring problem} of Section~\ref{ca:sec-score}.
 
@@ -416,7 +414,7 @@ Each step needs $O(1)$ point queries on saved roots, each in $O(\log n)$ time. S
 
 \section{Maximum-weight circular-arc cliques}\label{ca:sec-clique}
 
-Moschetti, Polak and Schmidt~\cite{mps} solve weighted maximum clique in circular-arc graphs in $O(n\log n+dn\log\log n)$ time, where $d$ is the minimum load. This improves the earlier $O(n\log n+m\log\log n)$ bound that they recall. Their Section~8 leaves open a weighted analogue of their core. The geometric reduction below is theirs, in the line of \cite{korogi,gkk}. Our new ingredient is Theorem~\ref{ca:thm-quad}. Its threshold-profile collapsed lazy persistence does not rely on Monge multiplication, and the resulting bound is independent of density.
+This section records the circular-arc application, which was already solved in $O(n\log^2 n)$ time by Koo and Moschetti~\cite{km}. We include it to explain how the weighted bichromatic scores arise. The geometric reduction follows~\cite{mps}, and the threshold-profile algorithm is equivalent to the structure in~\cite{km}.
 
 \begin{theorem}\label{ca:thm-clique}
 Given a circular-arc representation of $n$ closed arcs with arbitrary nonnegative real weights, a maximum-weight clique and its exact weight can be computed deterministically in $O(n\log^2 n)$ time and space.
@@ -493,13 +491,13 @@ In both cases, finally add the removed full-circle arcs. Undoing the perturbatio
 The minimum load $d$ is computable by one endpoint sweep in $O(n\log n)$ time. Running the algorithm of \cite{mps} or that of Theorem~\ref{ca:thm-clique}, whichever bound is smaller, gives $O\bigl(\min\{n\log^2 n,\ n\log n+dn\log\log n\}\bigr)$ time.
 
 \paragraph{Conclusion.}
-Weighted maximum clique in circular-arc graphs thus admits a deterministic $O(n\log^2 n)$ algorithm with exact clique and weight for arbitrary nonnegative real weights, independent of density. The remaining ingredient is the weighted prefix core used for $h^n_t(l)$, together with its across mixed-difference counterpart. Each occupies $O(n\log n)$ words and is constructed in $O(n\log^2 n)$ time, and both are given in Appendix~\ref{ca:sec-core}.
+The established weighted clique bound serves as context for the weighted core analysis below. Our main question is the compact representation of the prefix and augmented across matrices.
 
 \appendix
 
 \section{Sparse weighted staircase cores}\label{ca:sec-core}
 
-This appendix shows that the matrices produced by the weighted grid construction of \cite{mps} have sparse cores for arbitrary nonnegative real weights. Section~8 of \cite{mps} leaves this weighted core question open. Their weighted algorithm runs in $O(n\log n+dn\log\log n)$ time, where $d$ is the minimum load; an earlier bound, recorded there, is $O(n\log n+m\log\log n)$. The bounds below do not depend on any density parameter. The geometric reduction from arcs to staircase paths is due to~\cite{mps}. Our contribution is the counting and extraction argument. It is based on the threshold profiles and the collapsed lazy persistence of Section~\ref{ca:sec-lazy}, and it does not rely on Monge matrix multiplication.
+This appendix gives sparse mixed-difference cores for the weighted grid construction of \cite{mps} with arbitrary nonnegative real weights. Section~8 of \cite{mps} posed this weighted core question; the subsequent near-linear clique algorithm of \cite{km} uses a different route and also discusses weighted core size. The bounds below do not depend on any density parameter. The geometric reduction from arcs to staircase paths is due to~\cite{mps}. The contribution of this note is the counting and extraction argument. It is based on the threshold profiles and the collapsed lazy persistence (cf.~\cite{km}) of Section~\ref{ca:sec-lazy}, and it does not rely on Monge matrix multiplication.
 
 \paragraph{Conventions.}
 For a matrix $A$ we write
@@ -647,11 +645,16 @@ The $O(n)$ mixed-difference stencils that straddle the diagonal are evaluated in
 
 If a different backward extension is chosen, its two off-diagonal triangles can be built directly by the same argument. The quadrant algorithm of Section~\ref{ca:sec-quad} does not use the augmentation at all.
 
-Theorem~\ref{ca:thm-core} closes the weighted-core obstacle posed in Section~8 of \cite{mps}. The proof is independent of the earlier core theorem, which covers only weighted LIS.
+Theorem~\ref{ca:thm-core} gives a subquadratic core-size bound for the weighted matrices in Section~8 of \cite{mps}. The proof is independent of the earlier core theorem, which covers only weighted LIS.
 \section*{Acknowledgments}
 AI assistance was used in developing the mathematical argument and preparing the manuscript.
 
 \begin{thebibliography}{9}
+\bibitem{km}
+Jaehyun Koo and Dario Moschetti.
+Near-linear time maximum weight clique for objects inscribed in a circle.
+Preprint, November 27, 2026.
+\href{https://arxiv.org/abs/2611.37563v1}{arXiv:2611.37563v1}.
 \bibitem{mps}
 Dario Moschetti, Adam Polak, and Jonas Schmidt.
 Near-linear time maximum clique in circular arc graphs.

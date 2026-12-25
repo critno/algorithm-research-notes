@@ -1,6 +1,6 @@
 # Weighted bichromatic dominance, sparse staircase cores, and weighted circular-arc clique
 
-Private research proof, 2026-12-26. This extends the earlier weighted range-LIS jump technique in a new direction. The concrete motivating open problem is Section 8 of *Near-Linear Time Maximum Clique in Circular Arc Graphs*, arXiv:2610.24339v1 (October 2026), which obtains a near-linear unweighted algorithm but explicitly lacks a subquadratic weighted core bound. We prove a direct weighted quadrant algorithm, both weighted grid core bounds, and consequently near-linear weighted circular-arc maximum clique. The reduction from arcs to weighted bichromatic points is credited to that paper; the monotone-threshold lazy persistence construction below is the new algorithmic ingredient.
+Research proof, December 26, 2026. **Prior-work correction:** Koo and Moschetti (arXiv:2611.37563v1, November 27, 2026) already proved the weighted circular-arc clique and bichromatic dominance algorithms, using the same essential collapsed lazy profile technique. The following independent reconstruction is retained for exposition, with contribution focused on the weighted staircase core counting and extraction arguments. Moschetti, Polak and Schmidt (arXiv:2610.24339v1) posed the weighted core question in Section 8.
 
 ## 1. Main results
 
@@ -8,9 +8,9 @@ Private research proof, 2026-12-26. This extends the earlier weighted range-LIS 
 
 In addition, both the weighted prefix matrix M and the weighted augmented across matrix Nhat defined in arXiv:2610.24339v1 admit O(n log(2+n)) nonzero mixed differences, and their condensed representations can be constructed in O(n log^2(2+n)) time/space. The augmentation uses upward edges of weight equal to the horizontal line's point weight, as stipulated in its Section 8.
 
-**Corollary.** Given a circular-arc intersection model with n arcs carrying nonnegative arbitrary real weights, a maximum-weight clique and its weight can be computed in O(n log^2(2+n)) time and space, independent of the number m of graph edges. This uses the weighted form of the paper's geometric reduction, its existing sweep, and the new weighted quadrant oracle. The statement assumes the arc representation is given (not just its adjacency matrix).
+**Corollary.** Given a circular-arc intersection model with n arcs carrying nonnegative arbitrary real weights, a maximum-weight clique and its weight can be computed in O(n log^2(2+n)) time and space, independent of the number m of graph edges. This uses the weighted form of the paper's geometric reduction, its existing sweep, and the weighted quadrant oracle (already established in arXiv:2611.37563v1). The statement assumes the arc representation is given (not just its adjacency matrix).
 
-The cited 2026 paper states the fastest previously known weighted bound as O(n log n + m log log n) (its Section 9) and identifies weighted matrix core size as the obstacle to making its unweighted near-linear algorithm work. The present result is a private proof candidate, not a claim of publication or independent review.
+The October 2026 paper states the then-fastest weighted bound as O(n log n + m log log n) (its Section 9) and identifies weighted matrix core size as the obstacle to making its unweighted near-linear algorithm work. The present result is a private proof candidate, not a claim of publication or independent review.
 
 ## 2. A general monotone-threshold scoring problem
 
