@@ -1,0 +1,390 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\title{A Near-Linear Monge Core for Weighted Range LIS}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\emergencystretch=1.5em
+\begin{document}
+\maketitle
+\begin{abstract}
+For a sequence of $n$ distinct values with arbitrary positive real weights, consider the matrix of weighted range-LIS values: the entry at $(a,b)$ is the maximum weight of a strictly increasing subsequence of the window $(a,b]$. We extend this matrix below the diagonal by a steep linear penalty. We prove that the resulting square Monge matrix has only $O(n\log n)$ nonzero mixed differences, and that this core can be built deterministically in $O(n\log^2 n)$ time. The bound does not depend on the magnitude, precision, or number of distinct weights.
+
+The proof has three parts. First, a planar-grid argument together with a "continued" row extension shows that the jump of every row at a fixed absolute column is monotone in the row index. Second, we give a fully algebraic proof of a single-crossing property for first-point envelopes. Third, we store profiles as persistent jump arrays, in which the maximum of two single-crossing profiles creates at most one new leaf.
+\end{abstract}
+
+\section{Introduction}
+
+Weighted range-LIS matrices arise as distance matrices in max-plus composition. Gawrychowski, Gorbachev and Kociumaka~\cite{gkk} developed core-sparse max-plus composition, whose cost is governed by the \emph{core} of a Monge matrix, i.e., its set of nonzero mixed differences. In Appendix~B.1 of~\cite{gkk} they ask, as a separate question, whether the Monge core of weighted range-LIS matrices can be bounded.
+
+This question is distinct from the question of oracle access. An oracle that answers weighted one-dimensional range-LIS queries gives random access to individual entries. It says nothing direct about how many mixed differences are nonzero, and a priori that core could be quadratic. We answer the core question for arbitrary positive real weights.
+
+The intuition is as follows. Fix an absolute column $b$ and follow the jump of the continued row at $b$ as the floor $a$ moves (at and below the floor we retain the original prefix weights). We show that this jump never decreases, so each change of its value is a genuinely new value at column $b$. It therefore suffices to represent all rows using few freshly created jump values at absolute positions. The single-crossing property of Korogi~\cite{korogi} makes this possible: the envelope of two competing families of chains switches winner only once, so their maximum differs from both inputs at a single position.
+
+\section{Main result}
+
+Throughout, $B[1..n]$ consists of distinct values with real weights $w_1,\dots,w_n>0$. For $0\le a\le b\le n$, let $F(a,b)$ be the maximum total weight of a strictly increasing subsequence of $B[a+1..b]$, with $F(a,a)=0$. Fix $P>\sum_i w_i$ and define the square matrix
+\[
+M(a,b)=\begin{cases}F(a,b), & a\le b,\\ -P(a-b), & a>b.\end{cases}
+\]
+For $1\le a,b\le n$, the mixed difference is
+\[
+D_M(a,b)=M(a,b)+M(a-1,b-1)-M(a,b-1)-M(a-1,b).
+\]
+
+\begin{theorem}\label{core:main}
+The number of pairs $(a,b)\in[1,n]^2$ with $D_M(a,b)\neq 0$ is $O(n\log(2+n))$. This holds independently of the magnitudes and precision of the weights and of the number of distinct weights.
+
+Moreover, the condensed representation of $M$ can be constructed deterministically in $O(n\log^2(2+n))$ time and space. This representation consists of the first row and column of $M$ together with all nonzero $D_M(a,b)$. The cost model charges unit cost for exact real addition, subtraction and comparison, and for operations on $O(\log n)$-bit words. No digit or bit access to the reals is used.
+\end{theorem}
+
+\paragraph{Distinctness.} Distinctness is not a restriction. For repeated values, rank the pairs $(B[i],-i)$ lexicographically using $O(n\log n)$ comparisons. Two equal values then appear in decreasing rank order, so the strictly increasing chains are preserved exactly.
+
+\paragraph{Consequence.} The theorem gives an explicit near-linear representation of the weighted distance matrix, rather than only entry access. Consequently, the core-sparse composition method of~\cite{gkk} applies to arbitrary positive real weights with near-linear accounting, up to logarithmic factors.
+
+\paragraph{Roadmap.} Section~\ref{core:monge} proves that $D_M\ge 0$ and identifies the above-diagonal core with the changes of absolute-coordinate jumps, which are monotone in the floor. Section~\ref{core:cross} proves single crossing of first-point envelopes. Section~\ref{core:splice} introduces persistent jump arrays and the one-new-leaf splice. Section~\ref{core:build} assembles persistent suffix roots from these operations, bounds the number of created leaves, and extracts the core.
+
+\section{Structure of the matrix}
+
+\subsection{Monge structure and continued jumps}\label{core:monge}
+
+Replace $B$ by its value ranks, so that $B$ is a permutation of $[n]$. Consider the grid on vertices $(i,j)$ with $0\le i,j\le n$, with east and north edges of weight $0$. For each position $i$, add a diagonal edge
+\[
+(i-1,B[i]-1)\to(i,B[i]) \quad\text{of weight } w_i .
+\]
+Distinct positions give diagonals in distinct unit cells. Directed paths from $(a,0)$ to $(b,n)$ correspond to strictly increasing subsequences of $B[a+1..b]$, with equal weight. Indeed, a diagonal at $i'$ can follow a diagonal at $i$ exactly when $i'>i$ and $B[i']>B[i]$.
+
+\begin{lemma}\label{core:mongeineq}
+For $a<a'\le b<b'$,
+\[
+F(a,b)+F(a',b')\ge F(a,b')+F(a',b).
+\]
+\end{lemma}
+
+\begin{proof}
+Take optimal paths $\pi$ for $F(a,b')$ and $\pi'$ for $F(a',b)$. Path $\pi$ starts to the left of $\pi'$ and ends to the right of it. A diagonal meets cell boundaries only at grid vertices, so the two paths share a vertex. Exchanging their tails there yields paths for $F(a,b)$ and $F(a',b')$ with the same total weight.
+
+If $a'=b$, the claim also follows directly: a chain in $(a,b']$ splits into subchains in $(a,b]$ and $(b,b']$.
+\end{proof}
+
+\begin{lemma}\label{core:dsign}
+For $b>a$ we have $D_M(a,b)\ge 0$. Moreover, $D_M(a,a)=P-w_a>0$, and $D_M(a,b)=0$ for $b<a$.
+\end{lemma}
+
+\begin{proof}
+For $b>a$, all four entries lie on or above the diagonal, and Lemma~\ref{core:mongeineq} with indices $a-1<a\le b-1<b$ gives the claim.
+
+For $b=a$, we have $D_M(a,a)=0+0-(-P)-F(a-1,a)=P-w_a$.
+
+For $b<a$, the four entries equal $-P(a-b)$, $-P(a-b)$, $-P(a-b+1)$ and $-P(a-b-1)$. The last one is $F(b,b)=0$ when $a-1=b$, which agrees with the formula. These cancel.
+\end{proof}
+
+Thus at most $n$ nonzero mixed differences lie on the diagonal, and the remaining task is to count those above it. To do so, continue each row below its floor. Let $W(b)=\sum_{i\le b}w_i$ and define
+\[
+G_a(b)=\begin{cases}W(a)+F(a,b), & b\ge a,\\ W(b), & b<a,\end{cases}
+\qquad
+J_a(b)=G_a(b)-G_a(b-1)\quad (1\le b\le n).
+\]
+In particular $G_a(0)=0$ and $G_a(a)=W(a)$.
+
+\begin{lemma}\label{core:jumps}
+For all $a,b\in[1,n]$ we have $J_a(b)\ge J_{a-1}(b)$. Moreover,
+\[
+J_a(b)-J_{a-1}(b)=\begin{cases}D_M(a,b), & b>a,\\ 0, & b\le a.\end{cases}
+\]
+Hence, for each absolute column $b$, the sequence $J_0(b),J_1(b),\dots,J_n(b)$ is nondecreasing. Also $0\le J_a(b)\le w_b$, with equality $J_a(b)=w_b$ when $b\le a$.
+\end{lemma}
+
+\begin{proof}
+Case $b>a$. All four values $G_a(b)$, $G_a(b-1)$, $G_{a-1}(b)$ and $G_{a-1}(b-1)$ use the first branch. The constants $W(a)$ and $W(a-1)$ cancel in the mixed difference, which therefore equals $D_M(a,b)$. This is nonnegative by Lemma~\ref{core:dsign}.
+
+Case $b=a$. We have $G_{a-1}(a)=W(a-1)+w_a=W(a)=G_a(a)$, and $G_{a-1}(a-1)=W(a-1)=G_a(a-1)$, so the mixed difference vanishes.
+
+Case $b<a$. Both rows equal $W$ at $b$ and at $b-1$, so the mixed difference again vanishes.
+
+For the bounds, if $b>a$ then $J_a(b)=F(a,b)-F(a,b-1)\in[0,w_b]$. If $b\le a$ then $J_a(b)=w_b$.
+\end{proof}
+
+By Lemma~\ref{core:jumps}, the nonzero above-diagonal mixed differences correspond exactly to changes of $J_a(b)$ between consecutive floors. Since $J_\cdot(b)$ is monotone, a value at column $b$ that has been left is never revisited. Consequently, the number of changes at $b$ is at most the number of distinct jump values ever stored at absolute position $b$. The accounting therefore uses only this monotonicity, never the numerical size of a jump.
+
+\subsection{Single-crossing first-point envelopes}\label{core:cross}
+
+For a position $p$ and a cap $t\in[0,n]$, let $E_p(t)$ be the maximum weight of an increasing chain that begins at $p$ and uses only indices at most $t$, with $E_p(t)=0$ for $t<p$. For a set $T$ of positions, define the envelope
+\[
+f_T(t)=\max\bigl(0,\max_{p\in T}E_p(t)\bigr).
+\]
+These profiles vanish at $t=0$ and are nondecreasing. Their jump at $t$ is at most $w_t$. To see this, note that an optimal chain using $t$ with $t\neq p$ remains admissible at cap $t-1$ after dropping $t$. If instead the chain is the singleton $t=p$, the value $0$ at $t-1$ suffices.
+
+For a word $U$ with distinct letters and weights, let $S_U(a,t)$ be the maximum weight of an increasing subsequence of $U$ whose letters lie in $(a,t]$.
+
+\begin{lemma}\label{core:note}
+Let $U$ be a suffix of the word $VU$, and let $a\ge b$. Then $S_{VU}(a,t)-S_U(b,t)$ is nondecreasing on $t\ge a$.
+\end{lemma}
+
+\begin{proof}
+Write $f=S_{VU}(a,\cdot)$ and $g=S_U(b,\cdot)$. Before the letters of $U$ are appended, $g\equiv 0$ and $f=S_V(a,\cdot)$ is nondecreasing, so the claim holds.
+
+Now append one letter $z$ of weight $w$ to both words. A profile with floor $x$ changes, for $t\ge z$, to $\max\bigl(f(t),f(z-1)+w\bigr)$ if $z>x$, and is unchanged otherwise. Profiles stay nondecreasing. There are three cases.
+\begin{itemize}
+\item If $z\le b$, neither profile changes.
+\item If $b<z\le a$, only $g$ changes. With $c=g(z-1)+w$, the new difference on $t\ge a$ is $\min\bigl(f(t)-g(t),\,f(t)-c\bigr)$. This is a minimum of nondecreasing functions, hence nondecreasing.
+\item If $z>a$, let $\alpha=f(z-1)+w$ and $\beta=g(z-1)+w$. By induction, the old difference is at least $\alpha-\beta$ at every $t\ge z-1$. Since $g$ is nondecreasing, the set $\{t\ge z: g(t)<\beta\}$ is an initial segment of $[z,n]$.
+  \begin{itemize}
+  \item On that segment, the new difference is $\max\bigl(f(t)-\beta,\alpha-\beta\bigr)$, which is nondecreasing.
+  \item Beyond the segment, $g(t)\ge\beta$ forces $f(t)\ge g(t)+\alpha-\beta\ge\alpha$. So neither profile changes there, and the old nondecreasing difference persists.
+  \end{itemize}
+  The pieces join monotonically. At the first $t^*$ beyond the segment, the old difference is at least $\alpha-\beta$. It is also at least $f(t)-g(t)>f(t)-\beta$ for every earlier $t$ in the segment. Positions $t<z$ are unchanged, ending with value $\alpha-\beta$ at $z-1$, and the new values at $t\ge z$ are all at least $\alpha-\beta$.
+\end{itemize}
+Induction over the letters of $U$ completes the proof.
+\end{proof}
+
+\begin{lemma}\label{core:pair}
+If $B[p]<B[q]$, then the set $\{t: E_p(t)>E_q(t)\}$ is a suffix of $[0,n]$.
+\end{lemma}
+
+\begin{proof}
+Suppose first that $p<q$. For $t\ge q$, prepending $p$ to an optimal chain from $q$ gives $E_p(t)\ge w_p+E_q(t)>E_q(t)$. For $p\le t<q$ we have $E_p(t)\ge w_p>0=E_q(t)$. For $t<p$ both values vanish. The strict-win set is therefore $[p,n]$.
+
+Now suppose $p>q$. Transpose to the word indexed by values, whose letter at value $z$ is the original index of $z$, keeping the weights. This transpose preserves increasing chains. Let $U_x$ denote the suffix of this word after value $B[x]$. A chain beginning at $x$ continues inside $U_x$ with letters in $(x,t]$. Hence, for $t\ge x$,
+\[
+E_x(t)=w_x+S_{U_x}(x,t).
+\]
+Since $B[p]<B[q]$, the word $U_q$ is a suffix of $U_p$, and the floors satisfy $p>q$. By Lemma~\ref{core:note}, the difference $E_p(t)-E_q(t)$ is nondecreasing on $t\ge p$. For $t<p$, we have $E_p(t)=0$, which cannot win strictly. So the strict-win set is again a suffix.
+\end{proof}
+
+After reflecting both the index axis and the value axis, Lemma~\ref{core:pair} is the single-crossing property of~\cite[Lemma~3.1]{korogi}. The proof above is independent of that reference and uses no geometric endpoint conventions.
+
+\begin{lemma}[single crossing]\label{core:single}
+Suppose every value in $L$ is smaller than every value in $R$. Then the set $\{t: f_L(t)>f_R(t)\}$ is a suffix, possibly empty.
+\end{lemma}
+
+\begin{proof}
+Suppose $f_L(t_0)>f_R(t_0)$. Then $f_L(t_0)>0$, so some $p\in L$ attains $E_p(t_0)=f_L(t_0)$, and $E_p(t_0)>E_q(t_0)$ for every $q\in R$.
+
+Let $t>t_0$. By Lemma~\ref{core:pair}, $E_p(t)>E_q(t)$ for every $q\in R$. Also $E_p(t)\ge E_p(t_0)>0$, so $E_p(t)$ exceeds the zero term of $f_R$ as well. This covers the case $R=\emptyset$. Hence $f_L(t)>f_R(t)$. Ties are resolved in favor of $R$ throughout, and no tie-sensitive witness property is needed.
+\end{proof}
+
+\subsection{Persistent jump arrays and the one-leaf splice}\label{core:splice}
+
+We store a nondecreasing profile $f$ with $f(0)=0$ through its jumps $j_f(t)=f(t)-f(t-1)$. These sit at the leaves of a balanced binary tree on the absolute positions $1..N$, where $N\in[n,2n)$ is a power of two. Padding leaves hold zero.
+
+Each node stores the sum of its subtree. An aligned node always represents the same absolute interval, so $f(t)$ is a prefix sum. Path copying makes the structure persistent.
+
+\begin{lemma}[one-leaf splice]\label{core:spliceLemma}
+Suppose $f(t)>g(t)$ holds exactly for $t\in[c,n]$, and let $h=\max(f,g)$. Then
+\[
+j_h(t)=j_g(t)\ \ (t<c),\qquad j_h(c)=f(c)-g(c-1),\qquad j_h(t)=j_f(t)\ \ (t>c).
+\]
+If the suffix is empty, then $h=g$. We have $j_h(c)\ge 0$. If moreover $j_f,j_g\le w$ pointwise, then also $j_h\le w$.
+
+Persistent trees for $h$ can be computed from those of $f$ and $g$ in $O(\log n)$ time. The new tree creates at most one new leaf, at position $c$. Every other leaf is reused at its original absolute position.
+\end{lemma}
+
+\begin{proof}
+The identities follow from $h=g$ on $[0,c)$ and $h=f$ on $[c,n]$. For the sign, $f(c)>g(c)\ge g(c-1)$.
+
+For the upper bound, note that $c-1$ lies outside the suffix, so $f(c-1)\le g(c-1)$. This includes the case $c=1$, where both values are $0$. Therefore
+\[
+j_h(c)\le f(c)-f(c-1)\le w_c .
+\]
+
+To locate $c$, first test whether $f(n)>g(n)$; if not, return $g$. Otherwise, descend both trees simultaneously. At a node covering $[l,r]$, maintain the difference $f(l-1)-g(l-1)$. Adding the two left-child sums decides whether $f(\mathrm{mid})>g(\mathrm{mid})$. If so, recurse left; otherwise recurse right and update the maintained difference.
+
+To build $h$, copy the $O(\log n)$ nodes on the root-to-$c$ path and place the new leaf at $c$. Hang the subtrees of $g$ that lie entirely before $c$ and the subtrees of $f$ that lie entirely after $c$. Finally, recompute the sums along the path. No subtree changes its absolute location.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\setlength{\tabcolsep}{9pt}
+\begin{tabular}{c|cccccc}
+coordinate $t$ & 1 & 2 & 3 & 4 & 5 & 6\\ \hline
+$g(t)$ & 0 & 2 & 4 & 4 & 4 & 5\\
+$f(t)$ & 0 & 0 & 3 & 6 & 7 & 8\\ \hline
+$h(t)=\max(f(t),g(t))$ & 0 & 2 & 4 & 6 & 7 & 8\\
+$j_h(t)$ & 0 & 2 & 2 & $\boxed{2}$ & 1 & 1
+\end{tabular}
+\caption{One-leaf splice at $c=4$. The first three jumps are inherited from $g$, the final two from $f$, and only the boxed boundary jump is newly computed: $f(4)-g(3)=2$. The persistent tree therefore shares all leaves away from the crossing.}
+\label{fig:splice}
+\end{figure}
+
+Adding a constant $w$ to all profile values at $t\ge p$ amounts to adding $w$ to $j_f(p)$. This likewise creates one new leaf and copies $O(\log n)$ nodes.
+
+The absolute-coordinate jump representation is essential. Storing raw scores under a lazy translation would not support the leaf accounting. In jump form, a common additive translation cancels everywhere except at a single boundary leaf. Together with the monotonicity of Lemma~\ref{core:jumps}, this lets Section~\ref{core:build} bound the core by the number of leaves created.
+
+\section{Constructing the persistent suffix envelopes}\label{core:build}
+
+\paragraph{Intuition.}
+We sweep the input from right to left. After point $p$ has been prepended, the structure answers, for every cap $t$, the best weighted chain inside the index window $[p,t]$. Each prepend touches only polylogarithmically many nodes of a persistent tree, so only $O(n\log n)$ leaf values are ever created over the whole sweep. The monotonicity of Section~\ref{core:monge} then forces every core entry to produce a leaf value that has not been seen before at its coordinate. This bounds the core, and the same monotonicity makes the core cheap to read off.
+
+\paragraph{Profiles and jump arrays.}
+For $0\le a\le n$, let $F(a,t)$ be the maximum weight of a strictly increasing chain whose indices lie in $(a,t]$. In particular, $F(a,t)=0$ for $t\le a$.
+
+A profile $f$ on $\{0,\dots,n\}$ with $f(0)=0$ is stored as a \emph{jump tree}: a persistent aligned segment tree over positions $1,\dots,n$. Leaf $b$ stores $J(b)=f(b)-f(b-1)$, and every internal node stores its \emph{mass}, the sum of the jumps in its segment. All jump trees share the same segment shape, so a leaf or subtree always sits at a fixed absolute coordinate interval.
+
+For a point $q$, its \emph{first-point profile} $E_q(t)$ is the best weight of an increasing chain with first point $q$ and all indices at most $t$; we set $E_q(t)=0$ for $t<q$.
+
+By Section~\ref{core:cross}, the envelopes of two point sets that are separated in value cross at most once. Section~\ref{core:splice} implements their pointwise maximum persistently with $O(\log n)$ work. Each such merge creates $O(\log n)$ new internal nodes and $O(1)$ new leaves.
+
+\paragraph{Repeated values.}
+Rank the points by the pair $(B[p],-p)$, so that among equal values the larger index receives the smaller rank. If $p<q$ and $B[p]=B[q]$, then $p$ has the larger rank. Hence chains that increase in both index and rank are exactly the strictly increasing chains. From now on, "value" means this rank, and all values are distinct.
+
+\paragraph{The outer tree.}
+Build an outer segment tree over the $n$ ranks. A nonempty node stores the jump-tree root of the envelope of $E_q$ over the already-inserted points $q$ whose rank lies in the node's aligned band. Empty nodes point to a shared all-zero jump tree. We process $p=n,n-1,\dots,1$.
+
+\begin{lemma}\label{core:prepend}
+Suppose the outer tree represents the suffix $\{p+1,\dots,n\}$. Prepending $p$ makes the outer root equal to the jump tree of $t\mapsto F(p-1,t)$. It uses $O(\log n)$ envelope merges and one point update of a jump.
+\end{lemma}
+
+\begin{proof}
+\emph{Gathering $H$.} The ranks above $B[p]$ form a rank suffix, which decomposes into $O(\log n)$ canonical disjoint bands. We merge these bands in rank order. The accumulated set always occupies a contiguous rank interval, so it is separated in value from the next adjacent band. Each merge therefore involves a single crossing (Section~\ref{core:cross}) and is executed by Section~\ref{core:splice}. The result is the envelope $H$ of the first-point profiles of all suffix points of larger value, with $H=0$ if there are none. By the tie-breaking rule, equal-valued points with index $>p$ have smaller rank, so they are correctly excluded.
+
+\emph{Forming $E_p$.} A chain starting at $p$ either stops at $p$ or continues with a chain whose first point $q>p$ has larger value. Hence
+\[
+E_p(t)=\begin{cases}0,& t<p,\\ w[p]+H(t),& t\ge p.\end{cases}
+\]
+Every point contributing to $H$ has index $>p$, so $H(t)=0$ for $t\le p$. Consequently the jump array of $E_p$ coincides with that of $H$ except at position $p$, where the jump $0$ becomes $w[p]$. This is a single persistent point update, creating $O(\log n)$ internal nodes and one leaf.
+
+The old profiles $E_q$ with $q>p$ are unchanged: prepending a point before the prescribed first member $q$ cannot affect chains that start at $q$.
+
+\emph{Rebuilding.} Place $E_p$ in leaf $B[p]$ and recompute its $O(\log n)$ ancestors. Each ancestor merges two child envelopes whose bands are separated in value, which is again one single-crossing merge. Every chain inside $[p,t]$ has a first point $q\ge p$, and the best such chain has weight $E_q(t)$. Hence the new root is $\max_{q\ge p}E_q=F(p-1,\cdot)$.
+
+The procedure uses $O(\log n)$ merges for $H$, $O(\log n)$ merges for the ancestors, and one point update.
+\end{proof}
+
+We save the immutable root $R_p$ of $F(p-1,\cdot)$ after each prepend, and set $R_{n+1}$ to the zero tree.
+
+\begin{lemma}\label{core:history}
+The sweep creates $O(n\log^2 n)$ internal nodes and $O(n\log n)$ new leaves, and it runs in $O(n\log^2 n)$ time.
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{core:prepend} and the cost of a merge, one prepend creates $O(\log^2 n)$ internal nodes and $O(\log n)$ leaves, using $O(\log^2 n)$ work. Summing over the $n$ prepends gives the bounds.
+
+The zero trees can be initialised with $O(n)$ nodes, or shared by height. Either way they contribute at most $n$ distinct zero leaves $(b,0)$.
+
+All nodes are kept, including temporary accumulators; this does not change the asymptotic bounds. No interning or hashing is needed.
+\end{proof}
+
+\paragraph{Continued roots.}
+For $0\le a\le n$, let $G_a$ be the jump array with
+\[
+J_a(b)=\begin{cases} w[b], & b\le a,\\ \text{the jump of }F(a,\cdot)\text{ at } b, & b>a.\end{cases}
+\]
+Fix one global jump tree $W$ whose leaves are $w[1],\dots,w[n]$.
+
+\begin{lemma}\label{core:continue}
+All $n+1$ roots $G_a$ can be built in $O(n\log n)$ time and space, without creating any new leaf.
+\end{lemma}
+
+\begin{proof}
+Start from $R_{a+1}$, the root of $F(a,\cdot)$. Since $F(a,b)=0$ for $b\le a$, its jumps at positions $b\le a$ are all zero. Replace this prefix by the corresponding canonical prefix subtrees of $W$; no transition offset is needed. Exactly the prefix jumps change, to $w[b]$, and all later jumps are untouched.
+
+A persistent prefix replacement copies one root-to-leaf boundary path. This creates $O(\log n)$ internal nodes with recomputed masses and no new leaves.
+\end{proof}
+
+\begin{lemma}\label{core:pairs}
+The set of distinct pairs $(b,J_a(b))$, taken over all $0\le a\le n$ and $1\le b\le n$, has size $O(n\log n)$.
+\end{lemma}
+
+\begin{proof}
+Each such pair is stored in some leaf reachable from a root $G_a$. That leaf is a zero leaf, a leaf of $W$, or one of the $O(n\log n)$ leaves created during the sweep (Lemmas~\ref{core:history} and~\ref{core:continue}).
+
+Reusing a leaf never moves it to a different absolute position, because every merge and splice exchanges subtrees only over identical aligned coordinate intervals. So each leaf determines exactly one pair, and the count follows.
+\end{proof}
+
+\section{Core bound and extraction}\label{core:extract}
+
+By Section~\ref{core:monge}, for every $b$ the sequence $J_0(b)\le J_1(b)\le\dots\le J_n(b)$ is nondecreasing. Also by Section~\ref{core:monge}, the core of $M$ consists of at most $n$ diagonal entries together with one off-diagonal entry for each positive difference $J_a(b)-J_{a-1}(b)$.
+
+\begin{lemma}\label{core:bound}
+There are $O(n\log n)$ pairs $(a,b)$ with $J_a(b)>J_{a-1}(b)$. Hence the core of $M$ has $O(n\log n)$ entries.
+\end{lemma}
+
+\begin{proof}
+Charge each positive difference at $(a,b)$ to the pair $(b,J_a(b))$. By monotonicity, $J_a(b)$ is strictly larger than every earlier value $J_{a'}(b)$ with $a'<a$, so this pair is new.
+
+For a fixed $b$, two positive steps at $a<a'$ satisfy $J_a(b)<J_{a'}(b)$, so they are charged to different pairs. Pairs at different coordinates differ by definition, even when their values coincide. The charging is therefore one-to-one.
+
+Lemma~\ref{core:pairs} bounds the number of positive differences by $O(n\log n)$. Adding the at most $n$ diagonal entries gives the core bound.
+\end{proof}
+
+\begin{lemma}\label{core:output}
+All core entries can be listed in $O(n\log^2 n)$ time.
+\end{lemma}
+
+\begin{proof}
+For each $a\ge1$, descend simultaneously in $G_{a-1}$ and $G_a$, starting from the roots. At a pair of aligned nodes, compare their masses.
+
+Every leaf difference in the segment is nonnegative. So equal masses imply that every jump in the segment is unchanged, whether or not the two stored pointers coincide. In that case we stop. If the masses differ, we recurse into both children; at a leaf $b$ we output $J_a(b)-J_{a-1}(b)>0$.
+
+Every pair of nodes whose masses differ lies on a root-to-leaf path ending at a changed leaf. Every pair with equal masses is a sibling hanging off such a path. Hence $k$ changed leaves cost $O(1+k\log n)$ node pairs.
+
+Summing over all $a$ gives $O(n+D\log n)$, where $D$ is the total number of positive differences. Since $D=O(n\log n)$ by Lemma~\ref{core:bound}, the total is $O(n\log^2 n)$.
+\end{proof}
+
+The remaining data of $M$ are cheap to produce:
+\begin{itemize}
+\item the $n$ diagonal entries $P-w[a]$;
+\item the leftmost column $-Pa$;
+\item the topmost row $F(0,b)$, obtained in $O(n)$ time by traversing the leaves of $R_1$ and accumulating prefix sums.
+\end{itemize}
+The output consists of $O(n\log n)$ records, each of a constant number of real words.
+
+Together with Lemmas~\ref{core:history}--\ref{core:output}, this proves Theorem~\ref{core:main}. The construction takes $O(n\log^2 n)$ time and space, and the core has $O(n\log n)$ entries.
+
+\paragraph{Real weight model.}
+There is no unit expansion, rounding, bit packing or precision-dependent bound. Every leaf and mass is an exact real obtained from input weights by addition and subtraction, and every decision is a comparison. If only addition and comparison are primitive, a difference $x-y$ can be kept as a pair of nonnegative sums, and two such differences are compared by cross-addition. Unit-cost real arithmetic is the simpler natural model.
+
+\section{Consequences and scope}\label{core:conseq}
+
+\paragraph{The core-size question.}
+Gawrychowski, Gorbachev and Kociumaka asked whether the weighted LIS matrix has a small core \cite[Appendix~B.1]{gkk}. Theorem~\ref{core:main} answers this affirmatively with the bound $O(n\log n)$. The proof needs no strengthened Monge multiplication inequality, and the bound concerns the core of the weighted matrix itself, not merely an oracle for its entries.
+
+Korogi solved the static one-dimensional weighted range query problem \cite{korogi} without bounding the core size. We use his single-crossing lemma \cite[Lemma~3.1]{korogi} and his persistent history construction \cite[Section~4]{korogi}. Our contributions are the persistent jump representation and the monotone-jump charging argument. Together these yield a composable matrix, which \cite{korogi} does not provide.
+
+\paragraph{Composable summaries.}
+Take the points of an index interval, or of any clean sequence subset, and transpose them. Applying Theorem~\ref{core:main} to the value-ordered version gives a matrix whose entries are the weighted LIS values restricted to value-interval endpoints. This is exactly the transfer of the word across an index cut.
+
+Compress the value ranks to the word's own distinct ranks. Inserting the absent ranks adds only boundary and diagonal information, as in \cite[Lemma~36]{gkk}. Thus a word with $k$ active points has a summary with $O(k\log k)$ nontrivial core entries, built in $O(k\log^2 k)$ time, independently of the weights.
+
+\paragraph{Max-plus multiplication.}
+Let $U$ and $V$ be consecutive words. Their transfer matrices compose by maximising over an intermediate value threshold. The large backward penalty $P$ ensures that no inadmissible reversed threshold can improve the maximum.
+
+The core-sparse product and witness-extraction results of \cite[Theorems~1 and~2]{gkk} therefore apply, with exact real-weight arithmetic. On compressed union coordinates with total word size $k$, every factor has core size $O(k\log k)$, so the product takes time near-linear in $k$.
+
+A segment tree over the indices can store one summary per node. Building each summary independently costs $O(n\log^3 n)$ in total and stores $O(n\log^2 n)$ core entries.
+
+This is a natural ingredient for fault-aware or dynamic LIS. Rebuilding a root-sized summary costs time near-linear in its number of active points, unless a further dynamic composition method is proved.
+
+\paragraph{Two-dimensional range queries.}
+A rectangle query would multiply $O(\log n)$ large summaries. Evaluating even a single entry of such a product is not polylogarithmic without additional transfer or witness indexing. The core theorem may simplify near-linear preprocessing, but this connection requires an additional indexing argument.
+
+\section{Conclusion}
+
+Processing the points right to left with persistent jump trees creates only $O(n\log n)$ leaf values. The monotone jumps of Section~\ref{core:monge} charge every off-diagonal core entry one-to-one to such a value. Consequently, the weighted LIS matrix has an $O(n\log n)$ core, which can be extracted exactly in $O(n\log^2 n)$ time over the reals.
+
+This settles the representation question of \cite{gkk}, makes weighted LIS summaries composable by core-sparse max-plus multiplication, and motivates further work on fully dynamic and rectangle queries.
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical argument and preparing the manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{korogi} Keisuke Korogi.
+Near-linear preprocessing for range weighted longest increasing subsequence queries.
+\emph{arXiv preprint arXiv:2610.20983}, 2026.
+\href{https://arxiv.org/abs/2610.20983}{arXiv:2610.20983}.
+\bibitem{gkk} Pawe\l{} Gawrychowski, Egor Gorbachev, and Tomasz Kociumaka.
+Core-sparse Monge matrix multiplication: improved algorithm and applications.
+In \emph{ESA 2025}, 2025.
+\href{https://arxiv.org/abs/2408.04613}{arXiv:2408.04613}.
+\end{thebibliography}
+\end{document}
+
+
