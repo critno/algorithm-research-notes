@@ -1,0 +1,1012 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+\title{Sparse Monge Matrix Chains: Whole Products, Interval Entries, and Dynamic Updates}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study max-plus products $C=A_1\otimes\cdots\otimes A_k$ of finite real anti-Monge matrices. Each factor is given in condensed form: its first row, its first column, and its nonzero adjacent mixed differences. The dimensions $d_0,\dots,d_k\ge 1$ are arbitrary. Write $\delta(\cdot)$ for the number of nonzero mixed differences (the \emph{core}), $D=\sum_i d_i$, and $T=2+k+\sum_l\delta(A_l)$.
+
+We prove $\delta(C)=O(T\log T)$. We also compute the condensed form of $C$ deterministically with $O(D+T\log^2T)$ exact real operations. This bound is global in the total input size; it is not obtained by iterating a pairwise core bound along the chain.
+
+On top of the whole-chain result we build two further structures:
+\begin{itemize}
+\item a static oracle for exact entries of interval products, with polylogarithmic query time;
+\item dynamic structures for chains of fixed dimensions in which every current factor has core at most $\kappa$.
+\end{itemize}
+All proofs are purely algebraic. Min-plus Monge statements follow by negation.
+\end{abstract}
+
+\section{Introduction}
+
+\paragraph{Condensed representation.}
+A real $p\times q$ matrix $A$ (indices from $0$) is \emph{anti-Monge} if
+\[
+\Delta_A(s,j)=A(s,j)+A(s+1,j+1)-A(s,j+1)-A(s+1,j)\ \ge\ 0
+\]
+for all adjacent positions. Its \emph{condensed representation} consists of three parts:
+\begin{itemize}
+\item the first row $A(0,\cdot)$;
+\item the first column $A(\cdot,0)$;
+\item the list of triples $(s,j,\Delta_A(s,j))$ with $\Delta_A(s,j)\neq 0$.
+\end{itemize}
+The number of such triples is $\delta(A)$. Every entry is recovered from these data by
+\[
+A(s,j)=A(s,0)+A(0,j)-A(0,0)+\sum_{h<s,\,t<j}\Delta_A(h,t).
+\]
+All arithmetic below is exact real addition and comparison. We assume neither integrality nor bounded magnitudes.
+
+\paragraph{Prior work on pairwise products.}
+For two Monge factors, Gawrychowski, Gorbachev and Kociumaka~\cite{gkk} prove
+\[
+\delta(A\otimes B)\le 2(\delta(A)+\delta(B))
+\]
+(their Theorem~1). They also compute the product in $O(p+q+r+(\delta(A)+\delta(B))\log(1+\delta(A)+\delta(B)))$ time (their Theorem~2), using Compress/Decompress steps that remove redundant interface indices.
+
+That pairwise bound is stronger than ours for a single pair, and we do not improve it. Iterated along a chain, however, it compounds. In a balanced multiplication tree of $k$ factors, each of the $\lceil\log_2 k\rceil$ levels may double the core, so the root core is only bounded by $O(k\sum_l\delta(A_l))$, capped by the output dimensions. Their core-sum contraction (Lemma~13 of~\cite{gkk}) does not bound the \emph{number} of nonzero densities, because real densities can be arbitrarily small. Appendix~B.1 of~\cite{gkk} points out this blow-up obstacle in the weighted range-LIS setting. To our knowledge, no prior work gives a total-input, logarithmic core bound for whole chains.
+
+\paragraph{Our approach.}
+We never materialise intermediate cores. Instead, each column of the current partial product is kept as a persistent tree of exact row jumps, indexed by \emph{original} source coordinates. Each maximum of two ordered envelopes is a single splice that creates at most one new jump value. Charging every nonzero density of the final product to such a created (coordinate, value) pair gives the global bound.
+
+\paragraph{Relation to earlier techniques.}
+\begin{itemize}
+\item Ordered-envelope maintenance and density pruning go back to Russo~\cite{russo}. His MMT/AMMT structures (\S\S3.1--3.3) keep ordered column-maxima transition points. His core extraction (Lemma~13) prunes by nonnegative density sums. His running times (Theorems~14 and~18) depend on the output core and give no multi-factor charging.
+\item Range additions combined with one-crossing profile splicing appear in Koo and Moschetti~\cite{km}, for a different dynamic program; our factor sweep needs no lazy chmax collapse.
+\item Persistent weighted profile splicing for range WLIS appears in Korogi~\cite{korogi}.
+\item Guide recursion for unweighted two-dimensional LIS is due to Akiba (Hexagon preprint 2612.06589v1)~\cite{akiba}. This is not an arXiv preprint.
+\end{itemize}
+
+\begin{theorem}\label{mo:main}
+Let $A_1,\dots,A_k$ be finite real anti-Monge matrices, with $A_l$ of size $d_{l-1}\times d_l$ and all $d_i\ge1$. Each is given in condensed form. Let $D=\sum_{i=0}^k d_i$ and $T=2+k+\sum_{l}\delta(A_l)$.
+\begin{enumerate}
+\item \textbf{Whole chain.} The product $C=A_1\otimes\cdots\otimes A_k$ satisfies $\delta(C)=O(T\log T)$. Its condensed form, of size $O(d_0+d_k+T\log T)$, is computed deterministically in $O(D+T\log^2T)$ time and space. Without compression, the method of Section~\ref{mo:profiles} gives $\delta(C)=O(S\log S)$ in $O(S\log^2 S)$ time and space, where $S=D+T$.
+\item \textbf{Static interval entries.} After preprocessing in $O(D+T^{1+o(1)})$ time and space, the structure answers the following query exactly in $O(\log^3(T+2))$ worst-case time. Given $1\le a\le b\le k$, $x<d_{a-1}$ and $y<d_b$, it returns $(A_a\otimes\cdots\otimes A_b)(x,y)$. The preprocessing cost includes the array maps from original to compressed endpoint indices. A maximising witness path is reported in $O(k_{\mathrm{range}}\log^3(T+2))$ time, where $k_{\mathrm{range}}=b-a+1$.
+\item \textbf{Dynamic chains.} Fix all dimensions, and assume every current factor has core at most $\kappa$. The supported updates are:
+\begin{itemize}
+\item point updates of condensed densities or boundary arrays that preserve the anti-Monge property;
+\item arbitrary full replacements of a factor, charged additionally for reading the input.
+\end{itemize}
+A batched structure supports these updates in amortized time, and exact interval-entry queries in worst-case time, both $O\big((\kappa+1)\sqrt{k}\,(k(\kappa+1))^{o(1)}\operatorname{polylog}\big)$. An alternative segment-tree structure for small cores uses $O((\kappa+1)^2\operatorname{polylog})$ update time, $O((\kappa+1)\operatorname{polylog})$ query time, and near-linear space times a polylogarithmic factor.
+\end{enumerate}
+The polylogarithmic factors are stated exactly in Sections~\ref{mo:oracle}, \ref{mo:dynamic} and~\ref{mo:segment}. The min-plus Monge versions follow by negating the inputs and the output.
+\end{theorem}
+
+\paragraph{Proof map and scope.}
+\begin{itemize}
+\item Part~1 is proved in Section~\ref{mo:profiles} (with $S$ in place of $T$) and Section~\ref{mo:compress} (compression).
+\item Part~2 is proved in Sections~\ref{mo:oracle} and~\ref{mo:guides}.
+\item Part~3 is proved in Sections~\ref{mo:dynamic} and~\ref{mo:segment}.
+\end{itemize}
+The theorem covers only finite entries. Dynamic dimensions are fixed; arbitrary dimension changes are not supported.
+
+\section{Persistent column profiles and the full product}\label{mo:profiles}
+
+Throughout this section, $d=d_0$ and $[n]=\{0,\dots,n-1\}$. A \emph{profile} is a function $f:[d]\to\mathbb R$. Its jumps are $J_f(s)=f(s)-f(s-1)$ for $1\le s<d$.
+
+\subsection{Monotone differences}
+
+\begin{lemma}\label{mo:lem-closure}
+Let $M$ be a $d\times r$ anti-Monge matrix with columns $f_0,\dots,f_{r-1}$. Then:
+\begin{enumerate}
+\item For all $i<i'$ and all real offsets $a_i,a_{i'}$, the function $(f_{i'}+a_{i'})-(f_i+a_i)$ is nondecreasing in $s$.
+\item Max-plus products of anti-Monge matrices are anti-Monge.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Part 1.} The offsets cancel in the difference. Telescoping across the intermediate columns gives
+\[
+(f_{i'}-f_i)(s+1)-(f_{i'}-f_i)(s)=\sum_{t=i}^{i'-1}\Delta_M(s,t)\ge0.
+\]
+
+\emph{Part 2.} Summing adjacent mixed differences shows that anti-Monge matrices satisfy
+\[
+M(s,p)+M(s',q)\ge M(s,q)+M(s',p)\qquad\text{for all } s<s',\ p<q.
+\]
+Now let $C=A\otimes B$. Choose maximisers $p$ for $C(s,j+1)$ and $q$ for $C(s+1,j)$.
+\begin{itemize}
+\item If $p\le q$, the anti-Monge property of $B$ gives
+\[
+C(s,j+1)+C(s+1,j)\le A(s,p)+B(p,j)+A(s+1,q)+B(q,j+1).
+\]
+\item If $p>q$, the anti-Monge property of $A$ gives
+\[
+C(s,j+1)+C(s+1,j)\le A(s,q)+B(q,j)+A(s+1,p)+B(p,j+1).
+\]
+\end{itemize}
+In both cases the right-hand side is at most $C(s,j)+C(s+1,j+1)$, so $\Delta_C(s,j)\ge 0$. This is the negated form of the Monge closure fact quoted in~\cite[Fact~7]{gkk}.
+\end{proof}
+
+\begin{lemma}[ordered envelopes splice]\label{mo:lem-splice}
+Let $f_i$ be columns of an anti-Monge matrix, and let $a_i$ be arbitrary reals. Let $I,J$ be nonempty index sets with $\max I<\min J$. Define
+\[
+L=\max_{i\in I}(f_i+a_i),\qquad R=\max_{j\in J}(f_j+a_j).
+\]
+Then $W=\{s:R(s)>L(s)\}$ is a suffix $[s^*,d)$, where $s^*=d$ if $W=\emptyset$. Consequently $\max(L,R)$ equals $L$ on $[0,s^*)$ and $R$ on $[s^*,d)$.
+\end{lemma}
+
+\begin{proof}
+Let $s\in W$, and pick $j\in J$ attaining $R(s)$. Then $f_j(s)+a_j>f_i(s)+a_i$ for every $i\in I$. By Lemma~\ref{mo:lem-closure}, each difference $(f_j+a_j)-(f_i+a_i)$ is nondecreasing. Hence it stays positive at every $s'>s$, which gives $R(s')\ge f_j(s')+a_j>L(s')$.
+\end{proof}
+
+The offsets in Lemma~\ref{mo:lem-splice} are unrestricted. In particular, the lemma applies to every intermediate state of the updates below. It never requires an envelope to be a row or column of a Monge matrix. Ties are resolved to the left.
+
+\subsection{Persistent jump trees}
+
+\paragraph{Representation.}
+Fix one complete binary tree $\mathcal T$ over $[d]$, of height at most $H_0=1+\lceil\log_2(d+1)\rceil$.
+\begin{itemize}
+\item A profile is stored as a \emph{handle} $(f(0),\rho)$, where $\rho$ is the root of an immutable tree shaped like $\mathcal T$.
+\item The leaf at position $s\ge1$ stores $J_f(s)$. The leaf at position $0$ stores $0$.
+\item Every internal node stores the sum of its leaves and two child pointers.
+\item Jumps may be negative.
+\end{itemize}
+
+\paragraph{Basic operations.}
+Adding a scalar to $f$ changes only the base. Nodes are never mutated; new nodes arise only by ordinary path copying, with no interning. A \emph{leaf event} is the allocation of a new leaf, which carries the pair (position, real value).
+
+\begin{lemma}[one-jump merge]\label{mo:lem-merge}
+Given handles of $L$ and $R$ as in Lemma~\ref{mo:lem-splice}, the handle of $\max(L,R)$ can be computed with $O(H_0)$ operations and allocated nodes. The computation causes at most one leaf event. Every other leaf of the result is a leaf of $L$ or of $R$, at the same position.
+\end{lemma}
+
+\begin{proof}
+Let $P(s)$ be the predicate $[R(s)>L(s)]$. It is monotone by Lemma~\ref{mo:lem-splice}, even though the jumps are signed.
+
+\emph{Trivial cases.} Compare the bases, which gives $P(0)$. Compare base plus root sum, which gives $P(d-1)$.
+\begin{itemize}
+\item If $P(0)$ holds, return $R$.
+\item If $P(d-1)$ fails, return $L$.
+\end{itemize}
+In these cases nothing is allocated.
+
+\emph{Finding the crossing.} Otherwise $1\le s^*<d$. Descend $\mathcal T$ simultaneously in both trees, maintaining an aligned node $[lo,hi]$ with $P(lo-1)$ false and $P(hi)$ true, together with the exact values $L(lo-1)$ and $R(lo-1)$. At the left child $[lo,m]$:
+\begin{enumerate}
+\item Compute $L(m)=L(lo-1)+\Sigma_L$ and $R(m)=R(lo-1)+\Sigma_R$, where $\Sigma_L,\Sigma_R$ are that child's stored sums.
+\item Test $P(m)$, and move to the left or right child accordingly, updating the prefix values.
+\end{enumerate}
+At the leaf $s^*$ we know $L(s^*-1)$ and $R(s^*)=R(s^*-1)+J_R(s^*)$.
+
+\emph{Building the result.} Copy the root-to-$s^*$ path. Off-path subtrees to the left of the path are taken from $L$, and those to the right from $R$. The new leaf stores $R(s^*)-L(s^*-1)$. Recompute the sums along the path, and set the base to $L(0)$.
+
+\emph{Correctness.} The resulting profile equals $L$ before $s^*$. At $s^*$ it equals $L(s^*-1)+R(s^*)-L(s^*-1)=R(s^*)$. After $s^*$ it follows the jumps of $R$, hence equals $R$. This matches Lemma~\ref{mo:lem-splice}.
+\end{proof}
+
+\subsection{Appending one factor}
+
+\begin{lemma}\label{mo:lem-append}
+Assume the following inputs:
+\begin{itemize}
+\item the $r$ column handles $f_0,\dots,f_{r-1}$ of an anti-Monge $d\times r$ matrix $C$;
+\item an anti-Monge $r\times c$ matrix $A$ in condensed form.
+\end{itemize}
+Then the $c$ column handles of $C\otimes A$ are obtained with $O(rH_0+c+\delta(A)H_0\lceil\log_2 r\rceil)$ operations. The number of leaf events is at most $(r-1)+\delta(A)\lceil\log_2r\rceil$.
+\end{lemma}
+
+\begin{proof}
+\emph{Setup.} Bucket the triples of $A$ by column in $O(c+\delta(A))$ time. Build a balanced outer tree over the candidate indices $i\in[r]$, with leaf offsets $a_i$. Each outer node $v$ stores a handle $E_v$ and a scalar tag $\tau_v$. The invariant is that $E_v$ is the envelope $\max_{i\in v}(f_i+a_i)$, where the offsets are reduced by the tags of the strict ancestors of $v$. In particular, the root stores the true envelope.
+
+\emph{Column $0$.} Set $a_i=A(i,0)$. A leaf's handle is that of $f_i$ with its base shifted by $a_i$, so no leaf event occurs. Each internal node merges its index-ordered children by Lemma~\ref{mo:lem-merge}. This costs $O(rH_0)$ in total and causes at most $r-1$ leaf events.
+
+\emph{Range additions.} To add $z$ to all offsets in an index interval:
+\begin{enumerate}
+\item At each fully covered node $v$, add $z$ to the base of $E_v$ and to $\tau_v$. No jump changes.
+\item Before descending into a partially covered node, push its tag into the bases and tags of its children, then reset the tag.
+\item After the descendants are updated, re-merge the node's children.
+\end{enumerate}
+
+\emph{Moving from column $j$ to column $j+1$.} Telescoping the condensed data gives
+\[
+A(i,j+1)-A(i,j)=[A(0,j+1)-A(0,j)]+\sum_{h<i}\Delta_A(h,j).
+\]
+So we first add $A(0,j+1)-A(0,j)$ at the root, which causes no leaf event. Then, for each triple $(h,j,q)$, we add $q$ on the suffix $[h+1,r-1]$. This suffix is nonempty because $h\le r-2$. The order of these additions is irrelevant, because Lemma~\ref{mo:lem-splice} holds for arbitrary current offsets.
+
+\emph{Cost of one suffix addition.} Only the at most $\lceil\log_2r\rceil$ partially covered internal nodes are re-merged. Hence one suffix addition costs $O(H_0\lceil\log_2r\rceil)$ and causes at most that many leaf events.
+
+\emph{Saving the column.} Afterwards every leaf offset equals $A(i,j+1)$, so the root envelope is exactly column $j+1$ of $C\otimes A$. Save the root handle by copying its base and root pointer. Mutating the outer tree later cannot alter saved handles, because inner nodes are immutable and bases are copied by value. Only the first row and first column of $A$ are read; no dense entries of $A$ are consulted.
+\end{proof}
+
+\subsection{Retained roots and the global leaf count}
+
+\paragraph{Initialization.}
+Build the tree for the first column of $A_1$ directly. This takes $O(d_0)$ time and causes $d_0-1$ leaf events. For each later column of $A_1$:
+\begin{itemize}
+\item add $A_1(0,j+1)-A_1(0,j)$ to the base;
+\item for each triple $(h,j,q)$, add $q$ to the jump at $s=h+1$ by a path-copying point update, which causes one leaf event.
+\end{itemize}
+This is correct because $J_{j+1}(s)=J_j(s)+\Delta_{A_1}(s-1,j)$.
+
+\paragraph{Retained roots.}
+We then apply Lemma~\ref{mo:lem-append} for $l=2,\dots,k$, using the column handles produced at stage $l-1$. These are valid inputs by Lemma~\ref{mo:lem-closure}. After each stage the outer tree is discarded. All inner nodes, and hence all intermediate roots, are retained and shared. No intermediate condensed product is ever extracted, and no cost depends on intermediate cores.
+
+\paragraph{Global count.}
+Summing over all stages, the number of leaf events is
+\[
+\mathcal L\le (d_0-1)+\delta(A_1)+\sum_{l=2}^{k}\big[(d_{l-1}-1)+\delta(A_l)\lceil\log_2 d_{l-1}\rceil\big]=O(S\log(S+1)).
+\]
+Each leaf event allocates $O(H_0)$ nodes. Every operation is exact addition, comparison, or index arithmetic. Using $H_0=O(\log(S+1))$, the total time and space, including bucketing and the outer trees, are
+\[
+O\Big(D+H_0\Big[d_0+\delta(A_1)+\sum_{l\ge2}\big(d_{l-1}+\delta(A_l)\log(d_{l-1}+1)\big)\Big]\Big)=O(S\log^2(S+1)).
+\]
+No dictionary or interning appears, so no third logarithm arises.
+
+\subsection{Core bound and exact extraction}
+
+\begin{theorem}\label{mo:thm-direct}
+The final column handles $g_0,\dots,g_{d_k-1}$ of $C=A_1\otimes\cdots\otimes A_k$ satisfy $\delta(C)\le\mathcal L=O(S\log S)$. The condensed form of $C$ is computed in $O(S\log^2S)$ time and space.
+\end{theorem}
+
+\begin{proof}
+\emph{Monotone jumps.} By Lemma~\ref{mo:lem-closure}, $C$ is anti-Monge, and for every $s\ge1$,
+\[
+J_{g_{j+1}}(s)-J_{g_j}(s)=\Delta_C(s-1,j)\ge0.
+\]
+So for fixed $s$, the sequence $j\mapsto J_{g_j}(s)$ is nondecreasing.
+
+\emph{Injection.} Map each nonzero $\Delta_C(s-1,j)$ to the pair $(s,J_{g_{j+1}}(s))$. This pair is carried by some leaf event, since every leaf at a position $s\ge1$ originates from one. The map is injective:
+\begin{itemize}
+\item different $s$ give different pairs;
+\item for fixed $s$, a nondecreasing sequence cannot strictly increase twice to the same value.
+\end{itemize}
+Hence $\delta(C)\le\mathcal L$. Coinciding values only reduce the number of distinct pairs. This is a whole-chain charge, not an iterated pairwise bound.
+
+\emph{Extraction.} For each $j$, compare $g_j$ and $g_{j+1}$ on aligned nodes. All leaf differences are nonnegative, so equal exact sums certify that a whole subtree has zero difference, even without interning; such subtrees are pruned. Positive differences are opened recursively. A differing leaf $s$ reports the triple $(s-1,j,J_{g_{j+1}}(s)-J_{g_j}(s))$. This is Russo's density-pruning idea~\cite[Lemma~13]{russo}, applied to jump trees. It costs $O(1)$ per pair of consecutive columns plus $O(H_0)$ per reported density, which is $O(d_k+\delta(C)H_0)$ overall.
+
+\emph{Boundary arrays.} The first row is $C(0,j)=$ the base of $g_j$. The first column is obtained by one in-order traversal of $g_0$ with running prefix sums.
+\end{proof}
+
+\paragraph{Orientation and offsets.}
+\begin{itemize}
+\item Index offsets are fixed throughout. A density at $(h,j)$ acts on the row jump at $s=h+1$ in profiles, and on the candidate suffix $[h+1,r-1]$ in outer trees. Bases always store the row-$0$ entries.
+\item Since $(A_1\otimes\cdots\otimes A_k)^{\top}=A_k^{\top}\otimes\cdots\otimes A_1^{\top}$, and transposition preserves the anti-Monge property and swaps the two boundary arrays, we may run the algorithm in the orientation where $H_0$ uses $\min(d_0,d_k)$.
+\end{itemize}
+
+\paragraph{From $S$ to $T$.}
+The redundant-interface compression of Section~\ref{mo:compress} adapts the pairwise Compress/Decompress idea of~\cite{gkk} to whole chains. It reduces the total dimension to $O(T)$ without increasing the total input core. It then recovers the original core with exactly the same cardinality, by expanding group boundaries, and restores the boundary arrays from stored offsets. Running Theorem~\ref{mo:thm-direct} on the compressed chain yields Part~1 of Theorem~\ref{mo:main}.
+
+This construction is not a strengthening of the pairwise bound $2(\delta(A)+\delta(B))$ of~\cite{gkk}; for two factors that bound remains sharper. It also does not answer interval-entry queries, which are the subject of Section~\ref{mo:oracle}.
+
+\section{Simultaneous interface compression}\label{mo:compress}
+
+\paragraph{Conventions.}
+Layer $i\in\{0,\dots,k\}$ has the states $[d_i]=\{0,\dots,d_i-1\}$, and $A_l$ is a $d_{l-1}\times d_l$ matrix.
+For $1\le l\le r\le k$ let $C_{[l,r]}=A_l\otimes\cdots\otimes A_r$.
+Thus $C_{[l,r]}(u,v)$ is the maximum of the weight
+\[
+w(s)=\sum_{m=l}^{r}A_m(s_{m-1},s_m)
+\]
+over all paths $s=(s_{l-1},\dots,s_r)$ with $s_m\in[d_m]$, $s_{l-1}=u$ and $s_r=v$.
+The density of a matrix $A$ is
+\[
+\Delta_A(u,v)=A(u,v)+A(u+1,v+1)-A(u,v+1)-A(u+1,v).
+\]
+The matrix $A$ is anti-Monge exactly when $\Delta_A\ge 0$.
+Its core is the set of triples $(u,v,\Delta_A(u,v))$ with $\Delta_A(u,v)\neq 0$, and $\delta(A)$ denotes the size of the core.
+The condensed representation of $A$ consists of its first row, its first column and its core.
+Telescoping gives
+\begin{equation}
+A(i,j)=A(i,0)+A(0,j)-A(0,0)+\sum_{u<i,\;v<j}\Delta_A(u,v).\tag{C1}
+\end{equation}
+
+\paragraph{Groups.}
+Let $0\le q\le d_i-2$. The boundary $q$ of layer $i$ separates the states $q$ and $q+1$. It is \emph{active} if either of the following holds:
+\begin{itemize}
+\item $i\ge 1$ and some core triple of $A_i$ has column $q$;
+\item $i\le k-1$ and some core triple of $A_{i+1}$ has row $q$.
+\end{itemize}
+At layer $0$ only the second condition applies, and at layer $k$ only the first.
+A \emph{group} is a maximal run of consecutive states that contains no active boundary.
+
+\begin{lemma}[Constant differences]
+Let $q,q'$ lie in one group of layer $i$.
+If $i\ge1$, then $A_i(u,q)-A_i(u,q')=A_i(0,q)-A_i(0,q')$ for every $u$.
+If $i\le k-1$, then $A_{i+1}(q,v)-A_{i+1}(q',v)=A_{i+1}(q,0)-A_{i+1}(q',0)$ for every $v$.
+\end{lemma}
+\begin{proof}
+Let $p$ be an inactive boundary and $i\ge1$.
+Consider the map $u\mapsto A_i(u,p+1)-A_i(u,p)$. Its increment from $u$ to $u+1$ is $\Delta_{A_i}(u,p)=0$, so the map is constant.
+Telescoping over the boundaries between $q$ and $q'$ gives the first identity.
+The row identity follows symmetrically.
+At layers $0$ and $k$ only the existing adjacent matrix is used, which matches the definition of activity there.
+\end{proof}
+
+\paragraph{Representatives and offsets.}
+For an internal layer $1\le i\le k-1$, put $\sigma_i(b)=A_i(0,b)+A_{i+1}(b,0)$.
+For a state $q$ of an internal layer, let $\rho(q)$ be the smallest state $b$ of the group of $q$ that maximizes $\sigma_i(b)$.
+In layers $0$ and $k$, let $\rho(q)$ be the first state of the group of $q$.
+Define the offsets
+\[
+\mathrm{out}_i(q)=A_{i+1}(q,0)-A_{i+1}(\rho(q),0)\quad(i<k),
+\qquad
+\mathrm{in}_i(q)=A_i(0,q)-A_i(0,\rho(q))\quad(i\ge1).
+\]
+By the lemma, for all $u$ and $v$,
+\begin{equation}
+A_{i+1}(q,v)=A_{i+1}(\rho(q),v)+\mathrm{out}_i(q),\qquad
+A_i(u,q)=A_i(u,\rho(q))+\mathrm{in}_i(q).\tag{C2}
+\end{equation}
+
+\begin{lemma}[Exchange]
+Let $1\le i\le k-1$. Then for every $u\in[d_{i-1}]$, $v\in[d_{i+1}]$ and $q\in[d_i]$,
+\[
+A_i(u,q)+A_{i+1}(q,v)\le A_i(u,\rho(q))+A_{i+1}(\rho(q),v).
+\]
+\end{lemma}
+\begin{proof}
+By (C2), the left side minus the right side equals $\mathrm{in}_i(q)+\mathrm{out}_i(q)=\sigma_i(q)-\sigma_i(\rho(q))$.
+This is at most $0$, and the bound does not depend on $u$ or $v$.
+\end{proof}
+
+Thus a single representative is best for every possible predecessor and every possible successor simultaneously.
+For min-plus Monge inputs we negate all entries.
+
+\paragraph{Compressed chain.}
+Let $R_i$ be the set of representatives of layer $i$, listed in increasing order, and let $\hat d_i=|R_i|$.
+Let $\hat A_l$ be the restriction of $A_l$ to the rows $R_{l-1}$ and the columns $R_l$.
+Write $\hat C_{[l,r]}=\hat A_l\otimes\cdots\otimes\hat A_r$.
+
+\begin{theorem}[Interval restoration]
+For all $1\le l\le r\le k$, $u\in[d_{l-1}]$ and $v\in[d_r]$,
+\[
+C_{[l,r]}(u,v)=\hat C_{[l,r]}(\rho(u),\rho(v))+\mathrm{out}_{l-1}(u)+\mathrm{in}_r(v).
+\]
+Moreover, take any optimal compressed path from $\rho(u)$ to $\rho(v)$ and replace its two endpoints by $u$ and $v$. The result is an optimal original path.
+\end{theorem}
+\begin{proof}
+\emph{Step 1: moving the endpoints.}
+Let $s$ be any path from $u$ to $v$. Let $s'$ agree with $s$ except that $s'_{l-1}=\rho(u)$ and $s'_r=\rho(v)$.
+\begin{itemize}
+\item If $l<r$, the two endpoints occur in different terms of $w$. By (C2), $w(s)=w(s')+\mathrm{out}_{l-1}(u)+\mathrm{in}_r(v)$.
+\item If $l=r$, apply the row identity and then the column identity at row $\rho(u)$:
+\[
+A_l(u,v)=A_l(\rho(u),v)+\mathrm{out}_{l-1}(u)=A_l(\rho(u),\rho(v))+\mathrm{out}_{l-1}(u)+\mathrm{in}_r(v).
+\]
+\end{itemize}
+The map $s\mapsto s'$ is a bijection from paths $u\to v$ to paths $\rho(u)\to\rho(v)$. Hence
+\[
+C_{[l,r]}(u,v)=C_{[l,r]}(\rho(u),\rho(v))+\mathrm{out}_{l-1}(u)+\mathrm{in}_r(v).
+\]
+
+\emph{Step 2: compressing the internal layers.}
+Every intermediate layer $m$ with $l\le m\le r-1$ satisfies $1\le m\le k-1$, so it is a globally internal layer.
+Take any path $s'$ from $\rho(u)$ to $\rho(v)$. Replace $s'_m$ by $\rho(s'_m)$, one layer $m$ at a time, in any order.
+Each replacement changes only the two terms incident to layer $m$. By the exchange lemma it does not decrease $w$, whether or not the neighbouring states were already replaced.
+The final path uses only representatives, so it is a path of the compressed chain. Hence $C_{[l,r]}(\rho(u),\rho(v))\le\hat C_{[l,r]}(\rho(u),\rho(v))$.
+Conversely, every compressed path is an original path with the same weight, which gives equality.
+
+\emph{Witness.}
+An optimal compressed path is an original path from $\rho(u)$ to $\rho(v)$ of maximum weight. By Step 1, swapping in the endpoints $u$ and $v$ adds exactly $\mathrm{out}_{l-1}(u)+\mathrm{in}_r(v)$, so the new path is optimal.
+\end{proof}
+
+A query endpoint layer may be globally internal, and the query endpoint may be a state that is absent from the compressed chain. Step 1 handles this case, because it uses only (C2) and never the optimality of $\rho$.
+Therefore one global elimination of the internal groups serves every subrange query, not only the full product.
+
+\begin{lemma}[Size]
+The representative counts satisfy $\sum_i\hat d_i\le k+1+2\sum_l\delta(A_l)\le 2T$.
+Moreover $\hat A_l$ is anti-Monge and $\delta(\hat A_l)\le\delta(A_l)$.
+\end{lemma}
+\begin{proof}
+\emph{Representative counts.}
+Each active boundary is witnessed by a core triple.
+Hence layer $0$ has at most $1+\delta(A_1)$ groups and layer $k$ has at most $1+\delta(A_k)$ groups.
+An internal layer $i$ has at most $1+\delta(A_i)+\delta(A_{i+1})$ groups.
+Summing over all layers gives the first claim.
+
+\emph{Restricted densities.}
+Let $B(a,b)=A(r_a,c_b)$ for rows $r_0<\dots<r_p$ and columns $c_0<\dots<c_q$. By (C1),
+\[
+\Delta_B(a,b)=\sum_{r_a\le u<r_{a+1}}\;\sum_{c_b\le v<c_{b+1}}\Delta_A(u,v)\ge0.
+\]
+So $\Delta_B(a,b)\neq0$ only if the half-open rectangle $[r_a,r_{a+1})\times[c_b,c_{b+1})$ contains a core triple of $A$.
+These rectangles are pairwise disjoint.
+Densities lying before $r_0$ or $c_0$, or at or after $r_p$ or $c_q$, feed no core cell of $B$. They affect only its boundary values.
+\end{proof}
+
+\begin{lemma}[Construction]
+The compressed chain in condensed form, together with the arrays $\rho$, the ranks of the representatives, $\mathrm{in}$ and $\mathrm{out}$, can be computed in $O(D+T\log T)$ time.
+\end{lemma}
+\begin{proof}
+\begin{enumerate}
+\item[(a)] Boolean arrays of the active boundaries are filled by one scan of all cores, in time $O(D+\sum\delta_l)$.
+\item[(b)] The values $\sigma_i$ are read from the first row of $A_i$ and the first column of $A_{i+1}$.
+One scan of each group then fixes $\rho$, the ranks within $R_i$, and both offsets, in time $O(D)$.
+\item[(c)] For each layer $i$, an array $\beta_i(x)=\max\{a:R_i[a]\le x\}$ is computed by a scan, with $\beta_i(x)=-1$ if no such $a$ exists. This takes $O(d_i)$ time.
+For a core triple $(u,v,\Delta)$ of $A_l$, put $a=\beta_{l-1}(u)$ and $b=\beta_l(v)$.
+Discard the triple if $a\in\{-1,\hat d_{l-1}-1\}$ or $b\in\{-1,\hat d_l-1\}$. Otherwise emit $((a,b),\Delta)$.
+Sort the emitted pairs and add up equal keys, in time $O(\delta_l\log T)$.
+All densities are positive, so no sum cancels. By the size lemma, the result is exactly the core of $\hat A_l$.
+\item[(d)] By (C1), $\hat A_l(0,b)=A_l(r_0,0)+A_l(0,c_b)-A_l(0,0)+P(c_b)$, where $P(c)=\sum_{u<r_0,\,v<c}\Delta_{A_l}(u,v)$.
+Bucket the core triples with $u<r_0$ by column and take prefix sums over the columns.
+The first column is handled symmetrically, using the triples with $v<c_0$ bucketed by row.
+This costs $O(d_{l-1}+d_l+\delta_l)$. These sums include the triples discarded in (c), as they must.
+\end{enumerate}
+Summing over all factors gives $O(D+T\log T)$ time. The output has condensed size $O(T)$, plus $O(D)$ words of port arrays.
+\end{proof}
+
+\begin{theorem}[Whole product]
+The product $C=C_{[1,k]}$ satisfies $\delta(C)=\delta(\hat C_{[1,k]})=O(T\log T)$.
+Its condensed representation can be constructed in $O(D+T\log^2T)$ time and has size $O(d_0+d_k+T\log T)$.
+\end{theorem}
+\begin{proof}
+\emph{The compressed product.}
+In the compressed chain, the dimensions and the cores have total size $O(T)$.
+The direct whole-chain construction (\ref{mo:main}), built on the sweep of Section~\ref{mo:profiles}, therefore yields $\hat C=\hat C_{[1,k]}$ with core size $O(T\log T)$ in $O(T\log^2T)$ time.
+
+\emph{Core of the original product.}
+Interval restoration with $l=1$ and $r=k$ gives $C(u,v)=\hat C(\rho(u),\rho(v))+\mathrm{out}_0(u)+\mathrm{in}_k(v)$.
+Terms that depend only on $u$ or only on $v$ cancel in $\Delta_C$.
+\begin{itemize}
+\item If $u$ and $u+1$ share a group, then $\rho(u)=\rho(u+1)$ and $\Delta_C(u,v)=0$. Columns behave symmetrically.
+\item Otherwise $\rho(u)$ and $\rho(u+1)$ are consecutive representatives, of ranks $a$ and $a+1$. Similarly, $\rho(v)$ and $\rho(v+1)$ have ranks $b$ and $b+1$, and then $\Delta_C(u,v)=\Delta_{\hat C}(a,b)$.
+\end{itemize}
+So the map sending $(a,b)$ to (last state of group $a$ of layer $0$, last state of group $b$ of layer $k$) is a density-preserving bijection from the core of $\hat C$ onto the core of $C$. It is evaluated in $O(\delta(\hat C))$ time.
+
+\emph{Boundary vectors.}
+In layer $k$ we have $\rho(0)=0$, hence $\mathrm{in}_k(0)=0$; likewise $\mathrm{out}_0(0)=0$. Therefore
+\[
+C(u,0)=\hat C(\rho(u),0)+\mathrm{out}_0(u),\qquad C(0,v)=\hat C(0,\rho(v))+\mathrm{in}_k(v).
+\]
+This costs $O(d_0+d_k)$.
+The large dimensions are only scanned and output, and carry no logarithmic factor.
+\end{proof}
+
+\begin{remark}
+The simultaneous elimination of groups at all interfaces, and its extension to subranges through endpoint offsets, globalizes the pairwise redundant-index Compress/Decompress idea of~\cite{gkk}.
+For a single product the pairwise bound of~\cite{gkk}, which is linear with factor~$2$, is stronger than what our chain bound gives when $k=2$.
+Our $O(T\log T)$ bound is a global statement about whole chains. The interval and whole-chain algorithms are separate from the pairwise multiplication theorem of~\cite{gkk}.
+As an independent sanity check (not part of the proof), the restoration identity was tested on 1{,}000 random chains. All $145{,}662$ interval entries matched, and the full-product core counts were equal in every case.
+\end{remark}
+
+\section{Static interval queries}\label{mo:oracle}
+
+Let $S=2+k+\sum_i d_i+\sum_l\delta(A_l)$ and $H=\lceil\log_2(S+2)\rceil$.
+The model is static and has no factor edits; updates are treated in Sections~\ref{mo:dynamic} and~\ref{mo:segment}.
+
+\begin{theorem}
+After deterministic preprocessing in $S^{1+o(1)}$ time and space, exact real comparisons suffice to answer any query $C_{[l,r]}(i,j)$ in $O(H^3)$ worst-case time.
+A maximizing sequence of intermediate states can be reported in $O((r-l+1)H^3)$ additional time.
+All entries are finite and the dimensions are arbitrary. Min-plus Monge inputs are handled by negation.
+\end{theorem}
+
+\begin{corollary}
+The same queries can be answered after $O(D+T^{1+o(1)})$ preprocessing, in $O(\log^3(T+2))$ time per query, and a witness is reported in $O((r-l+1)\log^3(T+2))$ time.
+\end{corollary}
+\begin{proof}
+Apply the theorem to the compressed chain of Section~\ref{mo:compress}. Its parameter satisfies $\hat S\le 2+k+2T+\sum\delta_l=O(T)$, and it is built in $O(D+T\log T)$ time.
+A query looks up $\rho(i)$, $\rho(j)$, their ranks and the two offsets in arrays, in $O(1)$ time, and then adds the offsets.
+Compressed witness states are original states, so interval restoration turns a compressed witness into an original one.
+\end{proof}
+
+\paragraph{Balanced cuts.}
+Fix a balanced binary tree on the factor indices $1,\dots,k$.
+A node with interval $[a,b]$, $a<b$, has the split $X=\lfloor(a+b)/2\rfloor$, the children $[a,X]$ and $[X+1,b]$, and the shared state set $I_0=[d_X]$.
+For every $l\in[a,X]$ and $i\in[d_{l-1}]$, store the actual row profile
+\[
+F_{l,i}(t)=C_{[l,X]}(i,t),\qquad t\in I_0.
+\]
+For every $r\in[X+1,b]$ and $j\in[d_r]$, store the actual column profile
+\[
+G_{r,j}(t)=C_{[X+1,r]}(t,j),\qquad t\in I_0.
+\]
+Let $l\le r$. If $l<r$, exactly one node has $l\le X<r$, namely the lowest common ancestor of the leaves $l$ and $r$. By associativity of $\otimes$,
+\begin{equation}
+C_{[l,r]}(i,j)=\max_{t\in I_0}\bigl(F_{l,i}(t)+G_{r,j}(t)\bigr).\tag{Q}
+\end{equation}
+
+\emph{Right profiles.}
+Run the persistent column-product sweep of Section~\ref{mo:profiles} over $A_{X+1},A_{X+2},\dots,A_b$, with the original source states $t\in I_0$ held fixed.
+For each $A_r$, retain the roots of all its columns $j\in[d_r]$. These roots are $G_{r,j}$.
+
+\emph{Left profiles.}
+Note that $(A_l\otimes\cdots\otimes A_X)^{\mathsf T}=A_X^{\mathsf T}\otimes\cdots\otimes A_l^{\mathsf T}$.
+Sweep $A_X^{\mathsf T},A_{X-1}^{\mathsf T},\dots,A_a^{\mathsf T}$ in the same way. The output columns of these reversed and transposed products are exactly the rows $F_{l,i}$.
+Transposition swaps the first row with the first column and transposes the core triples, since $\Delta_{A^{\mathsf T}}(v,u)=\Delta_A(u,v)$. Hence it preserves the anti-Monge property and the condensed size.
+Reversing the order of the factors needs no reversal of state orderings.
+
+\emph{Singleton intervals.}
+If $l=r$ and $k\ge2$, leaf $l$ is the left child of its parent, so $l=X$ and $A_l(i,j)=F_{l,i}(j)$, or it is the right child, so $l=X+1$ and $A_l(i,j)=G_{l,j}(i)$.
+If $k=1$, one additional right sweep over $A_1$ with $I_0=[d_0]$ stores $G_{1,j}(t)=A_1(t,j)$.
+
+\paragraph{Profile trees with a dummy jump.}
+Fix a balanced tree over the exact site interval $[0,d_X-1]$, with depth at most $\lceil\log_2 d_X\rceil\le H$.
+
+\emph{Representation.}
+A profile $f$ is stored as its base $f(0)$ and a jump array $J_f$ with $J_f(0)=0$ (a dummy) and $J_f(t)=f(t)-f(t-1)$ for $t\ge1$.
+Then $f(t)=f(0)+\sum_{u=0}^{t}J_f(u)$.
+Inner nodes store their mass, which is the sum of possibly signed jumps, together with handles to their children.
+
+\emph{Operations.}
+A uniform additive shift changes only the base.
+A max splice reuses a prefix and a suffix, creates at most one fresh boundary jump, and allocates $O(H)$ nodes, exactly as in Section~\ref{mo:profiles}, in the splicing spirit of~\cite{km,korogi}. Adding the dummy leaf, which is always zero in full roots, changes nothing there.
+Values are read in $O(H)$ time from the base and mass prefixes.
+All comparisons are exact real comparisons, with no rank quantization.
+
+\emph{Labels.}
+For an aligned node interval $I=[a,b]$, a handle represents the normalized term $f_I(t)=\sum_{u=a}^{t}J_f(u)$ for $t\in I$.
+On $I$ it differs from $f$ by the constant $f(0)+\sum_{u<a}J_f(u)$, so the maximizing sites of any sum $f+g$ restricted to $I$ coincide for $f$ and $f_I$.
+A \emph{label} is the pair (absolute interval $I$, normalized jump handle); additive shifts are excluded from it.
+
+\emph{Interning.}
+Handles are interned by exact leaf value, or by the ordered pair of child handles, in balanced deterministic dictionaries. This takes $O(H)$ time per lookup, and handles fit in $O(H)$ bits.
+No probabilistic fingerprints are used.
+Thus equal handles at the same absolute interval represent equal jump arrays.
+
+\emph{Comparing two right profiles.}
+Two right jump arrays from one cut share the same layout.
+To compare them on the suffix after $t$, cover the suffix by $O(H)$ aligned subtrees and skip identical handles.
+Then descend into the first mismatching subtree: go left if the left child handles differ, and right otherwise.
+Unequal interned handles must contain a differing leaf, so the comparison takes $O(H)$ node operations.
+
+\emph{Queries use no dictionaries.}
+All roots, child handles and witness roots are pointers built during preprocessing. Hence queries perform no dictionary lookups; a dictionary access per query would cost an extra factor of $H$.
+
+\paragraph{History and label count.}
+By Section~\ref{mo:profiles}, a sweep over a consecutive factor list allocates $O((\text{sum of dimensions}+\text{sum of cores})H^2)$ elementary nodes and operations. Retaining all column roots of every stage adds $O(\text{sum of dimensions})$ pointers.
+We run one sweep on each side of every cut.
+A factor and its dimensions take part only at the $O(\log k)\subseteq O(H)$ tree nodes containing it.
+Hence the total number of elementary operations is $O(SH^3)$, and interning multiplies this by at most $H$. Stored root pointers total $O(D\log k)$.
+
+The initial jump tree of a cut has $O(d_X)$ nodes.
+Each $X\in\{1,\dots,k-1\}$ is the split of at most one tree node, so $\sum_X d_X\le D$.
+Every absolute node is of one of two kinds:
+\begin{itemize}
+\item it belongs to an initial tree, which already accounts for zero-valued or identical handles repeated at many absolute positions; or
+\item it is one of the $O(H)$ nodes of a path copy.
+\end{itemize}
+Reused subtrees keep their absolute interval and create no new descendants.
+Consequently the number of distinct absolute \emph{left} labels over all cuts is $O(SH^3)$, counting the initial-tree labels and all descendants of stored profiles.
+Solvers are built for these labels only; no labels are created per endpoint pair.
+Right profiles are fully materialized, so no guide probe ever recomputes a product.
+
+Single-site labels are trivial, since their only site wins.
+An all-zero jump interval is \emph{not} assumed to have its first site as winner, because right profiles need not be monotone in $t$. Such an interval is processed as an ordinary label.
+No geometric or sparse-grid structure is used anywhere.
+
+\paragraph{Answering queries.}
+Section~\ref{mo:guides} completes the proof by evaluating~(Q).
+For each absolute left label it builds a guide solver, following the recursion that~\cite{akiba} uses for unweighted two-dimensional LIS.
+A solver returns a maximizer $t^\ast$ of $f_I+G$ over $I$ for any right profile $G$ of the same cut, using only the suffix comparisons and score accesses above. It runs in $O(H^3)$ time, and all solvers together use $S^{1+o(1)}$ preprocessing time and space.
+
+A query proceeds as follows:
+\begin{enumerate}
+\item Locate the cut node in $O(\log k)$ time.
+\item Fetch the roots of $F_{l,i}$ and $G_{r,j}$ in $O(1)$ time.
+\item Obtain $t^\ast$ from the guide solver in $O(H^3)$ time.
+\item Return $F_{l,i}(t^\ast)+G_{r,j}(t^\ast)$, computed in $O(H)$ time.
+\end{enumerate}
+
+\emph{Witness.}
+To report a witness, recurse on $(l,X,i,t^\ast)$ and on $(X+1,r,t^\ast,j)$, stopping at singletons.
+An optimal path through $t^\ast$ is the concatenation of optimal subpaths, so the recursion is correct.
+The recursion tree is binary with $r-l+1$ leaves, so it makes at most $2(r-l+1)-1$ calls of cost $O(H^3)$ each.
+
+\subsection{Activity and guides}\label{mo:guides}
+
+This subsection builds, for a fixed cut and a fixed left label, a solver that returns the smallest maximizing intermediate state for an arbitrary right endpoint. Several ingredients come from Akiba's guides for unweighted two-dimensional range LIS~\cite{akiba}: the lookup shape, activity intervals, last-active witnesses and stride scheduling. That work is the Hexagon preprint hexagon:2612.06589v1, not an arXiv identifier.
+
+The geometric parts of Akiba's argument (grid realization, fractional floors) are not used here. They are replaced by three purely algebraic facts about finite real anti-Monge chains with arbitrary positive dimensions. We do not claim the guide technique itself.
+
+\paragraph{Setting.}
+Factor $A_l$ has size $d_{l-1}\times d_l$. Fix a factor-tree node with cut $X$ and right boundary $R$. For $X<r\le R$ and $0\le j<d_r$ put
+\[
+G_{r,j}(t)=(A_{X+1}\otimes\cdots\otimes A_r)[t,j],\qquad 0\le t<d_X .
+\]
+All entries are finite, and every such product is anti-Monge. That is, for $t<t'$ and $j<j'$,
+\[
+M[t,j]+M[t',j']\ \ge\ M[t,j']+M[t',j],
+\]
+equivalently $G_{r,j'}-G_{r,j}$ is nondecreasing in $t$ whenever $j<j'$.
+
+Fix a nonempty interval $I$ of sites and an arbitrary real label $f:I\to\mathbb R$. Put $\sigma_{r,j}(t)=f(t)+G_{r,j}(t)$. Let $w(r,j)$ be the smallest $t\in I$ maximizing $\sigma_{r,j}$, and let $W(r)=\{w(r,j):0\le j<d_r\}$.
+
+Let $H=\lceil\log_2(S+2)\rceil$. Then $H$ bounds the logarithms of $k$, of every $d_r$ and of the number of rows.
+
+\paragraph{Lemma 1 (rows).} For fixed $r$, the map $j\mapsto w(r,j)$ is nondecreasing.
+
+\emph{Proof.} Let $j<j'$, $t=w(r,j)$, and suppose $t'=w(r,j')<t$.
+\begin{itemize}
+\item Since $t'<t$ and $t$ is the smallest maximizer, $\sigma_{r,j}(t')<\sigma_{r,j}(t)$.
+\item By anti-Monge, $G_{r,j'}(t')-G_{r,j}(t')\le G_{r,j'}(t)-G_{r,j}(t)$.
+\end{itemize}
+Adding the two gives $\sigma_{r,j'}(t')<\sigma_{r,j'}(t)$, contradicting the choice of $t'$. $\square$
+
+\paragraph{Lemma 2 (winner sets shrink).} If $X<r<r'\le R$, then $W(r')\subseteq W(r)$.
+
+\emph{Proof.} Let $B=A_{r+1}\otimes\cdots\otimes A_{r'}$. By associativity,
+\[
+G_{r',j'}(t)=\max_{0\le h<d_r}\bigl(G_{r,h}(t)+B[h,j']\bigr).
+\]
+Let $t'=w(r',j')$, let $h$ attain this maximum at $t'$, and let $s=w(r,h)$. Then
+\[
+\sigma_{r',j'}(s)\ \ge\ \sigma_{r,h}(s)+B[h,j']\ \ge\ \sigma_{r,h}(t')+B[h,j']\ =\ \sigma_{r',j'}(t').
+\]
+Hence $s$ maximizes $\sigma_{r',j'}$.
+\begin{itemize}
+\item If $s<t'$, this contradicts the smallest-tie choice of $t'$.
+\item If $s>t'$, then $\sigma_{r,h}(t')<\sigma_{r,h}(s)$ strictly, so $\sigma_{r',j'}(s)>\sigma_{r',j'}(t')$, a contradiction.
+\end{itemize}
+Thus $t'=s\in W(r)$. $\square$
+
+This nesting is the algebraic substitute for the skipped-floor mechanism of the LIS setting. It needs no fractional interpolation and no tracking of an endpoint across rows of different dimension.
+
+\paragraph{Lemma 3 (valley).} Let $X<r\le r'\le R$ and let $j,j'$ be arbitrary. Then $D=G_{r',j'}-G_{r,j}$ satisfies
+\[
+D(y)\le\max\bigl(D(z),D(s)\bigr)\quad\text{for all } z<y<s \text{ in } I .
+\]
+
+\emph{Proof.} If $r'=r$, then $D$ is monotone by anti-Monge, and monotone functions satisfy the inequality.
+
+Otherwise, with $B$ as above,
+\[
+D(t)=\max_h\bigl(G_{r,h}(t)-G_{r,j}(t)+B[h,j']\bigr).
+\]
+Each term is nonincreasing for $h<j$, nondecreasing for $h>j$, and constant for $h=j$. Let $N$ be the maximum over $h\le j$ and $P$ the maximum over $h\ge j$. Both are defined because both include $h=j$. Then $N$ is nonincreasing, $P$ is nondecreasing, and $D=\max(N,P)$. Therefore
+\[
+D(y)=\max\bigl(N(y),P(y)\bigr)\le\max\bigl(N(z),P(s)\bigr)\le\max\bigl(D(z),D(s)\bigr). \qquad\square
+\]
+
+\paragraph{Lemma 4 (activity).} Call $J=[a,b]\subseteq I$ \emph{active at $r$} if $W(r)\cap J\neq\emptyset$; winners are always taken in the contest on $I$.
+\begin{enumerate}
+\item[(i)] The rows at which $J$ is active form an initial segment $\{X+1,\dots,r^*_J\}$, possibly empty.
+\item[(ii)] Activity at $r$ is decided with $O(\log(d_r+1))$ winner probes.
+\item[(iii)] The row $r^*_J$, an endpoint $j^*$ and a witness $t^*=w(r^*_J,j^*)\in J$ are found with $O(H^2)$ probes.
+\end{enumerate}
+
+\emph{Proof.}
+(i) follows from Lemma 2.
+
+(ii) By Lemma 1, binary-search the first $j$ with $w(r,j)\ge a$. Then $J$ is active iff such a $j$ exists and $w(r,j)\le b$; any later endpoint has a winner at least as large.
+
+(iii) If $J$ is inactive at $X+1$, the activity is empty. Otherwise binary-search the last active row, which takes $O(H)$ tests of $O(H)$ probes each. Take $j^*$ to be the endpoint found by the test at $r^*_J$.
+
+We store $(r^*_J,j^*,t^*)$ together with the right-profile handle of $G_{r^*_J,j^*}$. $\square$
+
+\paragraph{Lemma 5 (direction).} Let $(r^*,j^*,t^*)$ be the witness of $J$, let $r\le r^*$ and $0\le j<d_r$, and set $D=G_{r^*,j^*}-G_{r,j}$ on $I$. Let $s$ be the smallest site of $I$ with $s>t^*$ and $D(s)\neq D(t^*)$.
+\begin{itemize}
+\item[(a)] If $s$ exists and $D(s)<D(t^*)$, then $w(r,j)\ge t^*$.
+\item[(b)] Otherwise $w(r,j)\le t^*$.
+\end{itemize}
+
+\emph{Proof.} By Lemma 3, $D$ is a valley.
+
+(a) Let $z<t^*$ with $z\in I$. Applying the valley inequality to $z<t^*<s$ and using $D(s)<D(t^*)$ gives $D(z)\ge D(t^*)$. Since $t^*$ is the smallest winner of $(r^*,j^*)$ on $I$, we have $\sigma_{r^*,j^*}(z)<\sigma_{r^*,j^*}(t^*)$. Subtracting $D(z)\ge D(t^*)$ gives $\sigma_{r,j}(z)<\sigma_{r,j}(t^*)$, so $w(r,j)\ge t^*$.
+
+(b) We show $D(z)\ge D(t^*)$ for every $z>t^*$.
+\begin{itemize}
+\item For $z<s$, or when $s$ does not exist, $D(z)=D(t^*)$.
+\item For $z\ge s$, suppose $D(z)<D(t^*)$. Then $D(s)>\max(D(t^*),D(z))$ with $t^*<s<z$, contradicting the valley inequality.
+\end{itemize}
+Since $\sigma_{r^*,j^*}(z)\le\sigma_{r^*,j^*}(t^*)$, it follows that $\sigma_{r,j}(z)\le\sigma_{r,j}(t^*)$. Ties choose the smaller site, so $w(r,j)\le t^*$. $\square$
+
+Since $D$ is constant on $[t^*,s-1]$, the site $s$ is the first index after $t^*$ at which the jump sequences of $G_{r^*,j^*}$ and $G_{r,j}$ differ. The sign of $D(s)-D(t^*)$ equals the sign of the difference of the two jumps at $s$. With the persistent interned jump roots of Section~\ref{mo:profiles}, this test costs $O(H)$.
+
+The orientation is the natural one: increasing $t$ with smallest-site ties. Reversing the site order and choosing the largest site would recover Akiba's convention; we do not do so.
+
+\paragraph{Guides.}
+Fix the balanced site tree on $[0,d_X)$ in which children have strictly smaller height and leaves have height $0$. A \emph{guide} is attached to each triple $(X,I,f)$ where $I$ is a tree node and $f$ is a distinct absolute left label restricted to $I$. The guide for $(X,I,f)$ with stride $h\ge1$ consists of:
+\begin{itemize}
+\item the \emph{exposed} nodes: descendants of $I$ at depth at most $h$, stopping at leaves;
+\item the \emph{terminal} nodes: exposed nodes at depth $h$, together with exposed leaves;
+\item for every exposed $J$, the data $r^*_J$ and the witness of Lemma 4, measured in the contest on $I$ itself, not in a child-local contest;
+\item for every terminal $J$, a pointer to the guide of $(X,J,f|_J)$, which has smaller height.
+\end{itemize}
+The solver of a leaf returns its unique site.
+
+Guides are built by increasing height. A probe $w(r,j)$ on $I$ queries the solvers of the two children $I_1<I_2$ of $I$, obtaining $w_1$ and $w_2$. It returns $w_1$ if $\sigma_{r,j}(w_1)\ge\sigma_{r,j}(w_2)$ and $w_2$ otherwise. This is exactly the smallest maximizer on $I$, and both child solvers already exist, so the construction is not circular.
+
+\paragraph{Lemma 6 (lookup).} Given $(r,j)$, the guide of $(X,I,f)$ returns $w=w(r,j)$. Beyond navigation it makes at most two calls to solvers of strictly smaller height.
+
+\emph{Proof.} The procedure keeps a current exposed node $J$ and a pending solver $P$ for an interval $K$, or no pending solver. It maintains the following invariant.
+
+\smallskip
+\noindent\textbf{Invariant.} Either $w\in J$, or $P$ exists, $\max K<\min J$, and $w$ is the local smallest winner on $K$.
+\smallskip
+
+\noindent Initially $J=I$ and there is no pending solver. If the smallest maximizer on $I$ lies in $K$, it is also the smallest maximizer on $K$. At an internal exposed $J$ with children $J_1<J_2$, proceed as follows.
+
+\begin{enumerate}
+\item \emph{$J_1$ is inactive at $r$,} that is, $r>r^*_{J_1}$. Then $W(r)\cap J_1=\emptyset$, so $w\notin J_1$. Move to $J_2$ and keep $P$.
+
+\item \emph{$J_1$ is active at $r$.} The terminals below $J_1$ partition $J_1$, so one of them is active. Find the rightmost active one, $T$: from $J_1$, descend into the right child if it is active and otherwise into the left child, which must then be active. This takes at most $h$ constant-time tests. Then $r\le r^*_T$, so Lemma 5 applies to the witness $t^*\in T$.
+ \begin{enumerate}
+ \item[(a)] \emph{$w\le t^*$.} All sites of $J_2$ exceed $t^*$, so $w\notin J_2$. Move to $J_1$ and keep $P$.
+ \item[(b)] \emph{$w\ge t^*$.} Sites of $K$ and sites of $J_1$ left of $T$ are smaller than $t^*$, so they are excluded; the case $w=t^*$ lies in $T$. Terminals of $J_1$ right of $T$ are inactive, so they do not contain $w$. Hence $w\in T\cup J_2$. If $w\in T$, it is the local smallest winner on $T$. Replace $P$ by the solver of $T$ and move to $J_2$.
+ \end{enumerate}
+\end{enumerate}
+
+Lemma 5 is unconditional, so every step preserves the invariant even when $w$ is pending.
+
+At a terminal $J$, call the solver of $J$ and the solver $P$ if it exists. Compare the original scores $\sigma_{r,j}$, breaking ties toward the smaller site. By the invariant, $w$ is one of the candidates. Since $w$ has the maximum score and is the smallest site attaining it, the comparison returns $w$. $\square$
+
+\emph{Cost of a lookup.} There are at most $h\le H$ internal steps. Each costs $O(h)$ for the activity tests plus $O(H)$ for the direction test. The final step needs two score evaluations of $O(H)$ each. With $Q(\cdot)$ the worst-case query time of a solver, the total is
+\[
+O(H^2)+2\,Q(\text{terminal or pending}).
+\]
+
+\paragraph{Lemma 7 (height groups).} Put $q=\lceil\log_2(H+2)\rceil$ and $L=\lceil H/q\rceil+q$.
+\begin{itemize}
+\item Group $0$ is height $0$.
+\item For $1\le j\le q$, group $j$ consists of the heights in $(\Lambda_{j-1},\Lambda_j]$, where $\Lambda_0=0$ and $\Lambda_j=\Lambda_{j-1}+L-j+1$, truncated at $H$.
+\item A guide in group $j$ uses stride $h_j=L-j+1\ge1$.
+\end{itemize}
+Then the groups cover all heights, every solver answers in $O(H^3)$ worst-case time, and preprocessing time and space are $O(SH^8 2^L)=S^{1+o(1)}$.
+
+\emph{Proof.} \emph{Coverage.} We have $\Lambda_q=qL-q(q-1)/2\ge H+q^2-q^2/2\ge H$.
+
+\emph{Query time.} A node of height at most $\Lambda_j$ descended $h_j$ levels reaches height at most $\Lambda_{j-1}$, or a leaf. So the terminal and pending solvers of a group-$j$ guide lie in groups below $j$. With $Q_0=O(1)$, Lemma 6 gives
+\[
+Q_j\le 2Q_{j-1}+cH^2,\qquad\text{hence}\qquad Q_j=O(2^jH^2).
+\]
+Since $2^q<2(H+2)$, every solver answers in $O(H^3)$.
+
+\emph{Construction of one guide.} A group-$j$ guide has fewer than $2^{h_j+1}$ exposed nodes. Each needs $O(H^2)$ probes by Lemma 4. Each probe calls two child solvers, which lie in groups at most $j$ and cost $O(2^jH^2)$, plus $O(H)$ for score evaluation. Since $h_j+j=L+1$, the cost per guide is
+\[
+O(2^{h_j}H^2\cdot 2^jH^2)=O(2^LH^4).
+\]
+
+\emph{Total.} The number of distinct absolute left labels on site-tree nodes, over all cuts, is $O(SH^3)$ by the left-profile construction of Section~\ref{mo:profiles}. This gives $O(SH^72^L)$ elementary operations and words. Exact deterministic dictionaries keyed by persistent handles add at most an $O(H)$ factor, giving $O(SH^82^L)$.
+
+\emph{Subpolynomial overhead.} We have $L\le H/\log_2(H+2)+\log_2(H+2)+2$, so
+\[
+2^L=2^{O(\log S/\log\log S)}=S^{o(1)}.
+\]
+Queries use only prebuilt pointers, exact real additions and comparisons, and already materialized jump roots; no interning happens at query time, so the $O(H^3)$ bound is worst case. $\square$
+
+We do not use Akiba's integer packing or rank-vector machinery~\cite{akiba}. Such machinery might give faster queries, but no such bound is claimed here.
+
+\paragraph{Interval entries with exact endpoints.}
+Consider $(A_l\otimes\cdots\otimes A_r)[i,j]$ with arbitrary $0\le i<d_{l-1}$ and $0\le j<d_r$.
+
+\emph{Case $l=r$.} The entry is read from the stored single-factor representation in $O(\log^2S)$ time.
+
+\emph{Case $l<r$.} Locate in $O(\log k)$ the factor-tree node whose cut $X$ satisfies $l\le X<r$. Take the stored left row $F_{l,i}(t)=(A_l\otimes\cdots\otimes A_X)[i,t]$ and the right column $G_{r,j}$. Both are actual profiles over the shared domain $[0,d_X)$, and by associativity
+\[
+(A_l\otimes\cdots\otimes A_r)[i,j]=\max_t\bigl(F_{l,i}(t)+G_{r,j}(t)\bigr).
+\]
+Make one call to the guide of the full left label $F_{l,i}$ on the root interval; additive base normalizations do not change the winner. Reading both actual profile values at the returned $t$ costs $O(H)$, and their sum is the exact entry.
+
+\emph{Total and scope.} The total time is $O(H^3+\log k)=O(H^3)$. No grid, bonus, split clipping, artificial floor or multiple left components is involved, and every state is feasible because all entries are finite. Combined with the array endpoint maps of Section~\ref{mo:compress}, this yields the query bound of Theorem~\ref{mo:main}.
+
+\paragraph{Witness extraction.}
+Record the returned optimal state $t$ at the separating cut. Then recurse on $(l,X;i,t)$ and $(X+1,r;t,j)$.
+
+\emph{Correctness.} Concatenating optimal paths of the two subproducts gives value
+\[
+F_{l,i}(t)+G_{r,j}(t),
+\]
+which equals the entry. Hence the recursion outputs an optimal state sequence $t_l,\dots,t_{r-1}$, and single-factor leaves contribute their transition directly.
+
+\emph{Cost.} The calls form a binary tree with $r-l+1$ leaves, so there are at most $2(r-l+1)-1$ calls of $O(H^3)$ each. The total is $O((r-l+1)H^3)$ plus output indexing.
+
+\emph{Compressed instances.} On a compressed instance the recursion runs on representative states. Original endpoints and intermediate states are restored exactly through the offset and representative maps of Section~\ref{mo:compress}.
+
+\paragraph{Attribution.}
+Lemmas 1--7 replace the geometric hypotheses of~\cite{akiba} by algebraic properties of arbitrary finite real anti-Monge chains with varying dimensions; the guide algorithm is reused with the natural-order sign. The ordered-envelope background is due to~\cite{russo}. The pairwise core bound and compression are due to~\cite{gkk}; that pairwise bound is stronger than, and distinct from, the global chain accounting used here. The profile splicing ideas are due to~\cite{km,korogi}.
+
+\section{Dynamic factor edits}\label{mo:dynamic}
+
+Throughout this section $k\ge 1$ and the dimensions $d_0,\dots,d_k$ are fixed. Layer $i$ has states $[0,d_i)$, and $A_l$ maps layer $l-1$ to layer $l$. All entries are finite reals. Every factor present at any time is anti-Monge with core size $\delta_l\le\kappa$. Put
+\[
+K=\kappa+1,\qquad T=2+kK,\qquad D=\sum_i d_i,\qquad \Lambda=\log^3(T+2)+\log(D+2)\log(T+2).
+\]
+Then $T\ge 2+k+\sum_l\delta_l$ and $T=\Theta(kK)$. A factor is stored in condensed form: its first column $A(\cdot,0)$, its first row $A(0,\cdot)$ (both contain the alias $A(0,0)$), and its core, the list of nonzero densities $\Delta_A(u,v)=A(u,v)+A(u{+}1,v{+}1)-A(u,v{+}1)-A(u{+}1,v)>0$. These determine the factor by
+\[
+A(i,j)=A(i,0)+A(0,j)-A(0,0)+\sum_{u<i,\;v<j}\Delta_A(u,v).\tag{$\ast$}
+\]
+
+The two update types are as follows.
+
+\textbf{(U1)} Replace one $A_l$ by any finite anti-Monge matrix of the same dimensions, given in condensed form.
+
+\textbf{(U2)} Make a condensed point edit of one $A_l$. This means one of two things:
+\begin{itemize}
+\item set, insert or delete one density value, keeping it nonnegative;
+\item change one boundary value, changing both aliases of $A_l(0,0)$ together.
+\end{itemize}
+
+By $(\ast)$, every (U2) edit leaves nonnegative densities, so anti-Monge is preserved. A density edit adds a constant to a southeast rectangle of actual entries. A boundary edit changes the separable part of $(\ast)$. We make no claim about arbitrary single-cell edits.
+
+A query consists of $1\le l\le r\le k$, $u\in[0,d_{l-1})$ and $v\in[0,d_r)$. It asks for $A_{[l,r]}(u,v)$, where $A_{[l,r]}=A_l\otimes\dots\otimes A_r$ is the max-plus product, optionally together with a witness. Min-plus Monge chains reduce to this setting by negation.
+
+\begin{theorem}
+In the deterministic real RAM, fix an epoch length $1\le B\le k$. The model above admits two data structures.
+\begin{enumerate}
+\item[(a)] \emph{Batched structure.}
+ \begin{itemize}
+ \item Preprocessing takes $O(D+T\log(D+2)\log(T+2)+T^{1+o(1)})$ time, and space is $O(D+T\log(D+2)+T^{1+o(1)})$.
+ \item Every query is answered exactly in worst-case time $O((B+1)K\Lambda+\log(k+1))$.
+ \item An optimal witness costs $O((r-l+1)\Lambda)$ more.
+ \item A (U2) edit costs $O(K\Lambda+T^{1+o(1)}/B)$ amortized.
+ \item A (U1) replacement additionally pays the input scan $O(d_{l-1}+d_l)$.
+ \end{itemize}
+ With $B=\lceil\sqrt k\,\rceil$, queries and amortized edits both cost $O(K\sqrt k\,(kK)^{o(1)}\log(D+2))$, plus the input scan for replacements.
+\item[(b)] \emph{Segment tree} (\S\ref{mo:segment}).
+ \begin{itemize}
+ \item Worst-case (U2) time is $O(K^2\,\mathrm{polylog}(K+2)\log(k+1)+K\Lambda)$; (U1) adds $O(d_{l-1}+d_l)$.
+ \item Worst-case query time is $O(K\log(k+1)\log^2(T+2)+\log(K+1))$.
+ \item Space is $O(D+T\log(D+2)+T\log^3(T+2))$, with no $T^{o(1)}$ factor.
+ \end{itemize}
+\end{enumerate}
+Neither structure supports insertion or deletion of factors, changes of dimensions, or infinite entries. Neither deamortizes the rebuilds.
+\end{theorem}
+
+\paragraph{Groups and the exchange identity.}
+Fix a layer $i$ and the current factors. A boundary $q\in[0,d_i-1)$, lying between states $q$ and $q+1$, is \emph{active} if $A_i$ has a core entry in column $q$ (when $i\ge1$) or $A_{i+1}$ has a core entry in row $q$ (when $i<k$). The \emph{groups} of layer $i$ are the maximal state intervals that contain no active internal boundary. There are $\gamma_i\le\delta_i+\delta_{i+1}+1\le 2K$ of them, however large $d_i$ is.
+
+\begin{lemma}\label{mo:dyn-exch}
+If $q$ and $b$ lie in one group of layer $i$, then for all $x$ and $y$:
+\[
+A_i(x,q)=A_i(x,b)+A_i(0,q)-A_i(0,b),\qquad A_{i+1}(q,y)=A_{i+1}(b,y)+A_{i+1}(q,0)-A_{i+1}(b,0).
+\]
+The first identity needs only that $A_i$ has no core entry in the columns of the group, and the second only the analogous condition on the rows of $A_{i+1}$.
+\end{lemma}
+\begin{proof}
+By $(\ast)$, $A_i(x,q'+1)-A_i(x,q')=A_i(0,q'+1)-A_i(0,q')+\sum_{u<x}\Delta_{A_i}(u,q')$. For an inactive column $q'$ the sum vanishes. Telescoping between $b$ and $q$ gives the first identity. The second identity follows symmetrically from the rows of $A_{i+1}$.
+\end{proof}
+
+For $0<i<k$ let $c_i(q)=A_i(0,q)+A_{i+1}(q,0)$. In each group $G$ we choose a \emph{representative} $\beta_i(G)$: a maximizer of $c_i$ on $G$ if $0<i<k$, and $\min G$ if $i\in\{0,k\}$. Write $\beta(q)$ for the representative of $q$'s group and $\rho(q)$ for the group's rank.
+
+Lemma~\ref{mo:dyn-exch} gives two facts.
+\begin{itemize}
+\item At an internal layer, replacing $q$ by $\beta(q)$ changes the local score $A_i(x,q)+A_{i+1}(q,y)$ by $c_i(\beta(q))-c_i(q)\ge0$, for every $x$ and $y$.
+\item At a range endpoint, define $\mathrm{out}_a(u)=A_a(u,0)-A_a(\beta(u),0)$ and $\mathrm{in}_b(v)=A_b(0,v)-A_b(0,\beta(v))$. Then $A_a(u,y)=A_a(\beta(u),y)+\mathrm{out}_a(u)$, and symmetrically at $v$.
+\end{itemize}
+
+Let $C_l$ be $A_l$ restricted to the representative rows of layer $l-1$ and the representative columns of layer $l$, both in sorted order. Each density of $C_l$ is the sum of $\Delta_{A_l}$ over one rectangle spanned by consecutive representatives. These rectangles are disjoint, so $\delta(C_l)\le\delta_l$, and both dimensions of $C_l$ are at most $2K$. This is the global subrange-offset compression of Section~\ref{mo:compress}: for every range $[a,b]$ and all $u,v$,
+\[
+A_{[a,b]}(u,v)=\mathrm{out}_a(u)+C_{[a,b]}(\rho(u),\rho(v))+\mathrm{in}_b(v).\tag{$\dagger$}
+\]
+This holds even when $\beta(u)$ was chosen using $A_{a-1}$, a factor outside the range.
+
+\paragraph{Live structures for the actual factors.}
+For each original factor we keep five structures.
+\begin{itemize}
+\item[(S1)] \emph{Boundary arrays.} The two boundary arrays are kept as persistent balanced array trees. They support $O(d)$ build, $O(\log(D+2))$ point read and path-copying write, and linear traversal. The two aliases of $A(0,0)$ are written together.
+\item[(S2)] \emph{Core and entry oracle.} The core is kept in an ordered dictionary of at most $\kappa$ entries. A dynamic dominance-sum structure sits on top: an implicit segment tree over rows, where each touched node holds a balanced map on columns with subtree sums. A density update and a prefix query each cost $O(\log(D+2)\log(K+1))$, and space is $O(\delta_l\log(D+2))$. Via $(\ast)$ this gives an exact entry oracle for the current $A_l$ in $O(\log(D+2)\log(T+2))\subseteq O(\Lambda)$ time. The cost does not depend on the magnitudes of the numbers.
+\end{itemize}
+For each layer $i$ we keep:
+\begin{itemize}
+\item[(S3)] \emph{Activity and scores.} A sparse dictionary $\chi_i$ counts, for each boundary, the core entries of $A_i$ in that column plus those of $A_{i+1}$ in that row; boundary $q$ is active iff $\chi_i(q)>0$. For $0<i<k$, a mutable range-argmax segment tree stores $c_i$. It has $O(d_i)$ build and $O(\log(D+2))$ update and query.
+\item[(S4)] \emph{Group map.} A persistent balanced search tree keyed by group start stores each group's end, its representative and subtree counts. A predecessor search returns $\beta(q)$ and $\rho(q)$ in $O(\log(K+1))$ time, and each split, merge or representative change costs $O(\log(K+1))$.
+\end{itemize}
+For each $l$ we also keep:
+\begin{itemize}
+\item[(S5)] \emph{Compressed factor.} The condensed $C_l$ is built in two steps:
+ \begin{enumerate}
+ \item read its first row and column with $O(K)$ entry-oracle calls;
+ \item place each core entry of $A_l$ into its representative rectangle by binary search, discarding entries outside the representative span. Their effect is already contained in the oracle values.
+ \end{enumerate}
+ This costs $O(K\Lambda)$ and never scans an original dimension.
+\end{itemize}
+All the $C_l$ together have $O(T)$ size.
+
+\begin{lemma}\label{mo:dyn-local}
+After a (U2) edit of $A_l$, only layers $l-1$ and $l$ can change groups or representatives, and only $C_{l-1}$, $C_l$ and $C_{l+1}$ can change. All structures are restored in $O(K\Lambda)$ time. After a (U1) replacement they are restored in $O(d_{l-1}+d_l+K\Lambda)$ time.
+\end{lemma}
+\begin{proof}
+\emph{Density edit at $(s,j)$.} Changing $\Delta_{A_l}(s,j)$ updates (S2) and changes $\chi_{l-1}(s)$ and $\chi_l(j)$ only. If the support is unchanged, no group changes. A transition $0\leftrightarrow1$ of one count splits one group into two or merges two neighbouring groups into one, at each of the two layers. Each new group gets its representative by one argmax query.
+
+\emph{Boundary edit.} Changing a boundary value of $A_l$ leaves every $\chi$ unchanged. It alters one coordinate of $c_{l-1}$ (from $A_l(q,0)$) or of $c_l$ (from $A_l(0,q)$). The alias $A_l(0,0)$ alters $c_{l-1}(0)$ and $c_l(0)$. The containing group then recomputes its representative by argmax.
+
+\emph{Effect on compressed factors.} Group and representative data at layers $l-1$ and $l$ enter only $C_{l-1}$, $C_l$ and $C_{l+1}$, and the values of $A_l$ enter only $C_l$. Rebuilding these three by (S5), plus $O(1)$ map and tree operations, costs $O(K\Lambda)$.
+
+\emph{Replacement.} A (U1) replacement does five things:
+\begin{enumerate}
+\item it builds new boundary arrays and the trees for $c_{l-1}$ and $c_l$ in one linear traversal, reading only adjacent current arrays;
+\item it removes the old core triples from $\chi_{l-1},\chi_l$ and inserts the new ones;
+\item it recomputes the groups of the two layers from the sorted active boundaries, using argmax queries, and writes them as fresh persistent maps;
+\item it rebuilds (S2) in $O(\kappa\log(D+2)\log(K+1))$ time;
+\item it applies (S5) to the three affected compressed factors.
+\end{enumerate}
+No remote layer is read.
+\end{proof}
+
+\paragraph{Epochs and snapshots.}
+An epoch begins with three steps:
+\begin{enumerate}
+\item Build the static interval-entry oracle of Section~\ref{mo:oracle} on the current chain $C_1,\dots,C_k$. Its input size is $O(T)$, its own chain parameter is at most $T$, and it costs $T^{1+o(1)}$ time and space.
+\item Record the current roots of all (S1) arrays and (S4) maps as \emph{snapshot} roots. This copies $O(k)$ pointers; there is no $D$-sized copy.
+\item Make the set of dirty factors, kept as an ordered set, empty.
+\end{enumerate}
+The first time a factor's values change (U1, or any U2 on it), it becomes dirty. Re-compressing a neighbour never makes that neighbour dirty. After $B$ updates, counting repeats, we rebuild from the maintained $C_l$ in $T^{1+o(1)}$ time and release the old oracle and all snapshot-only nodes. Hence at most $B$ factors are dirty at any query.
+
+\begin{lemma}\label{mo:dyn-clean}
+Let $[a,b]$ be a run of factors that are clean, that is, unchanged since the snapshot. Translate $u,v$ through the snapshot maps and arrays and query the static oracle as in $(\dagger)$. This returns the current $A_{[a,b]}(u,v)$, for every original state $u$, including states whose snapshot group differs from their current group.
+\end{lemma}
+\begin{proof}
+Every factor in $[a,b]$ equals its snapshot version. Snapshot groups at layer $a-1$ may have been defined with an old $A_{a-1}$. Still, they contain no core row of $A_a$, so Lemma~\ref{mo:dyn-exch} supplies $\mathrm{out}_a$; the same holds at layer $b$ for $\mathrm{in}_b$. Applying $(\dagger)$ to the snapshot chain gives the snapshot value of $A_{[a,b]}(u,v)$, which equals the current value.
+\end{proof}
+
+\paragraph{Queries.}
+Split $[l,r]$ into maximal clean runs and dirty singletons, at most $2B+1$ segments, by an ordered-set search in $O(\log(k+1)+B)$ time. On every \emph{internal} segment boundary, restrict the state set to the \emph{current} representatives, which form a list of at most $2K$ states. Do not compress $u$ and $v$; they remain single states.
+
+\emph{Correctness.} Take an optimal path of original states. At each internal boundary layer $i$ the two adjacent factors are current factors, whether dirty or inside a clean run. By Lemma~\ref{mo:dyn-exch} and the choice of current representatives, replacing $q_i$ by $\beta(q_i)$ does not decrease the score, whatever the neighbouring states are. Doing this at all internal boundaries, and leaving the interior states of runs untouched, yields an optimal path whose explicit boundaries are current representatives. Every such path is legal. Hence
+\[
+A_{[l,r]}(u,v)=\max\textstyle\sum_s M_s(p_{s-1},p_s),
+\]
+where $M_s$ is the current product of segment $s$ and $p_0=u$, $p_m=v$, and the maximum runs over choices of representative ports $p_s$.
+
+\emph{Entry access.} A dirty segment $A_i$ is read through (S2). A clean run is read through Lemma~\ref{mo:dyn-clean}, with one oracle query plus snapshot translation in $O(\log^3(T+2)+\log(D+2))$ time. The old oracle is never asked about a range containing a dirty factor. If $[l,r]$ contains no dirty factor, one oracle query suffices.
+
+\emph{Propagation.} Each $M_s$ is anti-Monge, and so is its restriction to sorted port sets; adding the previous DP vector as row offsets preserves this. Column maxima are therefore totally monotone, and SMAWK computes the next vector and argmax predecessors with $O(p+q)$ evaluations. Port sizes sum to $O((B+1)K)$. Every value is finite, so no infinite padding is needed. The query time is
+\[
+O((B+1)K\Lambda+\log(k+1)),
+\]
+worst case.
+
+\emph{Witness.} Backtrack the stored predecessors. For a clean run, call the static witness routine of Section~\ref{mo:oracle} between the fixed snapshot ports, map compressed states to snapshot representatives, and splice in the original ports via Lemma~\ref{mo:dyn-exch}. For a dirty singleton, output its one transition. The extra cost is $O((r-l+1)\Lambda)$.
+
+\paragraph{Accounting and memory.}
+\emph{Preprocessing.} We read the input, build (S1)--(S4) in $O(D+T\log(D+2)\log(T+2))$ time, and build all $C_l$ in $O(T\Lambda)$ time. The first oracle costs $T^{1+o(1)}$, which absorbs $T\log^3(T+2)$.
+
+\emph{Updates.} Updates cost as in Lemma~\ref{mo:dyn-local}, plus $T^{1+o(1)}/B$ amortized for the rebuild.
+
+\emph{Space.} The live structures use $O(D+T\log(D+2))$ space. Snapshot versions share persistent nodes with the current ones. At most two versions of each object survive, because intermediate roots are released, so the overhead is $O(D+T)$ and is not multiplied by $B$. The static oracle uses $T^{1+o(1)}$ space; building the next one temporarily doubles this. Query scratch is $O((B+1)K)\subseteq O(T)$.
+
+\emph{Choice of $B$.} With $B=\lceil\sqrt k\,\rceil$ we get $T^{1+o(1)}/B=K\sqrt k\,(kK)^{o(1)}$. Taking $B=1$ gives faster queries and slower updates. For $k=1$ the (S2) oracle alone suffices.
+
+\subsection{Complementary segment-tree method}\label{mo:segment}
+
+Build a balanced segment tree whose leaves are the current compressed factors $C_1,\dots,C_k$. A node $v$ covering $[a,b]$, with $t_v=b-a+1$, stores the condensed product $P_v=C_{[a,b]}$, whose sides are the current representative layers $a-1$ and $b$.
+
+\begin{lemma}\label{mo:seg-size}
+$\delta(P_v)=O(\min\{K^2,\,T_v\log T_v\})$, where $T_v=2+t_v+\sum_{l\in[a,b]}\delta(C_l)\le 2+t_vK$. Summed over all nodes, the cores and the boundary vectors have total size $O(T\log^2(T+2))$.
+\end{lemma}
+\begin{proof}
+The first bound holds because both sides of $P_v$ have at most $2K$ states. The second is Theorem~\ref{mo:main} applied directly to the subchain $C_a,\dots,C_b$.
+
+The nodes at one depth number at most $k$ and cover disjoint ranges. Hence at that depth
+\[
+\sum_v T_v\log T_v\le\log(T+2)\,(2k+kK)\le 3T\log(T+2).
+\]
+There are $O(\log(k+1))\subseteq O(\log(T+2))$ depths. Boundary vectors add $O(K)$ per node, which is $O(T)$ in total.
+\end{proof}
+
+The factor-$2$ pairwise core bound of \cite{gkk} is sharper for a single product. Iterated up a tree of depth $\log k$, however, its constant compounds, giving a polynomial loss in $k$. Lemma~\ref{mo:seg-size} avoids this by bounding each subchain globally.
+
+\emph{Building and storing the products.} Each node is formed from its children by the condensed pairwise multiplication of \cite{gkk} (cf.\ \cite{russo}), whose running time is near-linear in the dimensions plus the input cores. Charging each merge to its children, Lemma~\ref{mo:seg-size} gives a total build time of $O(T\,\mathrm{polylog}(T+2))$. Each $P_v$ also gets a static merge-sort dominance-sum tree with prefix sums. It costs $O(\delta(P_v)\log(T+2))$ to build and store, and answers an entry in $O(\log^2(T+2))$ time. Total space is therefore $O(D+T\log(D+2)+T\log^3(T+2))$. No snapshots are needed, so (S1) may use plain arrays.
+
+\emph{Updates.} By Lemma~\ref{mo:dyn-local}, an update changes at most three leaves. Their $O(\log(k+1))$ ancestors are recomputed. Each merge has core at most $O(K^2)$ and costs $O(K^2\,\mathrm{polylog}(K+2))$. All costs are worst case, plus $O(K\Lambda)$ for Lemma~\ref{mo:dyn-local} and the input scan for (U1).
+
+\emph{Queries.} Decompose $[l,r]$ into $O(\log(k+1))$ canonical nodes. Replace $u$ by $\beta(u)$ and $v$ by $\beta(v)$, using the current groups, and add the offsets $\mathrm{out}_l(u)$ and $\mathrm{in}_r(v)$. By $(\dagger)$ for the current chain, together with associativity, it remains to propagate a row vector through the canonical $P_v$ by SMAWK. Each product has sides of size $O(K)$, so the propagation makes $O(K\log(k+1))$ evaluations. The worst-case query time is $O(K\log(k+1)\log^2(T+2)+\log(K+1))$.
+
+\emph{Witness.} To recover a path, descend from each canonical node. At a node, find a middle representative maximizing the sum of the two child entries by scanning $O(K)$ states, then recurse into both children. This costs $O((r-l+1)K\log^2(T+2))$ and needs no further oracle. The endpoints are restored by Lemma~\ref{mo:dyn-exch}.
+
+\paragraph{Comparison.}
+\emph{Segment tree.} Its worst-case cost per update is $\tilde O(K^2)$, its queries cost $\tilde O(K)$, and its space is near-linear with polylogarithmic overhead. It is preferable when $K$ is small, roughly $K\lesssim\sqrt k$.
+
+\emph{Batched structure.} It balances updates and queries at $K\sqrt k\,(kK)^{o(1)}$. It never forms node products. It is preferable for large $K$, but uses $T^{1+o(1)}$ space and amortized rebuilds.
+
+\emph{What the batched argument relies on.} It needs three ingredients:
+\begin{itemize}
+\item the arbitrary-original-endpoint support of $(\dagger)$, which would be lost if only compressed snapshot indices were kept without both offsets;
+\item the current, not stale, groups on boundaries adjacent to changed factors;
+\item local re-compression of neighbours, which never dirties them.
+\end{itemize}
+The rebuilding and SMAWK ingredients are standard.
+
+\emph{Relation to earlier work.} Both methods are exact for the stated factor chain. Neither yields a general dynamic weighted LIS or edit-distance result, since those models have large or changing cores. The static ingredients behind the oracle, namely the splicing of \cite{km,korogi} and the guide recursion of Section~\ref{mo:guides} in the spirit of \cite{akiba}, are used here only as black boxes.
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical arguments and preparing the manuscript.
+\begin{thebibliography}{9}
+\bibitem{russo} Lu\'{i}s M. S. Russo. Monge properties of sequence alignment. Theoretical Computer Science 423, 2012. \href{https://doi.org/10.1016/j.tcs.2011.12.068}{DOI:10.1016/j.tcs.2011.12.068}.
+\bibitem{gkk} Pawe\l{} Gawrychowski, Egor Gorbachev, and Tomasz Kociumaka. Core-sparse Monge matrix multiplication: improved algorithm and applications. ESA 2025. \href{https://arxiv.org/abs/2408.04613}{arXiv:2408.04613}.
+\bibitem{korogi} Keisuke Korogi. Near-linear preprocessing for range weighted longest increasing subsequence queries. \href{https://arxiv.org/abs/2610.20983}{arXiv:2610.20983}, 2026.
+\bibitem{km} Jaehyun Koo and Dario Moschetti. Near-linear time maximum weight clique for objects inscribed in a circle. \href{https://arxiv.org/abs/2611.37563v1}{arXiv:2611.37563v1}, 2026.
+\bibitem{akiba} Takuya Akiba. Exact two-dimensional range LIS lengths in almost-linear time. \href{https://hexagonmath.org/2612.06589v1}{Hexagon preprint 2612.06589v1}, 2026.
+\end{thebibliography}
+\end{document}
