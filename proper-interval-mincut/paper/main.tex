@@ -1,0 +1,1492 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\title{Implicit Dynamic Edge Connectivity of Interval Graphs}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A proper interval graph can be given implicitly by $N$ intervals whose left endpoints and right endpoints admit a common order. We treat every edge as having unit capacity and number the vertices in this order. For distinct vertices $s<t$ we prove
+\[
+\lambda(s,t)=\min\Bigl\{d(s),\,d(t),\,\min_{s\le x<t} c(x)\Bigr\},
+\]
+where $d$ is the degree and $c(x)$ is the number of edges leaving the rank prefix $\{1,\dots,x\}$. As a consequence, the global minimum cut equals the minimum degree or the smallest prefix cut, whichever is smaller.
+
+The proof has two ingredients. The first is the umbrella property, which shows that a vertex lying inside the span of the opposite side pays its whole degree. The second is an uncrossing argument for a directed cut problem pinned at both terminals: an adjacent inversion can always be removed without increasing the cut.
+
+Once the rank order is known, $O(N)$ time and words suffice for an oracle that answers every pair query in $O(1)$ time with a witness cut. The same data give an exact cut-equivalent Steiner path of size $O(N)$, a Gomory--Hu tree obtained by contraction, and all $k$-edge-connected classes.
+
+In the dynamic setting, intervals are inserted and deleted while the family stays proper. A deterministic structure with $O(N)$ words handles each update and each pair query in $O(\log^2 N)$ worst-case time. It reports the global value and a witness in $O(1)$ time and lists the edges of a reported cut in $O(\log N+\lambda)$ time. The possibly quadratic edge set is never built.
+We also obtain a global cut formula for arbitrary interval graphs with unit edge capacities, together with polylogarithmic-time implicit online insertion, amortized deletion, and offline fully dynamic algorithms. A weighted generalization to proper interval graphs handles vertex-product capacities and global minimum cuts.
+\end{abstract}
+
+\section{Introduction}\label{mincut:intro}
+
+Interval graphs usually arrive as geometry rather than as adjacency lists. An $N$-vertex interval family can define $\Theta(N^2)$ edges, and inserting a single interval can create $\Theta(N)$ edges at once. General dynamic minimum-cut algorithms work on explicit graphs and are charged per edge update; see for example \cite{gencut}. In this setting, one geometric update therefore costs at least linear time.
+
+This paper studies edge connectivity of interval graphs in the implicit model. We first treat proper intervals, for which all-pairs connectivity admits a particularly simple formula, then consider arbitrary nesting for global cuts. The input is only the interval family.
+
+Our structural result is a closed formula for the local edge connectivity of every pair (Theorem~\ref{mincut:thm-pair}). The formula involves only two kinds of cuts: the two terminal singletons and the rank prefixes lying between the terminals. Put differently, all-pairs edge connectivity is a bottleneck along a path of gap capacities, capped at both ends by the terminal degrees. The global formula (Corollary~\ref{mincut:cor-global}) follows immediately.
+
+The structural result yields the following algorithmic consequences.
+\begin{itemize}
+\item A static oracle (Theorem~\ref{mincut:thm-static}). It uses $O(N)$ time and words once the rank order is available and answers pair queries in $O(1)$ time with an explicit minimum cut.
+\item An exact cut-equivalent Steiner path whose leaves carry the degrees (Theorem~\ref{mincut:thm-steiner}). A standard contraction turns it into a Gomory--Hu tree on the original vertices (Theorem~\ref{mincut:thm-gh}).
+\item A description of all $k$-edge-connected classes (Corollary~\ref{mincut:cor-kclasses}).
+\item A dynamic structure (Theorem~\ref{mincut:thm-dynamic}). It supports $O(\log^2 N)$ worst-case insertions, deletions and pair queries, $O(1)$ global queries, and $O(N)$ words of space.
+\end{itemize}
+For arbitrary intervals, our global cut formula uses common prefixes of the start and finish orders (Section~\ref{mincut:general}); nesting prevents the direct all-pairs formula. We give polylogarithmic insertion and offline mixed updates, and an amortized deletion algorithm in Section~\ref{mincut:decr}. We also consider vertex-product capacities on proper interval graphs. The prefix formula reduces the dynamic problem to range minima of a sequence. Each geometric update changes that sequence by rank-affine ramps, and a lazily maintained implicit lower convex hull handles these changes.
+
+\section{Model and preliminaries}\label{mincut:model}
+
+\par\smallskip\noindent\textbf{Intervals and ranks.}\quad 
+We are given a family of $N$ closed intervals $[a_v,b_v]$. The family is \emph{proper} in the following sense. Sort the intervals lexicographically by $(a_v,b_v,\mathrm{id}_v)$. In this order the right endpoints must also be nondecreasing.
+
+We number the vertices $1,\dots,N$ in this order and call $v$ the \emph{rank} of the vertex. The tie-breaking rule is fixed once and used consistently everywhere. Every update must leave a family that is proper in the same sense, and ranks are always taken with respect to this rule.
+
+For ranks $i<k$ we have $a_i\le a_k\le b_k$. Hence $ik$ is an edge if and only if $a_k\le b_i$. Real coordinates are only ever compared. Ranks, degrees and cut counts are integers smaller than $N^2$ and fit in $O(\log N)$-bit words.
+
+\begin{lemma}[Umbrella property and contiguity]\label{mincut:lem-umbrella}
+Let $i<j<k$. If $ik$ is an edge, then $ij$ and $jk$ are edges. Consequently every closed neighbourhood is a rank interval $[L(v),R(v)]$, and both $L$ and $R$ are nondecreasing.
+\end{lemma}
+\begin{proof}
+Suppose $ik$ is an edge, so $a_k\le b_i$. Then $a_j\le a_k\le b_i$, so $ij$ is an edge. Also $a_k\le b_i\le b_j$, so $jk$ is an edge.
+
+Contiguity follows directly from the first part. For monotonicity, note that
+\[
+R(v)=\max\{k: a_k\le b_v\}, \qquad L(v)=\min\{i: b_i\ge a_v\}.
+\]
+Both are nondecreasing because the sequences $a$ and $b$ are nondecreasing.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Cuts.}\quad 
+For $S\subseteq V$ let $\partial S$ denote the set of edges with exactly one endpoint in $S$. For $s\ne t$ define
+\[
+\lambda(s,t)=\min\{|\partial S|: s\in S,\ t\notin S\}.
+\]
+By Menger's theorem, $\lambda(s,t)$ is also the maximum number of edge-disjoint $s$--$t$ paths. For $N\ge 2$, the global value is $\lambda(G)=\min_{\emptyset\ne S\subsetneq V}|\partial S|$.
+
+We write $d(v)=R(v)-L(v)$ for the degree of $v$ and $\delta=\min_v d(v)$ for the minimum degree. For $0\le x\le N$ we write
+\[
+c(x)=|\partial\{1,\dots,x\}|=\sum_{i\le x}\max\{0,R(i)-x\}.
+\]
+
+Moving vertex $x$ across the boundary gives the recurrence
+\begin{equation}\label{mincut:eq-rec}
+c(0)=0,\qquad c(x)=c(x-1)+\bigl(R(x)-x\bigr)-\bigl(x-L(x)\bigr).
+\end{equation}
+
+\begin{lemma}[Components are consecutive]\label{mincut:lem-comp}
+If ranks $i$ and $i+1$ are not adjacent, then $c(i)=0$. Consequently the connected components of $G$ are the maximal rank intervals that contain no gap $x$ with $c(x)=0$.
+\end{lemma}
+\begin{proof}
+Suppose some edge $jk$ has $j\le i<i+1\le k$. If $j<i$, the umbrella property applied to $jk$ gives the edge $ik$. If $i+1<k$, applying it again to $ik$ gives the edge $i(i+1)$. In every case $i$ and $i+1$ are adjacent, which is a contradiction. So no edge crosses gap $i$, and $c(i)=0$.
+
+Conversely, consecutive adjacent ranks lie in a common component. A gap with $c(x)=0$ is crossed by no edge, so it separates components.
+\end{proof}
+
+\section{The all-pairs structural theorem}\label{mincut:sec-pair}
+
+\begin{theorem}[All-pairs edge connectivity]\label{mincut:thm-pair}
+For all ranks $s<t$,
+\[
+\lambda(s,t)=\min\Bigl\{d(s),\,d(t),\,\min_{s\le x<t}c(x)\Bigr\}.
+\]
+Moreover, one of the cuts $\{s\}$, $V\setminus\{t\}$, or $\{1,\dots,x\}$ with $s\le x<t$ attains the minimum.
+\end{theorem}
+
+Every cut listed on the right separates $s$ from $t$. Hence the right-hand side is at least $\lambda(s,t)$, and the content of the theorem is the matching lower bound.
+
+\par\smallskip\noindent\textbf{Reduction to the connected case.}\quad 
+First suppose $s$ and $t$ lie in different components. By Lemma~\ref{mincut:lem-comp}, some gap $x$ with $s\le x<t$ has $c(x)=0$, and the formula holds.
+
+Now suppose $s$ and $t$ lie in a common component $C=[p,q]$. Every edge lies inside one component. Hence for $s\le x<t$, only edges of $C$ cross gap $x$, and degrees in $C$ equal degrees in $G$. Restricting an $s$--$t$ cut of $G$ to $C$ gives an $s$--$t$ cut of $C$ that is no larger. So it suffices to prove the lower bound in $G[C]$. The graph $G[C]$ is again a proper interval graph, with ranks shifted by $p-1$.
+
+For the rest of this section we therefore assume that $G$ is connected. We fix a minimum $s$--$t$ cut $(S,T)$ with $s\in S$ and $t\in T$.
+
+\par\smallskip\noindent\textbf{Both sides are connected.}\quad 
+Suppose $K$ is a component of $G[S]$ with $s\notin K$. Then $K$ has no edges to $S\setminus K$. Since $G$ is connected and $K\neq V$, $K$ has at least one edge to $T$. Moving $K$ to $T$ removes all of these edges from the cut and adds none, which strictly decreases the cut. This contradicts minimality, so $G[S]$ is connected. The same argument shows that $G[T]$ is connected.
+
+\begin{lemma}[An interleaved vertex pays its degree]\label{mincut:lem-interleave}
+Let $(S,T)$ be a partition of $V$ such that $G[T]$ is connected. Suppose $v\in S$ has a vertex of $T$ on each side of it in rank order. Then $|\partial S|\ge d(v)$. The same holds with the roles of $S$ and $T$ exchanged.
+\end{lemma}
+\begin{proof}
+Let $l<v<r$ be the nearest vertices of $T$ before and after $v$. A path in $G[T]$ from $l$ to $r$ must contain an edge $ab$ with $a<v<b$, and then $a\le l$ and $r\le b$. If $a<l$, the umbrella property turns $ab$ into the edge $lb$. If $r<b$, it then turns $lb$ into the edge $lr$. So $lr$ is an edge. A further application of the umbrella property shows that the rank interval $[l,r]$ is a clique.
+
+We now assign to each neighbour $u$ of $v$ a cut edge as follows.
+\begin{itemize}
+\item If $u\in T$, assign the edge $vu$.
+\item If $u\in S$ and $u<v$, assign the edge $ul$. When $l<u$ this edge exists because $[l,r]$ is a clique. When $u<l$ it exists because the edge $uv$ spans $l$ and the umbrella property applies. Note that $u\neq l$, since $u\in S$.
+\item If $u\in S$ and $u>v$, symmetrically assign the edge $ur$.
+\end{itemize}
+
+Every assigned edge joins $S$ to $T$. Edges of the first kind have $S$-endpoint $v$. Edges of the other two kinds have $S$-endpoint $u\neq v$, and different neighbours $u$ have different $S$-endpoints. Hence the $d(v)$ assigned edges are distinct, and $|\partial S|\ge d(v)$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{The pinned directed problem.}\quad 
+Orient every edge from its smaller rank to its larger rank. For $s<t$, call a set $S'$ \emph{feasible} if
+\[
+\{1,\dots,s\}\subseteq S' \quad\text{and}\quad \{t,\dots,N\}\cap S'=\emptyset.
+\]
+Its directed value $\partial^+S'$ is the number of arcs $hk$ with $h\in S'$ and $k\notin S'$.
+
+\begin{lemma}[Pinned prefix minimizer]\label{mincut:lem-pinned}
+Among the feasible sets that minimise $\partial^+$, one with the smallest cardinality is a prefix $\{1,\dots,x\}$ with $s\le x<t$.
+\end{lemma}
+\begin{proof}
+Let $S'$ be such a set and write $T'=V\setminus S'$. Suppose $S'$ is not a prefix. Then there is an adjacent inversion $i\in T'$, $j=i+1\in S'$.
+
+Both vertices are unpinned. Indeed, $i\in T'$ forces $i>s$ because the vertices $1,\dots,s$ all lie in $S'$. Likewise $j\in S'$ forces $j<t$.
+
+Define four counts:
+\begin{itemize}
+\item $\alpha_i$ is the number of arcs $hi$ with $h\in S'$;
+\item $\alpha_j$ is the number of arcs $hj$ with $h\in S'$;
+\item $\beta_i$ is the number of arcs $ih$ with $h\in T'$;
+\item $\beta_j$ is the number of arcs $jh$ with $h\in T'$.
+\end{itemize}
+The arc $ij$, if present, runs from $T'$ to $S'$ and enters none of these counts.
+
+Every $S'$-tail $h$ of an arc into $j$ satisfies $h<i$. By the umbrella property, $hi$ is then also an arc, so $\alpha_j\le\alpha_i$. Every $T'$-head $h$ of an arc out of $i$ satisfies $h>j$. By the umbrella property, $jh$ is then also an arc, so $\beta_i\le\beta_j$.
+
+Consider two single moves, both of which keep the set feasible.
+\begin{itemize}
+\item Moving $i$ into $S'$ changes $\partial^+$ by $\beta_i-\alpha_i$.
+\item Moving $j$ into $T'$ changes $\partial^+$ by $\alpha_j-\beta_j$.
+\end{itemize}
+In both cases the arc $ij$ is never counted, before or after the move.
+
+The two changes sum to $(\alpha_j-\alpha_i)+(\beta_i-\beta_j)\le 0$. By minimality, each change is nonnegative, so both are zero. Moving $j$ therefore produces a minimiser of smaller cardinality, which is a contradiction.
+
+So $S'$ is a prefix $\{1,\dots,x\}$, and feasibility gives $s\le x<t$.
+\end{proof}
+
+\begin{remark}
+The proof above uses only two monotonicity conditions on forward arc capacities $w$, where absent arcs have capacity zero:
+\[
+w(h,j)\le w(h,i) \text{ for } h<i<j, \qquad w(i,h)\le w(j,h) \text{ for } i<j<h.
+\]
+Lemma~\ref{mincut:lem-interleave}, in contrast, counts unit edges. We therefore make no all-pairs claim for weighted graphs. The global formula for positive vertex-product weights and its dynamic extension are treated separately in a later part.
+\end{remark}
+
+\begin{proof}[Proof of Theorem~\ref{mincut:thm-pair}]
+If $|\partial S|\ge\min\{d(s),d(t)\}$, the lower bound already holds. So assume $|\partial S|$ is smaller than both terminal degrees.
+
+By Lemma~\ref{mincut:lem-interleave}, applied to $s$ with $G[T]$ connected, $s$ does not have vertices of $T$ on both sides. Since $t>s$ lies in $T$, every vertex of $T$ lies after $s$. Applying the lemma to $t$ with $G[S]$ connected, every vertex of $S$ lies before $t$. Hence $S$ is feasible for the pinned problem.
+
+Lemma~\ref{mincut:lem-pinned} gives a prefix $\{1,\dots,x\}$ with $s\le x<t$ whose directed value is at most $\partial^+S$. Every edge crossing a prefix points forward, so the directed value of this prefix equals $c(x)$. We conclude
+\[
+\lambda(s,t)=|\partial S|\ge\partial^+S\ge c(x)\ge\min_{s\le y<t}c(y).
+\qedhere
+\]
+\end{proof}
+
+\begin{corollary}[Global minimum cut]\label{mincut:cor-global}
+For $N\ge 2$,
+\[
+\lambda(G)=\min\Bigl\{\delta,\ \min_{1\le x<N}c(x)\Bigr\},
+\]
+and a minimum-degree singleton or a prefix attains the value.
+\end{corollary}
+\begin{proof}
+We have $\lambda(G)=\min_{s<t}\lambda(s,t)$. Every vertex is a terminal of some pair. The pair $(1,N)$ already ranges over all gaps $1\le x<N$. Theorem~\ref{mincut:thm-pair} therefore gives the stated value, together with the witness.
+\end{proof}
+
+As a sanity check, both formulas were verified exhaustively on all connected proper interval rank graphs with up to ten vertices. The proofs above do not rely on this check.
+
+\section{Static range oracle}\label{mincut:sec-static}
+
+\begin{theorem}[Static oracle]\label{mincut:thm-static}
+Suppose the intervals are given in rank order, together with a map from identifiers to ranks. Then $O(N)$ time and $O(N)$ words suffice to build a structure with the following guarantees.
+\begin{itemize}
+\item It returns $\lambda(s,t)$ and a witness descriptor for any pair in $O(1)$ time.
+\item It returns $\lambda(G)$ and a witness in $O(1)$ time.
+\item It lists the edges of any returned cut in $O(1+\lambda)$ time.
+\end{itemize}
+\end{theorem}
+\begin{proof}
+\emph{Building the arrays.} By Lemma~\ref{mincut:lem-umbrella}, $R(v)=\max\{k:a_k\le b_v\}$ and $L(v)=\min\{i:b_i\ge a_v\}$ are monotone in $v$. A two-pointer sweep therefore computes all of them in $O(N)$ time. From these we get $d(v)=R(v)-L(v)$, and recurrence~\eqref{mincut:eq-rec} gives every $c(x)$.
+
+\emph{Answering queries.} Build linear-space range-minimum structures over $c(1..N-1)$ and over $d$ that return the position of a minimum. A pair query compares $d(s)$, $d(t)$ and the range minimum of $c$ on $[s,t-1]$. The descriptor is $\{s\}$, $\{t\}$, or the rank $x$ of the minimising prefix. The global value and its witness are precomputed.
+
+\emph{Listing cut edges.} A singleton cut $\{v\}$ consists of the edges to $[L(v),R(v)]\setminus\{v\}$. For a prefix $x$, the vertices $i\le x$ with an edge crossing gap $x$ are exactly the neighbours of $x+1$ below it, namely $L(x+1)\le i\le x$. The crossing edges are then the pairs $ik$ with $x<k\le R(i)$. Each such $i$ contributes at least one edge, so the listing costs $O(1+c(x))$ time.
+\end{proof}
+
+The theorem describes local connectivity without constructing the dense intersection graph. The input sorted by rank is the only preprocessing beyond linear time. The same arrays, with the constant-time pair test, answer the class queries of Corollary~\ref{mincut:cor-kclasses}.
+
+\section{Cut-equivalent trees and threshold components}\label{mincut:sec-trees}
+
+\begin{theorem}[Cut-equivalent Steiner path]\label{mincut:thm-steiner}
+Construct the following tree $\mathcal T$.
+\begin{itemize}
+\item It has backbone nodes $P_1,\dots,P_N$, with an edge $P_xP_{x+1}$ of capacity $c(x)$ for each $1\le x<N$.
+\item Each vertex $v$ is a leaf attached to $P_v$ by an edge of capacity $d(v)$.
+\end{itemize}
+For all $s\ne t$, the smallest capacity on the $s$--$t$ path of $\mathcal T$ equals $\lambda(s,t)$. Moreover, removing any edge of $\mathcal T$ separates the leaves into $(A,V\setminus A)$ with $|\partial A|$ equal to the capacity of that edge.
+\end{theorem}
+\begin{proof}
+For $s<t$, the path is $s,P_s,\dots,P_t,t$. Its capacities are $d(s)$, then $c(s),\dots,c(t-1)$, then $d(t)$. Theorem~\ref{mincut:thm-pair} identifies the minimum of these with $\lambda(s,t)$.
+
+Removing the leaf edge of $v$ isolates $A=\{v\}$, and $|\partial A|=d(v)$. Removing the backbone edge $P_xP_{x+1}$ separates the prefix $A=\{1,\dots,x\}$, and $|\partial A|=c(x)$.
+\end{proof}
+
+Thus $\mathcal T$ is an exact cut-equivalent tree with $O(N)$ nodes and Steiner backbone nodes. Every edge carries a real cut of $G$, given as a singleton or a prefix. In the dynamic model, $\mathcal T$ is maintained implicitly by the degree and prefix-cut data.
+
+The Gomory--Hu tree for unit edge capacities follows by a standard contraction. Process the edges of $\mathcal T$ in nonincreasing order of capacity, breaking ties arbitrarily. Maintain the components formed by the edges contracted so far. Contract an edge if and only if at least one of its two endpoint components contains no vertex of $V$.
+
+\begin{theorem}[Gomory--Hu tree]\label{mincut:thm-gh}
+The quotient of $\mathcal T$ under the contraction above is a tree $\mathcal H$ on $V$. For each edge $uv$ of $\mathcal H$, the leaf partition it induces is a minimum $u$--$v$ cut of value $\lambda(u,v)$, and that value equals the capacity of the edge. The quotient can be built in $O(N\log N)$ time, or in $O(N\alpha(N))$ time by radix-sorting the integer capacities, which lie in $[0,N^2]$.
+\end{theorem}
+\begin{proof}
+\emph{Every component contains exactly one vertex.} A contraction always involves a component without a vertex, so no component ever contains two vertices.
+
+Suppose some component $K$ contains no vertex at the end. Then $K\neq\mathcal T$, so some uncontracted edge $e$ leaves $K$. When $e$ was processed, its endpoint component on the side of $K$ was a subset of $K$, and hence contained no vertex. The rule would then have contracted $e$, which is a contradiction.
+
+Hence the quotient has exactly $N$ nodes, one per vertex. A quotient of a tree by tree edges is again a tree, so $\mathcal H$ is a tree on $V$.
+
+\emph{A bottleneck edge survives.} Fix $u\ne v$. The $u$--$v$ path in $\mathcal H$ consists of the uncontracted edges of the $u$--$v$ path $\pi$ in $\mathcal T$, so its minimum capacity is at least $w=\min_\pi$. Let $e$ be the last-processed edge of capacity $w$ on $\pi$. Every other edge of $\pi$ was processed before $e$.
+
+Walk from the $u$-side endpoint of $e$ towards $u$ along $\pi$.
+\begin{itemize}
+\item If every edge on this walk was contracted, the endpoint component of $e$ contains $u$.
+\item Otherwise, let $f$ be the first uncontracted edge on the walk. When $f$ was processed, both of its endpoint components contained vertices. The contracted edges between $e$ and $f$ were all contracted before $e$ was processed. So by the time of $e$, the endpoint component of $e$ contains such a vertex.
+\end{itemize}
+The same holds on the $v$ side. Therefore $e$ is not contracted, and the bottleneck of the $\mathcal H$-path equals $w$. By Theorem~\ref{mincut:thm-steiner}, $w=\lambda(u,v)$.
+
+\emph{Edges of $\mathcal H$ carry minimum cuts.} Contracting other tree edges does not change which side of an edge a leaf lies on. So each edge of $\mathcal H$ keeps its leaf partition, and by Theorem~\ref{mincut:thm-steiner} the value of that cut is the capacity of the edge. For the two endpoints of the edge, the $\mathcal H$-path is the edge itself, so this capacity equals their $\lambda$.
+
+\emph{Running time.} The procedure performs one sort of $2N-1$ capacities and $O(N)$ union--find operations.
+\end{proof}
+
+For an integer $k\ge 1$, the relation $\lambda(u,v)\ge k$ is an equivalence relation on $V$ (reflexive by convention). We call its classes the $k$-edge-connected classes.
+
+\begin{corollary}[$k$-edge-connected classes]\label{mincut:cor-kclasses}
+Cut the rank path at every gap $x$ with $c(x)<k$. Within each resulting block, the vertices of degree at least $k$ form one class (omitted if empty). Every vertex of degree less than $k$ is a singleton class.
+\end{corollary}
+\begin{proof}
+By Theorem~\ref{mincut:thm-pair}, for $u<v$ we have $\lambda(u,v)\ge k$ if and only if three conditions hold:
+\begin{itemize}
+\item $d(u)\ge k$;
+\item $d(v)\ge k$;
+\item $c(x)\ge k$ for every $u\le x<v$.
+\end{itemize}
+These conditions say exactly that $u$ and $v$ have degree at least $k$ and lie in the same block.
+\end{proof}
+
+All blocks for a fixed $k$ are found by one $O(N)$ scan. In the dynamic model, testing whether two vertices lie in the same class is a pair query. The block boundaries around a vertex are the nearest gaps on each side with $c(x)<k$. They can be found in $O(\log^2 N)$ time as follows. First, test the minima of the $O(\log N)$ canonical subtrees in order, at $O(\log N)$ cost each, to locate the subtree containing the boundary. Then descend inside that subtree, at $O(\log N)$ cost per level. The degree tree filters out vertices of degree less than $k$.
+
+\section{Related work and scope}\label{mincut:scope}
+
+Kim~\cite{kim} studies dynamic interval graphs and their vertex connectivity, which is a different quantity from the edge connectivity treated here. General dynamic exact minimum-cut algorithms~\cite{gencut} work on explicit graphs. In that setting, inserting a single interval appears as $\Theta(N)$ edge updates. The Gomory--Hu contraction and the hull-bridge machinery are standard tools, applied here to the explicit path structure of Theorem~\ref{mincut:thm-pair}. A targeted search did not locate a prior statement of the pair formula. We make no priority claim on that basis.
+
+The results hold for implicit proper interval families with unit edge capacities and updates that preserve properness. They do not cover the following:
+\begin{itemize}
+\item fully online mixed updates for arbitrary interval graphs; the final section handles global mincut for arbitrary intervals in the insertion-only and offline mixed models;
+\item arbitrary overlap-dependent edge capacities, for which no all-pairs claim is made;
+\item edge updates that are inconsistent with the interval geometry.
+\end{itemize}
+The global formula for positive vertex-product weights and its dynamic extension are stated and proved separately in a later part.
+
+\section{Fully dynamic implicit maintenance}\label{mincut:dynamic}\label{mincut:sec-dynamic}
+
+The graph is never stored explicitly. We keep only the intervals $I_v=[a_v,b_v]$ together with their unique identifiers, and distinct $u,v$ are adjacent iff $I_u\cap I_v\neq\emptyset$.
+
+\par\smallskip\noindent\textbf{Ranks and admissible updates.}\quad 
+Ranks $1,\dots,N$ follow the increasing order of the key $(a_v,b_v,\mathrm{id}_v)$. The structure maintains the invariant that the finishes $b_v$ are also nondecreasing in rank. Every proper family satisfies this invariant. Conversely, every family satisfying it has the umbrella property and therefore represents a proper interval graph.
+
+An insertion of $[a,b]$ that receives rank $t$ is \emph{admissible} iff $b_{t-1}\le b\le b_t$ for the existing intervals of ranks $t-1$ and $t$; a missing neighbour imposes no condition. The admissible insertions are exactly those that preserve a common start/finish order under the fixed tie rule, and the test costs $O(\log N)$. Deletions are always admissible. Hence every update preserves properness and a consistent treatment of endpoints and ties, so all ranks, neighbourhoods and cuts below are well defined.
+
+\par\smallskip\noindent\textbf{Neighbourhoods and cut counts.}\quad 
+For ranks $i<j$ we have $i\sim j$ iff $a_j\le b_i$; for half-open intervals read $a_j<b_i$, here and in every search below. Consequently the closed neighbourhood of rank $i$ is the rank interval $[L(i),R(i)]$, where
+\[
+L(i)=\min\{h:b_h\ge a_i\},\qquad R(i)=\max\{j:a_j\le b_i\},
+\]
+and $\deg(i)=R(i)-L(i)$. For $0\le x\le N$ let $c(x)$ count the edges between ranks $\le x$ and ranks $>x$, so $c(0)=c(N)=0$. Let $\delta$ denote the minimum degree.
+
+By Theorems~\ref{mincut:cor-global} and~\ref{mincut:thm-pair}, for $N\ge2$ and ranks $s<t$,
+\begin{equation}\label{mincut:eq-dynformulas}
+\lambda(G)=\min\Bigl\{\delta,\ \min_{1\le x<N}c(x)\Bigr\},\qquad
+\lambda(s,t)=\min\Bigl\{\deg(s),\ \deg(t),\ \min_{s\le x<t}c(x)\Bigr\}.
+\end{equation}
+Each minimum is attained by a singleton $\{v\}$ or by a prefix $\{1,\dots,x\}$ separating the relevant vertices. The vertex $v$, or the rank $x$, is the \emph{descriptor} of the cut.
+
+\begin{theorem}\label{mincut:thm-dynamic}
+There is a deterministic data structure with the following properties.
+\begin{itemize}
+\item It uses $O(N)$ words and handles admissible insertions and deletions of intervals in worst-case $O(\log^2(N+2))$ time each.
+\item After every update it reports $\lambda(G)$ and a descriptor of a global minimum cut in $O(1)$ time.
+\item For two vertices given by identifiers it returns $\lambda(s,t)$ and a descriptor of a minimum $s$--$t$ cut in $O(\log^2(N+2))$ time.
+\item Given the descriptor of a cut of value $k$, it lists the $k$ cut edges in $O(\log N+k)$ time.
+\item Once the rank order is available, it can be built in $O(N)$ time.
+\end{itemize}
+No adjacency list is ever stored or expanded.
+\end{theorem}
+
+\subsection{Updates as rank shifts and affine ramps}
+
+\begin{lemma}\label{mincut:lem-ramps}
+Insert an admissible interval $[a,b]$ at rank $t$. Over old ranks, let
+\[
+l=\min\bigl(\{h:b_h\ge a\}\cup\{t\}\bigr),\qquad r=\max\bigl(\{j:a_j\le b\}\cup\{t-1\}\bigr).
+\]
+Then the old neighbours of the new vertex are exactly the old ranks $[l,t-1]\cup[t,r]=[l,r]$. Moreover:
+\begin{enumerate}
+\item[(a)] old vertices of ranks $l,\dots,r$ gain one degree, the new vertex has degree $r-l+1$, and all other degrees are unchanged;
+\item[(b)] the new cut function $c'$ on $0\le x\le N+1$ is
+\[
+c'(x)=\begin{cases}
+c(x)+(x-l+1)\,[\,l\le x\le t-1\,], & x\le t-1,\\[2pt]
+c(x-1)+(r+1-x)\,[\,t\le x\le r\,], & x\ge t,
+\end{cases}
+\]
+where $[\cdot]$ denotes the Iverson bracket.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Neighbours.} An old vertex $h<t$ satisfies $a_h\le a$, so it is adjacent to the new vertex iff $b_h\ge a$. Because finishes are monotone, these $h$ form the suffix $[l,t-1]$. Symmetrically, an old $j\ge t$ is adjacent iff $a_j\le b$, and these form the prefix $[t,r]$. Part~(a) follows.
+
+\emph{Old edges.} Old rank $h$ becomes $h$ if $h<t$ and $h+1$ if $h\ge t$. A new gap $x\le t-1$ separates the same old vertices as old gap $x$, and a new gap $x\ge t$ separates the same old vertices as old gap $x-1$. So old edges contribute $c(x)$, respectively $c(x-1)$.
+
+\emph{New edges.} If $x\le t-1$, the new vertex lies to the right of the gap. Its crossing edges go to left neighbours of rank $\le x$, and there are $x-l+1$ of them when $l\le x$. If $x\ge t$, the new vertex lies to the left. Its right neighbours now have ranks $t+1,\dots,r+1$, and $r+1-x$ of them exceed $x$ when $x\le r$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Deletion.}\quad 
+Deletion of rank $t$ is the exact inverse. Put $L=L(t)$ and $R=R(t)$ in current ranks.
+\begin{enumerate}
+\item Subtract $x-L+1$ from $c(x)$ on $[L,t-1]$ and $R-x$ on $[t,R-1]$.
+\item Afterwards $c(t-1)=c(t)$, since an edge not incident to $t$ crosses gap $t-1$ iff it crosses gap $t$. Remove the point at $x=t$ and decrease the rank of every later gap by one.
+\item Decrease the degrees on $[L,t-1]\cup[t+1,R]$ and remove $t$.
+\end{enumerate}
+A vertex of degree $\Theta(N)$ is thus handled by one degree range update and two affine ramps.
+
+\par\smallskip\noindent\textbf{The resulting point problem.}\quad 
+The gap points $P=\{(x,c(x)):0\le x\le N\}$ have $x$-coordinates equal to ranks. They must support three operations:
+\begin{enumerate}
+\item[(i)] split and join by $x$-coordinate;
+\item[(ii)] application, to all points of a contiguous range, of a map
+\[
+\tau_{d,\alpha,\beta}(x,y)=(x+d,\ y+\alpha x+\beta),\qquad d,\alpha,\beta\in\mathbb Z;
+\]
+\item[(iii)] reporting the leftmost point of minimum $y$ in a range.
+\end{enumerate}
+The maps in (ii) compose as
+\[
+\tau_{d_2,\alpha_2,\beta_2}\circ\tau_{d_1,\alpha_1,\beta_1}=\tau_{d_1+d_2,\ \alpha_1+\alpha_2,\ \beta_1+\beta_2+\alpha_2d_1}.
+\]
+An insertion uses a shift $\tau_{1,0,0}$, one duplication, and the ramps $\tau_{0,1,1-l}$ on $[l,t-1]$ and $\tau_{0,-1,r+1}$ on $[t,r]$. Because a shear does not commute with minima, we maintain lower convex hulls implicitly.
+
+\subsection{Lower hulls and bridges}
+
+Let $P$ be a finite planar set with distinct $x$-coordinates. A point $v\in P$ is a \emph{vertex} if some nonvertical line through $v$ has all other points of $P$ strictly above it. Write $\mathrm{hull}(P)=(w_1,\dots,w_k)$ for the vertices in $x$-order, $\sigma_j=\operatorname{slope}(w_j,w_{j+1})$, and $\phi_s(v)=y_v-s\,x_v$. Collinear intermediate points are not vertices.
+
+We use the following standard facts.
+\begin{itemize}
+\item[(F1)] $\sigma_1<\dots<\sigma_{k-1}$, and every point of $P$ lies on or above the line of each edge $w_jw_{j+1}$.
+\item[(F2)] The leftmost and rightmost minimizers of $\phi_s$ over $P$ are vertices. For example, if $v$ is the leftmost minimizer, then for $s'<s$ close enough to $s$ the function $\phi_{s'}=\phi_s+(s-s')x$ has $v$ as its unique minimizer.
+\item[(F3)] Since $\phi_s(w_{j+1})-\phi_s(w_j)=(\sigma_j-s)(x_{j+1}-x_j)$, (F1) and (F2) give: the leftmost minimizer of $\phi_s$ lies at or left of $w_i$ iff $s\le\sigma_i$, and the rightmost minimizer lies at or right of $w_{i+1}$ iff $s\ge\sigma_i$.
+\end{itemize}
+
+For $\tau=\tau_{d,\alpha,\beta}$ we have $\phi_{s+\alpha}(\tau v)=\phi_s(v)+\beta-(s+\alpha)d$. Hence $\tau$ preserves $x$-order and maps a line of slope $s$ to a line of slope $s+\alpha$, preserving weak and strict aboveness. Therefore $\mathrm{hull}(\tau P)=\tau(\mathrm{hull}\,P)$, and $\tau$ maps the contacts defined below for $(A,B)$ to those for $(\tau A,\tau B)$.
+
+\begin{lemma}[Bridge]\label{mincut:lem-bridge}
+Let $A,B$ be finite sets with $\max x(A)<\min x(B)$, and let $\Phi_A(s)=\min_{v\in A}\phi_s(v)$, $\Phi_B(s)=\min_{v\in B}\phi_s(v)$, and $D=\Phi_A-\Phi_B$. Then:
+\begin{enumerate}
+\item $D$ is continuous, strictly increasing, and has a unique zero $s^*$;
+\item if $p$ is the leftmost minimizer of $\phi_{s^*}$ on $A$ and $q$ the rightmost on $B$, then $\mathrm{hull}(A\cup B)$ consists of the vertices of $\mathrm{hull}(A)$ up to $p$ followed by those of $\mathrm{hull}(B)$ from $q$; in particular $p,q$ are consecutive vertices.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Monotonicity of $D$.} Let $s_1<s_2$ and let $v$ attain $\Phi_A(s_2)$. Then $\Phi_A(s_2)=\phi_{s_1}(v)-(s_2-s_1)x_v\ge\Phi_A(s_1)-(s_2-s_1)\max x(A)$. Symmetrically, $\Phi_B(s_2)\le\Phi_B(s_1)-(s_2-s_1)\min x(B)$. Hence
+\[
+D(s_2)-D(s_1)\ge(s_2-s_1)\bigl(\min x(B)-\max x(A)\bigr)>0.
+\]
+This bound also makes $D$ unbounded in both directions. $D$ is continuous as a difference of minima of finitely many affine functions, so it has a unique zero $s^*$.
+
+\emph{The common supporting line.} Let $\ell^*$ be the line of slope $s^*$ through $p$. Since $\phi_{s^*}(p)=\Phi_A(s^*)=\Phi_B(s^*)=\phi_{s^*}(q)$, all of $A\cup B$ lies on or above $\ell^*$, and $q\in\ell^*$.
+
+\emph{Vertices that survive.} Let $w_i$ be a vertex of $\mathrm{hull}(A)$ at or left of $p=w_m$. By (F3), $s^*>\sigma_{m-1}\ge\sigma_{i-1}$, where $\sigma_0=-\infty$. Choose $s$ with $\sigma_{i-1}<s<\min(\sigma_i,s^*)$. Then $w_i$ uniquely minimizes $\phi_s$ on $A$, and $D(s)<0$ gives $\phi_s(w_i)<\Phi_B(s)$. So $w_i$ is a vertex of $A\cup B$. The symmetric argument applies to vertices of $\mathrm{hull}(B)$ at or right of $q$.
+
+\emph{Points that disappear.} A vertex of $A\cup B$ is a vertex of its own part, because restricting the witness line to that part still works. It remains to treat a point $v$ with $x_p<x_v<x_q$. Suppose a line $\ell$ through $v$ had both $p$ and $q$ strictly above it. Then $y_v=\ell(x_v)<\ell^*(x_v)\le y_v$, a contradiction. So no such $v$ is a vertex.
+\end{proof}
+
+\subsection{The implicit hull tree and retained-range cursors}
+
+The gap points are stored at the leaves of a leaf-oriented height-balanced binary tree $\mathcal H$, in $x$-order. For an internal node $z$ with children $z_\ell,z_r$, let $P_z$ be the set of points below $z$. The node stores the following fields, and nothing else:
+\begin{itemize}
+\item its size and height;
+\item $\mathrm{first}(z)$ and $\mathrm{last}(z)$, the leftmost and rightmost points of $P_z$ (always vertices of $\mathrm{hull}(P_z)$);
+\item the \emph{bridge} $(p_z,q_z)$, i.e.\ the contacts of Lemma~\ref{mincut:lem-bridge} for $(P_{z_\ell},P_{z_r})$;
+\item a pending tag $\tau_z$.
+\end{itemize}
+The fields of $z$ already include $\tau_z$, which is still owed to the children. \emph{Pushing} $z$ applies $\tau_z$ to the fields and tags of both children in $O(1)$ time and resets $\tau_z$ to the identity. By the transformation invariance above, the stored bridges remain correct.
+
+We push every node before reading or modifying any of its descendants. Consequently, every node that is read stores actual current coordinates. Each node holds $O(1)$ words. No chain is stored, and nothing is copied, shared, or retained across versions.
+
+By Lemma~\ref{mincut:lem-bridge}, $\mathrm{hull}(P_u)$ is the part of $\mathrm{hull}(P_{u_\ell})$ with $x\le x(p_u)$ followed by the part of $\mathrm{hull}(P_{u_r})$ with $x\ge x(q_u)$. No vertex of $\mathrm{hull}(P_u)$ has $x$ strictly between $x(p_u)$ and $x(q_u)$.
+
+\par\smallskip\noindent\textbf{Cursors.}\quad 
+A \emph{cursor} on $z$ is a triple $(u,\xi,\eta)$ satisfying three conditions:
+\begin{itemize}
+\item $u$ lies in the subtree of $z$;
+\item $\xi\le\eta$ are $x$-coordinates of vertices of $\mathrm{hull}(P_z)$;
+\item the retained chain $W$, consisting of the vertices of $\mathrm{hull}(P_z)$ with $x\in[\xi,\eta]$, equals the set of vertices of $\mathrm{hull}(P_u)$ with $x\in[\xi,\eta]$.
+\end{itemize}
+The initial cursor is $(z,x(\mathrm{first}(z)),x(\mathrm{last}(z)))$. A cursor is \emph{resolved} if $\xi=\eta$.
+
+A step at an internal node $u$, after pushing $u$, reads $(p,q)=(p_u,q_u)$ and acts as follows:
+\begin{itemize}
+\item if $\eta\le x(p)$, move to $(u_\ell,\xi,\eta)$;
+\item if $\xi\ge x(q)$, move to $(u_r,\xi,\eta)$;
+\item otherwise the cursor \emph{spans} the edge $pq$ and may move to $(u_\ell,\xi,x(p))$ or to $(u_r,x(q),\eta)$.
+\end{itemize}
+
+\begin{lemma}\label{mincut:lem-cursor}
+Each step preserves the cursor invariant. When a cursor spans, $p,q\in W$ and $pq$ is an edge of the original hull $\mathrm{hull}(P_z)$; hence every point of $P_z$ lies on or above its line.
+\end{lemma}
+
+\begin{proof}
+The endpoints $\xi,\eta$ belong to $W$, so they are vertices of $\mathrm{hull}(P_u)$. In the first two cases $W$ lies entirely on one side of the bridge and is unchanged.
+
+In the third case, $\eta>x(p)$ forces $\eta\ge x(q)$ and $\xi<x(q)$ forces $\xi\le x(p)$, because $\mathrm{hull}(P_u)$ has no vertex strictly between them. So $p,q\in W$. They are consecutive in $\mathrm{hull}(P_u)$, and $W$ is a contiguous subchain of $\mathrm{hull}(P_z)$, so they are consecutive there as well. Clipping at $x(p)$ or $x(q)$ keeps a nonempty retained chain. Within the clipped range, the vertices of $\mathrm{hull}(P_u)$ coincide with those of the chosen child. The last claim follows from (F1).
+\end{proof}
+
+An unresolved cursor spans before reaching a leaf, since a leaf retains only one point. Every step costs $O(1)$ and lowers the cursor by one level. Clipping is what guarantees that every tested edge belongs to the original hull being merged, even when the cursor sits deep inside a child hull.
+
+\subsection{Simultaneous tangent descent}
+
+\begin{lemma}\label{mincut:lem-tangent}
+Let $z$ be internal, with children of heights $h_\ell,h_r$ whose fields are valid. Then $(p_z,q_z)$ can be computed in $O(h_\ell+h_r+1)$ time, using exact integer arithmetic.
+\end{lemma}
+
+\begin{proof}
+Let $A=P_{z_\ell}$ and $B=P_{z_r}$, and let $s^*,p,q$ be as in Lemma~\ref{mincut:lem-bridge}. By (F2), $p$ is a vertex of $\mathrm{hull}(A)$ and $q$ a vertex of $\mathrm{hull}(B)$. Run the initial cursors $C_A$ on $z_\ell$ and $C_B$ on $z_r$. We maintain the invariant that $p\in W_A$ and $q\in W_B$.
+
+\emph{Phase~1: both cursors unresolved.} Advance any non-spanning cursor; this is forced. When both span, $C_A$ spans an edge $u_1u_2$ of $\mathrm{hull}(A)$ with slope $\mu_A$, and $C_B$ spans an edge $w_1w_2$ of $\mathrm{hull}(B)$ with slope $\mu_B$. By Lemma~\ref{mincut:lem-cursor}, $\Phi_A(\mu_A)=\phi_{\mu_A}(u_1)$ and $\Phi_B(\mu_B)=\phi_{\mu_B}(w_1)$. Exactly one of three cases is applied.
+
+\emph{Case 1:} $\phi_{\mu_A}(u_1)\ge\phi_{\mu_A}(w_1)$. Then $D(\mu_A)\ge\phi_{\mu_A}(u_1)-\phi_{\mu_A}(w_1)\ge0$, so $s^*\le\mu_A$. By (F3), $p$ is at or left of $u_1$. Move $C_A$ to the left child, clipping at $x(u_1)$.
+
+\emph{Case 2:} not Case 1, and $\phi_{\mu_B}(u_1)\le\phi_{\mu_B}(w_1)$. Then $D(\mu_B)\le0$, so $s^*\ge\mu_B$. By (F3), $q$ is at or right of $w_2$. Move $C_B$ to the right child, clipping at $x(w_2)$.
+
+\emph{Case 3:} neither inequality holds. The function
+\[
+f(s)=\phi_s(u_1)-\phi_s(w_1)=y_{u_1}-y_{w_1}+s\,(x_{w_1}-x_{u_1})
+\]
+is strictly increasing, with $f(\mu_A)<0<f(\mu_B)$. Hence $\mu_A<\mu_B$, and $\ell_A-\ell_B$ is strictly decreasing, where $\ell_A$ is the line of $u_1u_2$ and $\ell_B$ the line of $w_1w_2$. Fix $X=\tfrac12\bigl(x(\mathrm{last}(z_\ell))+x(\mathrm{first}(z_r))\bigr)$, which separates $A$ from $B$.
+\begin{itemize}
+\item If $\ell_A(X)\le\ell_B(X)$: every $v\in B$ has $x_v>X$, hence $\ell_A(x_v)<\ell_B(x_v)\le y_v$ by Lemma~\ref{mincut:lem-cursor}. So $\Phi_B(\mu_A)>\phi_{\mu_A}(u_1)=\Phi_A(\mu_A)$ and $D(\mu_A)<0$, giving $s^*>\mu_A$. By (F3), $p$ is at or right of $u_2$. Move $C_A$ to the right child, clipping at $x(u_2)$.
+\item Otherwise: every $v\in A$ satisfies $\ell_B(x_v)<\ell_A(x_v)\le y_v$. So $D(\mu_B)>0$ and $s^*<\mu_B$, and $q$ is at or left of $w_1$. Move $C_B$ to the left child, clipping at $x(w_1)$.
+\end{itemize}
+Case~3 decisions are strict. Equal slopes and coincident lines can only occur in Cases~1--2, whose tests and conclusions are non-strict.
+
+\emph{Phase~2: one cursor resolved.} Suppose $C_A$ is resolved, so $p$ is known. For $v\in B$ we have $y_v\ge\ell^*(x_v)$ and $x_v>x_p$. Hence $g(v)=\operatorname{slope}(p,v)\ge s^*$, with equality exactly for the minimizers of $\phi_{s^*}$ on $B$. Thus $q$ is the rightmost minimizer of $g$.
+
+For consecutive vertices $w_j,w_{j+1}$ of $\mathrm{hull}(B)$, the value $g(w_{j+1})$ is a convex combination, with positive weights, of $g(w_j)$ and $\sigma_j$. Call step $j$ \emph{non-increasing} if $\sigma_j\le g(w_j)$, equivalently $g(w_{j+1})\le g(w_j)$. If $\sigma_j\ge g(w_j)$, then $g(w_{j+1})\le\sigma_j<\sigma_{j+1}$, so step $j+1$ is strictly increasing. Therefore, along the hull, $g$ strictly decreases, then has at most one tie step, then strictly increases. The rightmost minimizer is the vertex after the last non-increasing step.
+
+At a spanned edge $w_1w_2$ of $\mathrm{hull}(B)$, this gives the rule: move right iff $\operatorname{slope}(p,w_1)\ge\operatorname{slope}(w_1,w_2)$. Otherwise move left.
+
+The case where $C_B$ is resolved is the mirror image. Reflect by $x\mapsto -x$; then $p$ is the leftmost maximizer of $\operatorname{slope}(v,q)$ over $A$. At a spanned edge $u_1u_2$, move left iff $\operatorname{slope}(u_1,u_2)\ge\operatorname{slope}(u_2,q)$.
+
+Stop when both cursors are resolved, and return their points.
+
+\emph{Cost and arithmetic.} Every iteration lowers one cursor by one level, so there are at most $h_\ell+h_r+2$ iterations of $O(1)$ cost each. All comparisons become integer inequalities after multiplying by positive $x$-differences. For Case~3, multiply by $2(x_{u_2}-x_{u_1})(x_{w_2}-x_{w_1})$. No division by zero occurs.
+\end{proof}
+
+This is the classical simultaneous bridge search of Overmars and van Leeuwen~\cite{ovl81}; see also~\cite[\S4]{dp07}. The proof above adapts it to the implicit, lazily transformed hierarchy. The canonical rules---leftmost $p$, rightmost $q$---exclude collinear intermediate points, which keeps Lemma~\ref{mincut:lem-cursor} applicable.
+
+\begin{lemma}\label{mincut:lem-min}
+The leftmost point of minimum $y$ in $P_z$ can be found in $O(\mathrm{height}(z)+1)$ time.
+\end{lemma}
+
+\begin{proof}
+By (F2) with $s=0$, this point lies in the initial retained chain. Run one cursor. At a spanned edge $pq$:
+\begin{itemize}
+\item if $y_p\le y_q$, i.e.\ $0\le\operatorname{slope}(p,q)$, clip at $x(p)$ and move left;
+\item otherwise clip at $x(q)$ and move right.
+\end{itemize}
+Both moves are correct by (F3) with $s=0$.
+\end{proof}
+
+\begin{lemma}\label{mincut:lem-treeops}
+On a tree with $n$ leaves, the following each take worst-case $O(\log^2(n+2))$ time:
+\begin{itemize}
+\item joining two trees whose $x$-ranges are ordered;
+\item splitting by $x$-coordinate;
+\item applying $\tau_{d,\alpha,\beta}$ to all points of an $x$-range.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+Join and split of leaf-oriented height-balanced trees (concatenable queues, as in~\cite{ovl81}) create, rotate or relink $O(\log n)$ nodes. For a split, the costs of the successive joins telescope. We push along every path before descending it. After relinking, we recompute the fields of each affected node bottom-up: the size, height, $\mathrm{first}$ and $\mathrm{last}$ in $O(1)$, and the bridge by Lemma~\ref{mincut:lem-tangent} in $O(\log n)$. This is valid because all descendants are already final.
+
+A range transform consists of two splits, composing $\tau$ into the tag and fields of the middle root in $O(1)$, and two joins. Every edit is in place, so peak extra space is $O(\log n)$.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{mincut:thm-dynamic}}
+
+\par\smallskip\noindent\textbf{Data.}\quad 
+The structure consists of four parts.
+\begin{itemize}
+\item A balanced tree $\mathcal V$ over the vertices in rank order. It stores the keys, subtree sizes, parent pointers, and degrees with lazy range addition and subtree minimum together with an attaining vertex.
+\item A balanced search tree from identifiers to nodes of $\mathcal V$.
+\item The hull tree $\mathcal H$ over the $N+1$ gap points.
+\item A cache holding $\lambda(G)$ and its descriptor.
+\end{itemize}
+Starts and finishes are both sorted by rank. Hence the rank $t$ of a new key, $L(i)$, $R(i)$, and the quantities $l,r$ of Lemma~\ref{mincut:lem-ramps} are found by root-to-leaf searches in $O(\log N)$.
+
+\par\smallskip\noindent\textbf{Insertion.}\quad 
+\begin{enumerate}
+\item Test admissibility and compute $t,l,r$.
+\item In $\mathcal V$, add $1$ on $[l,r]$ and insert the new vertex with degree $r-l+1$.
+\item In $\mathcal H$, split off the points with $x<t-1$, the point $g$ at $x=t-1$, and the points with $x\ge t$. Apply $\tau_{1,0,0}$ to the last part, create a leaf $(t,y_g)$, and join the four pieces.
+\item Apply $\tau_{0,1,1-l}$ on $[l,t-1]$ and $\tau_{0,-1,r+1}$ on $[t,r]$, omitting empty ranges.
+\end{enumerate}
+By Lemma~\ref{mincut:lem-ramps} the result is $\{(x,c'(x))\}$. Joins never receive overlapping $x$-ranges.
+
+\par\smallskip\noindent\textbf{Deletion.}\quad 
+\begin{enumerate}
+\item Locate the rank $t$ from the identifier, and compute $L=L(t)$ and $R=R(t)$.
+\item Apply $\tau_{0,-1,L-1}$ on $[L,t-1]$ and $\tau_{0,1,-R}$ on $[t,R-1]$.
+\item Split out and discard the point at $x=t$, apply $\tau_{-1,0,0}$ to the points with $x>t$, and join.
+\item In $\mathcal V$, add $-1$ on $[L,t-1]$ and on $[t+1,R]$, and remove $t$.
+\end{enumerate}
+
+\par\smallskip\noindent\textbf{Cache refresh.}\quad 
+After each update with $N\ge2$:
+\begin{enumerate}
+\item isolate the points with $1\le x\le N-1$, excluding the boundary points $c(0)=c(N)=0$;
+\item apply Lemma~\ref{mincut:lem-min} to obtain a rank $x^*$, then rejoin;
+\item read $\delta$ and an attaining vertex at the root of $\mathcal V$;
+\item store the smaller of $c(x^*)$ and $\delta$ as $\lambda(G)$, together with its descriptor; for a prefix descriptor, also store the identifier of rank $x^*$, obtained by selection in $\mathcal V$.
+\end{enumerate}
+For $N\le1$ we record that no nontrivial cut exists.
+
+Each update performs $O(1)$ operations of Lemma~\ref{mincut:lem-treeops} and $O(1)$ operations on $\mathcal V$ of cost $O(\log N)$ each. Every update is therefore worst-case $O(\log^2(N+2))$, and the global query takes $O(1)$ time from the cache.
+
+\par\smallskip\noindent\textbf{Pair queries.}\quad 
+Map both identifiers to ranks $s<t$ via parent pointers, and read $\deg(s)$ and $\deg(t)$ in $\mathcal V$. Isolate the gap range $[s,t-1]$ in $\mathcal H$, apply Lemma~\ref{mincut:lem-min}, and rejoin. By~\eqref{mincut:eq-dynformulas}, the minimum of the three values is $\lambda(s,t)$. The descriptor is $s$, $t$, or a prefix $x$ with $s\le x<t$, and each of these separates $s$ from $t$. The total time is $O(\log^2(N+2))$.
+
+\par\smallskip\noindent\textbf{Reporting cut edges.}\quad 
+A singleton descriptor $v$ is reported by an in-order traversal of the ranks $[L(v),R(v)]\setminus\{v\}$.
+
+For a prefix descriptor $x$ with $c(x)=k$, put $\ell_0=L(x+1)$. A rank $i\le x$ has a crossing edge iff $i\sim x+1$, because neighbourhoods are rank intervals containing $i$. So the left endpoints of cut edges are exactly the ranks $[\ell_0,x]$. Every right endpoint is adjacent to $x$, so the right endpoints lie in $[x+1,R(x)]$. Each of these ranges has at most $k$ members.
+
+Copy both ranges into arrays in $O(\log N+k)$ time. Scan $i=\ell_0,\dots,x$ with a pointer $\rho$ that starts at $x+1$ and advances while $a_{\rho+1}\le b_i$; this is valid because $R(i)$ is nondecreasing in $i$. For each $i$, output the edges $(i,j)$ for $x<j\le\rho$. The total time is $O(\log N+k)$. When $k=0$ we have $\ell_0>x$, and the output is empty.
+
+\par\smallskip\noindent\textbf{Static build.}\quad 
+Compute $L(i)$ and $R(i)$ with two monotone pointers. Then compute the cut counts by
+\[
+c(x)=c(x-1)+\bigl(R(x)-x\bigr)-\bigl(x-L(x)\bigr),
+\]
+since moving vertex $x$ to the left side removes its left edges from the cut and adds its right edges. Build $\mathcal V$ and a perfectly balanced $\mathcal H$ bottom-up. A node of height $h$ costs $O(h)$ by Lemma~\ref{mincut:lem-tangent}, and the sum of heights over all nodes is $O(N)$.
+
+\par\smallskip\noindent\textbf{Space and word size.}\quad 
+$\mathcal V$, the identifier tree and $\mathcal H$ have $O(N)$ nodes of $O(1)$ words each. Searches descend without stacks. Since pushes precede reads, every stored field was, when written, an actual coordinate. Such a coordinate lies in $[0,N_{\max}+1]\times[0,(N_{\max}+1)^2]$, where $N_{\max}$ is the largest size reached so far.
+
+A tag $\tau_z$ maps $\mathrm{first}(z_\ell)$ and $\mathrm{last}(z_r)$, as stored, to coordinates that were actual when $z$ was last written. These two points have distinct $x$-coordinates. Hence the integer parameters satisfy $|d|\le N_{\max}+1$, $|\alpha|=O(N_{\max}^2)$ and $|\beta|=O(N_{\max}^3)$. All comparisons therefore involve $O(1)$-word integers of $O(\log N_{\max})$ bits.
+
+This completes the proof. \qed
+
+\begin{remark}\label{mincut:rem-dynamic}
+Storing each $\mathrm{hull}(P_z)$ explicitly as a concatenable or persistent list, in the manner of~\cite{ovl81}, yields $O(\log^3N)$ updates and $O(N\log N)$ space. The implicit bridge hierarchy removes both overheads: no hull lists are kept, nothing is shared, and no reclamation or garbage collection is needed.
+
+General dynamic minimum-cut algorithms~\cite{gencut} operate on explicit graphs. One interval update corresponds to $\deg(v)$ edge updates, possibly $\Theta(N)$ of them. Here those edge updates are absorbed into one degree range increment and two affine ramps.
+\end{remark}
+
+\section{Vertex-product weights: global minimum cuts}\label{mincut:sec:weighted}
+
+This section extends only the \emph{global} part of the unit-capacity results to a class of weighted capacities. The query scope stays the same. The all-pairs characterization does not carry over to these weights: Proposition~\ref{mincut:prop:weighted-pairs-false} shows that the pair formula fails, even when the factors are monotone in rank. Consequently, the cut-equivalent tree and the edge-connected-component results of the unweighted part are not claimed here.
+
+\par\smallskip\noindent\textbf{Setting.}\quad 
+Let $G=(V,E)$ be a proper interval graph on $N\ge 2$ vertices. It is given implicitly by intervals and numbered $1,\dots,N$ in the common start/finish order, with endpoint ties resolved consistently with the adjacency predicate of the representation. We use two standard facts.
+\begin{itemize}
+\item The closed neighbourhood of $i$ is a rank interval $[l_i,r_i]\ni i$, and both $l_i$ and $r_i$ are nondecreasing in $i$.
+\item The umbrella property holds: if $i<j<k$ and $ik\in E$, then $ij,jk\in E$.
+\end{itemize}
+
+Every vertex $i$ carries a factor $a_i>0$. An edge $ij\in E$ has capacity $w(ij)=a_ia_j$, and nonadjacent pairs have capacity $0$. We use the following notation.
+\begin{itemize}
+\item For disjoint $X,Y\subseteq V$, let $E(X,Y)=\sum_{ij\in E,\,i\in X,\,j\in Y}a_ia_j$, and let $a(X)=\sum_{i\in X}a_i$.
+\item The weighted degree is $d_i=E(\{i\},V\setminus\{i\})$.
+\item The prefix capacity is $c(x)=E([1,x],[x+1,N])$ for $1\le x<N$.
+\item The global minimum cut value is $\lambda_w=\min_{\emptyset\ne S\subsetneq V}E(S,V\setminus S)$.
+\end{itemize}
+
+\begin{lemma}[Spanning edges]\label{mincut:lem:span}
+If $ik\in E$ and $i\le j<j'\le k$, then $jj'\in E$. In particular, if $c(x)>0$ for every $1\le x<N$, then $G$ is connected.
+\end{lemma}
+\begin{proof}
+First suppose $j=i$. Then either $j'=k$, or $i<j'<k$ and the umbrella property gives $ij'\in E$.
+
+Now suppose $j>i$. Then $i<j<k$, so the umbrella property gives $jk\in E$. Either $j'=k$, or $j<j'<k$ and the umbrella property applied to $jk$ gives $jj'\in E$.
+
+For the second claim, an edge crossing gap $x$ yields $x(x+1)\in E$ by the first claim. Hence $1,2,\dots,N$ is a path.
+\end{proof}
+
+\begin{theorem}[Weighted global formula]\label{mincut:thm:weighted-global}
+For arbitrary positive factors, with no order condition on them,
+\[
+\lambda_w=\min\Bigl(\min_{1\le i\le N}d_i,\ \min_{1\le x<N}c(x)\Bigr).
+\]
+\end{theorem}
+
+The proof uses two lemmas, one for each relative position of the extreme vertices $1$ and $N$ in a minimum cut.
+
+\begin{lemma}[Pinned directed prefix minimizer]\label{mincut:lem:weighted-pinned}
+Orient every edge from its smaller to its larger rank, keeping its capacity. For $S'\subseteq V$, let
+\[
+\mathrm{out}(S')=\sum_{uv\in E,\ u<v,\ u\in S',\ v\notin S'}a_ua_v .
+\]
+Fix $1\le p<q\le N$ and consider all sets $S'$ with $[1,p]\subseteq S'$ and $S'\cap[q,N]=\emptyset$. Among them, $\mathrm{out}$ is minimized by a prefix $[1,x]$ with $p\le x<q$.
+\end{lemma}
+\begin{proof}
+Among the minimizers, choose $S'$ of minimum cardinality, and let $T'=V\setminus S'$. Suppose $S'$ is not a prefix. Then there is an adjacent inversion $i\in T'$, $j=i+1\in S'$. The pins force $i>p$ and $j<q$, so neither vertex is pinned.
+
+Define two masses:
+\begin{itemize}
+\item $A_v=a(S'\cap[l_v,v-1])$, the mass of the earlier $S'$-neighbours of $v$;
+\item $B_v=a(T'\cap[v+1,r_v])$, the mass of the later $T'$-neighbours of $v$.
+\end{itemize}
+
+Only edges at the moved vertex change status. Hence moving $i$ into $S'$ changes $\mathrm{out}$ by $a_i(B_i-A_i)$, and moving $j$ into $T'$ changes it by $a_j(A_j-B_j)$.
+
+These masses are ordered as follows. Since $i\notin S'$ and $l_i\le l_j$,
+\[
+A_j=a(S'\cap[l_j,i-1])\le A_i .
+\]
+Since $j\notin T'$ and $r_i\le r_j$,
+\[
+B_i=a(T'\cap[i+2,r_i])\le B_j .
+\]
+
+By optimality both changes are nonnegative. Dividing by $a_i>0$ and $a_j>0$ gives $A_i\le B_i$ and $B_j\le A_j$. Combined with the two inequalities above,
+\[
+A_i\le B_i\le B_j\le A_j\le A_i .
+\]
+So all four quantities are equal, and moving $j$ into $T'$ costs nothing. The result is a minimizer with fewer elements, which contradicts the choice of $S'$.
+
+Hence $S'=[1,x]$ for some $x$, and the pins give $p\le x<q$.
+\end{proof}
+
+\begin{lemma}[Extremes on the same side]\label{mincut:lem:weighted-same}
+Let $(S,T)$ be a minimum cut of value $L>0$ with $1,N\in S$. Then $d_v\le L$ for every $v\in T$.
+\end{lemma}
+\begin{proof}
+Fix $v\in T$, and split $S$ into $A=S\cap[1,v-1]$ and $C=S\cap[v+1,N]$. Both sets are nonempty because $1\in A$ and $N\in C$. The cuts $(A,C\cup T)$ and $(C,A\cup T)$ are nontrivial, so minimality gives
+\[
+E(A,C)+E(A,T)\ge L,\qquad E(A,C)+E(C,T)\ge L .
+\]
+Moreover $E(A,T)+E(C,T)=L$. Adding the first two inequalities and substituting yields $E(A,C)\ge L/2$.
+
+Let $A'\subseteq A$ be the endpoints of $A$–$C$ edges that lie in $A$, and define $C'\subseteq C$ symmetrically. Write $\alpha=a(A')$ and $\gamma=a(C')$. Every $A$–$C$ capacity is a product of factors, so
+\[
+E(A,C)\le\sum_{u\in A',\,w\in C'}a_ua_w=\alpha\gamma .
+\]
+
+Each $A$–$C$ edge $uw$ satisfies $u<v<w$, so the umbrella property makes $u$ and $w$ adjacent to $v$. Hence the $S$-neighbour mass $M_S(v)$ of $v$ satisfies
+\[
+M_S(v)\ge\alpha+\gamma\ge 2\sqrt{\alpha\gamma}\ge\sqrt{2L}.
+\]
+This holds for every $v\in T$, however $T$ is distributed in the order.
+
+Let $\beta=a(T)$. Summing over $T$,
+\[
+L=\sum_{u\in T}a_uM_S(u)\ge\beta\sqrt{2L},
+\]
+so $\beta\le\sqrt{L/2}$, using $L>0$.
+
+Now fix $v\in T$ again. Its weighted degree inside $T$ is at most $a_v(\beta-a_v)$. On the other hand,
+\[
+L-a_vM_S(v)=\sum_{u\in T\setminus\{v\}}a_uM_S(u)\ge\sqrt{2L}\,(\beta-a_v)\ge a_v(\beta-a_v),
+\]
+since $a_v\le\beta\le\sqrt{L/2}\le\sqrt{2L}$. Therefore
+\[
+d_v=a_vM_S(v)+E(\{v\},T\setminus\{v\})\le a_vM_S(v)+\bigl(L-a_vM_S(v)\bigr)=L. \qedhere
+\]
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{mincut:thm:weighted-global}]
+Let $F$ denote the right-hand side. Singletons and prefixes are cuts, so $\lambda_w\le F$. It remains to show $F\le\lambda_w$.
+
+If some $c(x)=0$, then $F=0\le\lambda_w$. Otherwise $G$ is connected by Lemma~\ref{mincut:lem:span}, so every nontrivial cut has positive capacity. Fix a minimum cut $(S,T)$ of value $L=\lambda_w>0$, and consider two cases.
+\begin{itemize}
+\item \emph{The extremes lie on opposite sides.} Name the sides so that $1\in S$ and $N\in T$. The directed value $\mathrm{out}(S)$ counts only some of the crossing edges, so $\mathrm{out}(S)\le L$. Lemma~\ref{mincut:lem:weighted-pinned} with $p=1$ and $q=N$ gives a prefix with $\mathrm{out}([1,x])\le L$. Every edge crossing a prefix points forward, so $\mathrm{out}([1,x])=c(x)$.
+\item \emph{The extremes lie on the same side.} Name that side $S$. Lemma~\ref{mincut:lem:weighted-same} applies, and any $v\in T$ satisfies $d_v\le L$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{remark}\label{mincut:rem:weighted-remarks}
+For unit factors, the argument above is an alternative proof of the global statement. The unweighted all-pairs theorem uses a different, local degree argument and remains stronger within its unit-capacity scope.
+
+Lemma~\ref{mincut:lem:weighted-pinned} needs no order on the factors. It holds verbatim for any pins consisting of a left prefix and a right suffix.
+
+If zero factors are allowed, a vertex with $a_i=0$ has $d_i=0$, so $\lambda_w=0$ whenever $N\ge2$. Algorithms below therefore keep zero-factor vertices in a separate list, omit them from the positive-factor structures, and report $\lambda_w=0$ with such a singleton while the list is nonempty.
+\end{remark}
+
+\subsection{Static computation}\label{mincut:sec:weighted-static}
+
+\begin{corollary}\label{mincut:cor:weighted-static}
+Suppose the intervals are available in common rank order. Then $\lambda_w$, together with a minimizing singleton or prefix, can be computed with $O(N)$ arithmetic operations and comparisons and $O(N)$ words. No edge is enumerated.
+\end{corollary}
+\begin{proof}
+\emph{Neighbour bounds.} Left and right endpoints are both sorted by rank. Since $l_i$ and $r_i$ are monotone, two pointer sweeps compute them. The sweeps use the adjacency predicate of the representation, so endpoint ties are handled as in the unweighted case.
+
+\emph{Degrees.} Let $P_0=0$ and $P_i=P_{i-1}+a_i$. Then
+\[
+d_i=a_i\bigl(P_{r_i}-P_{l_i-1}-a_i\bigr).
+\]
+
+\emph{Prefix capacities.} Set $c(0)=0$. Passing from gap $i-1$ to gap $i$ moves vertex $i$ to the left side. Its edges to later neighbours start crossing and its edges to earlier neighbours stop crossing, so
+\[
+c(i)-c(i-1)=a_i\bigl[(P_{r_i}-P_i)-(P_{i-1}-P_{l_i-1})\bigr].
+\]
+
+All $d_i$ and $c(i)$ are thus obtained in $O(N)$ time. Theorem~\ref{mincut:thm:weighted-global} then gives $\lambda_w$ and its descriptor.
+\end{proof}
+
+\subsection{Dynamic maintenance}\label{mincut:sec:weighted-dynamic}
+
+\par\smallskip\noindent\textbf{Updates.}\quad 
+The supported updates are insertion and deletion of an interval with a positive factor. Each update must preserve properness and the consistency of the common order, including endpoint ties. A factor change is executed as deletion followed by reinsertion of the same interval. Throughout, $N$ denotes the maximum live size. Arithmetic is exact on the real RAM, or exact rational arithmetic for rational inputs.
+
+\begin{theorem}\label{mincut:thm:weighted-dynamic}
+There is a deterministic structure with $O(N)$ words that answers $\lambda_w$, together with a minimizing singleton or prefix, in $O(1)$ worst-case time. The worst-case cost of an update is:
+\begin{enumerate}
+\item $O(\sqrt N\log N)$ for arbitrary positive factors;
+\item $O(\log^2N)$ if the factors remain nondecreasing in rank, or remain nonincreasing in rank, throughout. A factor change must respect this order.
+\end{enumerate}
+\end{theorem}
+
+The structure keeps a balanced rank tree over the vertices with subtree factor sums. In $O(\log N)$ time it locates an insertion rank and the neighbour bounds $l,r$ of a new interval, by searching the monotone endpoint sequences. It also returns prefix masses $P_j$. On top of this tree sit two minimum structures, one for prefix capacities and one for degrees. The answer is the minimum of their cached minima, overridden by the zero-factor list of Remark~\ref{mincut:rem:weighted-remarks}.
+
+\par\smallskip\noindent\textbf{The implicit affine hull.}\quad 
+The optimized implicit lower hull of the unweighted oracle is used through the following interface. Its bridge geometry is the standard one of Overmars and van Leeuwen.
+
+The structure is a balanced tree over leaves in rank order. Each leaf holds a point $(x,y)$, and $x$ is nondecreasing in rank. Each internal node stores, in $O(1)$ words, the following data:
+\begin{itemize}
+\item the bridge of the lower convex chain of its subtree, i.e.\ the hull edge joining the two child chains, together with the endpoints of that chain;
+\item aggregates needed to recover coordinates;
+\item a lazy tag $(\mu,\nu)$ meaning that $y\mapsto y+\mu x+\nu$ is pending for the whole subtree.
+\end{itemize}
+Coordinates are kept relative to each node, so a translation of the $x$-coordinates of a whole subtree changes no stored bridge.
+
+The map $(x,y)\mapsto(x,y+\mu x+\nu)$ preserves the $x$-order and convexity. Hence it preserves the lower chain of every fully covered node. The point minimizing $y+\theta x$ over a node is found by descending the implicit chain in $O(\log N)$ time.
+
+If the two child chains are strictly separated in $x$, their common bridge is found by simultaneous tangent descent in $O(\log N)$ time. A leaf insertion or deletion, a range update $y\mathrel{+}=\mu x+\nu$ over a contiguous rank range, or a change of one leaf mass affects $O(1)$ root paths. Recomputing the bridges on these paths bottom-up costs $O(\log^2N)$ worst case, including rebalancing. The minimum $y$ is maintained at the root.
+
+In the unweighted oracle, $x$ is the rank, i.e.\ the prefix sum of unit leaf masses. The structure accesses $x$ only through subtree aggregates and comparisons. It therefore works unchanged when $x$ is either a prefix sum of positive leaf masses or a value stored at the leaf, provided $x$ is strictly increasing in rank. The case of repeated $x$ is treated in Lemma~\ref{mincut:lem:weighted-deg-mono}. No separate rope structure or garbage collection is involved.
+
+\begin{lemma}[Prefix capacities]\label{mincut:lem:weighted-prefix-dyn}
+The minimum of $c(x)$ over interior gaps, together with a minimizing gap, can be maintained in $O(\log^2N)$ worst-case time per update with $O(N)$ words, for arbitrary positive factors.
+\end{lemma}
+\begin{proof}
+Gap $g$ becomes the leaf $(P_g,c(g))$, carrying the mass $a_g$ of its left vertex. Then $x=P_g$ is the inclusive prefix mass, which is strictly increasing because the factors are positive.
+
+Let the current size be $n$. Insert a vertex of factor $a$ at new rank $t$, with old left neighbours $[l,t-1]$ and old right neighbours $[t,r]$; either range may be empty. Let $P$ denote the old prefix masses. The update has three steps.
+\begin{enumerate}
+\item \emph{Split the gap at the insertion point.} If $2\le t\le n$, old gap $t-1$ is replaced by two leaves with the old value $c(t-1)$, at $x=P_{t-1}$ and $x=P_{t-1}+a$. The new leaf carries mass $a$, which translates the coordinates of all later gaps by $a$ implicitly. If $t=1$ or $t=n+1$, only one new leaf is created, with base value $0$, at $x=a$ or $x=P_n$ respectively.
+\item \emph{Left ramp.} For new gaps $g\in[l,t-1]$, apply $y\mathrel{+}=a(x-P_{l-1})$.
+\item \emph{Right ramp.} For new gaps $g\in[t,r]$, at $x=P_{g-1}+a$, apply $y\mathrel{+}=a(P_r+a-x)$.
+\end{enumerate}
+
+\emph{Correctness.} In the left ramp, the term is $a(P_g-P_{l-1})$: the capacity of the new vertex's edges to its left neighbours of rank at most $g$, which cross gap $g$. In the right ramp, the term is $a(P_r-P_{g-1})$: the capacity of its edges to right neighbours of old rank at least $g$, which cross new gap $g$. At all other gaps the new vertex contributes nothing. Edges among old vertices are unchanged, and the two split leaves carry the same old crossing set. So every leaf ends with its new prefix capacity.
+
+\emph{Deletion.} Deletion subtracts the same two ramps. The two gaps adjacent to the removed vertex then have equal value, because the same old edges cross both. Coalescing them removes one leaf and the removed vertex's mass.
+
+\emph{Cost.} Each update is $O(1)$ interface operations, which gives the bound. The minimizing leaf identifies the prefix.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Degree records.}\quad 
+Vertex $i$ is represented by the record $(a_i,d_i)$. Inserting a vertex of factor $a$ with old neighbour range $[l,r]$ changes degrees as follows:
+\begin{itemize}
+\item $d_i\mathrel{+}=a\,a_i$ for every $i\in[l,r]$, which is the shear $y\mathrel{+}=a\,x$ over a contiguous rank range;
+\item the new record is $(a,\,a(P_r-P_{l-1}))$.
+\end{itemize}
+No other degree changes, since old adjacencies are unchanged. Deletion reverses these steps.
+
+\begin{lemma}[Degrees, arbitrary factors]\label{mincut:lem:weighted-deg-sqrt}
+The minimum degree, together with a minimizing vertex, can be maintained in $O(\sqrt N\log N)$ worst-case time per update with $O(N)$ words.
+\end{lemma}
+\begin{proof}
+Let $B=\lceil\sqrt N\,\rceil$. Partition the ranks into consecutive blocks of size between $B/2$ and $2B$; a sole block may be smaller. The blocks are kept in a linked list with their sizes.
+
+Each block stores three things:
+\begin{itemize}
+\item materialized records $(a_i,\hat d_i)$;
+\item a lazy slope $\sigma$, so that the true degree is $d_i=\hat d_i+\sigma a_i$;
+\item the lower convex chain of $\{(a_i,\hat d_i)\}$ sorted by $x$, keeping one lowest point per repeated $x$.
+\end{itemize}
+
+A shear $y\mathrel{+}=\sigma x$ preserves this chain and the relative heights at equal $x$. The block minimum of $\hat d_i+\sigma a_i$ is therefore attained at the chain vertex where the edge slopes pass $-\sigma$. A binary search finds this vertex in $O(\log B)$ time.
+
+A range update consists of the following work:
+\begin{itemize}
+\item locating the affected blocks by scanning the size list, in $O(N/B)$ time;
+\item for each of the $O(N/B)$ fully covered blocks, adding $a$ to $\sigma$ and re-querying the block minimum, in $O(\log B)$ time per block;
+\item for each of the at most two partial blocks, materializing it, updating the records and rebuilding its chain, in $O(B\log B)$ time.
+\end{itemize}
+An insertion or deletion of a record materializes and rebuilds its block and $O(1)$ neighbours. Blocks are split or merged to restore the size bounds.
+
+The global degree minimum is the minimum of the $O(N/B)$ block minima. The total cost is $O((N/B)\log B+B\log B)=O(\sqrt N\log N)$, and the space is $O(N)$. Prefix masses and neighbour bounds come from the independent rank tree.
+\end{proof}
+
+If no bound on $N$ is supplied, choose $B$ per size epoch and rebuild when the live size doubles or halves. This yields the same bound amortized.
+
+\begin{lemma}[Degrees, monotone factors]\label{mincut:lem:weighted-deg-mono}
+If the factors are nondecreasing in rank, the minimum degree, together with a minimizing vertex, can be maintained in $O(\log^2N)$ worst-case time per update with $O(N)$ words. The nonincreasing case follows by reversing ranks.
+\end{lemma}
+\begin{proof}
+Use the implicit affine hull on the records $(a_i,d_i)$, with $x=a_i$ stored at the leaf. These $x$-coordinates are nondecreasing in rank, and degree updates are range shears.
+
+Equal factors make $x$ repeat, which is the only obstacle to applying the interface directly. To handle it, define the chain of a node to contain one point per $x$-value. It is the lower convex chain of the points of lowest $y$ at each $x$, with an arbitrary fixed choice among exact ties.
+
+\emph{Merging two children.} The children's $x$-ranges are ordered and can share only one boundary value $x^*$. That value occurs at the right end of the left chain, as a point $p$, and at the left end of the right chain, as a point $q$. Discard the higher of the two, or the right one if they are tied. If a chain becomes empty, the parent chain equals the other chain; a one-bit selector records this, and cursors descend through it automatically. Otherwise the two remaining chains are strictly separated in $x$. The clipped endpoint's neighbour on its chain is found by one $O(\log N)$ implicit descent, and the standard tangent descent then runs from the clipped cursors.
+
+\emph{Correctness of the clipping.}
+\begin{itemize}
+\item Suppose $p$ is discarded, so $y_p\ge y_q$. Then $y_p+\theta x^*\ge y_q+\theta x^*$ for every $\theta$. So $p$ never improves a lower support value of the union and cannot be a vertex of its one-point-per-$x$ chain.
+\item A point hidden above a child chain lies in the convex hull of that child, hence on or above the union's lower chain. If it lies on that chain, it is not a vertex.
+\item A subchain of a convex chain is convex.
+\end{itemize}
+Therefore the union's chain is the lower chain of the two clipped chains, and the bridge between them is the parent's bridge. Endpoint metadata records the retained points, not necessarily the extreme leaves.
+
+\emph{Interaction with shears.} A shear on a fully covered node preserves the chosen point at each repeated $x$, because heights at equal $x$ change by the same amount. Partially covered nodes lie on the updated paths and are recomputed, including their tie choices. Each recomputation costs $O(\log N)$, which gives $O(\log^2N)$ per update. Each node stores $O(1)$ words.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{mincut:thm:weighted-dynamic}]
+After every update, Theorem~\ref{mincut:thm:weighted-global} expresses $\lambda_w$ as the smaller of two cached minima. The prefix minimum is maintained by Lemma~\ref{mincut:lem:weighted-prefix-dyn}. The degree minimum is maintained by Lemma~\ref{mincut:lem:weighted-deg-sqrt} for arbitrary factors and by Lemma~\ref{mincut:lem:weighted-deg-mono} for monotone factors. Caching the smaller minimum and its descriptor after each update gives $O(1)$ queries.
+\end{proof}
+
+\subsection{The weighted pair formula is false}\label{mincut:sec:weighted-pairs}
+
+For unit capacities, the pair value is $\min(d_s,d_t,\min_{s\le x<t}c(x))$. Under vertex-product weights this formula can overestimate the pair connectivity.
+
+\begin{proposition}\label{mincut:prop:weighted-pairs-false}
+There exist vertex-product weighted proper interval graphs and pairs $s<t$ whose minimum $s$–$t$ cut is strictly smaller than $\min(d_s,d_t,\min_{s\le x<t}c(x))$. This happens for non-monotone factors and also for increasing factors.
+\end{proposition}
+\begin{proof}
+Both examples use closed intervals of length $20$. The pair connectivity is checked by exhausting the four placements of the two remaining vertices.
+
+\emph{Non-monotone factors.} Take starts $19,29,33,47$. The edges are $12,13,23,24,34$. Take factors $15,5,1,6$, so the capacities are $75,15,5,30,6$ respectively. For $s=1$, $t=2$ we have $d_1=90$, $d_2=110$ and $c(1)=90$, so the formula predicts $90$. The cuts with $1\in S$ and $2\notin S$ have the following values.
+\begin{center}
+\begin{tabular}{l|cccc}
+$S$ & $\{1\}$ & $\{1,3\}$ & $\{1,4\}$ & $\{1,3,4\}$\\\hline
+capacity & $90$ & $86$ & $126$ & $110$
+\end{tabular}
+\end{center}
+For $S=\{1,3\}$, the crossing edges are $12,23,34$, giving $75+5+6=86$. So the pair value is $86<90$.
+
+\emph{Increasing factors.} Take starts $2,10,14,26$. These give the same edge set $12,13,23,24,34$. Take factors $5,7,10,19$, so the capacities are $35,50,70,133,190$ respectively. For $s=3$, $t=4$ we have $d_3=310$, $d_4=323$ and $c(3)=323$, so the formula predicts $310$. The cuts with $3\in S$ and $4\notin S$ have the following values.
+\begin{center}
+\begin{tabular}{l|cccc}
+$S$ & $\{3\}$ & $\{1,3\}$ & $\{2,3\}$ & $\{1,2,3\}$\\\hline
+capacity & $310$ & $295$ & $408$ & $323$
+\end{tabular}
+\end{center}
+For $S=\{1,3\}$, the crossing edges are $12,23,34$, giving $35+70+190=295$. So the pair value is $295<310$.
+\end{proof}
+
+Theorem~\ref{mincut:thm:weighted-global} is thus broader than the unit-capacity theory in its capacities but narrower in its queries. No arbitrary weighted all-pairs statement is made, and the unweighted cut-equivalent tree construction is not transferred.
+
+\par\smallskip\noindent\textbf{Related work.}\quad 
+Bonsma's PhD thesis (\emph{Sparse Cuts, Matching-Cuts and Leafy Trees in Graphs}, University of Twente, Theorem~2.16) shows that in unit interval graphs some prefix minimizes the sparsity $|E(S,T)|/(|S||T|)$. Its ordered-set density inequality also rests on the umbrella property, but that objective differs from the absolute-capacity minimum cut treated here. Vertex connectivity of interval-type graphs~\cite{kim} is likewise a distinct problem. General dynamic minimum-cut algorithms~\cite{gencut} maintain explicit graphs, whereas the structures above never materialize adjacency. The hull-bridge technique is standard. No priority is claimed for the formula pending a thorough literature comparison.
+
+\section{Arbitrary interval graphs with unit capacities}\label{mincut:general}
+
+In this section the intervals are arbitrary. We assume neither properness nor any bound on clique size, but every edge has capacity one. We prove that a global minimum cut is attained either at a vertex of minimum degree or at a common prefix of the two endpoint orders. We then maintain the global minimum cut under online insertions, and under insertions and deletions that are known in advance. We claim no all-pairs formula for this class, and no online algorithm for arbitrary mixed updates. The fully dynamic pair result of the preceding sections remains specific to proper interval graphs.
+
+\subsection{Conventions and endpoint orders}\label{mincut:general-conv}
+
+Each vertex $v$ is an interval $I_v$ with endpoints $a_v<b_v$. Either all intervals are closed, $I_v=[a_v,b_v]$, or all are half-open, $I_v=[a_v,b_v)$. Write $p\le_* q$ for $p\le q$ in the closed case and for $p<q$ in the half-open case. Distinct vertices $u,v$ are adjacent iff $a_u\le_* b_v$ and $a_v\le_* b_u$. Distinct vertices may carry identical intervals; they are distinguished by identifiers $\operatorname{id}(v)$.
+
+For $X\subseteq V$ let $d(X)=e(X,V\setminus X)$. Let $\delta$ denote the minimum degree and $\lambda=\min_{\emptyset\neq S\subsetneq V}d(S)$. When discussing $\lambda$ we assume $n=|V|\ge 2$; for $n<2$ any fixed convention may be used.
+
+Write $u\sqsubseteq v$ if $I_u\subseteq I_v$, that is, $a_v\le a_u$ and $b_u\le b_v$. Distinct $u\sqsubseteq v$ are adjacent. A pair of distinct vertices is a \emph{containment pair} if one of them is $\sqsubseteq$ the other. If $\{u,v\}$ is not a containment pair, then
+\begin{equation}\label{mincut:general-strict}
+(a_u<a_v\ \text{and}\ b_u<b_v)\quad\text{or}\quad(a_v<a_u\ \text{and}\ b_v<b_u).
+\end{equation}
+Indeed, $a_u=a_v$ forces containment, and $a_u<a_v$ together with $b_v\le b_u$ gives $v\sqsubseteq u$.
+
+The \emph{start order} $\sigma$ sorts vertices lexicographically by $(a_v,-b_v,\operatorname{id}(v))$. The \emph{finish order} $\varphi$ sorts them by $(b_v,-a_v,-\operatorname{id}(v))$. Let $\sigma_i,\varphi_i$ be the vertices of rank $i$. Let $P_x=\{\sigma_1,\dots,\sigma_x\}$ and $F_x=\{\varphi_1,\dots,\varphi_x\}$.
+
+\begin{lemma}\label{mincut:general-orders}
+For distinct $u,v$, the orders $\sigma$ and $\varphi$ order $u,v$ the same way iff $\{u,v\}$ is not a containment pair. For $0\le x\le n$ the following are equivalent:
+\begin{enumerate}
+\item[(i)] $P_x=F_x$;
+\item[(ii)] no containment pair has exactly one vertex in $P_x$;
+\item[(iii)] $a_s<a_t$ and $b_s<b_t$ for all $s\in P_x$ and $t\notin P_x$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Suppose first that $\{u,v\}$ is not a containment pair. Then \eqref{mincut:general-strict} shows that both orders compare $u,v$ by the same strict inequality.
+
+Suppose instead that $v\sqsubseteq u$ and the intervals differ. Then $\sigma$ puts $u$ first: either $a_u<a_v$, or $a_u=a_v$ and $b_u>b_v$. The order $\varphi$ puts $v$ first: either $b_v<b_u$, or $b_v=b_u$ and $a_v>a_u$. If the intervals are identical, $\sigma$ sorts by increasing and $\varphi$ by decreasing identifier. In every case the two orders disagree.
+
+(i)$\Rightarrow$(ii): Let $s\in P_x$ and $t\notin P_x=F_x$. Then $s$ precedes $t$ in both orders, so $\{s,t\}$ is not a containment pair.
+
+(ii)$\Rightarrow$(iii): Since $s$ precedes $t$ in $\sigma$, we have $a_s\le a_t$. Then \eqref{mincut:general-strict} makes both inequalities strict.
+
+(iii)$\Rightarrow$(i): Under (iii), every $s\in P_x$ precedes every $t\notin P_x$ in $\varphi$. Hence $P_x$ is the initial segment $F_x$.
+\end{proof}
+
+A gap $x\in\{0,\dots,n\}$ is \emph{valid} if the conditions of Lemma~\ref{mincut:general-orders} hold. For a valid gap put $c(x)=d(P_x)$. Gaps $0$ and $n$ are always valid, with $c=0$; they are trivial and never used as cuts.
+
+\subsection{The structural theorem}\label{mincut:general-structure}
+
+\begin{lemma}[no crossing containment]\label{mincut:general-nocontain}
+If $d(S)<\delta$, then no containment pair has exactly one vertex in $S$.
+\end{lemma}
+
+\begin{proof}
+Let $u\sqsubseteq v$ with $u\neq v$, and suppose $u$ and $v$ lie on opposite sides. Every neighbour $z\neq v$ of $u$ is a neighbour of $v$, since $I_z$ meets $I_u\subseteq I_v$. We map each neighbour $z$ of $u$ to a cut edge:
+\begin{itemize}
+\item if $z$ lies on the side of $u$, map $z$ to $zv$;
+\item otherwise (including $z=v$), map $z$ to $uz$.
+\end{itemize}
+Edges of the first kind are incident with $v$ and not with $u$. Edges of the second kind are incident with $u$. Within each kind the images are distinct. Hence $d(S)\ge\deg(u)\ge\delta$, a contradiction.
+\end{proof}
+
+\begin{theorem}\label{mincut:general-thm-structure}
+Let $G$ be an interval graph with $n\ge2$ vertices and unit capacities. Then
+\[
+\lambda=\min\Bigl\{\delta,\ \min_{1\le x\le n-1}d(P_x)\Bigr\}=\min\Bigl\{\delta,\ \min_{x\ \text{valid},\ 1\le x\le n-1}c(x)\Bigr\},
+\]
+where an empty minimum is $+\infty$. Moreover, suppose $G$ is connected and $\lambda<\delta$. Let $(S,T)$ be any minimum cut with $\sigma_1\in S$. Then $a_s<a_t$ and $b_s<b_t$ for all $s\in S$ and $t\in T$. In particular, $S$ is a prefix of every ordering by start coordinate and of every ordering by finish coordinate, whatever the tie-breaking. Equivalently, $S=P_x$ for a valid $x$.
+\end{theorem}
+
+\begin{proof}
+Both right-hand sides are at least $\lambda$. If $\lambda=\delta$ we are done, so assume $\lambda<\delta$.
+
+\emph{Disconnected case.} Suppose $G$ is disconnected. For each component $C$, the union $U_C$ of its intervals is an interval, because the intervals of $C$ form a connected intersection graph. Distinct unions are disjoint, since a common point would give an edge between components. Let $C$ be the component whose union lies leftmost. For $c\in C$ and $c'\notin C$ we get $a_c<b_c\le a_{c'}<b_{c'}$, using that $b_c\le \inf U_{C'}\le a_{c'}$. So $C=P_{|C|}$ satisfies (iii) of Lemma~\ref{mincut:general-orders}. Moreover $|C|\le n-1$ and $c(|C|)=0=\lambda$.
+
+\emph{Connected case.} Assume now that $G$ is connected, and let $(S,T)$ be a minimum cut with $\sigma_1\in S$.
+
+First, $G[S]$ and $G[T]$ are connected. Suppose $S=S_1\sqcup S_2$ with no edges between $S_1$ and $S_2$. Then $d(S)=d(S_1)+d(S_2)$, and $d(S_2)\ge1$ because $G$ is connected. Hence $d(S_1)<d(S)$, contradicting minimality. The argument for $T$ is symmetric.
+
+Second, $S$ is a prefix of $\sigma$. Suppose not. Let $v$ be the first vertex of $T$ in $\sigma$, and let $S_0\ni\sigma_1$ be the vertices of $S$ preceding $v$. Then $S_1=S\setminus S_0\neq\emptyset$. Since $G[S]$ is connected, there is an edge $zw$ with $z\in S_0$ and $w\in S_1$.
+
+By Lemma~\ref{mincut:general-nocontain} and \eqref{mincut:general-strict}, pairs from opposite sides are strictly ordered in both coordinates. From the order of $z,v$ and of $v,w$ in $\sigma$ we get
+\[
+a_z<a_v,\quad b_z<b_v,\qquad a_v<a_w,\quad b_v<b_w.
+\]
+
+Let $u\in T$ be a neighbour of $v$. Then $u$ follows $v$ in $\sigma$, hence $u$ follows $z$, and so $a_z<a_u$ and $b_z<b_u$. We claim $u$ is adjacent to $w$.
+\begin{itemize}
+\item If $a_u\le a_w$, then $a_u\le a_w\le_* b_z<b_u$ by the edge $zw$, and $a_w<b_w$.
+\item If $a_w\le a_u$, then $a_w\le a_u\le_* b_v<b_w$ by the edge $vu$, and $a_u<b_u$.
+\end{itemize}
+In either case the intervals of $u$ and $w$ meet.
+
+Now count cut edges. There are the edges from $v$ to its neighbours in $S$. In addition, for each neighbour $u\in T$ of $v$ there is the cut edge $uw$, which is not incident with $v$; these are distinct for distinct $u$. So $d(S)\ge\deg(v)\ge\delta$, a contradiction.
+
+Hence $S=P_{|S|}$. By Lemma~\ref{mincut:general-nocontain}, condition (ii) of Lemma~\ref{mincut:general-orders} holds, and (iii) gives the strict inequalities. Applied to any minimum cut, this proves both equalities.
+\end{proof}
+
+\begin{remark}
+Connectivity is necessary for the second statement. Take three pairwise disjoint edges, so that $\delta=1$ and $\lambda=0$. The union of the first and third edges is a minimum cut that is not a prefix. The formula for $\lambda$ needs no connectivity. No containment components need to be computed.
+\end{remark}
+
+\subsection{Effect of an insertion}\label{mincut:general-insert}
+
+Insert a new interval $J$ with endpoints $a_J<b_J$ into a graph with $n$ vertices. In the new orders on $n+1$ vertices, let $J$ have $\sigma$-rank $s$ and $\varphi$-rank $f$. Put $m=\min(s,f)$ and $M=\max(s,f)$. Using old ranks, define:
+\begin{itemize}
+\item $L$ as the least $i$ with $a_J\le_* b_{\varphi_i}$, or $L=n+1$ if there is none;
+\item $R$ as the largest $i$ with $a_{\sigma_i}\le_* b_J$, or $R=0$ if there is none.
+\end{itemize}
+Since coordinates are monotone along the orders, $\{i:a_J\le_* b_{\varphi_i}\}=\{L,\dots,n\}$ and $\{i:a_{\sigma_i}\le_* b_J\}=\{1,\dots,R\}$. Primes denote new quantities, and old $c(0)=c(n)=0$.
+
+\begin{lemma}\label{mincut:general-gaps}
+For a new gap $x\in\{0,\dots,n+1\}$:
+\begin{enumerate}
+\item[(a)] if $x<m$: $x$ is newly valid iff $x$ was valid, and then $c'(x)=c(x)+\max(0,x-L+1)$;
+\item[(b)] if $x\ge M$: $x$ is newly valid iff $x-1$ was valid, and then $c'(x)=c(x-1)+\max(0,R-x+1)$;
+\item[(c)] if $m\le x<M$: $x$ is not valid.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Validity.} If $x<m$, then $P'_x=P_x$ and $F'_x=F_x$. If $x\ge M$, then $P'_x=P_{x-1}\cup\{J\}$ and $F'_x=F_{x-1}\cup\{J\}$. If $m\le x<M$, exactly one of $P'_x,F'_x$ contains $J$. These are pure set identities.
+
+\emph{Capacity in (a).} Old crossing edges are unchanged, and $J$ lies outside $P_x=F_x$. A vertex $p\in P_x$ satisfies $a_p\le a_J<b_J$, so $p$ is adjacent to $J$ iff $a_J\le_* b_p$. These are the vertices of $F_x$ with old $\varphi$-rank at least $L$, and there are $\max(0,x-L+1)$ of them.
+
+\emph{Capacity in (b).} Here $J\in P'_x$. Since $s\le x$, the complement of $P'_x$ consists of the old ranks $\sigma_x,\dots,\sigma_n$. Each such $q$ satisfies $a_q\ge a_J$, so $q$ is adjacent to $J$ iff $a_q\le_* b_J$. That is, its old rank lies in $[x,R]$, which contains $\max(0,R-x+1)$ ranks.
+\end{proof}
+
+Thus no invalid gap ever becomes valid on insertion. Moreover, all old valid gaps in $[m,M-2]$ die at once, which may be $\Theta(n)$ gaps after a single long interval is inserted.
+
+\par\smallskip\noindent\textbf{Minimal representatives.}\quad 
+Call a geometric class (a set of identical intervals) \emph{minimal} if no active interval is strictly contained in it. Let $\mathcal M$ be the sequence of one representative per minimal class.
+
+\begin{lemma}\label{mincut:general-reps}
+\begin{enumerate}
+\item[(a)] $\delta=\min_{r\in\mathcal M}\deg(r)$. Distinct members of $\mathcal M$ have strictly increasing starts and finishes along $\sigma$.
+\item[(b)] After inserting $J$, the old members of $\mathcal M$ overlapping $J$ form a contiguous range, and their degrees grow by one. All other old degrees are unchanged.
+\item[(c)] Suppose some old $v$ satisfies $a_J\le a_v$ and $b_v\le b_J$. Then $\mathcal M'$ is $\mathcal M$ with the degree changes of (b).
+\item[(d)] Otherwise, $\mathcal M'$ is obtained from $\mathcal M$ by deleting the contiguous range of members $r$ with $a_r\le a_J$ and $b_J\le b_r$, and inserting $J$ with degree
+\[
+\deg'(J)=n-\bigl|\{v:\lnot(a_J\le_* b_v)\}\bigr|-\bigl|\{v:\lnot(a_v\le_* b_J)\}\bigr|.
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) If $u\sqsubseteq v$, then $N[u]\subseteq N[v]$, so $\deg u\le\deg v$. Identical intervals have equal closed neighbourhoods. Descending strict containment in a finite family ends in a minimal class, which gives the formula for $\delta$. Distinct minimal classes form no containment pair, so \eqref{mincut:general-strict} applies.
+
+(b) The condition $a_J\le_* b_r$ selects a suffix of $\mathcal M$ and $a_r\le_* b_J$ selects a prefix, by (a). Their intersection is contiguous.
+
+(c) $J$ contains $v$, so either $J$ strictly contains an active interval or $J$'s class already exists. In both cases no new class is created. A member $r$ with $J\subsetneq I_r$ would satisfy $I_v\subsetneq I_r$, contradicting the minimality of $r$. Hence no member loses minimality.
+
+(d) No old interval lies inside $J$, so $J$ forms a new minimal class. An old member loses minimality iff it strictly contains $J$, i.e.\ iff $a_r\le a_J$ and $b_J\le b_r$; equality of both is excluded because $J$'s class is new. This condition selects a prefix intersected with a suffix, hence a contiguous range. Non-minimal intervals stay non-minimal, since their strict sub-intervals remain active.
+
+For the degree formula: $J$ is non-adjacent to $v$ iff $\lnot(a_J\le_* b_v)$ or $\lnot(a_v\le_* b_J)$. Both conditions together would give $a_v\ge b_J>a_J\ge b_v>a_v$, so they are disjoint. The remaining members are pairwise non-containing with $J$, so $\mathcal M'$ is again ordered as in (a).
+\end{proof}
+
+\subsection{Online insertions}\label{mincut:general-online}
+
+\begin{theorem}\label{mincut:general-thm-online}
+Arbitrary intervals with real endpoints can be inserted online in deterministic worst-case $O(\log^2(N+2))$ time per insertion, where $N$ is the current number of vertices. After each insertion, $\lambda$ and a descriptor of a minimum cut are available in $O(1)$ time. The descriptor is either a minimum-degree vertex or a rank $x$ such that $P_x=F_x$ is a minimum cut. Space is $O(N)$. Alternatively, a fully persistent variant uses $O(N\log(N+2))$ space and retains every version.
+\end{theorem}
+
+\begin{proof}
+We maintain four balanced binary trees with deterministic split and join, for example red--black trees with join by rank.
+
+\begin{enumerate}
+\item \emph{Endpoint trees.} The active vertices are stored in $\sigma$ order and in $\varphi$ order, with subtree sizes. The $\sigma$-tree also stores subtree minima of $b_v$. Ranks $s,f$, the indices $L,R$, the counts in Lemma~\ref{mincut:general-reps}(d), and the test of Lemma~\ref{mincut:general-reps}(c) each take $O(\log N)$ time. The test is $\min\{b_v:a_v\ge a_J\}\le b_J$, a suffix query by start coordinate.
+\item \emph{Representative tree.} $\mathcal M$ is stored in $\sigma$ order, with degrees, lazy range addition, and subtree minimum with argmin. Each update of Lemma~\ref{mincut:general-reps} is a constant number of splits, joins and range additions, costing $O(\log N)$. This holds regardless of how many members are deleted, because a deleted range is cut out as a single subtree.
+\item \emph{Gap structure.} The set $\mathcal V$ of points $(x,c(x))$, for valid $1\le x\le n-1$, is stored by increasing abscissa in the implicit affine-hull sequence of the preceding sections. Each node keeps its size, its transformed first and last points, the endpoints of the lower bridge between its children, and a lazy tag. Tags are maps $\tau(x,y)=(x+\gamma,\ y+\eta x+\beta)$, and the family is closed under composition. Such a map is affine and orientation-preserving. It fixes the vertical direction and preserves the left-to-right order and the above/below relation, so it maps lower hulls to lower hulls.
+
+As before, a whole subtree receives a tag in $O(1)$ time. Split by an abscissa key, and join, recompute $O(\log N)$ bridges by the simultaneous tangent search in $O(\log N)$ each, for $O(\log^2N)$ in total. Correctness needs only strictly increasing abscissae, not consecutive ones.
+
+A point minimizing $y$ is a vertex of the lower hull. By convexity it is found in $O(\log N)$ time by one descent: go left if the transformed bridge slope is positive, right if it is negative, and stop at a bridge endpoint if it is zero.
+\end{enumerate}
+
+\emph{Updating $\mathcal V$ when $J$ is inserted.} Following Lemma~\ref{mincut:general-gaps}, split $\mathcal V$ by old abscissa into three parts:
+\[
+\mathcal V_<=\{x\le m-1\},\qquad \mathcal V_{\mathrm{mid}}=\{m\le x\le M-2\},\qquad \mathcal V_>=\{x\ge M-1\}.
+\]
+If $s=f$, the old gap $m-1$ belongs to both sides. Its point, if present, is copied into $\mathcal V_>$. Then:
+\begin{enumerate}
+\item discard $\mathcal V_{\mathrm{mid}}$;
+\item tag $\mathcal V_>$ with $(x+1,y)$;
+\item split $\mathcal V_<$ at $L$ and tag the part with $x\ge L$ by $(x,\ y+x-L+1)$;
+\item split the shifted $\mathcal V_>$ at $R$ and tag the part with $x\le R$ by $(x,\ y-x+R+1)$;
+\item join the pieces.
+\end{enumerate}
+The trivial old gaps $0$ and $n$ are not stored. They produce an interior new gap only when $s=f$:
+\begin{itemize}
+\item if $s=f=1$, insert the point $(1,R)$;
+\item if $s=f=n+1$, insert the point $(n,\,n-L+1)$.
+\end{itemize}
+These are cases (b) and (a) of the lemma applied to $c=0$. When $n=0$, nothing is inserted.
+
+By Lemma~\ref{mincut:general-gaps}, $\mathcal V$ is again exactly the set of interior valid gaps with correct capacities. A constant number of operations costs $O(\log^2N)$.
+
+\emph{Answer and space.} After each insertion we cache $\lambda=\min\{\delta,\min_{\mathcal V}y\}$ together with the argmin. This is correct by Theorem~\ref{mincut:general-thm-structure}. The boundary vertex $\sigma_x$ can be reported in $O(\log N)$ time.
+
+Each insertion creates $O(1)$ new tree entries in all four structures, giving $O(N)$ space for the mutable version. For persistence, apply path copying. Pushing a tag copies $O(1)$ children per visited node. Tangent searches are read-only and compose tags on the fly without materializing them. Hence every operation allocates $O(\log N)$ nodes, and each node carries $O(1)$ metadata.
+\end{proof}
+
+\subsection{Offline insertions and deletions}\label{mincut:general-offline}
+
+\begin{theorem}\label{mincut:general-thm-offline}
+Suppose a sequence of $Q$ updates (insertions and deletions) is given in advance, starting from an initial family. Let $K$ be the number of interval lifetimes, counting initial intervals, and let $N$ be the maximum number of simultaneously active intervals. Then $\lambda$ and a descriptor at every time can be computed in total time $O(Q+K\log(Q+2)\log^2(N+2))$ and space $O(Q+K\log(Q+2)+N\log(N+2))$. Descriptors refer to the identifiers and orders at their own time.
+\end{theorem}
+
+\begin{proof}
+\emph{Lifetimes.} Time $i\in\{0,\dots,Q\}$ is the state after the $i$-th update. Each insertion receives a fresh permanent identifier. Its lifetime is an integer range $[\ell,r)\subseteq[0,Q+1)$, which is stored at the $O(\log(Q+2))$ canonical nodes of a balanced segment tree on the leaves $0,\dots,Q$.
+
+\emph{Traversal.} Perform a depth-first traversal starting from the empty persistent structures of Theorem~\ref{mincut:general-thm-online}. On entering a node, save the four current roots and insert the intervals stored there. Then recurse into the children. On leaving the node, restore the saved roots by pointer assignment. No deletion algorithm is needed.
+
+At leaf $i$, every lifetime containing $i$ was inserted exactly once along the root-to-leaf path, at its unique canonical ancestor, and no other interval was inserted. Since insertion order is irrelevant, the structures describe the active graph at time $i$ exactly. We record its cached answer.
+
+\emph{Time.} The intervals inserted along any root-to-node path are simultaneously active at every leaf below that node. Hence the structures never exceed $N$ intervals. There are $O(K\log(Q+2))$ placements, each costing $O(\log^2(N+2))$.
+
+\emph{Space.} Allocate nodes from a stack arena, and on leaving a node reset the arena to its mark from entry. This is safe because path copying never modifies existing nodes, so the restored roots never point into later allocations. At any moment the live allocations belong to at most $N$ insertions on the current path, each using $O(\log(N+2))$ nodes. The segment tree with its lists uses $O(Q+K\log(Q+2))$ space. Large discarded gap ranges are never scanned, because they are released by arena resets.
+\end{proof}
+
+\begin{remark}
+This gives polylogarithmic amortized time per update when $Q=\Theta(K)$. It is not an online fully dynamic algorithm. Deleting one long interval online may re-validate $\Theta(n)$ gaps and expose $\Theta(n)$ minimal classes. We do not claim that these can be recovered in polylogarithmic time; the offline reduction avoids exactly these reactivations.
+\end{remark}
+
+\subsection{A rank-only characterization}\label{mincut:general-h}
+
+For $0\le x\le n$, write $R_i$ for the number of start coordinates $a$ with $a\le_* b_{\varphi_i}$, and define
+\[
+h(x)=\sum_{i=1}^x\max(0,R_i-x).
+\]
+The starts with $a\le_* b_{\varphi_i}$ are the $\sigma$-ranks $1,\dots,R_i$. Hence, with $A=F_x$ and $B=V\setminus P_x$, the quantity $h(x)$ counts the ordered pairs $(p,q)\in A\times B$ with $a_q\le_* b_p$.
+
+\begin{proposition}\label{mincut:general-hprop}
+If $x$ is valid, then $h(x)=c(x)$. If $1\le x\le n-1$ is invalid, then $h(x)\ge\delta$. Consequently
+\[
+\lambda=\min\Bigl\{\delta,\ \min_{1\le x\le n-1}h(x)\Bigr\}.
+\]
+\end{proposition}
+
+\begin{proof}
+\emph{Valid $x$.} Here $A=P_x$, and $a_p<a_q$ for $p\in A$ and $q\in B$. So $a_q\le_* b_p$ is exactly adjacency, and $h(x)=c(x)$.
+
+\emph{Invalid $x$.} Here $A\neq P_x$. Put $K=A\cap B=A\setminus P_x\neq\emptyset$ and $H=V\setminus(A\cup B)=P_x\setminus A$. Since $|A|=|P_x|$, we have $|H|=|K|$.
+
+Fix $v\in K$ and assign counted pairs as follows:
+\begin{itemize}
+\item to each neighbour $q\in B$ of $v$, the pair $(v,q)$;
+\item to each neighbour $p\in A\setminus B$ of $v$, the pair $(p,v)$;
+\item to each $w\in K$, the self-pair $(w,w)$, which is counted because $a_w<b_w$.
+\end{itemize}
+Adjacency gives the required inequalities in the first two cases. All these pairs are distinct.
+
+They number $|N(v)\cap(A\cup B)|+|K|\ge|N(v)\cap(A\cup B)|+|N(v)\cap H|=\deg v\ge\delta$. The final formula then follows from Theorem~\ref{mincut:general-thm-structure}.
+\end{proof}
+
+This gives an $O(n\log n)$ static evaluation of $\lambda$ that needs no validity test. It does not directly yield a dynamic algorithm, because an insertion shifts the two rank orders differently on the gaps between $m$ and $M$. Random interval families with $n\le 11$ agreed with Theorem~\ref{mincut:general-thm-structure}; the proofs above do not rely on this test.
+
+\subsection{Scope and relation to prior work}\label{mincut:general-scope}
+
+Our results concern the absolute global edge connectivity with unit capacities. The uniform sparsest cut problem studied by Bonsma, Broersma, Patel and Pyatkin (J.\ Discrete Algorithms 14, 2012), including its treatment of unit interval graphs, minimizes a normalized ratio; it is a different objective.
+
+A question posed by Yixin Cao in 2013 on cstheory.stackexchange.com (question 15055) concerns the structure of minimum edge cuts in interval graphs, in part with prescribed vertices or extreme cliques. Theorem~\ref{mincut:general-thm-structure} addresses only global cuts and does not settle those variants.
+
+Work on dynamic interval representations and dynamic vertex connectivity concerns different quantities. We make no priority claim beyond these results, pending a broader literature search. The weighted vertex-product formula of the preceding sections remains restricted to proper intervals. So does the online fully dynamic all-pairs theorem, which remains strictly stronger in its own class.
+
+\section{Online decremental minimum cut of arbitrary interval graphs}\label{mincut:decr}
+
+The previous section maintains the global minimum cut of an arbitrary interval graph under online insertions, and under arbitrary update sequences that are known offline. This section treats the remaining online regime. All intervals are given in advance, and they are deleted one at a time in an order revealed online.
+
+Deletions have a useful monotonicity. A deletion can expose many new candidate cuts at once, but it never destroys a candidate whose defining intervals survive. We charge all exposures to a global budget of $O(N)$.
+
+\par\smallskip\noindent\textbf{Conventions.}\quad 
+We use the conventions of Section~\ref{mincut:general-thm-structure}. Intervals are closed, $I=[a_I,b_I]$, with real endpoints and distinct identifiers. For half-open intervals, replace $\le$ by $<$ in every overlap comparison below (in $R_i$, $L'$, $R'$ and the degree formula). The orders and all proofs are unchanged.
+
+Let $F$ be the current family and $n=|F|$. Use the following two orders.
+\begin{itemize}
+\item The \emph{start order} sorts by the key $(a_I,-b_I,\mathrm{id}_I)$.
+\item The \emph{finish order} sorts by the key $\kappa(I)=(b_I,-a_I,-\mathrm{id}_I)$.
+\end{itemize}
+Write $s_1,\dots,s_n$ for the start order and $f_1,\dots,f_n$ for the finish order. Let $S_x=\{s_1,\dots,s_x\}$.
+
+A gap $x\in\{1,\dots,n-1\}$ is \emph{valid} if $S_x=\{f_1,\dots,f_x\}$. Equivalently,
+\[
+\max_{i\le x}\kappa(s_i)<\min_{i>x}\kappa(s_i).
+\]
+Its capacity $c(x)$ is the number of edges between $S_x$ and $F\setminus S_x$.
+
+Two intervals are \emph{identical} if they have the same endpoints. The classes of identical intervals are called geometric classes. A class is \emph{minimal} if no active interval is strictly contained in it. Every copy in a class has the same degree.
+
+Section~\ref{mincut:general-thm-structure} shows that for $n\ge2$,
+\begin{equation}\label{mincut:decr-structure}
+\lambda(G(F))=\min\Bigl\{\min_{C\text{ minimal}}\deg(C),\ \min_{x\text{ valid}}c(x)\Bigr\}.
+\end{equation}
+The minimal classes form an antichain under containment. Hence their starts and their finishes are strictly increasing in the same order; we call it the \emph{minimal order}.
+
+Deletions never change the relative order of survivors. Therefore every tree indexed by an order below is a \emph{static} balanced tree of height $\lceil\log_2 N\rceil$ over the initial order. Each leaf carries an activity bit, and inactive leaves act as identities for all aggregates. No rotations occur.
+
+\begin{theorem}\label{mincut:decr-thm}
+Let $F_0$ be a family of $N\ge2$ arbitrary intervals with real endpoints, and let $G(F_0)$ have unit edge capacities. Under online vertex deletions, the following can be maintained deterministically:
+\begin{itemize}
+\item the exact global edge connectivity $\lambda(G(F))$ of the current graph;
+\item a witness, which is either a singleton $\{I\}$ with $I$ a representative of a minimal class, or a valid rank $x$ whose side is $S_x$.
+\end{itemize}
+Preprocessing and all deletions together take $O(N\log^2N)$ time, so each deletion costs $O(\log^2N)$ amortized over the deletion sequence. A query takes $O(1)$ time. Live space is $O(N\log N)$, or $O(N\log^2N)$ if obsolete persistent nodes are never reclaimed. No properness or nesting assumption and no advance knowledge of the deletion sequence is needed.
+\end{theorem}
+
+The bound is amortized; a single deletion may expose $\Theta(N)$ candidates. We make no claim for online sequences that mix insertions and deletions (Section~\ref{mincut:decr-mixed}).
+
+\subsection{Local clipping of valid gaps}\label{mincut:decr-ropes}
+
+Let $B=(s'_1,\dots,s'_k)$ be a contiguous block of the start order. A local gap $x\in\{1,\dots,k-1\}$ is \emph{valid in $B$} if
+\[
+M^B_x:=\max_{i\le x}\kappa(s'_i)<m^B_x:=\min_{i>x}\kappa(s'_i).
+\]
+Its \emph{record} is $(x,M^B_x,m^B_x)$. Write $\min_\kappa B$ and $\max_\kappa B$ for the extreme finish keys of $B$. Validity in the whole family $F$ is validity in the block $F$.
+
+\begin{lemma}\label{mincut:decr-merge}
+\begin{enumerate}
+\item[(a)] Along the valid local gaps of $B$ in increasing rank, both $M^B$ and $m^B$ are strictly increasing.
+\item[(b)] Let $B=XY$ with $X$ and $Y$ consecutive blocks. The valid gaps of $B$, with their records, are exactly the following:
+\begin{itemize}
+\item every $x$ valid in $X$ with $M^X_x<\min_\kappa Y$, with record $(x,\,M^X_x,\,\min(m^X_x,\min_\kappa Y))$;
+\item the join gap $|X|$, provided $X,Y\neq\emptyset$ and $\max_\kappa X<\min_\kappa Y$, with record\par\noindent $(|X|,\max_\kappa X,\min_\kappa Y)$;
+\item $|X|+y$ for every $y$ valid in $Y$ with $m^Y_y>\max_\kappa X$, with record\par\noindent $(|X|+y,\,\max(M^Y_y,\max_\kappa X),\,m^Y_y)$.
+\end{itemize}
+\end{enumerate}
+The gaps retained from $X$ form a prefix of the valid list of $X$, and those retained from $Y$ form a suffix of the valid list of $Y$.
+\end{lemma}
+
+\begin{proof}
+(a) Let $x<x'$ both be valid. Validity of $x$ gives $M^B_{x'}\ge\kappa(s'_{x+1})>M^B_x$. Validity of $x'$ gives $m^B_x\le\kappa(s'_{x+1})<m^B_{x'}$, since $\kappa(s'_{x+1})\le M^B_{x'}$.
+
+(b) Consider a gap $x<|X|$ of $B$. Its prefix lies in $X$, and its suffix is the suffix in $X$ together with $Y$. Hence $M^B_x=M^X_x$ and $m^B_x=\min(m^X_x,\min_\kappa Y)$, and validity in $B$ means validity in $X$ plus $M^X_x<\min_\kappa Y$. The gaps $x>|X|$ are symmetric. The join gap is immediate. The prefix/suffix claim follows from (a).
+\end{proof}
+
+\par\smallskip\noindent\textbf{Ropes.}\quad 
+Each node $v$ of the static start-order tree $T_s$ stores:
+\begin{itemize}
+\item its number $|v|$ of active leaves;
+\item the extremes $\min_\kappa v$ and $\max_\kappa v$, taken as $+\infty$ and $-\infty$ if $v$ is empty;
+\item a \emph{rope} $\rho(v)$ holding the records of the valid local gaps of its active block, in rank order.
+\end{itemize}
+
+A rope is a persistent height-balanced search tree with one record per node. Each node carries a pending tag $(\delta,\nu,\mu)$, meaning: add $\delta$ to the rank, replace $M$ by $\max(M,\nu)$, and replace $m$ by $\min(m,\mu)$. Tags compose componentwise (addition, max, min). They commute because they act on different coordinates, and they are monotone, so they preserve the order of records.
+
+The following operations take $O(\log N)$ time and allocations each, using path copying and pushing tags into fresh copies of children:
+\begin{itemize}
+\item a split by rank, by a threshold on $M$, or by a threshold on $m$;
+\item tagging a whole rope;
+\item joining two ropes with an optional middle record.
+\end{itemize}
+By Lemma~\ref{mincut:decr-merge}, the rope $\rho(v)$ is obtained from $\rho(X)$ and $\rho(Y)$ of its children in four steps:
+\begin{enumerate}
+\item split $\rho(X)$ at the first record with $M\ge\min_\kappa Y$ and keep the prefix, tagged $(0,-\infty,\min_\kappa Y)$;
+\item split $\rho(Y)$ at the first record with $m>\max_\kappa X$ and keep the suffix, tagged $(|X|,\max_\kappa X,+\infty)$;
+\item form the optional join record;
+\item join the three parts.
+\end{enumerate}
+The children's ropes are not modified, and no retained record is enumerated. The clamped values are the exact metadata in $v$, so correctness at the root follows by induction.
+
+\begin{lemma}\label{mincut:decr-rope-cost}
+After a leaf of $T_s$ is deactivated, recomputing its $\lceil\log_2N\rceil$ ancestors bottom up takes $O(\log^2N)$ time and allocations.
+
+The root rope then lists all valid gaps of $F$. All valid gaps with ranks in $[p,q]$ can be reported in $O(\log N+k)$ time, where $k$ is the number of reported gaps.
+
+The rope nodes reachable from $T_s$ number $O(N\log N)$.
+\end{lemma}
+
+\begin{proof}
+Each ancestor costs $O(\log N)$ by the four steps above. Reporting is a rank split followed by an in-order traversal.
+
+A rope holding $\ell$ records has $\ell$ nodes. A node $v$ has fewer than $|v|$ local gaps, and $\sum_v|v|\le N(\lceil\log_2N\rceil+1)$. Shared nodes are counted at most once in this bound.
+\end{proof}
+
+Unreachable rope nodes are freed by reference counting. Each node is freed at most once, so freeing costs no more than allocation. Without reclamation, the initial build and $N$ deletions allocate $O(N\log N)+N\cdot O(\log^2N)$ nodes. The structure is mutable at the level of $T_s$, and old versions of the graph are never queried.
+
+\subsection{Capacities from finish-order rank sums}\label{mincut:decr-capacity}
+
+For each active interval $I$, let
+\[
+R_I=\bigl|\{K\in F: a_K\le b_I\}\bigr|.
+\]
+The value $R_{f_i}$ is nondecreasing in $i$. The static finish-order tree $T_f$ stores these values with lazy range addition, subtree sums and active counts.
+
+\begin{lemma}\label{mincut:decr-cap}
+Let $x$ be valid, and let $L$ be the least finish rank with $R_{f_L}>x$ (set $L=n+1$ if none exists). Then $c(x)=0$ if $L>x$, and otherwise
+\[
+c(x)=\sum_{i=L}^{x}R_{f_i}-x(x-L+1).
+\]
+\end{lemma}
+
+\begin{proof}
+Note first that $R_{f_i}>x$ holds iff $b_{f_i}\ge a_{s_{x+1}}$.
+
+Take $f_i\in S_x$ and $K\notin S_x$. Since $x$ is valid, $K$ follows $f_i$ in both orders, so $a_K\ge a_{f_i}$. Hence $K$ and $f_i$ intersect iff $a_K\le b_{f_i}$.
+
+If $i<L$, then $b_{f_i}<a_{s_{x+1}}\le a_K$ for every $K\notin S_x$, so $f_i$ contributes no edge.
+
+If $L\le i\le x$, then $b_{f_i}\ge a_{s_{x+1}}\ge a_{s_j}$ for all $j\le x$. Thus all $x$ starts of $S_x$ are among the $R_{f_i}$ starts counted by $R_{f_i}$, and $f_i$ contributes exactly $R_{f_i}-x$ crossing edges.
+\end{proof}
+
+The quantities $L$ and the range sum are found by threshold search and range query in $O(\log N)$ time, without touching any graph edge.
+
+Deleting $J$ removes the start $a_J$. Hence $R_I$ decreases by one exactly for the active $I$ with $b_I\ge a_J$, which form a suffix of the finish order. We apply this suffix addition and then deactivate $J$ in $T_f$ and $T_s$; this takes $O(\log N)$ time.
+
+\subsection{Surviving and exposed valid gaps}\label{mincut:decr-gaps}
+
+The valid-gap capacities are stored in the hull rope of the previous section, used as a black box. It stores points $(x,y)$ with distinct integer abscissae $x$ and supports the following operations in $O(\log^2N)$ time each:
+\begin{itemize}
+\item insertion and deletion of a point;
+\item adding an affine function of $x$ to the ordinates of all points with $x$ in a given range;
+\item decreasing all abscissae in a suffix range by one, when distinctness is preserved;
+\item reporting a point of minimum ordinate.
+\end{itemize}
+With $m$ points it uses at most $O(m\log m)$ space. We keep exactly one point $(x,c(x))$ for each valid gap $x$ of $F$.
+
+Fix a deletion. Let $J$ have start rank $t$ and finish rank $u$ in $F$, let $F'=F\setminus\{J\}$, and let $\alpha=\min(t,u)$ and $\beta=\max(t,u)$. Define two thresholds in $F'$:
+\begin{itemize}
+\item $L'$ is the least finish rank in $F'$ with $b\ge a_J$ (set $L'=n$ if none exists);
+\item $R'$ is the largest start rank in $F'$ with $a\le b_J$ (set $R'=0$ if none exists).
+\end{itemize}
+
+\begin{lemma}\label{mincut:decr-survive}
+\begin{enumerate}
+\item[(a)] Let $1\le x<\alpha$. The start and finish prefixes of rank $x$ coincide in $F$ and $F'$, so gap $x$ is valid in $F$ iff it is valid in $F'$. If it is valid, then $c_{F'}(x)=c_F(x)-\max(0,x-L'+1)$.
+\item[(b)] Let $\beta\le x\le n-1$. Both prefixes of rank $x-1$ in $F'$ are those of rank $x$ in $F$ with $J$ removed, so validity is again equivalent. If gap $x$ is valid, then $c_{F'}(x-1)=c_F(x)-\max(0,R'+1-x)$.
+\item[(c)] Every gap $\alpha\le x<\beta$ is invalid in $F$.
+\end{enumerate}
+Consequently, every valid gap of $F'$ whose rank lies outside $[\alpha,\beta-2]$ is the image of a valid gap of $F$.
+\end{lemma}
+
+\begin{proof}
+(a) For $x<\alpha$, $J$ lies outside both prefixes of $F$, which are therefore unchanged. Removing $J$ removes its edges to $S_x$. Every member of $S_x$ precedes $J$ in start order, so it meets $J$ iff its finish is at least $a_J$. These members are exactly the ones with finish rank in $[L',x]$ in $F'$.
+
+(b) For $x\ge\beta$, $J$ lies in both prefixes. The complement consists of the intervals with $F'$ start ranks $x,\dots,n-1$. Each of them follows $J$ in both orders, so it meets $J$ iff its start is at most $b_J$, which means its rank is at most $R'$.
+
+(c) For $\alpha\le x<\beta$, $J$ belongs to exactly one of the two prefixes, so they differ.
+
+For the consequence: the images in (a) and (b) cover the internal ranks $[1,\alpha-1]$ and $[\beta-1,n-2]$ of $F'$. The rest is $[\alpha,\beta-2]$, which is empty if $|t-u|\le1$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Gap update.}\quad 
+After the deletion has been applied to $T_s$ and $T_f$, compute $L'$ and $R'$ by threshold searches. Then perform the following steps.
+\begin{enumerate}
+\item Subtract $x-L'+1$ from the points with old rank $x\in[L',\alpha-1]$. Subtract $R'+1-x$ from the points with old rank $x\in[\beta,R']$.
+\item If $t=u$, the old gaps $t-1$ and $t$ represent the same cut of $F'$, of rank $t-1$. Delete the point of old rank $t$ if it exists. If $t=n$, also delete the point of old rank $n-1$, because its image is the trivial gap $n-1$ of $F'$. (When $t=1$, the point of rank $1$ deleted here is the one whose image would be the trivial gap $0$.)
+\item Decrease all abscissae $\ge\beta$ by one.
+\item Report the valid gaps of $F'$ with ranks in $[\alpha,\beta-2]$ from the root rope. Compute each capacity by Lemma~\ref{mincut:decr-cap} and insert it as a new point.
+\end{enumerate}
+By Lemma~\ref{mincut:decr-survive}, the stored points are afterwards exactly the valid gaps of $F'$ with their capacities. Steps 1--3 take $O(\log^2N)$ time. Invalid ranks are never evaluated, and containment components are never identified.
+
+\begin{lemma}\label{mincut:decr-expose}
+Over the whole deletion sequence, Step 4 reports fewer than $2N$ gaps.
+\end{lemma}
+
+\begin{proof}
+Name each internal gap by the pair of identifiers adjacent to it in the start order.
+
+First, suppose a pair $(p,q)$ is adjacent and valid, and a deletion removes some $J\notin\{p,q\}$. By Lemma~\ref{mincut:decr-survive}(c) the gap of $(p,q)$ has an exterior rank, so (a) or (b) applies. In both cases $J$ lies strictly to one side of $p$ and $q$, so the pair remains adjacent and valid. Hence a pair stays adjacent and valid until one of its members is deleted. After that it is never adjacent again, since identifiers do not return.
+
+Second, every gap reported in Step 4 has a rank in $[\alpha,\beta-2]$. Images of valid gaps of $F$ have exterior ranks, so a reported pair was not adjacent and valid before the deletion. Together with the first point, each pair is reported at most once.
+
+Finally, at most $N-1$ pairs are adjacent initially. Each deletion creates at most one new adjacent pair, namely the predecessor and successor of $J$. So fewer than $2N$ pairs ever exist.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Example.}\quad 
+Consider $[1,10]$ together with $m$ disjoint intervals $[2,3],[4,5],\dots$ inside it. Here $[1,10]$ is first in start order and last in finish order, so no internal gap is valid. Deleting it gives $t=1$ and $u=m+1$, and Step 4 reports all $m-1$ gaps, which now have capacity $0$.
+
+Thus a single deletion can cost $\Theta(m\log^2N)$, but by Lemma~\ref{mincut:decr-expose} these gaps are never reported again.
+
+\subsection{Degree representatives}\label{mincut:decr-degree}
+
+A dictionary keyed by endpoint pairs stores, for each geometric class, the number of active copies and one active identifier. A balanced tree $D$, keyed by start in the minimal order, stores one record per minimal class. It supports lazy addition, minimum with argmin, and predecessor and successor queries.
+
+For a class $C$ in the current family $F$, the degree is
+\[
+\deg(C)=n-1-\bigl|\{K:b_K<a_C\}\bigr|-\bigl|\{K:a_K>b_C\}\bigr|.
+\]
+It is computed in $O(\log N)$ time from $T_s$ and $T_f$.
+
+The minimal classes meeting $J$ satisfy $b_C\ge a_J$ and $a_C\le b_J$. The first condition defines a suffix of the minimal order and the second a prefix, so these classes form a contiguous range of $D$.
+
+\begin{lemma}\label{mincut:decr-minimal}
+Let $C_J$ be the class of $J$.
+\begin{enumerate}
+\item[(a)] Every minimal class of $F$ that still has an active copy is minimal in $F'$.
+\item[(b)] If $C_J$ is not minimal, or if $C_J$ keeps an active copy, then $F$ and $F'$ have the same minimal classes.
+\item[(c)] Suppose $J$ is the last copy of the minimal class $C_J$. Let $P$ and $Q$ be the predecessor and successor of $C_J$ in $D$, and let
+\[
+W=\{I\in F': a_P<a_I\le a_J,\ b_I<b_Q\},
+\]
+where a missing $P$ or $Q$ drops the corresponding constraint. Then every $I\in W$ strictly contains $J$. Moreover, the minimal classes of $F'$ are those of $F$ other than $C_J$, together with the classes in $W$ that contain no other member of $W$ strictly.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) A deletion cannot create a strictly contained witness.
+
+(b) Let $I$ be any interval that is not minimal in $F$. If $I$ had a witness other than $J$, that witness survives. If $J$ was its witness and $C_J$ is not minimal, then $J$ strictly contains some active $K$, and $K$ also witnesses $I$. If $J$ was its witness and $C_J$ keeps a copy, that copy witnesses $I$.
+
+(c) First let $I\in W$. In $F$, $I$ contains some minimal class $M$, with $a_M\ge a_I>a_P$ and $b_M\le b_I<b_Q$. So $M$ lies strictly between $P$ and $Q$ in the minimal order, which forces $M=C_J$. Since $J$ was the last copy of $C_J$, $I\notin C_J$, and so $I$ strictly contains $J$.
+
+Next let $I$ be newly minimal in $F'$. Its only strictly contained interval in $F$ was $J$, so $a_I\le a_J$ and $b_I\ge b_J$. If $a_I\le a_P$, then $b_I\ge b_J>b_P$ shows that $I$ strictly contains $P$, a contradiction. If $b_I\ge b_Q$, then $a_I\le a_J<a_Q$ shows that $I$ strictly contains $Q$, again a contradiction. Hence $I\in W$.
+
+Finally, if $K\in F'$ is strictly contained in some $I\in W$, then $a_P<a_I\le a_K$ and $b_K\le b_I<b_Q$. By the first paragraph applied to $K$, $K$ contains $J$, so $a_K\le a_J$ and $K\in W$. Therefore minimality of a member of $W$ in $F'$ is decided inside $W$. Members of $W$ cannot have been minimal in $F$, and by (a) the old minimal classes other than $C_J$ remain minimal.
+\end{proof}
+
+\begin{lemma}\label{mincut:decr-scan}
+Scan $W$ in reverse start order, keeping a threshold $\theta$ that starts at $b_Q$ (or $+\infty$ if $Q$ is missing). Report an interval $I$ iff $b_I<\theta$, and in that case set $\theta=b_I$. The reported intervals are exactly one copy of each class of $W$ that contains no other member of $W$ strictly.
+\end{lemma}
+
+\begin{proof}
+Reverse start order sorts by decreasing $a$, then increasing $b$, then decreasing identifier. A member $K$ of $W$ with $K\ne I$, $a_K\ge a_I$ and $b_K\le b_I$ is scanned before $I$ in two cases:
+\begin{itemize}
+\item $K$ is not identical to $I$;
+\item $K$ is an identical copy of $I$ with a larger identifier.
+\end{itemize}
+
+$I$ is reported iff every member scanned before it has a finish strictly greater than $b_I$. By the two cases above, this holds iff no member of $W$ is strictly contained in $I$ and $I$ is the first scanned copy of its class.
+
+Intervals with $b_I\ge b_Q$ are excluded by the initial value of $\theta$; such intervals would strictly contain $Q$ anyway.
+\end{proof}
+
+Each report is found in $O(\log N)$ time. Use the subtree minimum finish in $T_s$ to locate the rightmost active leaf with $b<\theta$ inside the remaining start-rank range of $W$. Then shrink the range to the left of that leaf. The scan stops when no such leaf exists.
+
+\par\smallskip\noindent\textbf{Degree update.}\quad 
+When $J$ is deleted, look up $C_J$ in the dictionary.
+\begin{enumerate}
+\item If $C_J$ keeps a copy, decrement its multiplicity and, if $J$ was the stored identifier, replace it by a surviving copy. This is case (b) of Lemma~\ref{mincut:decr-minimal}, and the record of $C_J$, if any, remains in $D$.
+\item If $J$ was the last copy of a minimal class, find $P$ and $Q$ in $D$ and remove the record of $C_J$.
+\item Add $-1$ to the records of all classes in the contiguous range of $D$ that meet $J$.
+\item In case (c), run the scan of Lemma~\ref{mincut:decr-scan}. For each reported $I$, insert a record with the exact degree $\deg(I)$ computed in $F'$.
+\end{enumerate}
+The new records are inserted after Step 3, so they are not decremented a second time.
+
+A class becomes minimal at most once: by Lemma~\ref{mincut:decr-minimal}(a) it stays minimal until its last copy disappears, and classes never return. Hence the scans report at most $N$ classes in total, at a cost of $O(N\log N)$. All other degree work takes $O(\log N)$ time per deletion.
+
+\subsection{Proof of Theorem~\ref{mincut:decr-thm}}\label{mincut:decr-proof}
+
+\par\smallskip\noindent\textbf{Preprocessing.}\quad 
+\begin{itemize}
+\item Sort the intervals in both orders and build $T_s$, $T_f$ and the values $R_I$ in $O(N\log N)$ time.
+\item Build the ropes bottom up, using $N-1$ merges of cost $O(\log N)$ each.
+\item Insert the valid gaps listed by the root rope into the hull rope, with capacities from Lemma~\ref{mincut:decr-cap}, in $O(N\log^2N)$ time.
+\item Obtain the minimal classes by the record-low scan of Lemma~\ref{mincut:decr-scan} applied to the whole start order with $\theta=+\infty$; the same argument with $W=F$ shows correctness. Compute their degrees in $O(N\log N)$ time.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Deletions.}\quad 
+Each deletion runs the following steps in order:
+\begin{enumerate}
+\item the endpoint and $R$ updates of Section~\ref{mincut:decr-capacity}, in $O(\log N)$ time;
+\item the rope recomputation of Lemma~\ref{mincut:decr-rope-cost}, in $O(\log^2N)$ time;
+\item Steps 1--3 of the gap update, in $O(\log^2N)$ time;
+\item Steps 1--3 of the degree update, in $O(\log N)$ time;
+\item the reports.
+\end{enumerate}
+By Lemma~\ref{mincut:decr-expose}, gap reports total fewer than $2N$, each costing $O(\log N)$ in the rope, $O(\log N)$ for its capacity and $O(\log^2N)$ for hull insertion. Class reports total at most $N$, each costing $O(\log N)$. The total over any deletion sequence is therefore $O(N\log^2N)$.
+
+\par\smallskip\noindent\textbf{Queries.}\quad 
+By \eqref{mincut:decr-structure}, $\lambda$ is the smaller of the hull minimum and the minimum of $D$. While $n\ge2$, we recompute this value after each deletion in $O(\log^2N)$ time and cache it with its witness: either the attaining rank $x$ (with side $S_x$) or the attaining class representative (with singleton side). Every query then takes $O(1)$ time. For $n\le1$ the value is set by convention.
+
+\par\smallskip\noindent\textbf{Space.}\quad 
+$T_s$, $T_f$, the dictionary and $D$ take $O(N)$ space. The hull rope holds at most $N$ points and therefore uses $O(N\log N)$ space. The live ropes take $O(N\log N)$ space by Lemma~\ref{mincut:decr-rope-cost}, or $O(N\log^2N)$ without reclamation.
+
+The algorithm processes each deletion when it arrives and uses no information about later deletions. \qed
+
+\subsection{Why mixed online updates are excluded}\label{mincut:decr-mixed}
+
+The analysis relies on two facts:
+\begin{itemize}
+\item a valid adjacent pair never becomes invalid while both of its intervals survive (Lemma~\ref{mincut:decr-expose});
+\item a minimal class never loses minimality while it has a copy (Lemma~\ref{mincut:decr-minimal}(a)).
+\end{itemize}
+Insertions break both facts.
+
+In the example of Section~\ref{mincut:decr-gaps}, alternately inserting and deleting the spanning interval $[1,10]$ hides and re-exposes $m-1$ valid gaps each time. A symmetric construction with a small interval placed inside $m$ nested containers removes and re-exposes many minimal classes.
+
+The ropes of Section~\ref{mincut:decr-ropes} still represent validity in polylogarithmic time per update under mixing. However, re-initializing the capacities and degrees of re-exposed candidates may require $\Theta(N)$ reports per update. We therefore claim no polylogarithmic bound for arbitrary online mixtures of insertions and deletions. For those sequences, the incremental and offline results of the previous section remain the applicable guarantees.
+\begin{thebibliography}{99}
+\bibitem{kim} J.-H. Kim. Fully dynamic algorithm for the vertex connectivity of interval graphs. Journal of the Korean Institute of Information and Communication Engineering, 2016. \url{https://doi.org/10.6109/jkiice.2016.20.2.415}.
+\bibitem{gencut} A. El-Hayek, M. Henzinger, D. R. Lolck, and D. W. Zheng. Fully dynamic exact minimum cut in graphs with low edge connectivity. December 2026. \url{https://arxiv.org/abs/2612.37916}.
+\bibitem{dp07} E. D. Demaine and M. P\v{a}tra\c{s}cu. Tight bounds for dynamic convex hull queries (again). SoCG 2007. \url{https://people.csail.mit.edu/mip/papers/dynhull/paper.pdf}.
+\bibitem{ovl81} M. H. Overmars and J. van Leeuwen. Maintenance of configurations in the plane. Journal of Computer and System Sciences, 1981.
+\end{thebibliography}
+\end{document}
+
+
+
