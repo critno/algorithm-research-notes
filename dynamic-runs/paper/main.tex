@@ -1,0 +1,2054 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\title{Dynamic Counting of Distinct Square Substrings and Runs}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A \emph{square} is a word of the form $ww$ with $w$ nonempty. We maintain a string $S$ of current length $n\le N$ under insertions, deletions and substitutions of single characters. The capacity $N$ is fixed and known in advance. We give a deterministic data structure that reports the exact number of distinct square \emph{words} occurring in $S$ in $O(1)$ time. Its update time is $O(\log^2 N\cdot(\log\log N)^{O(1)})$ \emph{amortized}, and it uses $O(N\,\mathrm{polylog}\,N)$ initialization time and space. The bound is amortized; we make no worst-case claim for the distinct-square count.
+
+On the way we maintain the number of runs, the number of positional squares, and, for each fixed $k\ge2$, the number of positional $k$-powers. Each of these costs $O(U(N)+Q(N)\log N)$ per edit, where $Q(N)$ is the cost of one exact dynamic PILLAR operation and $U(N)$ is the cost of an edit in the underlying dynamic text.
+
+The central tool is a local enumeration of runs. The runs meeting a neighbourhood of constant size around a position may number $\Theta(n)$. We represent all of them by $O(\log N)$ disjoint descriptors, using $O(\log N)$ PILLAR operations. Each descriptor is a single run or an arithmetic progression of least periods $p$ whose endpoints are affine functions of $p$. Each progression comes from one internal pattern matching query. When that query returns at least two occurrences, the runs it witnesses are governed by two runs of a small common period. Their endpoints are affine in $p$ except at two explicitly known shifts.
+\end{abstract}
+
+\section{Introduction}\label{ds:sec:intro}
+
+\paragraph{Squares, powers and runs.}
+A string can contain a square in two different senses, and the distinction matters throughout this paper.
+\begin{itemize}
+\item A \emph{positional square} is a fragment $S[s..s+2m)$ with $m\ge1$ and $S[s..s+m)=S[s+m..s+2m)$. Two positional squares are different if they differ in position or length.
+\item A \emph{distinct square} is a word $ww$ that has at least one occurrence in $S$, counted once regardless of how often it occurs.
+\end{itemize}
+For example, $S=\mathrm{aaaa}$ has four positional squares (three occurrences of $\mathrm{aa}$ and one of $\mathrm{aaaa}$) but only two distinct squares, $\mathrm{aa}$ and $\mathrm{aaaa}$. Positional $k$-powers $S[s..s+km)$, consisting of $k$ equal blocks, generalize positional squares.
+
+Both kinds of square are organized by \emph{runs}, the maximal periodic fragments. The whole string $\mathrm{aaaa}$ is one run of period $1$, and every positional square of it lies inside this run. Positional counts are sums of contributions of individual runs (Lemma~\ref{ds:prelim:powers}). The number of distinct squares is a global quantity: whether a particular square word is counted depends on all of its occurrences.
+
+\paragraph{One edit can change linearly many runs.}
+Amir, Boneh, Charalampopoulos and Kondratovsky~\cite{abck} observed that a single edit can create or destroy $\Theta(n)$ runs. A concrete instance, analysed in Section~\ref{ds:sec:example}, is
+\[
+S_m=(\mathrm{baa})^m\,\mathrm{a}\,(\mathrm{baa})^m,\qquad n=6m+1 .
+\]
+For every $p\equiv1\pmod 3$ with $7\le p\le 3m-2$, the fragment $S_m[3m-1-p..3m+p)$ is a run of least period $p$. These $m-2$ runs all contain the central position $3m$. Deleting the central $\mathrm{a}$ yields $(\mathrm{baa})^{2m}$, which is $3$-periodic and therefore has no run of least period larger than $3$. So one deletion destroys $m-2=\Theta(n)$ runs.
+
+Any method that touches changed runs one by one is therefore at least linear in the worst case. The example also suggests the remedy. Grouped by period, the destroyed runs form an arithmetic progression $p=7,10,13,\dots$, and the run of period $p$ is $[3m-1-p,\,3m+p)$: both endpoints are affine in $p$. Our local enumeration produces exactly such affine families, a constant number per dyadic scale of periods.
+
+\subsection{Model and results}
+
+We use a word RAM with words of $\Theta(\log N)$ bits. Characters are integers fitting in a word. The capacity $N$ is fixed and known in advance, every string in the underlying collection has size polynomial in $N$, the current length satisfies $n\le N$, and insertions are allowed only while $n<N$.
+
+We write $Q(N)$ for an upper bound on the time of one exact PILLAR operation (Section~\ref{ds:sec:model}) on the current string, and $U(N)$ for the time needed to apply a single-character edit to the dynamic text supporting these operations. Positions are zero-based and integer intervals are half-open unless explicitly stated otherwise.
+
+\begin{theorem}[Distinct squares]\label{ds:main}
+There is a deterministic data structure with the following properties. It maintains a string $S$ of length $n\le N$ over an integer alphabet under insertion, deletion and substitution of single characters. After every update, it can return the exact number of distinct square words occurring in $S$ in $O(1)$ time. Each update takes $O(\log^2 N\cdot(\log\log N)^{O(1)})$ amortized time. Initialization takes $O(N\,\mathrm{polylog}\,N)$ time, and the space is $O(N\,\mathrm{polylog}\,N)$.
+\end{theorem}
+
+The update bound of Theorem~\ref{ds:main} is amortized over the sequence of updates, and only the amortized statement is claimed. Its proof builds on the positional machinery below.
+
+\begin{theorem}[Positional runs, squares and powers]\label{ds:intro:runs}
+In the dynamic PILLAR model with capacity $N$, the following hold.
+\begin{enumerate}
+\item[(a)] \emph{Local enumeration.} Let $x$ be an integer and $[u,v)$ an interval with $u\le x<v$, $v-u\le3$ and $-1\le u<v\le n+1$. The query $\mathrm{Near}(S;x;[u,v))$ returns $O(\log N)$ pairwise disjoint descriptors whose union is exactly the set of runs of $S$ intersecting $[u,v)$. It takes $O(Q(N)\log N)$ time, without scanning the possibly linear number of such runs. In $O(\log N)$ additional time one can compute the following quantities for the reported runs:
+  \begin{itemize}
+  \item their number;
+  \item their maximum length and maximum exponent;
+  \item their total contribution to the numbers of positional squares and of positional $k$-powers, for any fixed $k\ge 2$.
+  \end{itemize}
+\item[(b)] \emph{Runs.} The total number of runs of $S$ can be maintained under single-character insertions, deletions and substitutions in $O(U(N)+Q(N)\log N)$ time per edit, with $O(1)$-time access to the count. The runs affected by an edit, before and after it, are described by $O(\log N)$ descriptors each.
+\item[(c)] \emph{Positional squares and powers.} With the same per-edit bound $O(U(N)+Q(N)\log N)$, one can maintain the number of positional squares and, for each fixed $k\ge2$, the number of positional $k$-powers.
+\end{enumerate}
+\end{theorem}
+
+Part~(a) is proved in Section~\ref{ds:sec:local} (Corollary~\ref{ds:anchor:near} and Remark~\ref{ds:local:post}). Parts~(b) and~(c) are proved in Section~\ref{ds:runs}. The number of runs and the positional power counts are related, since both are sums over runs, but they are different quantities. In particular, a single run contributes $\sum_{j\ge1}\max(0,|R|-kjp+1)$ positional $k$-powers (Lemma~\ref{ds:prelim:powers}), so neither count determines the other.
+
+\paragraph{Instantiations.}
+Two dynamic backends are relevant.
+\begin{itemize}
+\item \emph{Deterministic.} Kempa and Kociumaka~\cite{kk} give deterministic dynamic strings supporting the PILLAR operations, including IPM, exactly for collections of polynomial size (Section~8 there, with IPM in Section~8.8). This gives $Q(N)=O(\log N\cdot(\log\log N)^{O(1)})$; an explicit conservative factor is $(\log^*N)^2\bigl(\log^*N+(\log\log N)^2/\log\log\log N\bigr)$. Theorem~\ref{ds:intro:runs}(b)--(c) then cost $O(\log^2N\cdot(\log\log N)^{O(1)})$ per edit. No fingerprint-collision assumption is involved.
+\item \emph{Randomized.} The logarithmic-time IPM of Duyster and Kociumaka~\cite[Corollary~3]{dk}, on top of the dynamic strings of Gawrychowski et al.~\cite{gkk}, gives $Q(N)=U(N)=O(\log N)$ with high probability and with exact answers. The updates of~(b)--(c) then cost $O(\log^2N)$ with high probability.
+\end{itemize}
+In both cases the update bounds of Theorem~\ref{ds:intro:runs} inherit the guarantees of the backend bounds $Q(N)$ and $U(N)$.
+
+\begin{remark}[Further positional results]\label{ds:intro:further}
+The same tools support two further results.
+\begin{itemize}
+\item \emph{Output-sensitive reporting for substitutions.} The runs that are truly created or destroyed by a substitution can be reported in $O(Q(N)\log N+\log^2N+(K+1)\log N)$ time, where $K$ is their number. This holds even when many unchanged runs pass through the edited position. With the logarithmic IPM instantiations, the $\log^2 N$ term is absorbed. We do not claim enumeration of an explicit linear-size change in time sublinear in the output.
+\item \emph{Implicit representation of all runs.} A balanced character rope storing $O(n\log N)$ descriptor records, in addition to the backend, supports the following operations in $O(Q(N)\log^2N+U_{\mathrm{block}}(N))$ time each:
+  \begin{itemize}
+  \item block operations with a constant number of pieces (copy, cut, assignment, deletion via persistent splices; reversal and alphabet bijections preserve run summaries);
+  \item counting runs inside an arbitrary current substring;
+  \item counting global runs contained in, or intersecting, an index interval;
+  \item longest-square queries.
+  \end{itemize}
+  Here $U_{\mathrm{block}}(N)$ denotes the backend cost of a block operation. Reporting the runs costs $O((K+1)\log N)$ after summary construction. This uses neither a dynamic suffix array nor an occurrence-level Lyndon tree. The resulting bounds are $O(\log^3N\cdot(\log\log N)^{O(1)})$ deterministically, and $O(\log^3N)$ with high probability using fixed-capacity rebuilding.
+\end{itemize}
+\end{remark}
+
+\subsection{Technique: local enumeration through affine families}
+
+An edit at position $x$ can only affect runs that intersect a constant-size neighbourhood of $x$. The neighbourhood $[x-1,x+2)$ suffices for a substitution, since a run ending just before $x$ may extend through the new character. The local query $\mathrm{Near}$ describes the runs meeting such a neighbourhood. It processes dyadic period scales $q=1,2,4,\dots$, so that the least period $p$ lies in $[q,2q)$, using anchors of length $h=\max(1,q/2)$ placed on a grid of spacing $h$.
+
+Fix a run $R$ of least period $p$ meeting the neighbourhood. Some square $S[s..s+2p)$ inside $R$ lies close to $x$. A grid anchor $S[i..i+h)$ lies in its left half, and the same word reappears at $i+p$ in the right half. Conversely, a single matched pair of positions $(i,i+p)$ determines its maximal $p$-periodic extension by one LCE and one LCS query. That extension is the only candidate for a run of period $p$ through the pair, and whether it is a run is checked by one further IPM query (Lemma~\ref{ds:prelim:verify}).
+
+Testing candidate shifts individually would still be linear. Instead, a single IPM query finds all occurrences of the anchor among $\lfloor h/2\rfloor+1$ consecutive target positions, as an arithmetic progression. If the progression has at least two elements, its difference $\delta$ is the least period of the anchor. The source anchor then lies in a run $R_1$ of period $\delta$, and all target occurrences lie in a single run $R_2$ of period $\delta$. The geometry is governed by these two short-period runs (Lemma~\ref{ds:local}):
+\begin{itemize}
+\item If $R_1=R_2$, no shift in the progression yields a run.
+\item If $R_1\ne R_2$, then for all but at most two shifts $p$, the maximal $p$-periodic extension is
+\[
+\bigl[\max(a_1,a_2-p),\ \min(b_1+p,b_2)\bigr),
+\]
+where $R_1$ occupies $[a_1,b_1)$ and $R_2$ occupies $[a_2,b_2)$. Whenever this interval has length at least $2p$, its least period is exactly $p$.
+\end{itemize}
+The rule is applied to the anchor comparisons themselves. One never locates the individual squares, nor handles overlapping square occurrences separately. Finally, every run is assigned a \emph{canonical anchor}, determined by the run and by $x$, so that each run is reported exactly once (Lemma~\ref{ds:anchor}). The canonical condition cuts each affine family into a constant number of sub-progressions.
+
+\subsection{Related work}
+
+Amir, Boneh, Charalampopoulos and Kondratovsky~\cite{abck} maintained a compact representation of the runs of a string under substitutions in $n^{o(1)}$ time with $\tilde O(n)$ space~\cite[Theorem~26]{abck}. They obtained the same for the longest square~\cite[Theorem~21]{abck} and treated $k$-powers for $k\ge3$~\cite[Section~5.1]{abck}. They identified that one edit can create or destroy $\Theta(n)$ runs. Their analysis uses $p$-clusters, pairs of runs of short period, and arithmetic-progression families of runs~\cite[Lemma~25]{abck}. We follow this structural direction.
+
+Our local enumeration differs in three respects:
+\begin{itemize}
+\item it takes the direct maximal extension of matched anchor positions;
+\item it works with per-point queries over dyadic \emph{period} scales, rather than a global fragmentation by length scales;
+\item it removes duplicates by a canonical anchor.
+\end{itemize}
+The polylogarithmic bounds rest on modern internal pattern matching in dynamic texts: the logarithmic-time IPM queries of Duyster and Kociumaka~\cite{dk}, the deterministic dynamic strings and IPM of Kempa and Kociumaka~\cite{kk}, and the dynamic strings of Gawrychowski et al.~\cite{gkk}. For static strings, the pyramid structures of Charalampopoulos et al.~\cite{cmrrwz} are the static counterpart relevant to counting distinct squares.
+
+A targeted literature search (December 2026) located these IPM results and the ESA~2019 baseline. It found no earlier polylogarithmic bound for dynamic compact run counting or representation. The search was not exhaustive.
+
+\subsection{Organization}
+
+Section~\ref{ds:sec:prelim} fixes notation, recalls the periodicity facts used throughout, and introduces maximal extensions, descriptors and the local query. Section~\ref{ds:sec:local} proves the affine geometry lemma (Lemma~\ref{ds:local}) and the anchor lemma (Lemma~\ref{ds:anchor}), derives Theorem~\ref{ds:intro:runs}(a), and works through the example $S_m$. The remaining components (\ref{ds:runs}, \ref{ds:power}, \ref{ds:special}, \ref{ds:bulk}) complete the proofs of Theorems~\ref{ds:intro:runs} and~\ref{ds:main}.
+
+\section{Preliminaries}\label{ds:sec:prelim}
+
+\subsection{Strings and periods}
+
+A string $S=S[0]S[1]\cdots S[n-1]$ has length $|S|=n$. For integers $a\le b$, the interval $[a,b)$ is $\{a,\dots,b-1\}$ and $|[a,b)|=b-a$. For $0\le a\le b\le n$, the fragment $S[a..b)$ is $S[a]\cdots S[b-1]$; we identify it with its interval of positions when no confusion arises.
+
+A positive integer $p$ is a \emph{period} of a string $X$ if $X[t]=X[t+p]$ for all $0\le t<|X|-p$. The least period is denoted $\mathrm{per}(X)$. A nonempty string is \emph{primitive} if it is not of the form $v^k$ with $k\ge2$.
+
+We use two classical facts.
+\begin{itemize}
+\item \emph{Fine--Wilf, weak form.} If $X$ has periods $p$ and $q$ and $|X|\ge p+q$, then $\gcd(p,q)$ is a period of $X$.
+\item \emph{Rotations.} A word $\rho$ of length $\delta$ is primitive if and only if $\rho[k..\delta)\rho[0..k)\ne\rho$ for all $0<k<\delta$. Equivalently, $\rho$ occurs in $\rho\rho$ only at positions $0$ and $\delta$.
+\end{itemize}
+
+\subsection{Runs and maximal extensions}
+
+\begin{definition}[Runs]
+A \emph{run} of $S$ is a triple $(\ell,r,p)$ with $0\le\ell<r\le n$ satisfying three conditions:
+\begin{enumerate}
+\item $\mathrm{per}(S[\ell..r))=p$;
+\item $r-\ell\ge2p$;
+\item the fragment cannot be extended with period $p$: if $\ell>0$ then $S[\ell-1]\ne S[\ell-1+p]$, and if $r<n$ then $S[r]\ne S[r-p]$.
+\end{enumerate}
+We write $|R|=r-\ell$, call $|R|/p$ the exponent of $R$, and say that $R$ \emph{intersects} an interval $[u,v)$ if $[\ell,r)\cap[u,v)\ne\emptyset$, that is, if $\ell<v$ and $u<r$.
+\end{definition}
+
+For $0\le i<j<n$ with $S[i]=S[j]$, define
+\[
+\lambda=\mathrm{LCS}(i,j),\qquad \rho=\mathrm{LCE}(i,j)\ge1,\qquad E(i,j)=[\,i-\lambda,\ j+\rho\,).
+\]
+Here $\mathrm{LCS}(i,j)$ is the length of the longest common suffix of $S[0..i)$ and $S[0..j)$, which is $0$ if $i=0$, and $\mathrm{LCE}(i,j)$ is the length of the longest common prefix of $S[i..n)$ and $S[j..n)$. We call $E(i,j)$ the \emph{maximal $(j-i)$-periodic extension} through $(i,j)$. For $p\ge1$ let
+\[
+T_p=\{t:\ 0\le t,\ t+p<n,\ S[t]=S[t+p]\}.
+\]
+A fragment $S[\alpha..\beta)$ with $\beta-\alpha>p$ has period $p$ if and only if $[\alpha,\beta-p)\subseteq T_p$.
+
+\begin{lemma}[Maximal extension]\label{ds:prelim:ext}
+Let $0\le i<j<n$ with $S[i]=S[j]$, let $p=j-i$, and write $E(i,j)=[\ell,r)$.
+\begin{enumerate}
+\item[(a)] $[\ell,r-p)$ is the maximal subinterval of $T_p$ containing $i$. Consequently $S[\ell..r)$ has period $p$, and it cannot be extended by one character on either side while keeping period $p$.
+\item[(b)] Let $\ell'\le i$ and $j<r'$ be such that $S[\ell'..r')$ has period $p$ and is not extendable in this sense. Then $[\ell',r')=[\ell,r)$. In particular, if $(\ell',r',p)$ is a run with $\ell'\le i<r'-p$, then $E(i,i+p)=[\ell',r')$.
+\item[(c)] $(\ell,r,p)$ is a run if and only if $r-\ell\ge2p$ and $\mathrm{per}(S[\ell..r))=p$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) By the definitions of $\lambda$ and $\rho$, we have $[i-\lambda,i+\rho)\subseteq T_p$. Moreover, $i-\lambda-1\notin T_p$ (or $i-\lambda=0$), and $i+\rho\notin T_p$ (or $j+\rho=n$). Hence $[i-\lambda,i+\rho)$ is the maximal subinterval of $T_p$ containing $i$, and $r-p=j+\rho-p=i+\rho$. The remaining claims restate this.
+
+(b) Since $j<r'$, we have $i<r'-p$, so $i\in[\ell',r'-p)\subseteq T_p$. Non-extendability says that $\ell'-1\notin T_p$ (or $\ell'=0$) and $r'-p\notin T_p$ (or $r'=n$). Hence $[\ell',r'-p)$ is also the maximal subinterval of $T_p$ containing $i$, and~(a) gives $[\ell',r')=[\ell,r)$. For a run with $\ell'\le i<r'-p$ we have $j=i+p<r'$, so the general statement applies.
+
+(c) Immediate from~(a) and the definition of a run.
+\end{proof}
+
+\begin{lemma}[Periodicity facts]\label{ds:prelim:per}
+Let $\delta\ge1$.
+\begin{enumerate}
+\item[(a)] Let $S[s..e)$ and $S[s'..e')$ both have period $\delta$, with $s\le s'$, $e\le e'$ and $e-s'\ge\delta$. Then $S[s..e')$ has period $\delta$.
+\item[(b)] Let $(a,b,\delta)$ be a run. Then every length-$\delta$ fragment of $S[a..b)$ is primitive, and every fragment of $S[a..b)$ of length at least $2\delta$ has least period $\delta$.
+\item[(c)] Let $(a,b,\delta)$ be a run, and let $S[s..s+\delta)=S[s'..s'+\delta)$ with both fragments inside $[a,b)$. Then $\delta\mid s'-s$.
+\item[(d)] Two distinct runs with the same least period $\delta$ share fewer than $\delta$ positions.
+\item[(e)] Let $F=S[s..e)$ have $\mathrm{per}(F)=\delta$ and $e-s\ge2\delta$. Then $(E(s,s+\delta),\delta)$ is the unique run of least period $\delta$ containing $F$. We denote it by $\mathrm{run}(F)$; it is computed by one LCE and one LCS query.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Let $s\le t$ with $t+\delta<e'$. If $t+\delta<e$, both $t$ and $t+\delta$ lie in $[s,e)$. Otherwise $t\ge e-\delta\ge s'$, so both lie in $[s',e')$. In either case $S[t]=S[t+\delta]$.
+
+(b) Fix a length-$\delta$ fragment $\rho'=S[s..s+\delta)$ inside $[a,b)$. By $\delta$-periodicity, $S[t]=\rho'[(t-s)\bmod\delta]$ for all $t\in[a,b)$. Suppose $\rho'=v^k$ with $k\ge2$. Then $|v|$ divides $\delta$ and $\rho'$ has period $|v|$, so $t\mapsto\rho'[(t-s)\bmod\delta]$ has period $|v|<\delta$. This contradicts $\mathrm{per}(S[a..b))=\delta$.
+
+Now let $F$ be a fragment of $S[a..b)$ with $|F|\ge2\delta$, and let $q=\mathrm{per}(F)\le\delta$. Suppose $q<\delta$. Since $|F|\ge q+\delta$, Fine--Wilf gives the period $g=\gcd(q,\delta)<\delta$ of $F$, and $g\mid\delta$. The length-$\delta$ prefix of $F$ then has a period dividing its length, so it is a $g$-power with exponent at least $2$. This contradicts the first statement.
+
+(c) Let $\rho=S[s..s+\delta)$ and $k=(s'-s)\bmod\delta$. By the representation in~(b), $S[s'..s'+\delta)=\rho[k..\delta)\rho[0..k)$. This equals $\rho$, and $\rho$ is primitive by~(b), so $k=0$.
+
+(d) If two such runs shared at least $\delta$ positions, then by~(a) their union would have period $\delta$. The union strictly contains one of the two runs, so that run could be extended by one character with period $\delta$, contradicting maximality.
+
+(e) Since $e-s>\delta$, we have $S[s]=S[s+\delta]$. By Lemma~\ref{ds:prelim:ext}(a), $E(s,s+\delta)$ is $\delta$-periodic and non-extendable. It contains $F$, because $[s,e-\delta)\subseteq T_\delta$. Any period of $E(s,s+\delta)$ is a period of $F$, so its least period is $\delta$, and its length is at least $2\delta$. Hence it is a run. Any other run of least period $\delta$ containing $F$ shares at least $|F|\ge\delta$ positions with it, so it is the same run by~(d).
+\end{proof}
+
+\subsection{Positional powers and distinct squares}\label{ds:sec:powers}
+
+For $k\ge2$, a \emph{positional $k$-power} is a pair $(s,m)$ with $m\ge1$ and $0\le s\le n-km$ such that $S[s..s+km)$ has period $m$. For $k=2$ these are the positional squares. A \emph{distinct square} of $S$ is a word $ww$, with $w$ nonempty, that equals some fragment of $S$.
+
+\begin{lemma}[Positional powers via runs]\label{ds:prelim:powers}
+For every fixed $k\ge2$, the number of positional $k$-powers of $S$ equals
+\[
+\sum_{(\ell,r,p)\ \text{run}}\ \ \sum_{j\ge1}\max\bigl(0,\ (r-\ell)-kjp+1\bigr).
+\]
+For a single run, the inner sum can be evaluated with $O(1)$ arithmetic operations.
+\end{lemma}
+
+\begin{proof}
+Let $(s,m)$ be a positional $k$-power, $F=S[s..s+km)$, and $p=\mathrm{per}(F)$. Since $F$ has period $m$ and $|F|\ge2m\ge m+p$, Fine--Wilf shows that $\gcd(m,p)$ is a period, so $p\mid m$. As $|F|\ge2p$, Lemma~\ref{ds:prelim:per}(e) gives a unique run $(\ell,r,p)$ of least period $p$ containing $F$.
+
+No run of a different least period $p'$ dividing $m$ contributes this occurrence. Indeed $p'\mid m$ implies $|F|\ge2p'$. Then $\mathrm{per}(F)=p'$ by Lemma~\ref{ds:prelim:per}(b), which contradicts $p'\ne p$.
+
+So we obtain a well-defined map $(s,m)\mapsto\bigl((\ell,r,p),\,j=m/p,\,s\bigr)$ with $\ell\le s$ and $s+kjp\le r$. Conversely, every triple of this form is a positional $k$-power, because $S[\ell..r)$ has period $p$, hence period $jp$. Therefore the map is a bijection. For fixed $j$, the number of admissible $s$ is $\max(0,(r-\ell)-kjp+1)$. The inner sum is an arithmetic series over $1\le j\le\lfloor(r-\ell+1)/(kp)\rfloor$, which has a closed form.
+\end{proof}
+
+Distinct squares do not decompose in this way. The word $\mathrm{aa}$ occurs in many runs of $(\mathrm{baa})^{m}$ but is counted once. Theorem~\ref{ds:main} is therefore not a corollary of Lemma~\ref{ds:prelim:powers}.
+
+\subsection{The dynamic PILLAR model}\label{ds:sec:model}
+
+We use the following operations on the current string $S$:
+\begin{itemize}
+\item access to $S[t]$ and to the length $n$;
+\item $\mathrm{LCE}(i,j)$ and $\mathrm{LCS}(i,j)$ as defined above;
+\item $\mathrm{IPM}(Y,T)$: given fragments $Y$ and $T$ of $S$ with $|T|<2|Y|$, return the starting positions, in $S$-coordinates, of all occurrences of $Y$ inside $T$.
+\end{itemize}
+The output of $\mathrm{IPM}(Y,T)$ is an arithmetic progression, represented by its first element, difference and length. These are specializations of the PILLAR interface, whose LCE operations act on fragments and are capped at fragment boundaries; see~\cite{kk} for the dynamic setting and~\cite{dk} for logarithmic-time IPM. As above, $Q(N)\ge1$ bounds the cost of one such operation, and $U(N)$ bounds the cost of an edit of the backend. Arithmetic on $O(\log N)$-bit integers takes constant time and is counted separately.
+
+\begin{lemma}[Verifying one candidate]\label{ds:prelim:verify}
+Given $0\le i<j<n$ with $S[i]=S[j]$, one can compute $E(i,j)$ and decide whether $(E(i,j),j-i)$ is a run using $O(1)$ PILLAR operations.
+\end{lemma}
+
+\begin{proof}
+One LCS and one LCE query give $E(i,j)=[\ell,r)$. Let $p=j-i$. If $r-\ell<2p$, then $(\ell,r,p)$ is not a run by Lemma~\ref{ds:prelim:ext}(c). Otherwise $S[\ell..r)$ has period $p$, and we claim that $\mathrm{per}(S[\ell..r))=p$ if and only if $U=S[\ell..\ell+p)$ is primitive:
+\begin{itemize}
+\item Suppose the least period is $q<p$. Since $r-\ell\ge2p\ge p+q$, Fine--Wilf gives the period $g=\gcd(p,q)$, which is smaller than $p$ and divides $p$. Then $U=(U[0..g))^{p/g}$ is not primitive.
+\item Conversely, suppose $U=v^k$ with $k\ge2$. Then $S[\ell..r)$ is a prefix of $U^\infty=v^\infty$, so it has period $|v|<p$.
+\end{itemize}
+Since $S[\ell..\ell+2p)=UU$, the word $U$ is primitive if and only if it has no occurrence starting in $[\ell+1,\ell+p)$. This is decided by one query $\mathrm{IPM}(U,S[\ell+1..\ell+2p-1))$, whose text has length $2p-2<2|U|$; for $p=1$ the text is empty and $U$ is trivially primitive.
+\end{proof}
+
+\subsection{Descriptors and the local query}
+
+\begin{definition}[Descriptors]\label{ds:prelim:desc}
+A \emph{descriptor} is one of the following.
+\begin{itemize}
+\item A \emph{singleton}: a single run $(\ell,r,p)$.
+\item A \emph{family}: an arithmetic progression $p_0,p_0+\delta,\dots,p_0+(c-1)\delta$ of periods, together with integers $\alpha_\ell\in\{-1,0\}$, $\beta_\ell$, $\alpha_r\in\{0,1\}$ and $\beta_r$. The family represents the set of triples
+\[
+\bigl(\alpha_\ell p+\beta_\ell,\ \alpha_r p+\beta_r,\ p\bigr)\quad\text{for $p$ in the progression}.
+\]
+\end{itemize}
+The source anchor and the dyadic period bucket are also recorded in each descriptor. These auxiliary coordinates permit exact duplicate removal.
+\end{definition}
+
+\section{Local run families}\label{ds:sec:local}
+\begin{lemma}[One arithmetic progression of anchor matches]\label{ds:local}
+Let $Y=S[i..i+h)$ and let the potential target starts $j>i$ lie in a consecutive interval of diameter at most $\lfloor h/2\rfloor$. Suppose that all shifts $p=j-i$ in this interval are at least $2\delta$ whenever the returned progression has difference $\delta$. All runs obtained by maximal extension of the matches in this interval can be represented by a constant number of affine descriptors and singleton runs, computed by $O(1)$ PILLAR calls. Every nonsingleton family has length $2p\le L<3p$.
+\end{lemma}
+\begin{proof}
+The target fragment, extended to include every complete candidate occurrence, has length less than $2h$. One IPM query returns the matching starts. An empty or singleton result is immediate from Lemma~\ref{ds:prelim:verify}. Otherwise their difference $\delta\le h/2$ is the least period of $Y$: consecutive matches show that $\delta$ is a period; if the minimum period $d$ were smaller, Fine--Wilf would give $d\mid\delta$. The overlapping copies would be $d$-periodic in the same phase, yielding an intermediate match at shift $d$, a contradiction.
+
+The source match belongs to a unique maximal $\delta$-run $[a,b)$, and all target matches together belong to another maximal $\delta$-run $[c,d)$. These are obtained by two maximal extensions. Indeed, consecutive target occurrences overlap by at least $\delta$ and have matching phase. If the two runs coincide, every matching shift is a multiple of $\delta$ (the matching anchor of length at least $2\delta$ fixes its primitive phase). The maximal $p$-periodic extension is exactly that $\delta$-run, so $p>\delta$ is not its least period.
+
+Suppose the two runs are different. In the comparison coordinates $t$ and $t+p$, the aligned periodic overlap is
+\[
+ [\max(a,c-p),\,\min(b,d-p)).
+\]
+It contains the whole source anchor. Unless both right endpoints are equal, extension to the right fails: one of the two comparisons leaves its own maximal $\delta$-run while the other continues within its periodic phase. Maximality forces a mismatch (or a text boundary). The symmetric argument applies at the left endpoint. Only $p=c-a$ and $p=d-b$ need an explicit maximal-extension test. For every other shift, the maximal $p$-periodic fragment is exactly
+\[
+      [\ell(p),r(p))=[\max(a,c-p),\,\min(b+p,d)).
+\]
+Keep it only when its length is at least $2p$. To show least period $p$, let $U$ be its initial length-$p$ fragment; $U$ is within the first $\delta$-run and the second copy is within the other. Since $p\ge2\delta$, the least period of $U$ is $\delta$. If the full fragment admitted a smaller period $q<p$, Fine--Wilf would give it a period $e=\gcd(p,q)\le p/2$. Applied to $U$, Fine--Wilf gives $\gcd(e,\delta)$ as a period, hence $\delta\mid e$. Since the full fragment is $e$-periodic and its initial $e$ characters lie in the $\delta$-periodic $U$, it would itself be $\delta$-periodic. Its intersections of length at least $p$ with both maximal $\delta$-runs would force those runs to coincide, a contradiction.
+
+Finally the two length-$(r-\ell-p)$ matching subfragments overlap in $r-\ell-2p$ characters, and are contained in the two distinct $\delta$-runs. Thus $r-\ell-2p<\delta$, so $r-\ell<3p$. Removing the two exceptional periods and splitting at the affine breakpoints produces at most a constant number of subprogressions; clipping by $r(p)-\ell(p)\ge2p$ is a linear inequality. Each descriptor is computed in constant time and each exceptional period is checked explicitly.
+\end{proof}
+
+\begin{lemma}[Dyadic anchors and raw completeness]\label{ds:anchor}
+For each power of two $q\le n/2$, consider the bucket $q\le p<2q$ and $p\le\lfloor n/2\rfloor$, with $h=\max(1,q/2)$ and grid $G_q=\{0,h,2h,\ldots\}$. For a local query $x\in[u,v)$, $v-u\le3$, examine valid grid anchors $i$ in $[x-4q-4,x+q+4]$. The resulting constant number of IPMs per bucket, together with Lemma~\ref{ds:local}, yields raw families satisfying (F1)--(F4) of Section~\ref{ds:runs}.
+\end{lemma}
+\begin{proof}
+For each grid anchor, intersect the candidate $j=i+p$ in the bucket with the valid start positions. Partition these into disjoint consecutive chunks of at most $\lfloor h/2\rfloor+1$ starts. There are constantly many grid starts and chunks. If a match progression has at least two terms, its difference $\delta\le h/2$, and $p\ge q\ge2h\ge4\delta$; for $h=1$ the chunks are singleton. The preceding lemma gives all triples and the affine shape. The chunks are disjoint, and exceptional periods are removed from the regular family before checking each separately, ensuring uniqueness for any fixed source $i$ and period $p$.
+
+For completeness take a run $R=(\ell,r,p)$ meeting the query interval. Let $y=\min(\max(x,\ell),r-1)$ be its nearest position to $x$. Choose the length-$2p$ square inside $R$ that starts at
+\[
+s(R,x)=\min\{\max\{y-p+1,\ell\},r-2p\}.
+\]
+It contains $y$. The first grid point $i\ge s$ lies in its left half along with the length-$h$ anchor: $i\le s+h-1$, and $2h-1\le p$. The matching copy at $i+p$ lies in the right half. Moreover $|y-x|\le2$, so $i$ is in the prescribed interval around $x$. Its maximal $p$-periodic extension must be $R$. The unique canonical source anchor is this first grid point, which by construction appears in precisely one target chunk. All raw descriptors therefore include the run at its canonical source; the clipping in Section~\ref{ds:runs} removes every other occurrence.
+\end{proof}
+
+\begin{corollary}\label{ds:anchor:near}
+A constant-width run neighborhood has a disjoint representation by $O(\log N)$ descriptors in $O(Q(N)\log N)$ time.
+\end{corollary}
+\begin{proof}
+Apply Lemma~\ref{ds:anchor} at every dyadic scale and Lemma~\ref{ds:runs-near} for exact canonical filtering.
+\end{proof}
+\begin{remark}\label{ds:local:post}
+On a regular affine family each triple has $2p\le r(p)-\ell(p)<3p$. Linear counts and lengths are summed by arithmetic-progression formulas. In particular, positional squares contribute $r(p)-\ell(p)-2p+1$ per member; higher powers contribute zero. Singletons can be evaluated directly, as detailed in Section~\ref{ds:runs}.
+\end{remark}
+
+\subsection{A concrete family}\label{ds:sec:example}
+Consider $S=(baa)^{16}a(baa)^{16}$ and the central character at zero-based position $48$. For the bucket $[32,63]$, choose $h=16$ and source $i=16$. Its matching anchors at $50,53,56$ have periods $34,37,40$ with common difference $3$. The two distinct period-$3$ runs have half-open coordinates $[0,48)$ and $[47,97)$. The exceptional shifts $47,49$ are not in this progression. The affine formula yields runs $[13,82)$, $[10,85)$ and $[7,88)$ respectively, each of length $2p+1$. Their canonical square starts are $14,11,8$, each with first grid point $16$. Thus one family accounts for three runs and six positional square occurrences. This example explains why enumerating a constant number of individual runs at every scale is insufficient, but compact arithmetic progressions suffice.
+
+
+\section{Runs: canonical enumeration, point edits, and an implicit representation}
+\label{ds:runs}
+
+This section builds four things from the neighborhood machinery of Sections~\ref{ds:local} and~\ref{ds:anchor}:
+\begin{enumerate}
+\item a duplicate-free enumeration of all runs that meet a constant-width window;
+\item exact maintenance of the number of runs and of positional power counts under single-character edits;
+\item a rope-based implicit representation of \emph{all} runs, which also answers range queries and supports block edits;
+\item an exact account of the backend and its lifetime.
+\end{enumerate}
+
+All quantities here are \emph{positional}: runs, and occurrences of powers counted together with their positions. They are related to the number of distinct square words maintained in Theorem~\ref{ds:main}, but they are different quantities with different magnitudes (Lemma~\ref{ds:runs-magn}).
+
+Every bound below holds in the same accounting, amortized or worst-case, as the backend cost $Q(N)$. For the instantiation behind Theorem~\ref{ds:main} we claim only amortized bounds. Nothing in this section yields a worst-case bound for the distinct-square count.
+
+\subsection{Conventions and input from Sections~\ref{ds:local}--\ref{ds:anchor}}
+
+\paragraph{Text and runs.}
+The current text is $T$ with $|T|=n\le N$. Positions are zero-based and $T[i..j)$ denotes the half-open fragment $T[i]T[i+1]\cdots T[j-1]$.
+
+A \emph{run} of $T$ is a triple $R=(b,e,p)$ with $0\le b<e\le n$ satisfying three conditions:
+\begin{itemize}
+\item its length $L(R):=e-b$ satisfies $L(R)\ge 2p$;
+\item $p$ is the least period of $T[b..e)$;
+\item it is maximal: ($b=0$ or $T[b-1]\neq T[b-1+p]$) and ($e=n$ or $T[e]\neq T[e-p]$).
+\end{itemize}
+The characters $T[b-1]$ and $T[e]$, when they exist, are the left and right \emph{witnesses} of~$R$. The exponent of $R$ is $L(R)/p$.
+
+\begin{lemma}[Locality]\label{ds:runs-loc}
+Let $0\le b<e\le n$, $p\ge 1$ and $e-b\ge 2p$. Whether $(b,e,p)$ is a run of $T$ is determined by three pieces of data: the truth values of $b=0$ and $e=n$, and the fragment $T[\max(b-1,0)..\min(e+1,n))$.
+\end{lemma}
+\begin{proof}
+The least period depends only on $T[b..e)$. The maximality tests read $T[b-1]$, $T[b-1+p]$, $T[e]$ and $T[e-p]$. Since $1\le p\le e-b$, both $b-1+p$ and $e-p$ lie in $[b,e)$.
+\end{proof}
+
+\begin{lemma}[Unique run of a periodic fragment]\label{ds:runs-ext}
+Let $w=T[s..s+\lambda)$ have least period $p'$ with $\lambda\ge 2p'$.
+\begin{enumerate}
+\item[(i)] There is exactly one run $(b,e,p')$ of $T$ with $b\le s$ and $s+\lambda\le e$.
+\item[(ii)] If $(b,e,p)$ is any run with $b\le s$, $s+\lambda\le e$ and $\lambda\ge 2p$, then $p=p'$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+We use one standard fact: two $p'$-periodic intervals that overlap in at least $p'$ positions have a $p'$-periodic union.
+
+\emph{Existence in (i).} Let $[b,e)$ be the union of all $p'$-periodic intervals containing $[s,s+\lambda)$. By the fact above, $[b,e)$ is $p'$-periodic, and by construction it cannot be extended. Let $p''$ be the least period of $T[b..e)$. Then $p''$ is also a period of $w$, so $p''\ge p'$, and hence $p''=p'$. Thus $(b,e,p')$ is a run.
+
+\emph{Uniqueness in (i).} Any run $(b',e',p')$ containing $w$ is a $p'$-periodic interval containing $w$, so $[b',e')\subseteq[b,e)$. Suppose $b'>b$. Then $T[b'-1]=T[b'-1+p']$, because both positions lie in $[b,e)$, and this contradicts maximality of the run. The case $e'<e$ is symmetric.
+
+\emph{(ii).} The fragment $w$ inherits period $p$, so $p'\le p$. Since $\lambda\ge 2p\ge p+p'$, the Fine--Wilf theorem shows that $g=\gcd(p,p')$ is a period of $w$. In particular the window $Y=T[s..s+p)$ has period $g$. Because $g\mid p$, the window $Y$ is cyclically $g$-periodic: $Y[r]=Y[(r+g)\bmod p]$. Every position $i\in[b,e)$ satisfies $T[i]=Y[(i-s)\bmod p]$, since $T[b..e)$ is $p$-periodic. Hence $T[b..e)$ has period~$g$. Minimality of $p$ gives $g=p$, so $p\mid p'\le p$, which means $p=p'$.
+\end{proof}
+
+\paragraph{Descriptors.}
+As in Section~\ref{ds:anchor}, periods are partitioned into $O(\log N)$ buckets, and bucket $q$ carries an anchor grid $G_q$, an arithmetic progression with difference $h_q$.
+
+A \emph{descriptor} is a tuple $D=(q,i,P,\beta,\varepsilon)$ whose components are:
+\begin{itemize}
+\item a bucket $q$;
+\item a source anchor $i\in G_q$;
+\item an arithmetic progression $P=\{p_0+\delta t: 0\le t<c\}$ contained in bucket $q$;
+\item two affine functions $\beta(p)=\beta_0+\beta_1p$ and $\varepsilon(p)=\varepsilon_0+\varepsilon_1p$ with $O(\log N)$-bit integer coefficients.
+\end{itemize}
+It represents the triples $\tau_D(p)=(\beta(p),\varepsilon(p),p)$ for $p\in P$. Since $p$ is a coordinate of $\tau_D(p)$, the map $\tau_D$ is injective and $|D|:=|P|=c$. A family of descriptors is \emph{disjoint} if no triple is represented twice.
+
+\paragraph{What Sections~\ref{ds:local}--\ref{ds:anchor} provide.}
+A query consists of a window $[u,v)$ with $v-u\le 3$ and a reference point $x\in[u,v)$. Window positions outside $[0,n)$ are allowed and simply meet no run. For such a query, Sections~\ref{ds:local} and~\ref{ds:anchor} compute in $O(\log N\cdot Q(N))$ time a \emph{raw family} $\mathcal F$. It consists of $O(\log N)$ descriptors, $O(1)$ per bucket, with the following properties:
+\begin{enumerate}
+\item[(F1)] \emph{Soundness.} Every triple represented by $\mathcal F$ is a run of $T$.
+\item[(F2)] \emph{Structure.} For fixed $(q,i)$, the descriptors are indexed by a target chunk $C$ and a kind (bulk or exceptional). A descriptor of chunk $C$ contains only periods $p$ with $i+p\in C$, and the chunks of a fixed $(q,i)$ are pairwise disjoint. The exceptional periods of $C$ are removed from the bulk progression of $C$ before they are checked explicitly (\ref{ds:special}). Consequently, for fixed $i$ and $p$, at most one descriptor element $(D,p)$ with source anchor $i$ exists.
+\item[(F3)] \emph{Completeness.} Let $R=(b,e,p)$ be a run with $b<v$ and $e>u$. Let $y=\min(\max(x,b),e-1)$ be the position of $R$ closest to $x$, and let $s=s(R,x)$ be the anchor-window start of Section~\ref{ds:anchor}, which is a fixed max/min expression of affine forms in $b,e,y,p$. Then the \emph{canonical anchor} $i^*(R)=\min\{i\in G_q: i\ge s\}$ is the source anchor of a raw descriptor that represents~$R$.
+\item[(F4)] \emph{Shape.} Every descriptor is either a singleton or a \emph{bulk family}, meaning that $2p\le L(\tau_D(p))<3p$ for all $p\in P$ (\ref{ds:bulk}).
+\end{enumerate}
+
+\subsection{Canonical filtering and exact enumeration}
+
+\begin{lemma}[Clipping]\label{ds:runs-clip}
+Let $P=\{p_0+\delta t:0\le t<c\}$ and let $\alpha p\le\gamma$ be an integer linear inequality with $O(\log N)$-bit coefficients. Then $\{t:\alpha(p_0+\delta t)\le\gamma\}\cap[0,c)$ is an interval of indices, computable with one floor or ceiling division. A conjunction of $O(1)$ such inequalities therefore restricts $P$ to one contiguous sub-progression in $O(1)$ word operations.
+\end{lemma}
+\begin{proof}
+The constraint reads $(\alpha\delta)t\le \gamma-\alpha p_0$, a one-sided bound on $t$ (or a vacuous or infeasible one if $\alpha\delta=0$). Intersections of intervals are intervals.
+\end{proof}
+
+Over the integers, a strict inequality $a<b$ is the same as $a\le b-1$. Hence every exhaustive case split into mutually exclusive linear conditions partitions $P$ into disjoint sub-progressions. This is the fixed tie convention used below: a breakpoint where two affine forms are equal is assigned to exactly one side.
+
+\begin{lemma}[Canonical neighborhood family]\label{ds:runs-near}
+From $\mathcal F$ one can compute, in $O(|\mathcal F|)=O(\log N)$ additional word operations, a family $\mathrm{Near}_T(x;u,v)$ with three properties:
+\begin{itemize}
+\item it has $O(\log N)$ descriptors, $O(1)$ per bucket;
+\item it satisfies (F4);
+\item it is disjoint and exact: every run of $T$ meeting $[u,v)$ is represented exactly once, and nothing else is represented.
+\end{itemize}
+Including the computation of $\mathcal F$, the total time is $O(\log N\cdot Q(N))$.
+\end{lemma}
+\begin{proof}
+Fix a raw descriptor $D=(q,i,P,\beta,\varepsilon)$ and let $h=h_q$.
+
+\emph{Piecewise affine structure.} Split $P$ by the three mutually exclusive conditions $x<\beta(p)$, $\beta(p)\le x\le\varepsilon(p)-1$ and $x\ge\varepsilon(p)$. On these pieces $y$ equals $\beta(p)$, $x$ and $\varepsilon(p)-1$ respectively, so $y$ is affine in $p$ on each piece.
+
+The anchor-window start $s(\tau_D(p),x)$ is a constant-size max/min expression of affine forms. Each $\max$ or $\min$ of two affine forms is resolved by one more linear comparison. We assign $\le$ to one side and $>$ to the other, which splits each piece into two. After $O(1)$ splits, $s$ is affine on every piece, and by Lemma~\ref{ds:runs-clip} each piece is a sub-progression.
+
+\emph{Filtering.} On each piece, keep exactly the $p$ that satisfy:
+\begin{itemize}
+\item $\beta(p)<v$ and $\varepsilon(p)>u$ (the run meets the window);
+\item $i-h<s(p)\le i$ (the canonical test).
+\end{itemize}
+The canonical test states that $i$ is the least grid point that is $\ge s$. All these conditions are linear in $p$, so by Lemma~\ref{ds:runs-clip} each piece shrinks to one sub-progression. Hence $D$ yields $O(1)$ output descriptors with pairwise disjoint period sets. Sub-progressions of singletons and of bulk families keep property (F4).
+
+\emph{Soundness.} By (F1) and the intersection test, every output triple is a run that meets $[u,v)$.
+
+\emph{Exactness.} Let $R=(b,e,p)$ be a run meeting $[u,v)$, with bucket $q$. Exactly one grid point $i\in G_q$ satisfies $i-h<s(R,x)\le i$, namely $i^*(R)$, because the spacing of $G_q$ is $h$.
+
+By (F3), some raw element $(D,p)$ with source $i^*(R)$ represents $R$. By (F2) it is the only raw element with source $i^*(R)$ and period $p$. This element passes both tests, and since the pieces of $D$ are disjoint, it survives in exactly one output descriptor.
+
+Any other raw element $(D',p')$ representing $R$ has $p'=p$, so its source differs from $i^*(R)$. It therefore fails the canonical test, which is evaluated on $\tau_{D'}(p)=R$.
+\end{proof}
+
+\begin{corollary}[Counting and enumeration]\label{ds:runs-count}
+The number of runs meeting $[u,v)$ equals $\sum_{D\in\mathrm{Near}_T(x;u,v)}|D|$. It is available $O(\log N)$ time after the family is built. The runs themselves can be listed in $O(1)$ time each.
+\end{corollary}
+
+No inclusion--exclusion over overlapping progressions is needed, because the family is disjoint by Lemma~\ref{ds:runs-near}.
+
+\subsection{Positional powers carried by runs}
+
+For integers $k\ge 2$, $L\ge 2p\ge 2$ and $t=\lfloor L/(kp)\rfloor$, put
+\[
+\pi_k(L,p)=\sum_{j=1}^{t}(L-kjp+1)=t(L+1)-kp\,\frac{t(t+1)}{2},
+\qquad
+\mu_k(L,p)=kpt .
+\]
+A \emph{positional $k$-power} of $T$ is a pair $(s,\ell)$ with $\ell\ge 1$ such that $T[s..s+k\ell)=U^k$ with $|U|=\ell$. Positional squares are the case $k=2$.
+
+\begin{lemma}[Magnitudes]\label{ds:runs-magn}
+\begin{enumerate}
+\item[(i)] $T$ has fewer than $n$ runs, by the Runs Theorem of Bannai et al.~\cite{runs}
+\item[(ii)] $T$ has at most $\sum_{\ell=1}^{\lfloor n/k\rfloor}(n-k\ell+1)\le n^2/k$ positional $k$-powers. For $T=a^n$ the count equals this sum, which is $\Theta(n^2/k)$.
+\item[(iii)] Every run has exponent at most~$n$.
+\end{enumerate}
+Consequently all counts, sums and cross-products used below are integers of magnitude $N^{O(1)}$ and fit in $O(1)$ words of $O(\log N)$ bits.
+\end{lemma}
+\begin{proof}
+(ii) For each $\ell$ there are at most $n-k\ell+1$ start positions, and in $a^n$ every pair is a power. (iii) holds because $L\le n$ and $p\ge1$.
+\end{proof}
+
+So there are linearly many runs but possibly quadratically many positional squares. Both counts are nevertheless exact $O(\log N)$-bit integers.
+
+\begin{lemma}[Attribution of powers to runs]\label{ds:runs-attr}
+Fix $k\ge2$. For a run $R=(b,e,p)$, let its class be
+\[
+\mathcal K_k(R)=\{(s,\ell): b\le s,\ s+k\ell\le e,\ p\mid \ell\}.
+\]
+\begin{enumerate}
+\item[(i)] Each class consists of positional $k$-powers and has exactly $\pi_k(L(R),p)$ elements.
+\item[(ii)] The classes of distinct runs are disjoint and cover all positional $k$-powers.
+\end{enumerate}
+Hence the number of positional $k$-powers is $\sum_R\pi_k(L(R),p)$, and the longest $k$-power has length $\max_R\mu_k(L(R),p)$, which is $0$ if there is none.
+\end{lemma}
+\begin{proof}
+(i) If $\ell=jp$, the fragment $T[s..s+k\ell)$ lies inside a $p$-periodic interval, so it has period $\ell$ and equals $U^k$. For each $j\le t$ there are $L-kjp+1$ admissible starts, which gives $\pi_k$. The longest element has length $\mu_k$.
+
+(ii) Let $(s,\ell)$ be a positional $k$-power, $w=T[s..s+k\ell)$, and let $p'$ be the least period of $w$. Since $|w|=k\ell\ge\ell+p'$, the Fine--Wilf theorem gives $p'\mid\ell$, and also $|w|\ge 2p'$. Lemma~\ref{ds:runs-ext}(i) yields a run with period $p'$ containing $w$, so $(s,\ell)$ lies in its class.
+
+Now suppose $(s,\ell)$ lies in the class of a run $(b,e,p)$. Then $p\mid\ell$, so $|w|\ge2\ell\ge2p$. Lemma~\ref{ds:runs-ext}(ii) gives $p=p'$, and Lemma~\ref{ds:runs-ext}(i) shows that the run is unique.
+\end{proof}
+
+\paragraph{Example.}
+The text $a^7$ is a single run with $L=7$ and $p=1$.
+\begin{itemize}
+\item For squares, $t=3$ and $\pi_2=3\cdot8-2\cdot6=12$. This matches $6+4+2$ squares of lengths $2,4,6$.
+\item For cubes, $t=2$ and $\pi_3=2\cdot8-3\cdot3=7$. This matches $5+2$ cubes of lengths $3,6$.
+\end{itemize}
+
+\begin{lemma}[Descriptor aggregates]\label{ds:runs-agg}
+Let $D$ satisfy (F4) and let $\mathcal K$ be a fixed finite set of integers $k\ge3$. The following can be computed in $O(1)$ word operations:
+\begin{itemize}
+\item $|D|$;
+\item $\sum_{p\in P}\pi_2$, and $\sum_{p\in P}\pi_k$ for $k\in\mathcal K$;
+\item $\max L$, $\max \mu_2$ and $\max\mu_k$;
+\item $\max L/p$, as an exact fraction.
+\end{itemize}
+Each quantity is taken over the triples $\tau_D(p)$, $p\in P$.
+\end{lemma}
+\begin{proof}
+Singletons are evaluated directly. For a bulk family, write $L(p)=\varepsilon(p)-\beta(p)=\lambda_0+\lambda_1p$.
+\begin{itemize}
+\item From $2p\le L<3p$ we get $t=\lfloor L/(2p)\rfloor=1$, so $\pi_2=L-2p+1$ is affine in $p$ and $\mu_2=2p$.
+\item For $k\ge3$ we have $L<3p\le kp$, so $t=0$ and $\pi_k=\mu_k=0$.
+\item A sum of an affine function over $P$ equals $c\,a_0+a_1\bigl(cp_0+\delta c(c-1)/2\bigr)$.
+\item Maxima of affine functions over $P$ are attained at an endpoint of the progression.
+\item The exponent $L/p=\lambda_1+\lambda_0/p$ is monotone in $p>0$, so its maximum is also attained at an endpoint. Fractions are compared by cross-multiplication.
+\end{itemize}
+By Lemma~\ref{ds:runs-magn}, all intermediate values have $O(\log N)$ bits.
+\end{proof}
+
+We make no claim about exact sums of rational exponents, nor about sums of externally supplied weights.
+
+\subsection{Edit windows}
+
+\begin{lemma}[Edit windows]\label{ds:runs-win}
+The following correspondences hold, where all runs are identified by their triples.
+\begin{enumerate}
+\item[(a)] \emph{Substitution} at $x\in[0,n)$, producing $T'$. A triple not meeting $[x-1,x+2)$ is a run of $T$ if and only if it is a run of $T'$.
+\item[(b)] \emph{Insertion} of a character at gap $x\in[0,n]$, producing $T'$ of length $n+1$ in which old positions $\ge x$ shift by one. Define $\varphi(b,e,p)=(b,e,p)$ if $e\le x-1$, and $\varphi(b,e,p)=(b+1,e+1,p)$ if $b\ge x+1$. Then $\varphi$ is a bijection between the runs of $T$ not meeting $[x-1,x+1)$ and the runs of $T'$ not meeting $[x-1,x+2)$, and it preserves $L$ and $p$.
+\item[(c)] \emph{Deletion} of position $x$ is the inverse of (b). The old window is $[x-1,x+2)$ and the new window is $[x-1,x+1)$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) A triple not meeting the window has $e\le x-1$ or $b\ge x+2$. In both cases the fragment of Lemma~\ref{ds:runs-loc} avoids position $x$, and $n$ is unchanged.
+
+(b) Suppose $e\le x-1$. The relevant fragment lies in $[0,x)$, which is unchanged. Moreover $e\le n-1$ before and $e\le n$ after the insertion, so $e$ equals the text length in neither case.
+
+Suppose $b\ge x+1$. The relevant fragment lies in $[x,n)$ and moves verbatim to $[x+1,n+1)$. We have $e=n$ if and only if $e+1=n+1$, and $b=0$ is impossible.
+
+Conversely, a run of $T'$ not meeting $[x-1,x+2)$ has $e'\le x-1$ or $b'\ge x+2$, and the same argument read backwards gives its preimage. By Lemma~\ref{ds:runs-loc} the run property transfers in both directions.
+\end{proof}
+
+\paragraph{Example.}
+Take $T=aab$ and substitute $T[2]:=a$. The run $(0,2,1)$ is replaced by $(0,3,1)$. The destroyed run does not contain position~$2$, but its right witness is $T[2]$. Its last position is $1=x-1$, which is why the window must include $x-1$.
+
+\subsection{Point edits}
+
+\begin{theorem}[Positional statistics under point edits]\label{ds:runs-point}
+Fix a finite set $\mathcal K$ of integers $k\ge3$. For a text of length $n\le N$ under single-character substitutions, insertions and deletions, the following can be maintained exactly:
+\begin{itemize}
+\item the number $\rho(T)$ of runs;
+\item the number of positional squares;
+\item the number of positional $k$-powers, for each $k\in\mathcal K$.
+\end{itemize}
+Each edit costs $O(\log N\cdot Q(N))$ time plus one backend edit, and each statistic is read in $O(1)$ time. Initialization from a text of length $n_0$ costs $O(n_0)$ time plus backend initialization.
+
+These statistics are additive. Maxima such as the longest run are \emph{not} maintained by this theorem; they need Theorem~\ref{ds:runs-rope}.
+\end{theorem}
+\begin{proof}
+Let $\Phi$ be any of the statistics. By Lemma~\ref{ds:runs-attr}, $\Phi(T)=\sum_R\omega(R)$ with $\omega\in\{1,\pi_2,\pi_k\}$ depending only on $(L(R),p)$.
+
+For a substitution at $x$, compute $\mathcal N=\mathrm{Near}_T(x;x-1,x+2)$, apply the backend edit, and compute $\mathcal N'=\mathrm{Near}_{T'}(x;x-1,x+2)$. Then set
+\[
+\Phi(T')=\Phi(T)-\Phi(\mathcal N)+\Phi(\mathcal N').
+\]
+This is correct because, by Lemma~\ref{ds:runs-win}(a), runs outside the window are common to $T$ and $T'$ with identical $(L,p)$. Runs inside the window that survive are subtracted and added again, so they cancel.
+
+Insertions and deletions use the same formula with the respective windows of Lemma~\ref{ds:runs-win}(b),(c). Each window is queried in its own text, with reference point $x$. Windows may protrude beyond $[0,n)$. Texts of length at most~$1$ have no runs.
+
+The cost consists of two $\mathrm{Near}$ calls (Lemma~\ref{ds:runs-near}), $O(\log N)$ descriptor arithmetic (Lemma~\ref{ds:runs-agg}) and the backend edit. For initialization, compute all runs with any linear-time static runs algorithm on integer alphabets, such as the one accompanying the Runs Theorem, and sum $\omega$ over them. Alternatively, perform $n_0$ insertions in $O(n_0\log N\cdot Q(N))$ time.
+\end{proof}
+
+\subsection{Exact symmetric difference for substitutions}
+
+For substitutions we can also identify exactly which runs were created and which were destroyed.
+
+\begin{lemma}[Created and destroyed runs]\label{ds:runs-diff}
+In the setting of a substitution, with $\mathcal N$ and $\mathcal N'$ as in the proof of Theorem~\ref{ds:runs-point}, call runs of $T'$ that are not runs of $T$ \emph{created}, and runs of $T$ that are not runs of $T'$ \emph{destroyed}. After the two families are built, one can do the following:
+\begin{enumerate}
+\item[(i)] count the created and the destroyed runs in $O(\log^2N)$ word operations;
+\item[(ii)] represent each of the two sets as $O(\log N)$ progressions, each minus $O(1)$ pairwise disjoint sub-progressions;
+\item[(iii)] list the $K$ runs of the symmetric difference in $O((K+1)\log N)$ further time.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{ds:runs-win}(a), a common run outside the window lies in neither family. A common run meeting the window lies in both, since it has the same triple. Hence
+\[
+\text{created}=\mathrm{triples}(\mathcal N')\setminus\mathrm{triples}(\mathcal N),
+\qquad
+\text{destroyed}=\mathrm{triples}(\mathcal N)\setminus\mathrm{triples}(\mathcal N').
+\]
+
+\emph{Pairwise intersections.} Equal triples have equal $p$, and hence the same bucket. For $D\in\mathcal N$ and $D'\in\mathcal N'$ in the same bucket, define
+\[
+I(D,D')=\{p\in P\cap P':\beta(p)=\beta'(p),\ \varepsilon(p)=\varepsilon'(p)\}.
+\]
+\begin{itemize}
+\item The intersection $P\cap P'$ is a progression with difference $\mathrm{lcm}(\delta,\delta')$, or has at most one element. It is obtained by the Chinese remainder theorem using extended Euclid, which takes $O(\log N)$ word operations; we do not assume this is $O(1)$.
+\item Each affine equality $\beta(p)-\beta'(p)=0$ either holds identically or has at most one root. That root is tested for integrality and membership.
+\end{itemize}
+Thus $I(D,D')$ is a progression. Each bucket contains $O(1)$ pairs and there are $O(\log N)$ buckets, which gives $O(\log^2N)$ in total.
+
+\emph{Disjointness.} Fix $D$. The sets $I(D,D')$, over $D'\in\mathcal N'$, are pairwise disjoint: a $p$ lying in two of them would make two descriptors of the disjoint family $\mathcal N'$ represent the same triple $\tau_D(p)$. Hence the destroyed elements of $D$ form $P\setminus\bigsqcup_{D'}I(D,D')$, which has cardinality $|P|-\sum_{D'}|I(D,D')|$.
+
+\emph{Enumeration.} The number of survivors among the first $t$ elements of $P$ is $t$ minus $O(1)$ prefix counts of progressions, each obtained by one floor division. The next survivor is found by binary search over $t\in[0,c)$ in $O(\log N)$ time. Descriptors with no survivors are skipped in $O(1)$ time each.
+
+Created runs are handled symmetrically.
+\end{proof}
+
+For insertions and deletions we claim only the two exact affected families, in their respective coordinates. We do not claim a minimal correspondence between runs that cross the edited gap.
+
+\subsection{An implicit representation of all runs}
+
+The scalar method above cannot report maxima or list all runs. For that we decompose the run set along a balanced tree.
+
+\paragraph{Rope.}
+Maintain a balanced binary tree (for instance, AVL with path copying) of height $O(\log N)$ whose leaves are the characters of $T$ in order. A node $W$ stands for the contiguous fragment of $T$ below it, with length $|W|$.
+
+A run $(b,e,p)$ of the string $W$, in coordinates relative to $W$, is \emph{strictly interior} if $b\ge1$ and $e\le|W|-1$, that is, if both its witnesses lie inside~$W$. Let $\mathrm{Int}(W)$ be the set of strictly interior runs of $W$.
+
+By Lemma~\ref{ds:runs-loc}, a strictly interior run of $W$ is a run of every text in which $W$ occurs, with the same least period. This is why interior runs can be stored once and reused.
+
+For an internal node $W$ with children $U,V$ and cut $m=|U|$, let
+\[
+\mathrm{Cut}(W)=\{R\in\mathrm{Int}(W): R\text{ meets }[m-1,m+1)\}.
+\]
+The node stores:
+\begin{itemize}
+\item $\mathrm{Cut}(W)$, as the nonempty descriptors of $\mathrm{Near}_W(m;m-1,m+1)$ after clipping by $\beta(p)\ge1$ and $\varepsilon(p)\le|W|-1$ (Lemma~\ref{ds:runs-clip}), in $W$-relative coordinates;
+\item subtree aggregates $A(W)$ over $\mathrm{Int}(W)$: the count, $\sum\pi_2$, $\sum\pi_k$ for $k\in\mathcal K$, $\max L$, $\max L/p$, $\max\mu_2$ and $\max\mu_k$;
+\item lazy flags for reversal, alphabet involution and uniform assignment.
+\end{itemize}
+The call $\mathrm{Near}_W$ treats $W$ as a standalone text. Its PILLAR operations act on the fragment of $T$ represented by $W$, with LCE clipped at the boundaries of that fragment, so it costs $O(\log N\cdot Q(N))$. Leaves have empty $\mathrm{Int}$.
+
+\paragraph{Example.}
+Let $W=U\cdot V$ with $U=ab$ and $V=aab$, so $m=2$. In $V$, the run $aa=(0,2,1)$ touches the left end of $V$, so it is not interior to $V$. In $W=abaab$ it becomes $(2,4,1)$, with witnesses $b$ and $b$, and it meets $[1,3)$. It is therefore stored in $\mathrm{Cut}(W)$.
+
+\begin{lemma}[Disjoint decomposition]\label{ds:runs-dec}
+For every internal node $W=UV$ with $m=|U|$,
+\[
+\mathrm{Int}(W)=\mathrm{Cut}(W)\ \sqcup\ \mathrm{Int}(U)\ \sqcup\ \bigl(\mathrm{Int}(V)+m\bigr),
+\]
+where $+m$ shifts both endpoints of each triple by $m$. For the root, with $n\ge1$,
+\[
+\mathrm{runs}(T)=\mathrm{Int}(T)\sqcup E_0\sqcup E_1,
+\]
+where $E_0$ is the set of runs with $b=0$ and $E_1$ is the set of runs with $e=n$ and $b\ge1$. These sets are obtained by clipping $\mathrm{Near}_T(0;0,1)$ to $\beta(p)=0$, and $\mathrm{Near}_T(n-1;n-1,n)$ to $\varepsilon(p)=n$ and $\beta(p)\ge1$.
+\end{lemma}
+\begin{proof}
+Let $R=(b,e,p)\in\mathrm{Int}(W)$ avoid $[m-1,m+1)$. Then $e\le m-1$ or $b\ge m+1$.
+
+If $e\le m-1$, then $R$ and both its witnesses lie in $U$, and $1\le b$ and $e\le|U|-1$. By Lemma~\ref{ds:runs-loc}, $R\in\mathrm{Int}(U)$. Conversely, any $R\in\mathrm{Int}(U)$ is a run of $W$ with $b\ge1$ and $e\le m-1\le|W|-1$, and it avoids $[m-1,m+1)$. The case of $V$ is symmetric.
+
+The three parts are disjoint, because $\mathrm{Cut}(W)$ consists of exactly the runs that meet $[m-1,m+1)$. For the root, a run is strictly interior exactly when $b\ge1$ and $e\le n-1$. The sets $E_0$ and $E_1$ cover the remaining runs, and they are disjoint because $E_1$ requires $b\ge1$.
+\end{proof}
+
+By induction, every run of $T$ is represented exactly once: in $E_0\sqcup E_1$, or in $\mathrm{Cut}(Z)$ for a unique node $Z$, shifted by the offset of $Z$.
+
+Each node stores $O(\log N)$ descriptors, so the representation has $O(n\log N)$ descriptors. Expanded run lists are never stored.
+
+Aggregates combine in $O(1)$ time per node: counts and sums add, maxima take the maximum. All these quantities are invariant under shifts, and they are computed over $\mathrm{Cut}(W)$ by Lemma~\ref{ds:runs-agg}.
+
+By Lemma~\ref{ds:runs-attr}, the longest positional square of $T$ has length $\max_R\mu_2$, and the analogous statement holds for $k$-powers. All the maxima are therefore exact.
+
+\begin{theorem}[Implicit representation of all runs]\label{ds:runs-rope}
+The rope above, together with cached $E_0$, $E_1$ and root aggregates, supports the following:
+\begin{enumerate}
+\item[(a)] a single-character edit in $O(\log^2N\cdot Q(N))$ time;
+\item[(b)] $O(1)$-time access to $\rho(T)$, the positional square count, the positional $k$-power counts for $k\in\mathcal K$, the longest run, the maximum exponent (as a fraction), the longest square and the longest $k$-power;
+\item[(c)] reporting all $\rho(T)$ runs as triples in $O((\rho(T)+1)\log N)$ time.
+\end{enumerate}
+The space is $O(n\log N)$ descriptors plus $O(n)$ nodes. Initialization from a text of length $n_0$ takes $O(n_0\log N\cdot Q(N))$ time.
+\end{theorem}
+\begin{proof}
+(a) An edit changes the contents of the $O(\log N)$ nodes on the root-to-leaf path and the nodes touched by rebalancing. All other nodes keep their contents as strings. Since their summaries are relative to the node, they remain valid even though their absolute offsets may shift.
+
+Recompute $\mathrm{Cut}$ and $A$ bottom-up for each affected node, at cost $O(\log N\cdot Q(N))$ per node by Lemma~\ref{ds:runs-near}. Then recompute $E_0$ and $E_1$.
+
+(b) The root values are $A(\mathrm{root})$ combined with the aggregates of $E_0$ and $E_1$.
+
+(c) Traverse the tree, entering a node only if its subtree count is positive. The traversal carries the affine map from node coordinates to absolute positions, consisting of an offset and an orientation bit. It composes this map with lazy reversal flags in $O(1)$ time per step.
+
+At each visited node, list the stored nonempty descriptors, then report $E_0$ and $E_1$. Every scanned descriptor yields at least one run, and each run is reported once by Lemma~\ref{ds:runs-dec}.
+
+Each visited node lies on the root path of a node $Z$ with $\mathrm{Cut}(Z)\ne\emptyset$. There are at most $\rho(T)$ such nodes $Z$, each with $O(\log N)$ ancestors.
+
+For initialization, build the tree bottom-up and compute $O(n_0)$ node summaries.
+\end{proof}
+
+The scalar method of Theorem~\ref{ds:runs-point} is faster by a factor of $\log N$. The rope is needed for maxima, reporting and the queries below.
+
+\begin{lemma}[Runs of a fragment]\label{ds:runs-frag}
+For $0\le a<b\le n$, the runs of the string $T[a..b)$, that is, runs that are maximal \emph{within} the fragment, can be handled as follows:
+\begin{itemize}
+\item their count and all aggregates of Theorem~\ref{ds:runs-rope}(b) are obtained in $O(\log^2N\cdot Q(N))$ time;
+\item they can then be reported in $O((K+1)\log N)$ time, where $K$ is their number.
+\end{itemize}
+The maintained structure is left unchanged.
+\end{lemma}
+\begin{proof}
+Split a path-copied version of the rope at $a$ and $b$. This creates $O(\log N)$ new nodes, each standing for a contiguous fragment of $T$ inside $[a,b)$. Recompute their summaries with PILLAR operations restricted to their own fragments.
+
+Treat the middle piece as a root. Its $E_0$ and $E_1$ come from $\mathrm{Near}_{T[a..b)}$, which clips LCE at $a$ and $b$. Lemma~\ref{ds:runs-dec} then applies verbatim to the fragment. Finally, discard the temporary nodes.
+\end{proof}
+
+\begin{lemma}[Global runs inside or meeting a range]\label{ds:runs-glob}
+For $0\le a\le b\le n$, the following can each be computed in $O(\log^2N\cdot Q(N))$ time:
+\begin{itemize}
+\item the number of \emph{global} runs of $T$ contained in $[a,b)$;
+\item the number of global runs of $T$ meeting $[a,b)$;
+\item the additive and maximum aggregates of either set.
+\end{itemize}
+\end{lemma}
+\begin{proof}
+\emph{Contained runs.} Consider a global run $(b',e',p)$ with $a<b'$ and $e'<b$. Both its witnesses lie in $[a,b)$, so by Lemma~\ref{ds:runs-loc} it is a strictly interior run of $T[a..b)$. Conversely, every strictly interior run of $T[a..b)$ is a global run with the same least period.
+
+The contained global runs with $b'=a$ or $e'=b$ meet position $a$ or position $b-1$. Clip $\mathrm{Near}_T(a;a,a+1)$ to $\beta(p)=a$ and $\varepsilon(p)\le b$. Clip $\mathrm{Near}_T(b-1;b-1,b)$ to $\varepsilon(p)=b$ and $\beta(p)>a$. These two families are disjoint, because runs with $b'=a$ are assigned to the first one.
+
+The contained count is therefore $|\mathrm{Int}(T[a..b))|$, computed via Lemma~\ref{ds:runs-frag}, plus the sizes of the two clipped families.
+
+\emph{Meeting runs.} A run interval that misses $[a,b)$ lies entirely in $[0,a)$ or entirely in $[b,n)$. So the number of runs meeting $[a,b)$ is $\rho(T)$ minus the contained counts for $[0,a)$ and $[b,n)$. Empty ranges contribute zero. Aggregates are computed by the same partitions.
+\end{proof}
+
+These queries count without outputting the runs. We do not claim range queries filtered by period.
+
+\paragraph{Block edits.}
+The supported block operations are:
+\begin{itemize}
+\item deleting or moving a fragment;
+\item inserting a copy of a fragment;
+\item reversing a fragment;
+\item applying a fixed alphabet involution $\sigma$ to a fragment;
+\item assigning a uniform character to a fragment.
+\end{itemize}
+Each is a constant number of splits and joins, plus lazy flags. To support them, the backend maintains four persistent texts: $T$, $\overleftarrow T$ (the reversal of $T$), $\sigma(T)$ and $\overleftarrow{\sigma(T)}$. Every operation is applied to all four with $O(1)$ split and concat calls.
+
+For example, reversing $[a,b)$ replaces $T$ by $T[0..a)\cdot\overleftarrow T[n-b..n-a)\cdot T[b..n)$, and the other variants are updated symmetrically. A uniform block $c^L$ is produced by $O(\log N)$ doubling concats followed by one split.
+
+\begin{lemma}[Block edits]\label{ds:runs-block}
+Each block operation above costs $O(\log^2N\cdot Q(N))$ time on the rope and backend combined. A text given as a concatenation of $k$ fragments of the four variants is assembled in $O(k\log^2N\cdot Q(N))$ time before output.
+\end{lemma}
+\begin{proof}
+Each split or join creates $O(\log N)$ new nodes. A node created while splitting stands for a contiguous fragment of the \emph{old} text, so its summary is computed against the old backend handle, which persistence keeps alive. A node created while joining stands for a contiguous fragment of the \emph{final} text, so its summary is computed against the final handle. No noncontiguous temporary word is ever treated as contiguous.
+
+\emph{Copy.} Copying shares immutable nodes.
+
+\emph{Reversal.} A lazy flag on $W$ swaps the children and maps relative triples by
+\[
+(b,e,p)\mapsto(|W|-e,\ |W|-b,\ p),
+\]
+which is affine on each descriptor and preserves property (F4) and disjointness. Aggregates are unchanged.
+
+\emph{Involution.} Applying $\sigma$ preserves the equality pattern of the text, and hence all runs and summaries. The flag only affects the characters stored in the leaves.
+
+\emph{Uniform assignment.} A uniform word $c^L$ has no strictly interior runs: its only run, present when $L\ge2$, touches both ends. A virtual node $\mathrm{uni}(c,L)$, with empty $\mathrm{Cut}$ and zero aggregates, expands on demand into $\mathrm{uni}(c,\lfloor L/2\rfloor)$ and $\mathrm{uni}(c,\lceil L/2\rceil)$, which keeps the tree balanced.
+
+\emph{Root.} Finally, recompute $E_0$ and $E_1$. A run spanning the whole text is found there.
+\end{proof}
+
+Because all summaries are relative, no splice ever forces a mass reindexing.
+
+\subsection{Backend, lifetime, and exactness}
+
+The structures access the text only through the dynamic PILLAR interface: access, length, LCE, IPM, split and concat. Each operation costs $Q(N)$. Two backends provide this interface:
+\begin{itemize}
+\item the deterministic dynamic strings of~\cite{kk}, which use no hashing;
+\item the randomized dynamic strings of~\cite{gkk}, combined with the internal pattern matching of~\cite{dk}.
+\end{itemize}
+Their bounds hold for sequences of $N^{O(1)}$ operations whose handles have total length $N^{O(1)}$.
+
+We make no claim about dynamic suffix arrays. Positional run statistics are also a different problem from counting distinct squares.
+
+\begin{lemma}[Unbounded lifetime]\label{ds:runs-life}
+With fixed capacity $N$, all bounds of this section hold for operation sequences of unbounded length. The space is $O(N\,\mathrm{polylog}\,N)$ at all times and does not grow with the number of operations performed so far.
+\end{lemma}
+\begin{proof}
+Work in epochs of $E=\Theta(N)$ operations, keeping two backend instances.
+
+\emph{Snapshot and rebuild.} At the start of an epoch, retain an immutable snapshot of the text. In the representation version this is the root of the path-copied character rope; in the scalar version it is a persistent text handle with symbol access. During the first $E/2$ operations, each operation also appends $O(1)$ snapshot characters to a fresh instance. All operations of the epoch are queued as edit descriptors.
+
+\emph{Replay.} During the second half, each operation replays two queued edits. The queue holds at most $E/2$ entries at mid-epoch and receives $E/2$ more, so it is empty when the epoch ends. At that point the instances are switched, and the old instance's arena and temporary rope records are reclaimed incrementally.
+
+\emph{Validity of the bounds.} Each instance serves $O(N)$ operations, so its $N^{O(1)}$ bounds apply. The extra work per operation is $O(Q(N))$, plus $O(\log N)$ deallocation steps. Queries never trigger replay.
+
+\emph{What is rebuilt.} Descriptors and aggregates hold no backend handles, so they survive the switch, and only the text backend is rebuilt. Temporary handles created by range queries live within a single operation.
+
+\emph{Space.} Each generation allocates $O(N\,\mathrm{polylog}\,N)$ backend records. The rope has $O(n\log N)$ live descriptors, because the distinct nodes reachable from the root number fewer than $2n$, even with sharing. Garbage is created at rate $O(\log N)$ nodes per operation and freed at the same rate.
+
+\emph{Initialization.} This costs $O(N\,\mathrm{polylog}\,N)$ even when $n_0\ll N$, as befits a fixed-capacity statement.
+\end{proof}
+
+With the backend of~\cite{kk}, every answer and every bound is deterministic.
+
+With the randomized backend of~\cite{gkk} and~\cite{dk}, every returned LCE or IPM answer is exact. Rare failures of the randomized components, such as exceeding a recursion-depth or dictionary bound, are detected and trigger a rebuild, so no unverified answer is ever returned. Our outputs are therefore deterministic functions of the update sequence, and revealing them leaks nothing about the random bits. The time bounds then hold with high probability for polynomially many operations.
+
+All pointer and coordinate arithmetic above is deterministic.
+
+\subsection{Sanity checks}
+
+The following were compared against brute force:
+\begin{itemize}
+\item the progression formula of the anchor stage;
+\item the least-period assertion for non-exceptional shifts;
+\item the discarding of repeated runs;
+\item canonical deduplication;
+\item completeness of the neighborhood families.
+\end{itemize}
+
+The test inputs were:
+\begin{itemize}
+\item all binary words of length at most~$10$, with every reference point, including points beyond the text ends;
+\item random binary words of lengths $11$ to $80$;
+\item unary and alternating words;
+\item the adversarial family $(baa)^k a(baa)^k$ for $k=4,\dots,32$.
+\end{itemize}
+
+In total, $45{,}695$ neighborhood queries produced $319{,}182$ nontrivial progressions and $20{,}024$ exceptional shifts. The brute-force reference scanned all $p$-periodic equality blocks and verified least periods; there were no mismatches.
+
+These checks enumerated every candidate progression. They did not exercise an optimized IPM or affine-filtering implementation; the bulk case rests on the proofs above. The PILLAR backend is used as a black box and was not implemented here.
+
+\section{Distinct higher powers and nonprimitively rooted squares}\label{ds:power}
+
+This section counts distinct \emph{words}, not occurrences, for every family of powers except one: squares whose root is primitive. The two notions behave very differently. In $S=\mathrm{a}^n$ there are $\Theta(n^2)$ occurrences of cubes, one run, and only $\lfloor n/3\rfloor$ distinct cubes, namely $\mathrm{a}^3,\mathrm{a}^6,\dots$. The bounds below are therefore proved separately. We bound the number of \emph{positional} runs that an edit can affect (Section~\ref{ds:power:sec:local}). We then compute the number of \emph{distinct} power words from these runs exactly (Sections~\ref{ds:power:sec:roots} and~\ref{ds:power:sec:height}).
+
+Throughout this section we fix integers
+\[
+k\ge 2,\qquad j_0\ge 1,\qquad kj_0\ge 3 .
+\]
+The capacity is $N$, the current length is $n\le N$, and the alphabet is polynomial in $N$. All intervals are zero-based and half-open, and $S[i,j)$ denotes the fragment $S[i]\cdots S[j-1]$. As before, $Q(N)$ denotes the cost of one operation of the exact deterministic dynamic PILLAR backend. These operations include extraction of fragments by splits, concatenation, LCE and IPM queries~\cite{dk}, and the canonical cyclic shift of~\cite{kk} described below. All operations act on the persistent dynamic strings of~\cite{gkk,kk}. For the deterministic backend of~\cite[Section~8]{kk},
+\[
+Q(N)=O\!\bigl(\log N\,(\log^*N)^2(\log^*N+\log^2\!\log N/\log\log\log N)\bigr)=O\bigl(\log N\,(\log\log N)^{O(1)}\bigr).
+\]
+
+\subsection{Definitions and statement}
+
+A nonempty word $A$ is \emph{primitive} if $A\ne B^e$ for all words $B$ and integers $e\ge 2$. Every nonempty word $W$ has a unique \emph{primitive root}, which is the primitive word $A$ with $W=A^m$ for some $m\ge 1$.
+
+For a word $U$ of length $p$ and $t\in\mathbb Z$, the left cyclic shift is
+\[
+\mathrm{rot}^t(U)=U[t\bmod p,\,p)\,U[0,\,t\bmod p).
+\]
+It satisfies $\mathrm{rot}^t\circ\mathrm{rot}^u=\mathrm{rot}^{t+u}$. If $U$ is primitive, then $\mathrm{rot}^t(U)=\mathrm{rot}^u(U)$ holds if and only if $t\equiv u\pmod p$, and every rotation of $U$ is again primitive.
+
+\begin{definition}\label{ds:power:def}
+Let $\mathcal P_{k,j_0}(S)$ be the set of words $W$ that occur in $S$ and can be written as $W=V^k$, where $V=A^j$ with $A$ primitive and $j\ge j_0$. Equivalently, $W=A^{kj}$ with $A$ primitive and $j\ge j_0$.
+\end{definition}
+
+Since $A$ is the primitive root of $W$, the integer $kj=|W|/|A|$ is determined by $W$. Hence $j$ is determined by $W$ once $k$ is fixed.
+
+A \emph{run} is a fragment $R=S[a,b)$ with the following properties. Its least period $p=p_R$ satisfies $L_R:=b-a\ge 2p$. It cannot be extended with period $p$: either $a=0$ or $S[a-1]\ne S[a-1+p]$, and either $b=n$ or $S[b]\ne S[b-p]$. We write
+\[
+J_R=\Bigl\lfloor \frac{L_R}{kp_R}\Bigr\rfloor,\qquad \rho_R=L_R-kp_RJ_R\in[0,kp_R),
+\]
+and call $J_R$ the \emph{height} of $R$. The run $R$ is \emph{relevant} if $J_R\ge j_0$, that is, if $L_R\ge kj_0p_R$. A relevant run therefore has exponent at least $kj_0\ge 3$.
+
+\begin{theorem}\label{ds:power:thm}
+Fix $k\ge 2$ and $j_0\ge 1$ with $kj_0\ge 3$. A deterministic data structure can maintain a text $S$ of length $n\le N$, over an alphabet of size polynomial in $N$, under single-character substitutions, insertions and deletions, with the following guarantees.
+\begin{itemize}
+\item It reports $|\mathcal P_{k,j_0}(S)|$ exactly in $O(1)$ time.
+\item An edit takes $O(\log N\cdot Q(N)+\log^2 N)=O(\log^2 N\,(\log\log N)^{O(1)})$ \emph{amortized} time.
+\item Initialization takes $O(N(Q(N)+\log N))$ time.
+\item The space is $O(N(\log N\cdot Q(N)+\log^2N))=O(N\,\mathrm{polylog}\,N)$ at all times.
+\end{itemize}
+\end{theorem}
+
+The update bound is stated only in amortized form. This matches the conservative headline of the main result~(\ref{ds:main}); no faster or worst-case bound for distinct counts is claimed.
+
+\begin{corollary}\label{ds:power:cor}
+Within the bounds of Theorem~\ref{ds:power:thm}, one can maintain the exact number of the following distinct words occurring in $S$:
+\begin{enumerate}
+\item[(a)] for a fixed $k\ge 3$, all $k$-powers $V^k$ with $V$ nonempty;
+\item[(b)] all \emph{nonprimitively rooted squares}, that is, squares $UU$ with $U$ not primitive;
+\item[(c)] for a fixed $k\ge 3$, all primitively rooted $k$-powers $A^k$ with $A$ primitive;
+\item[(d)] for any fixed $k\ge2$ and any fixed $j_0$ with $kj_0\ge3$, the set $\mathcal P_{k,j_0}(S)$.
+\end{enumerate}
+\end{corollary}
+
+\begin{remark}[primitively rooted squares]\label{ds:power:rem:squares}
+The pair $k=2$, $j_0=1$ is excluded, and this section makes \emph{no} claim about counting all distinct squares. Each square $UU$ falls into exactly one of two disjoint classes, determined by the unique primitive root $A$ of $U$ with $U=A^j$:
+\begin{itemize}
+\item if $j\ge2$, the square is nonprimitively rooted, and Corollary~\ref{ds:power:cor}(b) counts it;
+\item if $j=1$, the square is primitively rooted.
+\end{itemize}
+Primitively rooted squares require the following sections (Sections~\ref{ds:special} and~\ref{ds:bulk}). The argument of this section fails for them. Members of large implicit bulk run families, discussed in Section~\ref{ds:power:sec:local}, may contain primitively rooted squares. Their periods vary within a family, and their roots need not share a canonical class. Such members cannot be listed one by one in polylogarithmic time.
+\end{remark}
+
+\paragraph{Relation to previous work.}
+Amir, Boneh, Charalampopoulos and Kondratovsky~\cite[Remark~27]{abck} identify the grouping of runs by their Lyndon roots as an obstacle to maintaining distinct $k$-powers dynamically. We do not compute Lyndon roots. Any \emph{necklace-consistent} canonical rotation suffices, and the deterministic backend of~\cite{kk} provides one. Grouping runs by root and covering phases is a well-studied static technique for counting distinct squares; see~\cite{cmrrwz} and the references therein. The ingredients added here are:
+\begin{itemize}
+\item the composition with the local dynamic run representation;
+\item the observation that, within one root class, only the runs of maximum height determine the size of the union (Lemma~\ref{ds:power:lem:class}).
+\end{itemize}
+
+\subsection{Only logarithmically many relevant runs near an edit}\label{ds:power:sec:local}
+
+We use the local run query of Sections~\ref{ds:local} and~\ref{ds:runs}. We restate only the properties needed here.
+
+\begin{lemma}[recalled from Sections~\ref{ds:local} and~\ref{ds:runs}]\label{ds:power:near}
+Let $W\subseteq[0,n)$ be an interval of constant length. In $O(\log N\cdot Q(N))$ time, $\mathrm{Near}(W)$ returns:
+\begin{itemize}
+\item a list $E(W)$ of $O(\log N)$ explicit runs, namely singletons and aligned exceptions, with $O(1)$ runs per dyadic scale of periods, each given by its endpoints and least period; and
+\item a collection of bulk affine families.
+\end{itemize}
+Every run intersecting $W$ is reported exactly once, either in $E(W)$ or as a member of exactly one bulk family. Each bulk family has a common period $\delta$. Each member $R=S[a,b)$ of the family has least period $p>\delta$, and its two equal fragments $S[a,b-p)=S[a+p,b)$ lie inside two \emph{distinct} runs of least period $\delta$.
+\end{lemma}
+
+We also need the following standard fact.
+
+\begin{lemma}\label{ds:power:overlap}
+Two distinct runs with the same least period $\delta$ overlap in fewer than $\delta$ positions.
+\end{lemma}
+
+\begin{proof}
+Suppose two $\delta$-periodic fragments overlap in at least $\delta$ positions. Then their union is $\delta$-periodic. A run is a maximal fragment with period equal to its least period, so each of the two runs equals the union. Hence the runs coincide.
+\end{proof}
+
+\begin{lemma}\label{ds:power:relevant-explicit}
+Every run $R=S[a,b)$ with $L_R\ge 3p_R$ that intersects $W$ belongs to $E(W)$. In particular, every relevant run intersecting $W$ belongs to $E(W)$, and there are $O(\log N)$ of them.
+\end{lemma}
+
+\begin{proof}
+Assume, for contradiction, that $R$ is a member of a bulk family with common period $\delta<p:=p_R$.
+\begin{itemize}
+\item By Lemma~\ref{ds:power:near}, the fragments $S[a,b-p)$ and $S[a+p,b)$ lie in two distinct runs of least period $\delta$.
+\item The two fragments overlap in $S[a+p,b-p)$, which has length $\max(0,L_R-2p)$.
+\item By Lemma~\ref{ds:power:overlap}, this overlap has length at most $\delta-1$.
+\end{itemize}
+Therefore $L_R\le 2p+\delta-1<3p$, a contradiction. A relevant run has $L_R\ge kj_0p_R\ge 3p_R$, so the second claim follows from the first. The bound on the number of runs follows from $|E(W)|=O(\log N)$.
+\end{proof}
+
+Thus a relevant run reported by $\mathrm{Near}(W)$ is never hidden inside an expanded arithmetic progression. Runs of $E(W)$ with $L_R<kj_0p_R$ are simply discarded. As a purely combinatorial by-product, \emph{the number of runs of exponent at least~$3$ intersecting a fixed window of constant length is $O(\log N)$}. This holds even though the total number of runs containing a single position can be linear.
+
+\subsection{Canonical roots and phases}\label{ds:power:sec:roots}
+
+A function $f$ on primitive words is \emph{necklace-consistent} if it has two properties:
+\begin{itemize}
+\item $f(U)$ is a rotation of $U$;
+\item $f(U)=f(U')$ whenever $U'$ is a rotation of $U$.
+\end{itemize}
+The lexicographically minimal rotation (the Lyndon root) is one such function, but we do not need it.
+
+\begin{lemma}[{\cite[Section~8.10, Observation~8.1, Construction~8.2, Lemma~8.3]{kk}}]\label{ds:power:canshift}
+Fix one instance of the deterministic backend of~\cite{kk}. There is a necklace-consistent function $f$, determined by the signature assignment of this instance, with the following properties.
+\begin{itemize}
+\item Given a handle of a primitive word $U$, $\mathrm{canShift}(U)$ returns $t\in[0,|U|)$ with $f(U)=\mathrm{rot}^t(U)$ in $O(Q(N))$ time.
+\item Already assigned signatures never change. The parse symbols created by earlier calls remain canonical as the grammar grows. Consequently, the value of $f$ on a necklace does not depend on the time of the query within the lifetime of the instance.
+\item Two strings in one instance are equal if and only if they have equal signatures.
+\end{itemize}
+\end{lemma}
+
+The construction may create auxiliary strings of logical length $O(N\log^*N)$. The capacity $N$ bounds the user text, not the auxiliary handles. All handle lengths and the number of strings in one instance remain polynomial in $N$, so the logarithm of the backend capacity is $\Theta(\log N)$, and the stated bound on $Q(N)$ applies.
+
+\paragraph{Canonical data of a run.}
+For a run $R=S[a,b)$ with $p=p_R$, the word $U=S[a,a+p)$ is primitive. Otherwise $U=B^e$ with $e\ge2$, and $|B|<p$ would be a period of $R$. We compute the canonical data of $R$ as follows.
+\begin{enumerate}
+\item Extract a handle of $U$ by $O(1)$ splits of the current text.
+\item Compute $t=\mathrm{canShift}(U)$.
+\item Materialize the \emph{canonical root} $Z_R=f(U)=\mathrm{rot}^t(U)$ by one split of $U$ at $t$ and one concatenation (suffix, then prefix).
+\item Use the signature $\mathrm{id}(Z_R)$ as the class key.
+\item Set the \emph{start phase} $s_R=(-t)\bmod p$, so that $U=\mathrm{rot}^{s_R}(Z_R)$.
+\end{enumerate}
+Together with $J_R$ and $\rho_R$, which are computed from $L_R$ and $p$, this takes $O(Q(N))$ time.
+
+Two runs have equal keys if and only if their canonical roots are equal words. Since all roots involved are primitive, this happens if and only if the two runs have the same least period and conjugate roots. Words of different lengths or from different necklaces cannot collide.
+
+\begin{lemma}[orientation]\label{ds:power:orient}
+For every $d\in[0,L_R-p_R]$, we have $S[a+d,a+d+p_R)=\mathrm{rot}^{s_R+d}(Z_R)$.
+\end{lemma}
+
+\begin{proof}
+By $p$-periodicity of $R$, $S[a+d+i]=S[a+((d+i)\bmod p)]$ for $i\in[0,p)$. Hence $S[a+d,a+d+p)=\mathrm{rot}^d(U)=\mathrm{rot}^{d+s_R}(Z_R)$.
+\end{proof}
+
+We say that position $a+d$ of $R$ has \emph{phase} $(s_R+d)\bmod p$.
+
+\begin{lemma}[unique run]\label{ds:power:unique-run}
+Let $S[i,i+mp)=A^m$ with $A$ primitive, $|A|=p$ and $m\ge2$. Then there is exactly one run $R$ with $p_R=p$ that contains $[i,i+mp)$.
+\end{lemma}
+
+\begin{proof}
+First, the fragment $F=S[i,i+mp)$ has least period $p$. Suppose it had a period $q<p$. Since $|F|\ge2p\ge p+q$, the Fine--Wilf theorem shows that $g=\gcd(p,q)<p$ is a period of $F$. Then $A=(A[0,g))^{p/g}$, which contradicts the primitivity of $A$.
+
+Next, extend $F$ maximally while preserving period $p$. The resulting fragment $R$ has period $p$. Its least period is $p$, because a smaller period of $R$ would, by the same argument, be a period of $F$. Hence $R$ is a run with $p_R=p$.
+
+Finally, any two runs of period $p$ containing $F$ overlap in at least $2p$ positions. By Lemma~\ref{ds:power:overlap}, they coincide.
+\end{proof}
+
+\begin{lemma}[injective encoding]\label{ds:power:encode}
+Let $Z$ range over the canonical roots, i.e., over the image of $f$. Let $\theta\in[0,|Z|)$ and $m\ge 2$, and set $\tau(Z,\theta,m)=(\mathrm{rot}^\theta(Z))^m$. Then $\tau$ is injective.
+\end{lemma}
+
+\begin{proof}
+Let $W=\tau(Z,\theta,m)$. Since $\mathrm{rot}^\theta(Z)$ is primitive, it is the primitive root $A$ of $W$, and $m=|W|/|A|$. Then $Z=f(A)$ by necklace-consistency. Finally, $\theta$ is the unique residue modulo $|Z|$ with $A=\mathrm{rot}^\theta(Z)$, by primitivity.
+\end{proof}
+
+For a run $R$ and a phase $\theta\in[0,p_R)$, let $d_R(\theta)=(\theta-s_R)\bmod p_R$ and
+\[
+H_R(\theta)=\Bigl\lfloor\frac{L_R-d_R(\theta)}{kp_R}\Bigr\rfloor.
+\]
+Here $d_R(\theta)$ is the offset of the earliest position of $R$ with phase $\theta$. Any later position with the same phase leaves less room to the right, so $H_R(\theta)$ is the largest admissible $j$ at phase $\theta$.
+
+\begin{lemma}[characterization]\label{ds:power:char}
+The set $\mathcal P_{k,j_0}(S)$ equals
+\[
+\bigl\{\tau(Z_R,\theta,kj) : R \text{ a relevant run},\ \theta\in[0,p_R),\ j_0\le j\le H_R(\theta)\bigr\}.
+\]
+Moreover, every word of $\mathcal P_{k,j_0}(S)$ arises from a unique triple $(Z_R,\theta,j)$.
+\end{lemma}
+
+\begin{proof}
+We first show $\supseteq$. Let $d=d_R(\theta)$, and assume $j_0\le j\le H_R(\theta)$. Then $d+kjp_R\le L_R$, so $S[a+d,a+d+kjp_R)$ lies in $R$. By periodicity and Lemma~\ref{ds:power:orient}, this fragment equals $(\mathrm{rot}^\theta(Z_R))^{kj}$. The root $\mathrm{rot}^\theta(Z_R)$ is primitive and $j\ge j_0$, so this word belongs to $\mathcal P_{k,j_0}(S)$.
+
+Next we show $\subseteq$. Let $W=A^{kj}\in\mathcal P_{k,j_0}(S)$ occur at $S[i,i+kjp)$, where $|A|=p$ and $kj\ge3$.
+\begin{itemize}
+\item By Lemma~\ref{ds:power:unique-run}, the occurrence lies in a run $R=S[a,b)$ with $p_R=p$.
+\item By Lemma~\ref{ds:power:orient}, $A=S[i,i+p)=\mathrm{rot}^{s_R+(i-a)}(Z_R)$. Hence $f(A)=Z_R$, and $W=\tau(Z_R,\theta,kj)$ with $\theta=(s_R+i-a)\bmod p$.
+\item Since $i-a\ge0$ and $i-a\equiv d_R(\theta)\pmod p$, we have $i-a\ge d_R(\theta)$.
+\item From $i+kjp\le b$ we get $kjp\le L_R-(i-a)\le L_R-d_R(\theta)$, so $j\le H_R(\theta)$.
+\item Since $L_R\ge kjp\ge kj_0p$, the run $R$ is relevant.
+\end{itemize}
+
+Uniqueness of the triple follows from Lemma~\ref{ds:power:encode}, because $j$ is determined by $kj$.
+\end{proof}
+
+By Lemma~\ref{ds:power:char}, $|\mathcal P_{k,j_0}(S)|=\sum_Z C_Z$, where the sum ranges over canonical roots $Z$, and $C_Z$ is the number of pairs $(\theta,j)$ realized by at least one relevant run of class $Z$.
+
+\subsection{One maximum-height bucket per canonical root}\label{ds:power:sec:height}
+
+\begin{lemma}[two-level profile of a run]\label{ds:power:profile}
+For every run $R$ and phase $\theta$, we have $H_R(\theta)=J_R$ if $\theta\in I_R$, and $H_R(\theta)=J_R-1$ otherwise. Here
+\[
+I_R=\{(s_R+u)\bmod p_R : 0\le u<w_R\},\qquad w_R=\min(p_R,\rho_R+1).
+\]
+\end{lemma}
+
+\begin{proof}
+Write $p=p_R$, $d=d_R(\theta)\in[0,p)$, $J=J_R$ and $\rho=\rho_R$.
+\begin{itemize}
+\item If $d\le\rho$, then $kpJ\le L_R-d\le L_R<kp(J+1)$, so $H_R(\theta)=J$.
+\item If $d>\rho$, then $L_R-d<L_R-\rho=kpJ$. Also $L_R-d\ge L_R-p+1>L_R-kp\ge kp(J-1)$, so $H_R(\theta)=J-1$.
+\end{itemize}
+Finally, $d\le\rho$ holds if and only if $\theta\in I_R$.
+\end{proof}
+
+A single run therefore contributes all heights $j_0,\dots,J_R-1$ at \emph{every} phase, together with height $J_R$ on the cyclic interval $I_R$. This interval starts at $s_R$ and has $w_R$ integer phase slots. If $w_R=p_R$, it covers all phases. Otherwise it splits into at most two ordinary intervals of $[0,p_R)$:
+\begin{itemize}
+\item $[s_R,s_R+w_R)$, if $s_R+w_R\le p_R$;
+\item $[s_R,p_R)$ and $[0,s_R+w_R-p_R)$, otherwise.
+\end{itemize}
+
+\begin{lemma}[maximum-height formula]\label{ds:power:lem:class}
+Let $\mathcal R_Z$ be the nonempty set of relevant runs of class $Z$, where $p=|Z|$. Let $J^*_Z=\max_{R\in\mathcal R_Z}J_R$ and
+\[
+\mathcal U_Z=\bigcup_{R\in\mathcal R_Z,\ J_R=J^*_Z} I_R .
+\]
+Then $C_Z=p\,(J^*_Z-j_0)+|\mathcal U_Z|$. If $\mathcal R_Z=\emptyset$, then $C_Z=0$.
+\end{lemma}
+
+\begin{proof}
+Fix a phase $\theta$. By Lemma~\ref{ds:power:char}, the realized heights at $\theta$ form the interval $[j_0,M_\theta]$, where $M_\theta=\max_{R\in\mathcal R_Z}H_R(\theta)$. We determine $M_\theta$ from Lemma~\ref{ds:power:profile}.
+\begin{itemize}
+\item Every run satisfies $H_R(\theta)\le J_R\le J^*_Z$.
+\item A run attaining $J^*_Z$ gives $H_R(\theta)\ge J^*_Z-1$.
+\item The value $J^*_Z$ is attained at $\theta$ exactly when $\theta\in I_R$ for some $R$ with $J_R=J^*_Z$.
+\end{itemize}
+Hence $M_\theta=J^*_Z$ if $\theta\in\mathcal U_Z$, and $M_\theta=J^*_Z-1$ otherwise. Since $J^*_Z\ge j_0$, we have $M_\theta\ge j_0-1$. Summing $M_\theta-j_0+1$ over the $p$ phases gives the formula.
+\end{proof}
+
+Neither a two-dimensional union nor any per-phase update is needed when $J^*_Z$ changes. Runs of lower height are kept in the background, and they matter only when the top bucket becomes empty.
+
+\begin{example}
+Let $p=5$, $k=3$ and $j_0=1$, and consider three relevant runs of one class $Z$, placed far apart in $S$.
+\begin{itemize}
+\item A run of length $32$ with $s=4$ has $J=2$ and $\rho=2$, so $I=\{4,0,1\}$.
+\item A run of length $31$ with $s=2$ has $J=2$ and $\rho=1$, so $I=\{2,3\}$.
+\item A run of length $29$ has $J=1$ and cannot exceed the baseline.
+\end{itemize}
+The union covers all five phases, so $C_Z=5\cdot(2-1)+5=10$. These are the five rotations of $Z$ cubed and the five rotations raised to the sixth power.
+
+If the second run disappears, then $C_Z=5+3=8$. The count drops by $2$, not by the standalone count $5+2=7$ of that run, because the baseline is shared.
+
+For $S=\mathrm a^n$ and $k=3$, there is one run with $p=1$ and $I=\{0\}$, so $C=\lfloor n/3\rfloor$.
+
+For nonprimitively rooted squares ($k=2$, $j_0=2$), the run $\mathrm{ababab}$ has $J=1$ and is irrelevant: it contains only primitively rooted squares. The run $\mathrm{abababab}$ has $J=2$, $\rho=0$ and $|I|=1$, so it gives $C=2\cdot0+1=1$, the single word $(\mathrm{abab})^2$.
+\end{example}
+
+\subsection{The data structure}\label{ds:power:sec:ds}
+
+The \emph{contribution} of a relevant run $R$ is the tuple
+\[
+c(R)=(\mathrm{id}(Z_R),p_R,J_R,s_R,\rho_R).
+\]
+It depends only on the word $S[a,b)$ and on the function $f$ of the current backend instance; it does not depend on the position of $R$. The structure stores the multiset $\mathcal M$ of contributions of all relevant runs of the current text, organized as follows.
+\begin{itemize}
+\item A dictionary maps each key $\mathrm{id}(Z)$ of a nonempty class to its record. The dictionary can be a balanced search tree on the signatures, which are integers polynomial in $N$, with $O(\log N)$ time per operation.
+\item The record of a class stores $p=|Z|$ and a balanced search tree over the nonempty heights $J\ge j_0$, with $O(\log N)$ time per operation. Its maximum key is $J^*_Z$.
+\item The bucket of height $J$ stores the multiplicity of the contributions with that height, and a union tree over $[0,p)$ holding their high intervals with multiplicity.
+\item Each class stores its cached value $C_Z$. A global cached total $T=\sum_ZC_Z$ answers queries in $O(1)$ time.
+\end{itemize}
+
+Spatially separate runs often have equal contributions. They are kept with multiplicity and never deduplicated.
+
+\begin{lemma}[union tree]\label{ds:power:segtree}
+A dynamic structure over $[0,p)$ supports two updates in $O(\log p)$ time each: insertion of an interval $[u,v)$, and deletion of a previously inserted copy. It reports the cardinality of the union of the stored intervals in $O(1)$ time. With $m$ stored intervals, it uses $O(m\log p)$ space.
+\end{lemma}
+
+\begin{proof}
+Use an implicit binary segment tree on $[0,p)$ whose nodes are allocated on demand. A node $\nu$ for $[\alpha,\beta)$ stores a counter $\mathrm{cnt}(\nu)$ and a value $\mathrm{len}(\nu)$. The value is $\beta-\alpha$ if $\mathrm{cnt}(\nu)>0$; otherwise it is the sum of the values of the existing children, where a missing child counts as $0$.
+
+To insert $[u,v)$, increment the counters of the $O(\log p)$ nodes of its canonical decomposition, and recompute $\mathrm{len}$ on their $O(\log p)$ ancestors. Deletion decrements the same nodes, because the decomposition is deterministic. Counters therefore stay nonnegative, since only previously inserted copies are deleted.
+
+A node whose counter is zero and which has no children is reclaimed. The root value is the cardinality of the union. Each stored interval keeps $O(\log p)$ nodes alive.
+\end{proof}
+
+\paragraph{Inserting or deleting one contribution.}
+To insert $c(R)$, we perform the following steps.
+\begin{enumerate}
+\item Locate or create the class record and subtract the old $C_Z$ from $T$.
+\item In bucket $J_R$, increment the multiplicity and insert the at most two ordinary intervals of $I_R$.
+\item Update the height tree.
+\item Recompute $C_Z=p\,(J^*_Z-j_0)+\mathrm{len}(\text{root of bucket }J^*_Z)$ by Lemma~\ref{ds:power:lem:class}, and add it to $T$.
+\end{enumerate}
+Deletion is symmetric. An emptied bucket and an emptied class record are removed.
+
+Each operation takes $O(\log N)$ time, because $p\le n\le N$. Together with computing $c(R)$, inserting or deleting one run costs $O(Q(N)+\log N)$. All counts are at most $n(n+1)/2$, the number of nonempty substrings, so they fit in $O(1)$ machine words.
+
+By the Runs Theorem, there are fewer than $n$ runs. The live structure thus uses $O(n\log N)$ space, independently of the history.
+
+\subsection{Edits}\label{ds:power:sec:edits}
+
+\begin{lemma}[unaffected runs]\label{ds:power:unaffected}
+Consider an edit at position $x$, with old text $S$ and new text $S'$. Define the windows
+\[
+(W,W')=\begin{cases}
+([x-1,x+2),\,[x-1,x+2)) & \text{for a substitution of }S[x],\\
+([x-1,x+1),\,[x-1,x+2)) & \text{for an insertion of } S'[x],\\
+([x-1,x+2),\,[x-1,x+1)) & \text{for a deletion of } S[x],
+\end{cases}
+\]
+each clipped to the respective text. Then the runs of $S$ disjoint from $W$ correspond bijectively to the runs of $S'$ disjoint from $W'$. The correspondence is the identity on runs to the left of the edit, and a shift by $+1$ (insertion) or $-1$ (deletion) on runs to the right. Corresponding runs are equal as words.
+\end{lemma}
+
+\begin{proof}
+Whether $S[a,b)$ is a run with least period $p$ depends only on the characters at positions $[a-1,b]$ that exist in the text, and on whether $a=0$ and whether $b=n$. A run disjoint from $W$ lies either entirely to the left of the edit or entirely to the right of it.
+
+Consider a substitution. A run disjoint from $W$ has either $b\le x-1$ or $a\ge x+2$. In both cases position $x$ is outside $[a-1,b]$, so the run is unaffected.
+
+Consider an insertion. A run of $S$ disjoint from $W$ has either $b\le x-1$, in which case it reads only positions below $x$, or $a\ge x+1$, in which case it reads only positions at least $x$. The latter positions all shift by one, so the run becomes a run of $S'$. A run of $S'$ disjoint from $W'$ has either $b\le x-1$ or $a\ge x+2$. In the second case it reads only positions at least $x+1$ of $S'$, which are the shifted positions at least $x$ of $S$.
+
+The deletion case is the inverse of the insertion case, with the roles of $S$ and $S'$ exchanged. The conditions $a=0$ and $b=n$ are preserved in all cases.
+\end{proof}
+
+An edit is processed as follows.
+\begin{enumerate}
+\item Run $\mathrm{Near}(W)$ on the old text. For every run of $E(W)$ with $L_R\ge kj_0p_R$, compute $c(R)$ in the old text and delete it from $\mathcal M$.
+\item Apply the edit to the backend in $O(Q(N))$ time.
+\item Run $\mathrm{Near}(W')$ on the new text. For every run of $E(W')$ with $L_R\ge kj_0p_R$, compute $c(R)$ in the new text and insert it into $\mathcal M$.
+\end{enumerate}
+
+\begin{lemma}\label{ds:power:edit-correct}
+After the edit, $\mathcal M$ is the multiset of contributions of the relevant runs of $S'$.
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{ds:power:relevant-explicit}, step~1 deletes exactly the contributions of the relevant runs of $S$ that intersect $W$, each once. Since $f$ is fixed within the instance (Lemma~\ref{ds:power:canshift}), each deleted contribution equals the stored one. By Lemma~\ref{ds:power:relevant-explicit}, step~3 inserts exactly the contributions of the relevant runs of $S'$ that intersect $W'$.
+
+By Lemma~\ref{ds:power:unaffected}, the remaining runs correspond to equal words. Hence their contributions are unchanged, and nothing needs to be reindexed.
+
+A run that intersects the windows and survives the edit is deleted and reinserted, and the two operations cancel. Deletion is by value. Coincident contributions from distant runs are therefore handled correctly by multiplicities, without tracking run identities.
+\end{proof}
+
+By Lemma~\ref{ds:power:near} and Lemma~\ref{ds:power:relevant-explicit}, the work of one edit, excluding the global rebuilding below, is
+\[
+O(\log N\cdot Q(N))+O(\log N)\cdot O(Q(N)+\log N)=O(\log N\cdot Q(N)+\log^2N).
+\]
+
+\subsection{Initialization, rebuilding and space}\label{ds:power:sec:rebuild}
+
+\paragraph{Initialization.}
+Given an initial word of length $n_0\le N$, the structure is built in three steps.
+\begin{enumerate}
+\item Build a backend instance and the handle of the full text with $O(N)$ backend operations, in $O(N\,Q(N))$ time.
+\item Enumerate all runs by a standard static linear-time algorithm for integer alphabets.
+\item Insert the contributions of the fewer than $n_0$ relevant runs, in $O(Q(N)+\log N)$ time each.
+\end{enumerate}
+The total time is $O(N(Q(N)+\log N))$.
+
+\paragraph{Generations.}
+A persistent backend retains every handle it has ever created. We therefore divide time into epochs of $N$ edits. At the end of an epoch, we proceed as follows.
+\begin{enumerate}
+\item Extract the current text, of length at most $N$, with $O(N)$ backend accesses.
+\item Build a fresh generation, consisting of a backend instance, the class dictionary with its buckets and union trees, and the total $T$, exactly as in the initialization.
+\item Discard the old generation in time proportional to its size.
+\end{enumerate}
+
+The fresh instance may use a different necklace-consistent function. It may choose different canonical rotations, assign different keys, and give runs different start phases. No key or handle crosses generations, and the whole grouping is rebuilt together. The counted words are intrinsic to the text, so the total $T$ is the same.
+
+\paragraph{Cost of a generation.}
+Within one generation, the work is $O(N(Q(N)+\log N))$ for the build plus $N\cdot O(\log N\cdot Q(N)+\log^2N)$ for the edits. This bounds both the time spent and the number of records allocated by the generation. Discarding the generation costs no more than allocating it.
+
+Charging the build of the next generation and the disposal of the current one to the $N$ edits of the epoch gives the following amortized cost per edit:
+\[
+O(\log N\cdot Q(N)+\log^2N)\qquad\text{amortized}.
+\]
+At most two generations coexist, so the space is $O(N(\log N\cdot Q(N)+\log^2N))=O(N\,\mathrm{polylog}\,N)$ at all times.
+
+Each instance performs $O(N\log N)$ operations on strings of length polynomial in $N$. The word-size and dictionary assumptions therefore hold, and $\log$ of the backend capacity stays $\Theta(\log N)$. If fewer than $N$ edits occur, no rebuild happens. All steps are deterministic: equality of keys is exact equality of signatures, and no hashing is involved.
+
+\subsection{Proofs of Theorem~\ref{ds:power:thm} and Corollary~\ref{ds:power:cor}}
+
+\begin{proof}[Proof of Theorem~\ref{ds:power:thm}]
+By Lemma~\ref{ds:power:edit-correct} and induction over the edits, $\mathcal M$ is always the multiset of contributions of the relevant runs of the current text, including across rebuilds. The union trees and maxima therefore represent exactly the sets $\mathcal U_Z$ and the heights $J^*_Z$. By Lemmas~\ref{ds:power:char} and~\ref{ds:power:lem:class}, $T=\sum_ZC_Z=|\mathcal P_{k,j_0}(S)|$. A query returns $T$ in $O(1)$ time. The time and space bounds were established in Sections~\ref{ds:power:sec:edits} and~\ref{ds:power:sec:rebuild}. Finally, $\log N\cdot Q(N)=O(\log^2N\,(\log\log N)^{O(1)})$.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{ds:power:cor}]
+\begin{itemize}
+\item[(a)] Every nonempty $V$ equals $A^j$ for its primitive root $A$ and some $j\ge1$. Hence the distinct $k$-powers form $\mathcal P_{k,1}(S)$, and $k\cdot1\ge3$.
+\item[(b)] A word $U$ is not primitive if and only if $U=A^j$ with $A$ primitive and $j\ge2$. Hence the nonprimitively rooted squares form $\mathcal P_{2,2}(S)$, and $2\cdot2\ge3$.
+\item[(c)] The words $A^k$ with $A$ primitive are exactly $\mathcal P_{k,1}(S)\setminus\mathcal P_{k,2}(S)$, because $j$ is unique. The structure for $(k,1)$ already contains every run of height at least $2$, and its class summaries determine both counts. If $J^*_Z\ge2$, the class contributes $p$ to the difference. If $J^*_Z=1$, it contributes $|\mathcal U_Z|$. We maintain this second cached total alongside $T$ at the same cost.
+\item[(d)] This is Theorem~\ref{ds:power:thm} itself.
+\end{itemize}
+\end{proof}
+
+\begin{remark}[scope]\label{ds:power:rem:scope}
+The theorem covers single-character edits only. A block operation, such as copying, reversing or deleting a long fragment, may change many runs of exponent at least $3$ at once. The positional run representation of Section~\ref{ds:runs} supports such operations, but the distinct-class aggregation here does not automatically inherit that support.
+
+The bound $kj_0\ge3$ is used only in Lemma~\ref{ds:power:relevant-explicit}. For $k=2$ and $j_0=1$, bulk family members of length between $2p$ and $2p+\delta-1$ contain primitively rooted squares, as explained in Remark~\ref{ds:power:rem:squares}.
+\end{remark}
+
+\begin{remark}[sanity checks]
+The following checks are not part of the proof. The maximum-height formula of Lemma~\ref{ds:power:lem:class} was compared with exhaustive enumeration of distinct substrings for $(k,j_0)\in\{(2,2),(3,1),(4,1),(3,2)\}$. The test set consisted of all binary words of length at most $12$, together with random, periodic and adversarial words of lengths $10$ to $70$, for a total of $33{,}736$ cases. No mismatch was found.
+
+In a further $32{,}000$ random point edits, updating only the contributions of runs in the windows $W$ and $W'$ reproduced the fully recomputed multiset $\mathcal M$. These tests used the minimal rotation as the necklace-consistent function and direct run enumeration, not the backend of~\cite{kk}.
+\end{remark}
+
+\section{Primitive squares: types, phases, and bulk families}\label{ds:special}
+
+This section counts the distinct squares $UU$ whose root $U$ is primitive. Squares with a nonprimitive root are counted in Section~\ref{ds:power}, as the case $k=2$, $j_0=2$ of the distinct-powers theorem. Primitivity of $U$ is a property of the string $UU$, so the two counts add up. We split primitive-rooted squares once more.
+
+A square $UU$ with primitive $U$ is \emph{plain} if $4\operatorname{per}(U)>|U|$ and \emph{special} if $4\operatorname{per}(U)\le |U|$. The threshold is inclusive, so the boundary case $|U|=4\operatorname{per}(U)$ is special.
+
+This split, the notion of the \emph{type} of a special square, and the regular layers of a pyramid of runs come from the static algorithm of~\cite{cmrrwz}. We follow their type notion (Definition~38 and Lemmas~42--43 there) and their regular layers (Lemmas~17--18 there). We restate and reprove everything we use, because the dynamic setting needs three properties that a static algorithm can obtain by global sorting or pyramid enumeration:
+\begin{enumerate}
+\item the key of a special square must be a function of the square \emph{string} alone, so that contributions computed in the old text, in the new text, or in an auxiliary string can be compared;
+\item the special phases of an arbitrary primitive period must be found with $O(1)$ dynamic-string operations, without enumerating the small runs inside a long run;
+\item a run must contribute the same counter updates whether it is reported as an explicit run or as a member of a bulk family. Section~\ref{ds:runs} may group an unchanged family of runs differently on different edits, so a range of contributions inserted in one piece may later be removed in other pieces.
+\end{enumerate}
+We do not use the static sorting or packed preprocessing of~\cite{cmrrwz}, and we claim nothing about the static packed setting. All costs below are the costs charged to one update in Theorem~\ref{ds:main}. The bound of that theorem is amortized, and nothing here yields a worst-case bound for the distinct count.
+
+\paragraph{Conventions.}
+The text is $T$ with $|T|=n\le N$. It is either the text before an edit or the text after it. Positions are zero-based and fragments are half-open: $T[i,j)=T[i]\cdots T[j-1]$. We write $\operatorname{per}(S)$ for the least period of a nonempty string $S$.
+
+For $|W|=P$ and $k\in\mathbb Z$, the rotation is $\operatorname{rot}^k(W)=W[k',P)\,W[0,k')$ with $k'=k\bmod P$. For $0\le\lambda\le P$, the cyclic interval of phases is
+\[
+\langle u,\lambda\rangle_P=\{(u+j)\bmod P : 0\le j<\lambda\}.
+\]
+It is a union of at most two ordinary half-open subintervals of $[0,P)$.
+
+For a primitive $C$ with $|C|=P$, let $C^\infty$ be the bi-infinite word with $C^\infty[i]=C[i\bmod P]$ for $i\in\mathbb Z$. Then $C^\infty[\varphi,\varphi+P)=\operatorname{rot}^{\varphi}(C)$.
+
+Every query on dynamic strings costs $O(Q(N))$ time, where $Q(N)$ is the cost from Section~\ref{ds:main}. This covers fragment extraction, splits and concatenations, forward and backward LCE, IPM, and the canonical cyclic-shift query of~\cite{kk}. It also covers the 2-period query, which returns $\operatorname{per}(S)$ when $\operatorname{per}(S)\le|S|/2$ and reports failure otherwise; it is implementable with $O(1)$ IPM and LCE operations~\cite{kk}. Within one backend generation, equal strings receive equal exact identifiers (Section~\ref{ds:main}). No fingerprints are used.
+
+\subsection{Periodicity facts}
+
+A fragment $Z$ of $T$ (or of $C^\infty$) has \emph{period} $p$ if $Z[i]=Z[i+p]$ whenever both positions lie in $Z$. If $Z$ has period $p$ and $|Z|\ge p$, its \emph{maximal $p$-periodic extension} is the union of all $p$-periodic fragments containing $Z$. This union is $p$-periodic, since $p$-periodic fragments that overlap in at least $p$ positions have a $p$-periodic union.
+
+A fragment $T[i,j)$ with period $p$ is \emph{maximal} if it equals its maximal $p$-periodic extension. Equivalently, it is maximal when $i=0$ or $T[i-1]\ne T[i-1+p]$, and when $j=n$ or $T[j]\ne T[j-p]$. A \emph{run} is a maximal fragment $R$ with $|R|\ge 2\operatorname{per}(R)$. A \emph{$\delta$-run} is a run with least period $\delta$.
+
+\begin{lemma}\label{ds:special:facts}
+\leavevmode
+\begin{enumerate}
+\item[(a)] \emph{(Periodicity lemma.)} If $S$ has periods $p,q$ and $|S|\ge p+q-\gcd(p,q)$, then $\gcd(p,q)$ is a period of $S$.
+\item[(b)] Suppose $Z$ has period $p$, and some fragment $Z'$ of $Z$ with $|Z'|\ge p$ has a period $g$ dividing $p$. Then $Z$ has period $g$.
+\item[(c)] Let $S$ be a fragment with $|S|\ge 2p$, where $p=\operatorname{per}(S)$. Then the maximal $p$-periodic extension $R$ of $S$ is a $p$-run. Moreover, every fragment $S'$ of $R$ with $|S'|\ge 2p$ satisfies $\operatorname{per}(S')=p$. In particular, $R$ is the unique $p$-run containing $S$.
+\item[(d)] Two distinct $p$-runs overlap in fewer than $p$ positions.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) is the theorem of Fine and Wilf.
+
+(b) Let $B$ be a fragment of $Z'$ of length exactly $p$. Since $g\mid p$ and $B$ has period $g$, the symbol $B[k]$ depends only on $k\bmod g$. Every position of $Z$ is congruent modulo $p$ to a position of $B$ and carries the same symbol. Hence $Z[i]$ depends only on $i\bmod g$.
+
+(c) Let $p'=\operatorname{per}(R)\le p$. The fragment $S$ has periods $p$ and $p'$, and $|S|\ge 2p\ge p+p'$. By~(a), $\gcd(p,p')$ is a period of $S$, so $\gcd(p,p')\ge p$. Hence $p'=p$, and $R$ is a $p$-run.
+
+Now let $S'$ be a fragment of $R$ with $|S'|\ge 2p$, and let $p''=\operatorname{per}(S')\le p$. By~(a), $g=\gcd(p,p'')$ is a period of $S'$. Since $g\mid p$ and $|S'|\ge p$, part~(b) shows that $R$ has period $g$. Therefore $g\ge p$, which forces $p''=p$.
+
+(d) An overlap of at least $p$ positions would make the union $p$-periodic, contradicting maximality.
+\end{proof}
+
+\begin{lemma}\label{ds:special:root}
+Let $U$ be primitive with $|U|=P$.
+\begin{enumerate}
+\item[(i)] $\operatorname{per}(UU)=P$.
+\item[(ii)] Every occurrence of $UU$ lies in exactly one run $R$ with $\operatorname{per}(R)=P$, and the length-$P$ prefix of $R$ is a rotation of $U$.
+\item[(iii)] Conversely, let $R=T[r,r+\ell)$ be a run with $\operatorname{per}(R)=P$ and $V=T[r,r+P)$. Then $V$ is primitive. The length-$2P$ fragments of $R$ are $T[r+j,r+j+2P)=(\operatorname{rot}^j V)^2$ for $0\le j\le \ell-2P$. Their roots are primitive, and they are pairwise distinct for $0\le j<P$.
+\end{enumerate}
+Consequently, the set of distinct primitive-rooted squares of $T$ is the union, over all runs $R$ of $T$ with $P=\operatorname{per}(R)$, of the squares $(\operatorname{rot}^{j}V_R)^2$ with $0\le j<\min(P,|R|-2P+1)$.
+\end{lemma}
+\begin{proof}
+(i) Suppose $UU$ has a period $e<P$. Since $2P\ge P+e$, Lemma~\ref{ds:special:facts}(a) shows that $g=\gcd(e,P)$ is a period of $U$. As $g\mid P$ and $g<P$, $U$ would be a proper power, a contradiction.
+
+(ii) This follows from~(i) and Lemma~\ref{ds:special:facts}(c).
+
+(iii) If $V=A^k$ with $k\ge 2$, then Lemma~\ref{ds:special:facts}(b) shows that $R$ has period $|A|<P$, a contradiction. The remaining claims follow from $P$-periodicity of $R$ and the standard fact that the rotations of a primitive word are primitive and pairwise distinct.
+\end{proof}
+
+\subsection{The intrinsic key of a special square}\label{ds:special:keysec}
+
+\begin{definition}[type and key]\label{ds:special:keydef}
+Let $S=UU$ be special, with $P=|U|$ and $\delta=\operatorname{per}(U)$, so $4\delta\le P$. Let $\pi$ be the length of the longest prefix of $S$ with period $\delta$, and let $\sigma$ be the length of the longest suffix of $S$ with period $\delta$. Define
+\[
+\mathrm{ov}=\pi+\sigma-2P,\qquad t=\sigma-P,\qquad
+X=S[\pi-\delta,\pi),\qquad Y=S[2P-\sigma,\,2P-\sigma+\delta).
+\]
+The \emph{type} of $S$ is $\tau(S)=(\mathrm{ov},X,Y)$, and the \emph{key} of $S$ is $\mathrm{key}(S)=(\tau(S),P,t)$.
+
+The small period is recovered as $\delta=|X|$. Lemma~\ref{ds:special:root}(i) gives $\operatorname{per}(S)=P>\delta$, so $\pi,\sigma<2P$. Since $U$ is primitive and $4\delta\le P$, we also have $\delta\nmid P$, so the residue $P\bmod\delta$ is nonzero.
+\end{definition}
+
+\begin{lemma}\label{ds:special:key}
+Let $S=UU$ be special, with $P$, $\delta$, $\mathrm{ov}$, $t$, $X$, $Y$ as in Definition~\ref{ds:special:keydef}.
+\begin{enumerate}
+\item[(i)] \emph{(Occurrence form.)} Let $T[x,x+2P)=S$ be an occurrence in any text $T$. Let $F=T[a,b)$ and $G=T[c,d)$ be the $\delta$-runs containing $T[x,x+P)$ and $T[x+P,x+2P)$, respectively. Then $F\ne G$ and
+\[
+a\le x<c\le x+P\le b<x+2P\le d.
+\]
+Moreover, $\mathrm{ov}=b-c$, $t=x+P-c$, $X=T[b-\delta,b)$, and $Y=T[c,c+\delta)$. In particular, $0\le t\le\mathrm{ov}<\delta$.
+\item[(ii)] \emph{(Reconstruction.)} For every $j\in[0,P)$,
+\[
+U[j]=X\bigl[(j+t-P-\mathrm{ov})\bmod\delta\bigr].
+\]
+\end{enumerate}
+Consequently, two special squares are equal if and only if their keys are equal. The key can be read off any occurrence of the square in any text, and it never requires a canonical form of the root $U$.
+\end{lemma}
+\begin{proof}
+(i) Each half has length $P\ge 4\delta$ and least period $\delta$. By Lemma~\ref{ds:special:facts}(c), the runs $F$ and $G$ exist and are unique. Containment gives $a\le x$, $x+P\le b$, $c\le x+P$, and $x+2P\le d$.
+
+Suppose $b\ge x+2P$. Then $F$ contains all of $S$, so $S$ has period $\delta<P=\operatorname{per}(S)$, a contradiction. Hence $b<x+2P$, and symmetrically $c>x$. In particular $F\ne G$.
+
+Since $a\le x<c$ and $b<d$, the overlap $F\cap G$ is exactly $T[c,b)$. This fragment is empty when $c=b$; recall $c\le x+P\le b$. Lemma~\ref{ds:special:facts}(d) gives $b-c<\delta$.
+
+Next we compute $\pi$. The fragment $T[x,b)$ has period $\delta$. Position $b$ lies inside the occurrence and $b-\delta\ge x+P-\delta\ge a$. By maximality of $F$ we have $T[b]\ne T[b-\delta]$, and both positions belong to $S$. Hence $\pi=b-x$.
+
+Symmetrically we compute $\sigma$. We have $c-1\ge x$ and $c-1+\delta<c+P\le d$, and maximality of $G$ gives $T[c-1]\ne T[c-1+\delta]$. Hence $\sigma=x+2P-c$.
+
+Substituting these values of $\pi$ and $\sigma$ into Definition~\ref{ds:special:keydef} yields all the stated formulas.
+
+(ii) The prefix $S[0,\pi)$ has period $\delta$ and contains both $U=S[0,P)$ and $X=S[\pi-\delta,\pi)$; here $\pi=P+\mathrm{ov}-t\ge P$. For $j\in[0,P)$, let $j''$ be the unique position of $[\pi-\delta,\pi)$ congruent to $j$ modulo $\delta$. Then
+\[
+U[j]=S[j'']=X[j''-\pi+\delta]=X[(j-\pi)\bmod\delta],
+\]
+and $\pi=P+\mathrm{ov}-t$.
+
+For the consequence: the key is a function of $S$ by definition. Conversely, by~(ii), $U$ and hence $S=UU$ is a function of the key.
+\end{proof}
+
+\paragraph{Example.}
+Let $U=(\mathrm{aab})^4\mathrm{a}$. Then $P=13$ and $\delta=3$, and $4\delta\le P$, so $UU$ is special. The longest $3$-periodic prefix of $UU$ is $(\mathrm{aab})^4\mathrm{aa}$, so $\pi=14$; it stops because $UU[14]=\mathrm a\ne\mathrm b=UU[11]$. The longest $3$-periodic suffix is the second copy of $U$, so $\sigma=13$. Hence
+\[
+\mathrm{key}(UU)=\bigl((1,\mathrm{baa},\mathrm{aab}),\,13,\,0\bigr).
+\]
+For $U'=\operatorname{rot}^1(U)=(\mathrm{aba})^4\mathrm a$, we get $\pi=13$ and $\sigma=14$. The type is the same, but $t=1$. Lemma~\ref{ds:special:key}(ii) recovers $U$ from $X=\mathrm{baa}$ through $U[j]=X[(j-14)\bmod 3]$.
+
+The rotation $\operatorname{rot}^2(U)=\mathrm{baabaabaabaaa}$ has no period at most $3$, so its square is plain.
+
+\subsection{All special phases of one primitive period}\label{ds:special:phases}
+
+Fix a primitive $C$ with $|C|=P$. A phase $\varphi\in[0,P)$ is \emph{special} if $4\operatorname{per}(\operatorname{rot}^\varphi C)\le P$. Runs and maximal periodic fragments of $C^\infty$ are defined as in $T$; all fragments are finite.
+
+\begin{lemma}\label{ds:special:family}
+Let $C$ be primitive with $|C|=P$. If $C$ has a special phase, then there are integers $\delta$, $f$, and $\mathrm{ov}$ with $4\delta\le P$ and $0\le\mathrm{ov}<\delta$, and a $\delta$-run $F=C^\infty[f,f+P+\mathrm{ov})$, such that the following hold.
+\begin{enumerate}
+\item[(i)] The special phases are exactly $K_C=\langle f,\mathrm{ov}+1\rangle_P$, a set of exactly $\mathrm{ov}+1$ phases. Every special rotation has least period $\delta$.
+\item[(ii)] For $t\in[0,\mathrm{ov}+1)$,
+\[
+\mathrm{key}\bigl((\operatorname{rot}^{f+t}C)^2\bigr)=(\tau_C,P,t),\qquad\text{where }
+\tau_C=\bigl(\mathrm{ov},\;C^\infty[f+\mathrm{ov}-\delta,f+\mathrm{ov}),\;C^\infty[f,f+\delta)\bigr).
+\]
+\end{enumerate}
+The $\delta$-runs of $C^\infty$ that contain a special rotation are exactly the translates $F+kP$ with $k\in\mathbb Z$. If $P<4$, there is no special phase.
+\end{lemma}
+\begin{proof}
+If $P<4$, the condition $1\le\delta\le P/4$ is impossible. Assume $P\ge 4$.
+
+\emph{Step 1: each special rotation lies in a short run.} Let $\varphi$ be special, $I=C^\infty[\varphi,\varphi+P)$, and $\delta_\varphi=\operatorname{per}(I)$. Let $F_\varphi$ be the $\delta_\varphi$-run containing $I$, given by Lemma~\ref{ds:special:facts}(c). Suppose $|F_\varphi|\ge P+\delta_\varphi$. The run $F_\varphi$ inherits period $P$ from $C^\infty$, so by Lemma~\ref{ds:special:facts}(a) it has period $g=\gcd(P,\delta_\varphi)<P$. Then $I=\operatorname{rot}^\varphi C$ has a period dividing its length, so it is a proper power, contradicting primitivity of $C$. Hence $P\le|F_\varphi|<P+\delta_\varphi$.
+
+\emph{Step 2: there is one small period and one run family.} Let $\varphi_1$ and $\varphi_2$ be special, with $\delta_i=\operatorname{per}(\operatorname{rot}^{\varphi_i}C)$. Choose $y\equiv\varphi_2\pmod P$ with $|y-\varphi_1|\le P/2$, and set $I_1=C^\infty[\varphi_1,\varphi_1+P)$ and $I_2=C^\infty[y,y+P)$. Then $|I_1\cap I_2|\ge P/2\ge\delta_1+\delta_2$.
+
+By Lemma~\ref{ds:special:facts}(a), $g=\gcd(\delta_1,\delta_2)$ is a period of $I_1\cap I_2$. This overlap has length at least $\delta_1$, and $g\mid\delta_1$, so Lemma~\ref{ds:special:facts}(b) shows that $I_1$ has period $g$. Thus $g\ge\delta_1$. By symmetry $g\ge\delta_2$, so $\delta_1=\delta_2$.
+
+The $\delta_1$-runs containing $I_1$ and $I_2$ share $I_1\cap I_2$, which has at least $\delta_1$ positions. By Lemma~\ref{ds:special:facts}(d) they coincide. Hence $I_2\subseteq F_{\varphi_1}$.
+
+\emph{Step 3: characterization.} Fix a special $\varphi_0$ and let $F=F_{\varphi_0}=C^\infty[f,f+P+\mathrm{ov})$ with $\delta=\delta_{\varphi_0}$. By Step~1, $0\le\mathrm{ov}<\delta$.
+
+By Step~2, every special phase has a representative $y$ with $C^\infty[y,y+P)\subseteq F$, that is, with $y\in[f,f+\mathrm{ov}+1)$. Conversely, for such $y$ the fragment $C^\infty[y,y+P)$ has length at least $2\delta$ inside the $\delta$-run $F$. Lemma~\ref{ds:special:facts}(c) gives it least period $\delta$, and it equals $\operatorname{rot}^{y}C$, so $y\bmod P$ is special.
+
+Since $\mathrm{ov}+1\le\delta<P$, the map $y\mapsto y\bmod P$ is injective on $[f,f+\mathrm{ov}+1)$. This proves~(i). Any $\delta$-run containing a special rotation meets some $F+kP$ in at least $P\ge\delta$ positions, so it equals $F+kP$.
+
+\emph{Step 4: keys.} Let $S=C^\infty[f+t,f+t+2P)=(\operatorname{rot}^{f+t}C)^2$ with $t\in[0,\mathrm{ov}+1)$. Its first half lies in $F$ and its second half lies in $F+P$.
+
+Apply Lemma~\ref{ds:special:key}(i) inside the finite text $Z=C^\infty[f-P,f+4P)$. There $F$ and $F+P$ are $\delta$-runs, because the mismatches that witness their maximality lie inside $Z$. This gives $c=f+P$ and $b=f+P+\mathrm{ov}$, hence the overlap $\mathrm{ov}$, the offset $x+P-c=t$, and
+\[
+\begin{gathered}X=C^\infty[f+P+\mathrm{ov}-\delta,f+P+\mathrm{ov})=C^\infty[f+\mathrm{ov}-\delta,f+\mathrm{ov}),\\
+Y=C^\infty[f+P,f+P+\delta)=C^\infty[f,f+\delta).\end{gathered}
+\]
+Both equalities use $P$-periodicity of $C^\infty$.
+\end{proof}
+
+In the example above, $C=(\mathrm{aab})^4\mathrm a$ gives $F=C^\infty[0,14)$, so $f=0$, $\mathrm{ov}=1$, and $K_C=\{0,1\}$. The other $11$ phases are plain.
+
+\begin{lemma}[two probes]\label{ds:special:probe}
+Let $C$ be primitive with $P=|C|\ge 4$. Let $W=C^5$, which is built by $O(1)$ concatenations without expansion. Let $m=\lfloor P/2\rfloor$, and define the probes
+\[
+A_0=W[2P,2P+m),\qquad A_1=W[2P+m,2P+2m).
+\]
+Call $A_i$ \emph{accepting} if the 2-period query on $A_i$ returns some $d_i$ and the maximal $d_i$-periodic fragment $E_i$ of $W$ containing $A_i$ satisfies $|E_i|\ge P$. Then:
+\begin{enumerate}
+\item[(i)] if $C$ has a special phase, some probe is accepting;
+\item[(ii)] if $A_i$ is accepting, then $C$ has a special phase, $d_i=\delta$, and $E_i=F+kP$ for some $k$, where $\delta$ and $F$ are as in Lemma~\ref{ds:special:family}.
+\end{enumerate}
+Consequently, $(\delta,f,\mathrm{ov},\tau_C)$ is obtained from the first accepting probe. Write $E_i=W[e,e')$. Then $\delta=d_i$, $f=e\bmod P$, $\mathrm{ov}=|E_i|-P$, and $\tau_C=(\mathrm{ov},W[e'-\delta,e'),W[e,e+\delta))$. If no probe accepts, then $K_C=\emptyset$. The whole procedure uses $O(1)$ dynamic-string operations and runs in $O(Q(N))$ time.
+\end{lemma}
+\begin{proof}
+Identify $W[i]$ with $C^\infty[i]$ for $i\in[0,5P)$. Then $W[0,P)=C$, and positions modulo $P$ are phases relative to $C$.
+
+\emph{Clipping.} Suppose a translate $F+kP$ meets $[2P,3P)$. Since $|F|<P+\delta\le\tfrac54P$, we get $F+kP\subseteq(\tfrac34P,\tfrac{17}4P)\subseteq[1,5P-1)$. So $F+kP$ lies inside $W$ together with the mismatches witnessing its maximality. Hence $F+kP$ is a $\delta$-run of $W$, and it is the maximal $\delta$-periodic fragment of $W$ containing any of its fragments of length at least $\delta$.
+
+(i) The cut points $f+kP$ are spaced $P$ apart, and $[2P,2P+2m)$ has length $2m\le P$. So it contains at most one cut point. Say that $A_i=W[u,u+m)$ \emph{crosses} if a cut point lies in $[u+1,u+m)$. These two sets are disjoint for $i=0,1$, so at most one probe crosses.
+
+Let $A_i$ not cross, and let $k$ be maximal with $f+kP\le u$. Then $f+(k+1)P\ge u+m$, so
+\[
+A_i\subseteq[f+kP,f+(k+1)P)\subseteq F+kP.
+\]
+Since $m\ge 2\delta$, Lemma~\ref{ds:special:facts}(c) gives $\operatorname{per}(A_i)=\delta\le m/2$, so the 2-period query returns $\delta$. By clipping, $E_i=F+kP$, which has length at least $P$. Thus $A_i$ accepts.
+
+(ii) The fragment $E_i$ contains some $I=W[y,y+P)=\operatorname{rot}^{y}C$, and $I$ has period $d_i\le m/2\le P/4$. So $y\bmod P$ is special, and $\operatorname{per}(I)=\delta\le d_i$ by Lemma~\ref{ds:special:family}(i).
+
+The fragment $I$ has periods $d_i$ and $\delta$, and $|I|\ge d_i+\delta$. By Lemma~\ref{ds:special:facts}(a), $I$ has period $g=\gcd(d_i,\delta)$. Since $g\mid d_i$ and $|I|\ge d_i$, Lemma~\ref{ds:special:facts}(b) shows that $E_i$, and hence $A_i$, has period $g$. Therefore $d_i=\operatorname{per}(A_i)\le g\le\delta$, and so $d_i=\delta$.
+
+By Lemma~\ref{ds:special:family}, $I\subseteq F+kP$ for some $k$. The fragments $E_i$ and $F+kP$ share $I$, so their union is $\delta$-periodic. Maximality of $F+kP$ in $C^\infty$ gives $E_i\subseteq F+kP$. In particular $F+kP$ contains $A_i$ and meets $[2P,3P)$, so clipping yields $E_i=F+kP$.
+
+\emph{Cost.} Computing $E_i$ takes one forward LCE and one backward LCE in $W$. Extracting $X$ and $Y$ takes $O(1)$ splits. No step loops over the $P$ phases. The string $W$ has length $5P\le 5N$, which is within the polynomial backend capacity.
+\end{proof}
+
+The lemma also covers the difficult \emph{max-layer} situation. Take, for instance, a run $R=C^k$ with $C=(\mathrm{aab})^4\mathrm a$ and large $k$. Here $\Theta(k)$ occurrences of the small run family repeat inside $R$. The two probes find $K_C=\{0,1\}$ without looking at any of these occurrences, and Lemma~\ref{ds:special:family} excludes a second small-period family.
+
+\subsection{The contribution of one explicit run}\label{ds:special:run}
+
+Let $R=T[r,r+\ell)$ be a run with $P=\operatorname{per}(R)$, and let $V=T[r,r+P)$. The canonical cyclic-shift query~\cite{kk} returns the canonical rotation $C=C_R$ of the necklace of $V$ and the shift $s$ with $V=\operatorname{rot}^{s}(C)$. Within one backend generation, $C$ depends only on the necklace. Define
+\[
+\lambda_R=\min(P,\ell-2P+1),\qquad J_R=\langle s,\lambda_R\rangle_P .
+\]
+By Lemma~\ref{ds:special:root}(iii), the squares of length $2P$ in $R$ are exactly $(\operatorname{rot}^{\varphi}C)^2$ for $\varphi\in J_R$.
+
+If $P\ge 4$ and Lemma~\ref{ds:special:probe} finds $(\delta,f,\mathrm{ov},\tau_C)$, set $K_C=\langle f,\mathrm{ov}+1\rangle_P$. Otherwise set $K_C=\emptyset$. Define
+\[
+\mathrm{Plain}(R)=J_R\setminus K_C,\qquad
+\mathrm{Spec}(R)=\{t\in[0,\mathrm{ov}+1): (f+t)\bmod P\in J_R\}.
+\]
+These are differences or intersections of two cyclic intervals, so each is a union of $O(1)$ ordinary half-open intervals. Concretely, $\mathrm{Plain}(R)$ consists of at most four intervals of $[0,P)$, and $\mathrm{Spec}(R)=\langle s-f,\lambda_R\rangle_P\cap[0,\mathrm{ov}+1)$ consists of at most two.
+
+The \emph{contribution} $\Gamma(R)$ consists of two parts.
+\begin{itemize}
+\item The \emph{plain part} is the phase set $\mathrm{Plain}(R)$ at the necklace key $C$.
+\item The \emph{special part} depends on $\mathrm{Spec}(R)$:
+  \begin{itemize}
+  \item if $\mathrm{Spec}(R)=[0,\mathrm{ov}+1)$, it is a \emph{full} contribution at $(\tau_C,P)$;
+  \item if $\emptyset\ne\mathrm{Spec}(R)\subsetneq[0,\mathrm{ov}+1)$, it is a \emph{partial} contribution $(\tau_C,P,\mathrm{Spec}(R))$;
+  \item if $\mathrm{Spec}(R)=\emptyset$, it is nothing.
+  \end{itemize}
+\end{itemize}
+A run may have a full special part and a nonempty plain part at the same time. The squares $(A^j)^2$ with $j\ge 2$ and $|A|=P$ in $R$ form the nonprimitive part. They are handled by Section~\ref{ds:power}, they occur only when $\ell\ge 4P$, and they are disjoint from everything counted here.
+
+$\Gamma(R)$ is a function of the string $T[r,r+\ell)$ alone, within one generation. The string determines $P$ and $V$; the necklace determines $C$ and hence $s$, $J_R$, and $K_C$. Positions in $T$ play no role.
+
+For removals, $\Gamma$ is computed in the old text, and for insertions in the new text. After a generation rebuild (Section~\ref{ds:main}), everything is recomputed from scratch. Only the identifiers of $C$, $X$, and $Y$ depend on the generation; the type and the offset $t$ are intrinsic by Lemma~\ref{ds:special:key}.
+
+\begin{lemma}[counting identity]\label{ds:special:count}
+Let $\mathcal R$ be the set of runs of $T$. Define the following multiplicities:
+\begin{itemize}
+\item $\mu_C(\varphi)$ is the number of $R\in\mathcal R$ with $C_R=C$ and $\varphi\in\mathrm{Plain}(R)$;
+\item $\nu_{\tau,P}$ is the number of $R\in\mathcal R$ with a full contribution at $(\tau,P)$;
+\item $\mu_{\tau,P}(t)$ is the number of $R\in\mathcal R$ with a partial contribution at $(\tau,P)$ whose set contains $t$.
+\end{itemize}
+Then the number of distinct primitive-rooted squares of $T$ equals
+\[
+\sum_{C}\bigl|\operatorname{supp}\mu_C\bigr|\;+\;\sum_{(\tau,P)}\begin{cases}\mathrm{ov}_\tau+1 & \text{if }\nu_{\tau,P}>0,\\ |\operatorname{supp}\mu_{\tau,P}| & \text{otherwise,}\end{cases}
+\]
+where $\mathrm{ov}_\tau$ is the first component of $\tau$.
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{ds:special:root}, a primitive-rooted square $(\operatorname{rot}^\varphi C)^2$ occurs in $T$ if and only if $\varphi\in J_R$ for some run $R$ with $C_R=C$. Distinct pairs $(C,\varphi)$ give distinct strings.
+
+\emph{Plain squares.} The square is plain exactly when $\varphi\notin K_C$, by Lemma~\ref{ds:special:family}(i). So the first sum counts the plain squares.
+
+\emph{Special squares.} For a special phase $\varphi=(f+t)\bmod P$, Lemma~\ref{ds:special:family}(ii) gives the key $(\tau_C,P,t)$. By Lemma~\ref{ds:special:key}, keys identify special squares exactly. So the distinct special squares with key prefix $(\tau,P)$ correspond to $\bigcup_R\mathrm{Spec}(R)$, taken over the runs contributing at $(\tau,P)$. This union is $[0,\mathrm{ov}_\tau+1)$ if some contribution is full. Otherwise it is $\operatorname{supp}\mu_{\tau,P}$.
+\end{proof}
+
+\begin{lemma}[counters]\label{ds:special:counters}
+The total in Lemma~\ref{ds:special:count} can be maintained under three kinds of operations, in $O(\log N)$ time per operation and with $O(1)$-time count queries:
+\begin{enumerate}
+\item insertion or removal of $\Gamma(R)$ for a single run;
+\item insertion or removal of full contributions at $(\tau,r+q\delta)$ for all $q$ in an interval $[q_0,q_1)$, where $\delta=|X|$ and $r\in[1,\delta)$ are fixed;
+\end{enumerate}
+The structure is correct provided that every multiplicity, evaluated pointwise, always equals its definition in Lemma~\ref{ds:special:count}. Ranges may be removed in pieces different from those in which they were inserted.
+\end{lemma}
+\begin{proof}
+Dictionaries keyed by exact identifiers, namely $C$, $(\mathrm{ov},\mathrm{id}(X),\mathrm{id}(Y))$, and residues, are balanced search trees.
+
+\emph{Plain and partial counters.} For each $C$ and each $(\tau,P)$, a segment tree with range $\pm1$ updates stores the minimum multiplicity and the number of positions attaining it. This yields $|\operatorname{supp}\mu|$.
+
+\emph{Full counters.} For each $(\tau,r)$, an implicit segment tree over $q\in[0,N)$ stores at leaf $q$ the multiplicity $\nu(q)=\nu_{\tau,r+q\delta}$ and the weight
+\[
+w(q)=(\mathrm{ov}_\tau+1)-|\operatorname{supp}\mu_{\tau,r+q\delta}|\ge 0 .
+\]
+The weight changes by a point update whenever the partial counter of $(\tau,r+q\delta)$ changes. Each node stores a lazy addend, the minimum of $\nu$ in its subtree, and the total weight $W_{\min}$ at leaves attaining that minimum. The contribution of $(\tau,r)$ to Lemma~\ref{ds:special:count} is
+\[
+(\mathrm{ov}_\tau+1)\cdot N-[\min\nu=0]\cdot W_{\min},
+\]
+evaluated at the root. A subtree that is never touched has minimum $0$ and $W_{\min}=(\mathrm{ov}_\tau+1)\cdot(\text{size})$, so it contributes $0$.
+
+\emph{Correctness and space.} Each structure depends only on the pointwise multiplicities, never on how ranges were grouped, so the pieces condition suffices. The global total changes by the difference of the affected roots, so the count is available in $O(1)$ time. Each operation creates $O(\log N)$ nodes, and these are discarded at generation rebuilds (Section~\ref{ds:main}).
+\end{proof}
+
+\subsection{Bulk families: regular members and detached exceptions}\label{ds:special:bulksec}
+
+Section~\ref{ds:runs}, using the anchors of Section~\ref{ds:anchor}, reports each update's destroyed runs (in the old text) and created runs (in the new text). They come as $O(\log N)$ explicit runs and $O(\log N)$ \emph{bulk descriptors}, and each run is reported exactly once. A descriptor consists of two $\delta$-runs $F=T[a,b)$ and $G=T[c,d)$ and a set $\mathcal P$ of periods forming an arithmetic progression with difference $\delta$. For every $P\in\mathcal P$, the following conditions hold:
+\begin{enumerate}
+\item[(B1)] $4\delta\le P$. This follows from the anchor scale: $P\ge q\ge 2h\ge 4\delta$.
+\item[(B2)] $P\notin\{c-a,\,d-b\}$. These aligned shifts are reported as explicit runs.
+\item[(B3)] Set $L_P=\max(a,c-P)$ and $E_P=\min(b+P,d)$. Then $R_P=T[L_P,E_P)$ is a run with $\operatorname{per}(R_P)=P$ and $E_P-L_P\ge 2P$.
+\end{enumerate}
+
+\begin{lemma}\label{ds:special:shape}
+For a descriptor as above, $F\ne G$ and $a<c\le b<d$. Hence $\mathrm{ov}=b-c$ satisfies $0\le\mathrm{ov}<\delta$. Call $P\in\mathcal P$ \emph{regular} if $P<\min(c-a,d-b)$. The regular members form a prefix of $\mathcal P$, and at most two members of $\mathcal P$ are not regular.
+\end{lemma}
+\begin{proof}
+If $F=G$, then $R_P=T[a,b)$ would have period $\delta<P$, contradicting (B3). So $F\ne G$.
+
+\emph{Adjacency.} From $E_P\le b+P$ and $L_P\ge c-P$ we get $2P\le E_P-L_P\le 2P+b-c$, so $c\le b$. From $L_P\ge a$ and $E_P\le b+P$ we get $b-a\ge P\ge4\delta$. From $L_P\ge c-P$ and $E_P\le d$ we get $d-c\ge P$.
+
+\emph{Order.} Suppose $c\le a$. Then $L_P=a$. If $d>a$, Lemma~\ref{ds:special:facts}(d) together with $b-a\ge 4\delta$ forces $d-a<\delta$. In either case $E_P-L_P\le d-a<2P$, a contradiction. Hence $a<c$.
+
+Suppose $d\le b$. Then $F\cap G=T[c,d)$ has length $d-c\ge P\ge\delta$, contradicting Lemma~\ref{ds:special:facts}(d). Hence $b<d$. Now $F\cap G=T[c,b)$, and Lemma~\ref{ds:special:facts}(d) gives $\mathrm{ov}<\delta$.
+
+\emph{Saturating members.} Let $P$ be a nonregular member. By (B2), either $P>c-a$ or $P>d-b$.
+\begin{itemize}
+\item If $P>c-a$, then $L_P=a$. Combined with $E_P\le b+P$ and $E_P-L_P\ge 2P$, this gives $P\le b-a$. So $P\in[c-a+1,\,b-a+1)$, an interval of $\mathrm{ov}<\delta$ integers.
+\item If $P>d-b$, then $E_P=d$. Combined with $L_P\ge c-P$, this gives $P\le d-c$. So $P\in[d-b+1,\,d-c+1)$, again an interval of $\mathrm{ov}$ integers.
+\end{itemize}
+Each interval contains at most one term of a progression with difference $\delta$. So at most two members are nonregular, and they are the largest members of $\mathcal P$.
+\end{proof}
+
+\begin{lemma}[regular members]\label{ds:special:regular}
+Let $P\in\mathcal P$ be regular. Then $R_P=T[c-P,b+P)$ and $|R_P|=2P+\mathrm{ov}<3P$. The squares of length $2P$ in $R_P$ are exactly $T[c-P+t,c+P+t)$ for $t\in[0,\mathrm{ov}+1)$. All of them are special, and their keys are $(\tau_{F,G},P,t)$, where
+\[
+\tau_{F,G}=\bigl(\mathrm{ov},\,T[b-\delta,b),\,T[c,c+\delta)\bigr).
+\]
+Hence $\Gamma(R_P)$ is a full contribution at $(\tau_{F,G},P)$ with an empty plain part. Moreover, $R_P$ contains no square with a nonprimitive root of length a multiple of $P$.
+\end{lemma}
+\begin{proof}
+\emph{Shape.} Regularity gives $L_P=c-P>a$ and $E_P=b+P<d$. The number of length-$2P$ fragments of $R_P$ is $\mathrm{ov}+1\le\delta\le P$.
+
+\emph{Halves.} The first half $T[c-P+t,c+t)$ lies in $F$, because $c-P>a$ and $c+t\le b$. The second half $T[c+t,c+P+t)$ lies in $G$, because $c+P+\mathrm{ov}=b+P<d$. Each half has length $P\ge 4\delta$ inside a $\delta$-run, so it has least period $\delta$ by Lemma~\ref{ds:special:facts}(c). Each half is a rotation of the primitive root of $R_P$ (Lemma~\ref{ds:special:root}(iii)), so each square is special.
+
+\emph{Keys.} The $\delta$-runs containing the halves are $F$ and $G$, by uniqueness in Lemma~\ref{ds:special:facts}(c). Lemma~\ref{ds:special:key}(i) with $x=c-P+t$ yields the stated keys.
+
+\emph{Contribution.} Now consider the explicit procedure of Section~\ref{ds:special:run} applied to $R_P$. Here $|J_{R_P}|=\mathrm{ov}+1$, and every phase in $J_{R_P}$ is special, so $\mathrm{Plain}(R_P)=\emptyset$. The procedure assigns to phase $\varphi\in J_{R_P}$ the key $(\tau_C,P,(\varphi-f)\bmod P)$, which is the intrinsic key by Lemma~\ref{ds:special:family}(ii). The intrinsic keys of the squares of $R_P$ are $(\tau_{F,G},P,t)$ for all $t\in[0,\mathrm{ov}+1)$. So $\tau_C=\tau_{F,G}$ and $\mathrm{Spec}(R_P)=[0,\mathrm{ov}+1)$, a full contribution.
+
+\emph{Nonprimitive roots.} A nonprimitive root of length $jP$ with $j\ge2$ needs $|R_P|\ge 4P$, but $|R_P|<3P$.
+\end{proof}
+
+\paragraph{Processing a descriptor.}
+First compute the identifiers of $X=T[b-\delta,b)$ and $Y=T[c,c+\delta)$ by $O(1)$ splits. Then split off the at most two nonregular members of $\mathcal P$, which by Lemma~\ref{ds:special:shape} are its largest terms. Each detached member is processed as an explicit run. Its contribution may be partial or full, and no full-interval assumption is made for it. Detaching keeps the reporting of each run exactly once.
+
+The regular prefix $\{P_0,P_0+\delta,\dots\}$ has a fixed residue $r=P_0\bmod\delta\ne 0$ (Definition~\ref{ds:special:keydef}). It corresponds to one interval $[q_0,q_1)$ of quotients $q=(P-r)/\delta$. The prefix is processed by a single range operation of kind~2 in Lemma~\ref{ds:special:counters} at $(\tau_{F,G},r)$, with sign $+1$ for created runs and $-1$ for destroyed runs. No run is expanded and no square is enumerated.
+
+\begin{lemma}[representation independence]\label{ds:special:consistency}
+Suppose every update applies $-\Gamma(R)$ for each destroyed run and $+\Gamma(R)$ for each created run. Single runs are handled explicitly, and the regular prefixes of descriptors are handled by range operations. Then, after every update, the multiplicities stored in the counters equal those of Lemma~\ref{ds:special:count} for the current runs. This holds no matter how the same runs were grouped into explicit runs and descriptors when they were inserted or removed.
+\end{lemma}
+\begin{proof}
+The effect of a range operation equals the sum of $\Gamma(R_P)$ over its regular members, by Lemma~\ref{ds:special:regular}. This identity holds pointwise at every quotient $q$. Explicit processing of the same run would produce the same full contribution at the same $(\tau,P)$, and it would never produce a partial contribution.
+
+The nonregular members and explicit runs use $\Gamma$ directly. As noted in Section~\ref{ds:special:run}, $\Gamma(R)$ is a function of the run's string within one generation. Hence each update changes every pointwise multiplicity by the number of created runs contributing there, minus the number of destroyed runs contributing there. By induction from the initialization, which inserts $\Gamma(R)$ for all runs, the multiplicities are exact. In particular they are nonnegative.
+
+This argument is needed because canonical anchors may cut an unchanged family into different progressions on different edits. A range is therefore never treated as a persistent object that must be removed in the same piece in which it was inserted.
+\end{proof}
+
+\paragraph{Example (regular layer and exception).}
+Let $T=(\mathrm{aab})^{10}\mathrm a\,(\mathrm{aab})^{10}\mathrm a$, so $n=62$. The $3$-runs are $F=T[0,32)$ and $G=T[31,62)$, so $\mathrm{ov}=1$ and $\tau_{F,G}=(1,\mathrm{baa},\mathrm{aab})$, the type from the earlier example. The aligned periods are $P\equiv 1\pmod 3$.
+
+\emph{Regular members.} For $P\in\{13,16,\dots,28\}$ we have $P<\min(c-a,d-b)=\min(31,30)=30$, so these members are regular. Each gives the run $T[31-P,32+P)$ of length $2P+1$ and a full contribution: both rotations with $t=0,1$ appear, for example $((\mathrm{aab})^4\mathrm a)^2$ and $((\mathrm{aba})^4\mathrm a)^2$ when $P=13$. The six members form one range $q\in[4,10)$ at $(\tau_{F,G},1)$.
+
+\emph{Exception.} The shift $P=31=c-a$ is an explicit run $T[0,62)$ with $\lambda=1$. Its special set is $\mathrm{Spec}=\{0\}$, a partial contribution: $((\mathrm{aab})^{10}\mathrm a)^2$ occurs, but $((\mathrm{aba})^{10}\mathrm a)^2$ does not.
+
+In total, the type $\tau_{F,G}$ contributes $6\cdot 2+1=13$ distinct squares.
+
+\begin{lemma}[cost]\label{ds:special:cost}
+Processing one explicit run takes $O(Q(N)+\log N)$ time. This covers the canonical shift, the construction of $W$, the two probes, and $O(1)$ counter operations. Processing one descriptor takes $O(Q(N)+\log N)$ time, plus the cost of at most two detached explicit runs.
+
+With the $O(\log N)$ explicit runs and $O(\log N)$ descriptors per update from Section~\ref{ds:runs}, the primitive-square part of an update costs $O(\log N\cdot Q(N)+\log^2 N)$. Initialization inserts $\Gamma(R)$ for the $O(n)$ runs of the initial text and fits in the $O(N\operatorname{polylog}N)$ budget of Theorem~\ref{ds:main}.
+\end{lemma}
+\begin{proof}
+The bounds follow from Lemmas~\ref{ds:special:probe}, \ref{ds:special:counters}, and~\ref{ds:special:shape}. For initialization, the run count bound is the one used in Section~\ref{ds:runs}.
+\end{proof}
+
+Lemmas~\ref{ds:special:count}--\ref{ds:special:consistency} show that the counters hold the exact number of distinct primitive-rooted squares after every update. Adding the nonprimitive-rooted count of Section~\ref{ds:power}, the two families being disjoint, gives the exact number of distinct squares reported in $O(1)$ time by Theorem~\ref{ds:main}.
+
+\section{Dynamic Coverage, Combined Counts, and the Main Theorem}\label{ds:bulk}
+
+This section assembles the components of the preceding sections into the data structure of the main theorem. We first list the interface that we use from the earlier sections. We then describe three counting structures, one for each class of square words. Next we prove that the stored state depends only on the current set of runs and not on how those runs were grouped when they were inserted or deleted. Finally, we analyse updates, initialization, rebuilding and space, and prove the final theorem.
+
+Throughout, $N$ is the fixed capacity, $T$ is the current text, and $n=|T|\in[0,N]$. Intervals of positions are zero-based and half-open. Fragments are written $T[i\mathinner{.\,.} j)$. $Q(N)$ denotes the worst-case cost of one operation of the deterministic dynamic PILLAR backend~\cite{kk,gkk,dk}. This includes both its queries and its elementary updates: one-character edits and the creation of handles. We work on the word RAM with words of $\Theta(\log N)$ bits.
+
+\subsection{Square words, runs, and the interface used}\label{ds:bulk:interface}
+
+A \emph{square word} is a string $uu$ with $u$ nonempty. We count the set
+\[
+\mathrm{Sq}(T)=\{\,uu : uu \text{ occurs in } T\,\}.
+\]
+These are distinct \emph{words}, not occurrences.
+
+A \emph{run} is a triple $R=(s,e,p)$ satisfying three conditions:
+\begin{itemize}
+\item $p$ is the least period of $T[s\mathinner{.\,.} e)$;
+\item $e-s\ge 2p$;
+\item the fragment cannot be extended to the left or to the right while keeping period $p$.
+\end{itemize}
+We write $\mathrm{val}(R)=T[s\mathinner{.\,.} e)$, $\ell(R)=e-s$, $P(R)=p$, and $\mathrm{Runs}(T)$ for the set of runs. Runs are positional objects: by the Runs Theorem, $|\mathrm{Runs}(T)|<n$. Square words are not positional. These two kinds of object are related by the following standard lemma, but they are bounded separately below.
+
+\begin{lemma}\label{ds:bulk:sqrun}
+Let $v$ be a primitive word with $|v|=P$, and let $j\ge 1$. Every occurrence $T[i\mathinner{.\,.} i+2jP)$ of $v^{2j}$ is contained in exactly one run of $T$ with least period $P$.
+\end{lemma}
+\begin{proof}
+\emph{Existence.} The fragment $T[i\mathinner{.\,.} i+2jP)$ has period $P$. Extend it maximally to the left and to the right while keeping period $P$, obtaining $[s,e)$ with $e-s\ge 2P$. Let $p\le P$ be the least period of $T[s\mathinner{.\,.} e)$. Suppose $p<P$. Then $p+P\le 2P\le e-s$, so the Fine--Wilf theorem shows that $g=\gcd(p,P)<P$ is also a period. Since $g$ divides $P$, the length-$P$ fragment $T[i\mathinner{.\,.} i+P)=v$ is then a proper power, a contradiction. Hence $(s,e,P)$ is a run.
+
+\emph{Uniqueness.} Two distinct runs with the same period $P$ overlap on fewer than $P$ positions. Otherwise their union would have period $P$, contradicting maximality. Both candidate runs would contain the fragment, which has length $2jP\ge P$, so they coincide.
+\end{proof}
+
+\paragraph{The three classes.} Every square word $uu$ falls into exactly one class.
+\begin{itemize}
+\item \emph{Nonprimitive}: $u=v^j$ with $v$ primitive and $j\ge 2$, so that $uu=v^{2j}$.
+\item \emph{Plain} or \emph{special}: $u$ is primitive. The choice between these two is made by the intrinsic criterion of Section~\ref{ds:special}, which depends on the word $u$ alone (on its least period).
+\end{itemize}
+Accordingly,
+\[
+\mathrm{Sq}(T)=\mathrm{Sq}_{\mathrm{np}}(T)\sqcup\mathrm{Sq}_{\mathrm{pl}}(T)\sqcup\mathrm{Sq}_{\mathrm{sp}}(T).
+\]
+
+For a run $R$ with $P=P(R)$, define:
+\begin{itemize}
+\item $\mathrm{Np}(R)$: the words $v^{2j}$ with $j\ge2$ and $|v|=P$ that occur inside $R$;
+\item $\mathrm{Pl}(R)$: the plain square words with half-length $P$ that occur inside $R$;
+\item $\mathrm{Sp}(R)$: the special square words with half-length $P$ that occur inside $R$.
+\end{itemize}
+The words $v$ here are primitive, because they are rotations of the primitive root of $R$. By Lemma~\ref{ds:bulk:sqrun}, for each class $X\in\{\mathrm{np},\mathrm{pl},\mathrm{sp}\}$,
+\begin{equation}\label{ds:bulk:eq:union}
+\mathrm{Sq}_X(T)=\bigcup_{R\in\mathrm{Runs}(T)} X(R).
+\end{equation}
+Moreover, $\mathrm{Np}(R)\neq\emptyset$ if and only if $\ell(R)\ge 4P(R)$. Indeed, $v^{2j}$ with $j\ge 2$ has length at least $4P$. Conversely, if $\ell(R)\ge 4P$, then the length-$4P$ prefix of $\mathrm{val}(R)$ is $v^4$ for a primitive $v$.
+
+\paragraph{Interface.} We use the following facts from the earlier sections. Within one backend generation (Section~\ref{ds:bulk:init}), all of them are functions of words only.
+
+\begin{enumerate}
+\item[(I1)] \emph{Canonical identifiers} (Sections~\ref{ds:local} and~\ref{ds:anchor}). The backend assigns words integer identifiers of $O(\log N)$ bits. Two words are equal if and only if their identifiers are equal. Each conjugacy class of primitive words that occurs as the root of a run has a canonical representative $C$ with a fixed phase origin. Identifiers and canonical representatives of fragments are obtained with $O(1)$ backend operations.
+
+\item[(I2)] \emph{Special keys} (Section~\ref{ds:special}). There is an injective map
+\[
+\sigma:\mathrm{Sq}_{\mathrm{sp}}(T)\to\{(\kappa,q,t)\},
+\]
+whose components are as follows.
+\begin{itemize}
+\item $\kappa=(\tau,r)$ is a \emph{key} consisting of a type $\tau$ and a residue $r$. The key is encoded by $O(1)$ identifiers and integers. It carries integers $\delta_\kappa\ge1$ and $\mathrm{ov}_\kappa\ge0$, both at most $N$.
+\item $q\in[0,N+1)$ is the \emph{quotient}.
+\item $t\in[0,\mathrm{ov}_\kappa+1)$ is the \emph{phase}.
+\end{itemize}
+If $w=uu$ and $\sigma(w)=(\kappa,q,t)$, then $|u|=\delta_\kappa q+r$. The map is injective because the triple (type, period, phase) determines the string.
+
+\item[(I3)] \emph{Run contributions} (Section~\ref{ds:special}). Let $R$ be a run with $P=P(R)$, and let $\kappa$ be a key with $P\equiv r\pmod{\delta_\kappa}$. Set $q_\kappa(R)=(P-r)/\delta_\kappa$ and
+\[
+\Phi_\kappa(R)=\{t:(\kappa,q_\kappa(R),t)\in\sigma(\mathrm{Sp}(R))\}.
+\]
+Then the following hold.
+\begin{itemize}
+\item $\Phi_\kappa(R)\ne\emptyset$ for only $O(1)$ keys.
+\item Each nonempty $\Phi_\kappa(R)$ is either FULL, meaning $\Phi_\kappa(R)=[0,\mathrm{ov}_\kappa+1)$, or PARTIAL. A PARTIAL set is given by a canonical list $\mathcal{I}_\kappa(R)$ of $O(1)$ intervals with union $\Phi_\kappa(R)$. The list is a fixed function of $\mathrm{val}(R)$.
+\item Let $C(R)$ be the canonical representative of the root class of $R$. There is a canonical list of $O(1)$ cyclic intervals of $[0,P)$ with union $\Pi(R)$, such that $\rho\mapsto(\mathrm{rot}_\rho C(R))^2$ is a bijection from $\Pi(R)$ onto $\mathrm{Pl}(R)$.
+\end{itemize}
+Given $(s,e,P)$, all of this is computed with $O(1)$ PILLAR operations. The computation uses two half-length probes and the unique small-period cyclic run family of Section~\ref{ds:special}.
+
+\item[(I4)] \emph{Nonprimitive structure} (Section~\ref{ds:power}, with parameters $k=2$ and $j_0=2$). This structure stores a set $M$ of runs with $\ell\ge 4P$. It maintains $\bigl|\bigcup_{R\in M}\mathrm{Np}(R)\bigr|$ and supports insertion of a run and deletion of a member in $O(Q(N)+\log N)$ time, allocating $\operatorname{polylog} N$ records per operation.
+
+\item[(I5)] \emph{Neighbourhood descriptors} (Sections~\ref{ds:runs} and~\ref{ds:special}). For an interval $J$ of at most three positions, let
+\[
+\mathrm{Near}_T(J)=\{(s,e,p)\in\mathrm{Runs}(T):[s,e)\cap J\ne\emptyset\}.
+\]
+Using $O(\log N)$ PILLAR operations in total, one computes $O(\log N)$ descriptors that \emph{partition} $\mathrm{Near}_T(J)$, so that each run is represented exactly once. Each descriptor is either an explicit run or a bulk family.
+
+For a bulk family, the saturation split of Section~\ref{ds:special} produces, with $O(1)$ PILLAR operations, $O(1)$ explicit runs together with $O(1)$ triples $(\kappa,a,b)$, where $0\le a<b\le N+1$. The aligned exceptions and up to two saturated periods per progression are among the explicit runs. The remaining runs of the family are in bijection with pairs $((\kappa,a,b),q)$ with $q\in[a,b)$. The run $R$ corresponding to such a pair satisfies:
+\begin{itemize}
+\item $q_\kappa(R)=q$ and $\Phi_\kappa(R)$ is FULL;
+\item $\Phi_{\kappa'}(R)=\emptyset$ for every key $\kappa'\ne\kappa$;
+\item $\Pi(R)=\emptyset$ and $\mathrm{Np}(R)=\emptyset$, so in particular $\ell(R)<4P(R)$.
+\end{itemize}
+\end{enumerate}
+
+The numbers of descriptors in (I5) are bounds on \emph{descriptors}. The number of runs in $\mathrm{Near}_T(J)$ itself can be $\Theta(n)$, for example in pyramids $X^kYX^k$. Likewise, the number of distinct squares created or destroyed by one edit can be large. No step below is proportional to either quantity.
+
+\subsection{Weighted quotient coverage for special squares}\label{ds:bulk:quotient}
+
+Fix a key $\kappa$ and set $L=N+1$. The quotient domain $[0,L)$ contains every possible quotient. Unused quotients simply keep the value zero. The structure for $\kappa$ maintains two functions on $[0,L)$.
+
+\begin{itemize}
+\item $F_\kappa(q)\in\mathbb{Z}$ is the \emph{full multiplicity}. Each active run $R$ with $q_\kappa(R)=q$ and FULL $\Phi_\kappa(R)$ contributes $1$. It does so whether it is inserted inside a bulk triple or as an explicit run.
+
+\item $U_\kappa(q)\subseteq[0,\mathrm{ov}_\kappa+1)$ is the union of the intervals of $\mathcal{I}_\kappa(R)$ over the active PARTIAL runs $R$ with $q_\kappa(R)=q$. We also write $W_\kappa(q)=|U_\kappa(q)|$. A FULL run has no partial entry.
+\end{itemize}
+
+The \emph{contribution} of $\kappa$ is
+\begin{equation}\label{ds:bulk:eq:contrib}
+\mathrm{C}_\kappa=(\mathrm{ov}_\kappa+1)\cdot\#\{q:F_\kappa(q)>0\}+\sum_{q:\,F_\kappa(q)=0}W_\kappa(q).
+\end{equation}
+
+\begin{lemma}\label{ds:bulk:quotcount}
+Suppose the active runs of key $\kappa$ are exactly the runs of $T$, with their contributions as in (I3). Then
+\[
+\mathrm{C}_\kappa=\bigl|\{w\in\mathrm{Sq}_{\mathrm{sp}}(T):\sigma(w)\text{ has key }\kappa\}\bigr|.
+\]
+\end{lemma}
+\begin{proof}
+Let $w\in\mathrm{Sp}(R)$ with $\sigma(w)=(\kappa,q,t)$. Then $2(\delta_\kappa q+r)=|w|=2P(R)$, so $q=q_\kappa(R)$. Hence
+\[
+\sigma(\mathrm{Sp}(R))\cap(\{\kappa\}\times[0,L)\times\mathbb{Z})=\{(\kappa,q_\kappa(R),t):t\in\Phi_\kappa(R)\}.
+\]
+By~\eqref{ds:bulk:eq:union} and injectivity of $\sigma$, the right-hand side of the lemma equals the number of pairs $(q,t)$ such that $t\in\Phi_\kappa(R)$ for some run $R$ with $q_\kappa(R)=q$.
+
+Fix $q$ and count the phases $t$ covered at $q$.
+\begin{itemize}
+\item If $F_\kappa(q)>0$, some run with quotient $q$ is FULL, so all $\mathrm{ov}_\kappa+1$ phases are covered.
+\item If $F_\kappa(q)=0$, every run with quotient $q$ and nonempty $\Phi_\kappa$ is PARTIAL, so the covered phases form $U_\kappa(q)$, of size $W_\kappa(q)$.
+\end{itemize}
+Summing over $q$ gives~\eqref{ds:bulk:eq:contrib}.
+\end{proof}
+
+\paragraph{Events.} The structure for $\kappa$ supports three kinds of event.
+\begin{enumerate}
+\item A bulk triple $(\kappa,a,b)$ is inserted or deleted by $\mathrm{RangeAdd}([a,b),\pm1)$ on $F_\kappa$.
+\item An explicit FULL run with quotient $q$ is inserted or deleted by $\mathrm{RangeAdd}([q,q+1),\pm1)$.
+\item An explicit PARTIAL run with quotient $q$ is inserted or deleted as follows. We insert or delete its $O(1)$ intervals of $\mathcal{I}_\kappa(R)$ in the \emph{phase tree} of $(\kappa,q)$, read the new union length, and then perform $\mathrm{SetWeight}(q,W_\kappa(q))$.
+\end{enumerate}
+Range deletions are \emph{not} assumed to match earlier range insertions, and in general they do not. A run inserted inside the triple $[1,4)$ may later be deleted as an explicit singleton, while its neighbours are deleted as the triple $[2,4)$. Lemma~\ref{ds:bulk:indep} below shows that this is harmless.
+
+\paragraph{Phase trees and plain trees.} The phase tree of $(\kappa,q)$ is a standard multiplicity coverage segment tree over $[0,\mathrm{ov}_\kappa+1)$. Its nodes are allocated on demand. Each node stores two values:
+\begin{itemize}
+\item the number $\mathrm{cnt}$ of stored intervals whose canonical decomposition contains the node;
+\item the covered length $\mathrm{len}$ inside the node. This equals the node's length if $\mathrm{cnt}>0$, and otherwise the sum of $\mathrm{len}$ over its children (absent children contribute $0$).
+\end{itemize}
+An interval is inserted by incrementing $\mathrm{cnt}$ on its $O(\log N)$ canonical nodes and recomputing $\mathrm{len}$ along the affected paths. Deletion is the same with a decrement. The root's $\mathrm{len}$ is the union length.
+
+Deletion is valid whenever the deleted interval is currently stored. Then every $\mathrm{cnt}$ remains a nonnegative multiplicity, and duplicate intervals coming from different runs are counted correctly. This structure requires that deleted intervals be \emph{identical} to inserted ones. That holds here because $\mathcal{I}_\kappa(R)$ is a canonical function of $\mathrm{val}(R)$ by (I3). The plain trees of Section~\ref{ds:bulk:plain} are the same structure over $[0,P)$.
+
+\paragraph{The quotient tree.} $F_\kappa$ and $W_\kappa$ are kept in an implicit segment tree over $[0,L)$. Each node $v$ is responsible for an interval $I_v$, split at midpoints. A materialized node stores four fields:
+\begin{itemize}
+\item $m_v$, a minimum count;
+\item $c_v$, the number of slots attaining it;
+\item $w_v$, the sum of weights over those slots;
+\item $\lambda_v$, an additive lazy tag.
+\end{itemize}
+These fields store integer counts, not interval identifiers.
+
+Let $\Lambda_v$ be the sum of the tags of the strict ancestors of $v$, and let $G_v(q)=F_\kappa(q)-\Lambda_v$ for $q\in I_v$. The invariant is:
+\[
+m_v=\min_{q\in I_v}G_v(q),\qquad
+c_v=\#\{q\in I_v:G_v(q)=m_v\},\qquad
+w_v=\sum_{q\in I_v:\,G_v(q)=m_v}W_\kappa(q).
+\]
+In addition, an absent child $u$ of $v$ is \emph{pristine}: $F_\kappa(q)-\Lambda_v-\lambda_v=0$ and $W_\kappa(q)=0$ for all $q\in I_u$.
+
+The operations are as follows.
+\begin{itemize}
+\item $\mathrm{RangeAdd}([a,b),d)$, at a node $v$:
+  \begin{itemize}
+  \item If $I_v\subseteq[a,b)$, add $d$ to $m_v$ and to $\lambda_v$. The values $c_v$ and $w_v$ are unchanged, because a uniform shift preserves the set of minimizers.
+  \item If $I_v\cap[a,b)=\emptyset$, do nothing.
+  \item Otherwise, materialize any absent child as a pristine node with fields $(0,|I_u|,0,0)$. Push $\lambda_v$ to both children and reset $\lambda_v=0$. Recurse into the children. Finally recombine: $m_v$ is the smaller child minimum, and $c_v,w_v$ are the sums of $c,w$ over the children attaining it.
+  \end{itemize}
+\item $\mathrm{SetWeight}(q,W)$: descend to the leaf of $q$, materializing and pushing on the way. At the leaf, which has $c=1$, set $w=W$. Then recombine along the path back to the root.
+\end{itemize}
+
+\begin{lemma}\label{ds:bulk:quottree}
+Each $\mathrm{RangeAdd}$ on an arbitrary range, and each $\mathrm{SetWeight}$, preserves the invariant. It takes $O(\log N)$ worst-case time and materializes $O(\log N)$ nodes.
+
+If $F_\kappa(q)\ge0$ for all $q$, let $Z=c_{\mathrm{root}}$ and $\Omega=w_{\mathrm{root}}$ when $m_{\mathrm{root}}=0$, and $Z=\Omega=0$ when $m_{\mathrm{root}}>0$. Then
+\[
+\mathrm{C}_\kappa=(\mathrm{ov}_\kappa+1)(L-Z)+\Omega.
+\]
+\end{lemma}
+\begin{proof}
+\emph{Correctness of the updates.} Pushing a tag preserves every $G$ value below $v$. Recombination is correct because the minimum over $I_v$ is the minimum of the two child minima, and its minimizers are the union of the minimizers of the children that attain it. A pristine child has all $G$ values equal to $0$ and all weights equal to $0$, which matches its initial fields.
+
+\emph{Cost.} As for ordinary lazy segment trees, a range operation visits $O(1)$ nodes per level, and each visit materializes at most two nodes.
+
+\emph{Root formula.} At the root we have $\Lambda=0$, so $G=F_\kappa\ge0$. Hence $Z=\#\{q:F_\kappa(q)=0\}$ and $\Omega=\sum_{F_\kappa(q)=0}W_\kappa(q)$, and~\eqref{ds:bulk:eq:contrib} follows.
+\end{proof}
+
+The values involved fit in $O(1)$ words:
+\begin{itemize}
+\item counts satisfy $F_\kappa(q)<n$, since they count runs;
+\item $c\le L$ and $w\le L(N+1)$;
+\item $\mathrm{C}_\kappa$ is at most the number of distinct substrings, so at most $n(n+1)/2$.
+\end{itemize}
+This trivial word-count bound is unrelated to the bound on the number of runs and is used only for arithmetic.
+
+No step scans a range of quotients or intersects arithmetic progressions. Optionally, a node whose subtree is entirely zero ($m=0$, $c=|I_v|$, $w=0$) can be detached in $O(1)$ time. The space bound does not rely on such pruning: it is proved per generation in Section~\ref{ds:bulk:init}.
+
+\paragraph{Example.} Let $\mathrm{ov}_\kappa=2$, so there are three phases, and consider quotients $0,\dots,5$.
+\begin{itemize}
+\item A bulk triple inserts FULL runs at $q=1,2,3$ by $\mathrm{RangeAdd}([1,4),+1)$.
+\item PARTIAL runs give $U_\kappa(3)=[0,1)$ and $U_\kappa(5)=[1,3)$.
+\end{itemize}
+Then $F_\kappa=(0,1,1,1,0,0)$, $Z=3$, and $\Omega=W(0)+W(4)+W(5)=2$. The weight $W(3)$ is absorbed by the full cover at $q=3$. Hence $\mathrm{C}_\kappa=3\cdot3+2=11$.
+
+Suppose that before a later edit the same three FULL runs are reported as an explicit run with $q=1$ and a triple $[2,4)$. The structure applies $\mathrm{RangeAdd}([1,2),-1)$ and $\mathrm{RangeAdd}([2,4),-1)$. This restores $F_\kappa\equiv0$, even though $[1,4)$ is never subtracted as a whole.
+
+\paragraph{Dictionaries and the cached total.} A deterministic balanced search tree maps each key $\kappa$ to three things: its quotient-tree root, its cached $\mathrm{C}_\kappa$, and a search tree mapping $q$ to the phase-tree root of $(\kappa,q)$. Keys are tuples of $O(1)$ integers of $O(\log N)$ bits, so one dictionary operation takes $O(\log N)$ time.
+
+After each event at $\kappa$, we read $\mathrm{C}_\kappa$ at the root in $O(1)$ time and update
+\[
+S_{\mathrm{sp}}\leftarrow S_{\mathrm{sp}}-\mathrm{C}_\kappa^{\mathrm{old}}+\mathrm{C}_\kappa^{\mathrm{new}}.
+\]
+Thus $S_{\mathrm{sp}}=\sum_\kappa\mathrm{C}_\kappa$ is maintained at all times.
+
+\subsection{Plain primitive squares: union of phase intervals}\label{ds:bulk:plain}
+
+For each canonical representative $C$ of length $P$, we keep a multiplicity coverage tree over $[0,P)$. It stores, for every active run $R$ with $C(R)=C$, the linearization of $\Pi(R)$: each cyclic interval is split into at most two ordinary intervals. Let $U_C$ be the union of the stored intervals. A dictionary keyed by the identifier of $C$ holds the root of this tree and the cached value $|U_C|$. We maintain $S_{\mathrm{pl}}=\sum_C|U_C|$.
+
+\begin{lemma}\label{ds:bulk:plaincount}
+If the active runs are exactly $\mathrm{Runs}(T)$, then $S_{\mathrm{pl}}=|\mathrm{Sq}_{\mathrm{pl}}(T)|$.
+\end{lemma}
+\begin{proof}
+Fix $C$. All runs with $C(R)=C$ use the same phase origin (I1), so by (I3) the map $\rho\mapsto(\mathrm{rot}_\rho C)^2$ is one fixed map for all of them. It is injective because the rotations of a primitive word are pairwise distinct. Hence
+\[
+|U_C|=\Bigl|\bigcup_{C(R)=C}\mathrm{Pl}(R)\Bigr|.
+\]
+The words obtained for different $C$ are distinct, since the conjugacy class of the half is determined by the word. Summing over $C$ and applying~\eqref{ds:bulk:eq:union} gives the claim.
+\end{proof}
+
+Each update of a plain tree costs $O(\log N)$ time, plus $O(\log N)$ for the dictionary.
+
+\subsection{Combined state and independence of the partition}\label{ds:bulk:state}
+
+The \emph{contribution} $c(R)$ of a run $R$ is the tuple of multiset elements listed below. By (I1) and (I3), within a generation $c(R)$ is a function of $\mathrm{val}(R)$ alone.
+\begin{enumerate}
+\item one unit of $F_\kappa$ at $q_\kappa(R)$, for each key $\kappa$ with FULL $\Phi_\kappa(R)$;
+\item the intervals $\mathcal{I}_\kappa(R)$ in the phase tree of $(\kappa,q_\kappa(R))$, for each key $\kappa$ with PARTIAL $\Phi_\kappa(R)$;
+\item the linearized intervals of $\Pi(R)$ in the plain tree of $C(R)$;
+\item membership of $R$ in $M$ if $\ell(R)\ge4P(R)$.
+\end{enumerate}
+
+The data structure stores a multiset sum of contributions together with the backend for $T$. The \emph{invariant} is
+\[
+(\star)\qquad \text{stored state}=\biguplus_{R\in\mathrm{Runs}(T)}c(R).
+\]
+The global answer is $S=S_{\mathrm{np}}+S_{\mathrm{pl}}+S_{\mathrm{sp}}$, where $S_{\mathrm{np}}$ is the value maintained by the nonprimitive structure (I4).
+
+\begin{lemma}\label{ds:bulk:exact}
+Under $(\star)$, $S=|\mathrm{Sq}(T)|$.
+\end{lemma}
+\begin{proof}
+We treat the three terms separately.
+\begin{itemize}
+\item By Lemmas~\ref{ds:bulk:quotcount} and~\ref{ds:bulk:quottree}, and since different keys correspond to disjoint sets of words by injectivity of $\sigma$, we have $S_{\mathrm{sp}}=|\mathrm{Sq}_{\mathrm{sp}}(T)|$.
+\item By Lemma~\ref{ds:bulk:plaincount}, $S_{\mathrm{pl}}=|\mathrm{Sq}_{\mathrm{pl}}(T)|$.
+\item By (I4), $S_{\mathrm{np}}=\bigl|\bigcup_{R\in M}\mathrm{Np}(R)\bigr|$. This equals $|\mathrm{Sq}_{\mathrm{np}}(T)|$ by~\eqref{ds:bulk:eq:union}, because $\mathrm{Np}(R)=\emptyset$ exactly when $\ell(R)<4P(R)$.
+\end{itemize}
+The three classes are disjoint by their intrinsic definitions, so the terms add up to $|\mathrm{Sq}(T)|$.
+\end{proof}
+
+To \emph{insert} a descriptor list $D$, we process its entries as follows.
+\begin{itemize}
+\item An explicit run $R$: compute $c(R)$ by (I3) and perform the corresponding events. These are singleton $\mathrm{RangeAdd}$s, phase-tree insertions followed by $\mathrm{SetWeight}$, plain-tree insertions, and insertion into $M$ if $\ell(R)\ge4P(R)$.
+\item A bulk family: split it by (I5). Treat the resulting explicit runs as above, and apply $\mathrm{RangeAdd}([a,b),+1)$ for each triple $(\kappa,a,b)$.
+\end{itemize}
+To \emph{delete} a descriptor list, do the same with the inverse events.
+
+\begin{lemma}\label{ds:bulk:indep}
+Let $X\subseteq\mathrm{Runs}(T)$, and let $D$ be any descriptor list that partitions $X$. Assume the stored state is $\biguplus_{R\in Y}c(R)$ for some $Y\supseteq X$. Then deleting $D$ is valid, meaning that every multiset deletion removes a stored element. Afterwards, the stored state is $\biguplus_{R\in Y\setminus X}c(R)$, and all $F_\kappa$ remain nonnegative.
+
+Inserting $D$ when $X\cap Y=\emptyset$ produces $\biguplus_{R\in Y\cup X}c(R)$. In both cases the result does not depend on the partition $D$ or on the partitions used for earlier operations.
+\end{lemma}
+\begin{proof}
+First, the events generated by a descriptor are exactly $c(R)$ for each run $R$ that it represents.
+\begin{itemize}
+\item For an explicit run, this holds by construction.
+\item For a run inside a bulk triple, (I5) shows that $c(R)$ consists of the single unit of $F_\kappa$ at $q$. Since $c(R)$ depends only on $\mathrm{val}(R)$, explicit classification of the same run yields exactly this unit and nothing else: no plain intervals, no partial intervals, no other key, and no membership in $M$ because $\ell(R)<4P(R)$. Thus FULL versus PARTIAL is a property of the run itself, not of its representation.
+\end{itemize}
+Since $D$ partitions $X$, the events of $D$ form $\biguplus_{R\in X}c(R)$.
+
+Second, the effect of these events on the stored state depends only on this multiset. Counter additions commute, so after all events
+\[
+F_\kappa(q)=\#\{R\in Y\setminus X:q_\kappa(R)=q,\ \Phi_\kappa(R)\text{ FULL}\}\ge 0.
+\]
+This value does not depend on how ranges were split, now or earlier. A PARTIAL run is never inside a bulk triple, and its intervals and plain intervals are recomputed identically from $\mathrm{val}(R)$. Hence every interval deletion removes an interval that is currently stored. Likewise, every deletion from $M$ removes a member.
+
+Third, the values read at the roots depend only on the multisets. For the quotient trees this is Lemma~\ref{ds:bulk:quottree}, where the root values are determined by $F_\kappa$ and $W_\kappa$. For the coverage trees, the root length is the union length. For $M$, it follows from (I4).
+
+Insertion is symmetric.
+\end{proof}
+
+\subsection{Updates}\label{ds:bulk:updates}
+
+Consider an edit at position $x$ that produces $T'$. Define the old and new windows $J$ and $J'$, both clipped to the valid positions, as follows.
+\begin{itemize}
+\item Substitution of $T[x]$: $J=J'=[x-1,x+2)$.
+\item Insertion of a new character that becomes $T'[x]$, where $0\le x\le n<N$: $J=[x-1,x+1)$ and $J'=[x-1,x+2)$.
+\item Deletion of $T[x]$: $J=[x-1,x+2)$ and $J'=[x-1,x+1)$.
+\end{itemize}
+
+\begin{lemma}\label{ds:bulk:locality}
+For $(s,e,p)\in\mathrm{Runs}(T)\setminus\mathrm{Near}_T(J)$, define $\phi(s,e,p)=(s+\epsilon,e+\epsilon,p)$, where:
+\begin{itemize}
+\item $\epsilon=0$ if $e\le x-1$;
+\item otherwise, $\epsilon=0$ for a substitution, $\epsilon=+1$ for an insertion, and $\epsilon=-1$ for a deletion.
+\end{itemize}
+Then $\phi$ is a bijection from $\mathrm{Runs}(T)\setminus\mathrm{Near}_T(J)$ onto $\mathrm{Runs}(T')\setminus\mathrm{Near}_{T'}(J')$, and it preserves words and periods.
+\end{lemma}
+\begin{proof}
+Whether $(s,e,p)$ is a run is determined by three things: the fragment $T[s\mathinner{.\,.} e)$; the positions $s-1$ and $s-1+p$, which witness left maximality; and the positions $e$ and $e-p$, which witness right maximality. All these positions lie in $[s-1,e]$.
+
+\emph{Substitution.} A run disjoint from $J$ has either $e\le x-1$ or $s\ge x+2$. In both cases $[s-1,e]$ avoids $x$, so the triple is a run of $T'$ with the same word, and it is disjoint from $J'=J$. The map is a bijection because substitutions are involutive.
+
+\emph{Insertion.} If $e\le x-1$, the positions $\le e$ agree in $T$ and $T'$, so the run is preserved. If $s\ge x+1$, then $T'[k+1]=T[k]$ for all $k\ge s-1\ge x$, so the run is preserved after a shift by one. Its image starts at $s+1\ge x+2$ and is therefore disjoint from $J'$.
+
+Conversely, consider a run of $T'$ disjoint from $J'$. Either $e'\le x-1$, or $s'\ge x+2$, in which case the positions $\ge s'-1\ge x+1$ of $T'$ are shifted copies of positions of $T$. The same argument gives a run of $T$ that is disjoint from $J$.
+
+\emph{Deletion.} This is the inverse of an insertion, with the roles of $(T,J)$ and $(T',J')$ exchanged.
+\end{proof}
+
+\paragraph{Update procedure.}
+\begin{enumerate}
+\item On the old text $T$, compute the descriptors $D$ of $\mathrm{Near}_T(J)$ by (I5), and delete $D$. All identifiers, keys, phases and partial intervals needed for the deletion are computed on $T$, before the text changes.
+\item Apply the edit to the backend.
+\item On $T'$, compute the descriptors $D'$ of $\mathrm{Near}_{T'}(J')$ and insert $D'$.
+\end{enumerate}
+All the old affected runs are removed before any new run is added. The cached totals are adjusted after every event.
+
+\begin{lemma}\label{ds:bulk:updcorrect}
+If $(\star)$ holds for $T$ before an update, then $(\star)$ holds for $T'$ after it.
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{ds:bulk:indep} applied with $Y=\mathrm{Runs}(T)$ and $X=\mathrm{Near}_T(J)$, the state after step~1 is
+\[
+\biguplus_{R\in\mathrm{Runs}(T)\setminus\mathrm{Near}_T(J)}c(R)=\biguplus_{R'\in\mathrm{Runs}(T')\setminus\mathrm{Near}_{T'}(J')}c(R').
+\]
+The equality follows from Lemma~\ref{ds:bulk:locality}, because $c(\cdot)$ depends only on words and words are preserved by $\phi$.
+
+The stored contributions involve no absolute positions. Moreover, identifiers and phase origins are fixed within the generation (I1). Hence runs that are shifted, or that survive among the affected ones, are matched exactly.
+
+Step~2 changes only the backend. By Lemma~\ref{ds:bulk:indep}, step~3 adds $c(R')$ for each $R'\in\mathrm{Near}_{T'}(J')$, which yields $(\star)$ for $T'$.
+\end{proof}
+
+\begin{lemma}\label{ds:bulk:updcost}
+An update that does not trigger a rebuild takes $O(\log N\cdot Q(N)+\log^2N)$ worst-case time. It allocates $\operatorname{polylog} N$ records.
+\end{lemma}
+\begin{proof}
+We bound the cost of each part of the update.
+\begin{itemize}
+\item \emph{Descriptors.} Computing $D$ and $D'$ takes $O(\log N)$ PILLAR operations in total and yields $O(\log N)$ descriptors.
+\item \emph{Per descriptor.} The saturation split, or the classification of an explicit run, takes $O(1)$ PILLAR operations. It generates $O(1)$ events. Each event costs $O(\log N)$ time: a quotient-tree, phase-tree or plain-tree operation, a dictionary access, or an update of a cached total. The exception is an operation on $M$, which costs $O(Q(N)+\log N)$ by (I4).
+\item \emph{The edit.} The backend edit costs $O(Q(N))$.
+\end{itemize}
+Summing gives $O(\log N\,(Q(N)+\log N))$.
+
+There are $O(\log N)$ events, each allocating $O(\log N)$ tree nodes, and the backend and $M$ allocate $\operatorname{polylog} N$ records per operation. No step depends on the number of runs in a bulk family, or on the number of distinct squares created or destroyed by the edit. All arithmetic is on integers of $O(\log N)$ bits, and no randomization is used.
+\end{proof}
+
+\subsection{Initialization, rebuilding, and space}\label{ds:bulk:init}
+
+A \emph{generation} begins with a build and contains at most $N$ subsequent updates.
+
+\paragraph{The build.} Let $T$ be the text, given as an array of length $n\le N$.
+\begin{enumerate}
+\item Create an empty backend and append the characters of $T$ one by one, in $O(N\,Q(N))$ time.
+\item Compute $\mathrm{Runs}(T)$ with a linear-time static algorithm for integer alphabets polynomial in $N$. This yields fewer than $n$ runs.
+\item Insert each run as an explicit descriptor. This includes singleton FULL updates for runs that later edits may report inside bulk families.
+\end{enumerate}
+Each run costs $O(Q(N)+\log N)$, so the build takes $O(N\,(Q(N)+\log N))$ time in total. By Lemma~\ref{ds:bulk:indep}, starting from the empty state with $Y=\emptyset$, the build establishes $(\star)$.
+
+\paragraph{The rebuild.} After the $N$-th update of a generation, we extract $T$ by $n$ PILLAR access operations, in $O(N\,Q(N))$ time. We then discard the whole generation and run the build on the extracted array.
+
+All structures of a generation are allocated in one preallocated arena. Its size is a fixed bound $O(N\operatorname{polylog}N)$, computable from $N$: the build allocates $O(N\operatorname{polylog}N)$ records, and each of the at most $N$ updates allocates $\operatorname{polylog} N$ records by Lemma~\ref{ds:bulk:updcost}. Every record is initialized when it is allocated, so discarding a generation takes $O(1)$ time by resetting the arena.
+
+Identifiers, canonical rotations and phase origins of the new backend may differ from those of the old one. This does not matter, because every stored contribution is rebuilt from scratch within the new generation, and the two generations are never mixed. Nothing is reclaimed inside a generation, and the space bound does not depend on the history of operations. A count query reads the integer $S$ and creates no backend handles.
+
+\subsection{The main theorem}\label{ds:bulk:main}
+
+\begin{theorem}\label{ds:bulk:thm}
+Fix a capacity $N$ and an integer alphabet of size polynomial in $N$. There is a deterministic data structure that maintains a text $T$ of length $n\in[0,N]$ and supports the following operations.
+\begin{itemize}
+\item \emph{Edits.} A one-character insertion (when $n<N$), deletion (when $n>0$), or substitution takes $O(\log N\cdot Q(N)+\log^2N)$ \emph{amortized} time.
+\item \emph{Queries.} The exact number $|\mathrm{Sq}(T)|$ of distinct square words occurring in $T$ is reported in $O(1)$ worst-case time.
+\end{itemize}
+Initialization on any text of length at most $N$ takes $O(N\,(Q(N)+\log N))=O(N\operatorname{polylog}N)$ time. At all times the structure uses $O(N\operatorname{polylog}N)$ space.
+
+With the deterministic dynamic PILLAR implementation adopted in this paper~\cite{gkk,kk,dk}, the amortized edit time is $O(\log^2N\cdot\operatorname{poly}(\log\log N))$. This restates Theorem~\ref{ds:main}.
+\end{theorem}
+\begin{proof}
+\emph{Correctness.} The build establishes $(\star)$, and Lemma~\ref{ds:bulk:updcorrect} preserves it across updates. By Lemma~\ref{ds:bulk:exact}, the stored integer $S$ equals $|\mathrm{Sq}(T)|$ after every operation, and a query returns $S$ in $O(1)$ time. The empty text has no runs, so it is handled with $S=0$.
+
+\emph{Time.} By Lemma~\ref{ds:bulk:updcost}, each update that does not trigger a rebuild costs $O(\log N\,Q(N)+\log^2N)$ in the worst case. A rebuild costs $O(N\,(Q(N)+\log N))$ and occurs once every $N$ updates. Charged to those updates, it adds $O(Q(N)+\log N)$ amortized time per update. Summing these gives the amortized bound.
+
+\emph{Space.} The space bound holds because at most one arena of size $O(N\operatorname{polylog}N)$ is live at any time, apart from the array of length $n$ used during a rebuild.
+
+\emph{The bound on $Q(N)$.} Substituting the bound on $Q(N)$ for the cited deterministic implementation gives the final expression.
+\end{proof}
+
+\paragraph{The headline bound is amortized.} Only the update bound is amortized, and the amortization comes solely from the synchronous rebuild every $N$ updates. A background rebuilding schedule in the style of Section~\ref{ds:power} could serve as a starting point for deamortization. Such a schedule would use epochs of $2N$ ticks: building a fresh generation from a snapshot during the first $N$ ticks, replaying logged edits two per tick, and then switching. We neither analyze nor use this schedule. We make no worst-case claim about updates of the distinct-square count.
+
+\subsection{Relation to prior work and scope}\label{ds:bulk:scope}
+
+\paragraph{Static counting.} Charalampopoulos, Mohamed, Radoszewski, Rytter, Wale\'n and Zuba~\cite{cmrrwz} count the distinct square substrings of a \emph{static} text in time sublinear in $n$, for packed input. Their analysis carries out several steps:
+\begin{itemize}
+\item it identifies highly periodic primitive square halves;
+\item it organizes them into layers and pyramids;
+\item it proves type-based disjointness;
+\item it shows that each regular layer contributes exactly $\mathrm{ov}+1$ distinct squares;
+\item it handles max-layers separately.
+\end{itemize}
+In the numbering of~\cite{cmrrwz}, these are Definitions~9, 11, 14 and~38 and Lemmas~13, 16--18, 37, 42 and~43. The intrinsic type identity used in Section~\ref{ds:special} strengthens their Lemma~42, and our regular-endpoint saturation is directly related to their Lemmas~17--18. We do not claim these static facts as new, and we do not use their packed static algorithms.
+
+\paragraph{Dynamic repetitions.} Amir, Boneh, Charalampopoulos and Kondratovsky~\cite{abck} maintain compact representations of runs under substitutions only. Their Remark~27 discusses the efficient grouping that would be needed to maintain the number of distinct squares, or more generally distinct powers, and leaves it unresolved.
+
+\paragraph{Tools.} We use dynamic strings~\cite{gkk}, the dynamic PILLAR model~\cite{kk}, and dynamic internal pattern matching~\cite{dk}, all in their deterministic forms.
+
+\paragraph{The dynamic components added here.} The following four components are what allow the exact count of all distinct square words to be maintained under one-character insertions, deletions and substitutions.
+\begin{enumerate}
+\item[(i)] Classification of the special phases of \emph{any} explicit run from its primitive period, using two half-length probes and the unique small-period cyclic run family, with $O(1)$ PILLAR operations. This replaces global enumeration of layers.
+\item[(ii)] Direct updates of quotient ranges from the arithmetic progressions of locally modified runs, without global sorting or pyramid preprocessing. Stable deletion is guaranteed by the canonical FULL/PARTIAL classification, even when the grouping into ranges changes (Lemma~\ref{ds:bulk:indep}).
+\item[(iii)] The minimum-count, weighted-uncovered quotient tree. It combines bulk full covers with explicit partial phase intervals, and supports arbitrary range subtraction and multiplicities (Lemma~\ref{ds:bulk:quottree}).
+\item[(iv)] The old/new local delta over $O(\log N)$ descriptor families, together with canonical grouping that is fully dynamic within a generation (Lemmas~\ref{ds:bulk:locality} and~\ref{ds:bulk:updcorrect}).
+\end{enumerate}
+\cite{abck} does not solve this problem, as its Remark~27 states, and \cite{cmrrwz} addresses only static packed inputs.
+
+\paragraph{Scope.} The distinct-word data structure supports single-character edits with amortized bounds for a fixed capacity, while Section~\ref{ds:runs} treats the separate positional run representation and block operations.
+
+\begin{thebibliography}{99}
+\bibitem{abck} A. Amir, I. Boneh, P. Charalampopoulos, and E. Kondratovsky. Repetition detection in a dynamic string. ESA 2019. \url{https://doi.org/10.4230/LIPIcs.ESA.2019.5}.
+\bibitem{cmrrwz} P. Charalampopoulos, M. Mohamed, J. Radoszewski, W. Rytter, T. Wale\'n, and W. Zuba. Counting distinct square substrings in sublinear time. MFCS 2025. \url{https://arxiv.org/abs/2508.03930}.
+\bibitem{dk} A. Duyster and T. Kociumaka. Logarithmic-time internal pattern matching queries in compressed and dynamic texts. \emph{Theory of Computing Systems}, 2026. \url{https://arxiv.org/abs/2503.03488}.
+\bibitem{gkk} P. Gawrychowski, A. Karczmarz, T. Kociumaka, J. {\L}acki, and P. Sankowski. Optimal dynamic strings. SODA 2018. \url{https://arxiv.org/abs/1511.02612}.
+\bibitem{kk} D. Kempa and T. Kociumaka. Dynamic suffix array with polylogarithmic queries and updates. STOC 2022. \url{https://arxiv.org/abs/2201.01285}.
+\bibitem{runs} H. Bannai, T. I, S. Inenaga, Y. Nakashima, M. Takeda, and K. Tsuruta. The runs theorem. \emph{SIAM Journal on Computing}, 2017. \url{https://arxiv.org/abs/1406.0263}.
+\end{thebibliography}
+\end{document}
+
+
