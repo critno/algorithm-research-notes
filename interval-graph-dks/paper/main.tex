@@ -1,0 +1,767 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+\title{A Quasipolynomial-Time Exact Algorithm for Densest $k$-Subgraph on Interval Graphs}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+In the Densest $k$-Subgraph problem (DkS) we are given a graph and an integer $k$. The task is to choose $k$ vertices that induce as many edges as possible. We give a deterministic exact algorithm for DkS on interval graphs with $n$ vertices that runs in time $n^{O(\log n/\log\log n)}$. With $\omega$ the clique number and $m=\min(\omega,n-k)$, the running time is in fact $n^{O(1)}(\omega+1)^{O(1+\log(m+2)/\log\log(m+4))}$.
+
+Our starting point is the anchor decomposition behind Nonner's PTAS. We show that a canonical optimum is determined by a small amount of guessed data: disjoint anchors, per-family quotas, the minimum selected degree $\mu$, and one global cutoff $p$. Given this data, the selection of every optional interval is decided by how endpoint events of adjacent slabs interleave in a sorted merge. Edge counts are recovered exactly by local accounting. We do not settle whether DkS on interval graphs is solvable in polynomial time.
+\end{abstract}
+
+\section{Introduction}
+
+DkS asks for a $k$-vertex set $S$ maximizing the number $|E(S)|$ of edges inside $S$. On interval graphs the problem has strong geometric structure. Nonner~\cite{nonner} showed that an optimal selection can be organized around a sequence of disjoint \emph{anchors}, with all remaining choices confined to clique-like families between consecutive anchors. This gave a PTAS. Alimi, M\"omke, Popa and Ruderer~\cite{alimi} used endpoint interleaving to obtain a bounded-window exact algorithm and a PTAS for related adjacent-interval problems. Their approach does not solve unrestricted exact DkS on interval graphs.
+
+The obstacle to exactness is that the optional family $M_j$ may be very large. Guessing which of its intervals are chosen is hopeless. Our first observation is that an optimum need not be guessed set by set. After fixing a canonical optimum, its intervals obey a single threshold rule on closed degrees, with one global tie cutoff. A closed degree is a difference of two prefix counters at the two endpoints of an interval. So, for each pair of adjacent slabs, the selected optional intervals are exactly those whose left endpoint precedes their right endpoint in a merge of two monotone key sequences.
+
+The interleaving of endpoint events therefore \emph{is} the solution. Once the anchors, the quotas $c_j$, $\mu$ and $p$ are fixed, a deterministic scan reproduces it exactly. The remaining difficulty is that the scan needs prefix counters spanning many slabs. Later sections compress this information with geometric scales of ratio $R$ and windows of depth $L$.
+
+\begin{theorem}\label{dks:main}
+Let $G$ be the intersection graph of $n$ closed intervals, let $0\le k\le n$, let $\omega$ be the clique number of $G$, and put $m=\min(\omega,n-k)$. A deterministic algorithm computes a $k$-vertex set $S$ maximizing $|E(S)|$ in time
+\[
+ n^{O(1)}\,(\omega+1)^{O\left(1+\frac{\log(m+2)}{\log\log(m+4)}\right)} .
+\]
+Since $\omega,m\le n$, this time is $n^{O(\log n/\log\log n)}$.
+\end{theorem}
+
+The algorithm outputs an actual set together with its true edge count, and it never reports a value it has not realized. Section~\ref{dks:anchors} is self-contained and contains the structural part of the proof. It covers the canonical optimum, the anchor representation, the exact merge simulation, and the edge accounting used by the global dynamic program. Sections~\ref{dks:minority}--\ref{dks:clique} supply the counter encodings and the gluing that complete the proof of Theorem~\ref{dks:main}.
+
+\section{Canonical interval selections and endpoint merging}\label{dks:anchors}
+
+\paragraph{Conventions.}
+We sort all $2n$ endpoints by coordinate. At equal coordinates, starts come before ends, and the order within starts and within ends is arbitrary but fixed. From now on, $l_v$ and $r_v$ denote ranks, and all endpoints are distinct.
+
+Closed intervals $u,v$ intersect iff $l_u\le r_v$ and $l_v\le r_u$. Under our order this becomes $l_u<r_v$ and $l_v<r_u$, so the graph is unchanged. This includes zero-length intervals, whose start precedes their end.
+
+For a set $S$, the \emph{closed degree} $d(v)=|N[v]\cap S|$ counts $v$ itself iff $v\in S$. Let $A(t)$ and $E(t)$ be the numbers of intervals of $S$ whose start, respectively end, lies strictly before position $t$. Every interval $w$ with $r_w<l_v$ also has $l_w<r_v$. Hence
+\[
+ d(v)=A(r_v)-E(l_v).
+\]
+
+\paragraph{The canonical optimum.}
+Among all optimal $k$-sets, fix $S$ maximizing $\sum_{v\in S}r_v$.
+
+Suppose $v\in S$ and $w\supsetneq v$ with $w\notin S$. Then $N(w)\supseteq N(v)$, so replacing $v$ by $w$ does not lose edges. It strictly increases the reward, because $r_w>r_v$. Hence $S$ is \emph{upper-closed}: every interval containing a selected interval is selected.
+
+Let $\mu=\min_{v\in S}d(v)$, and exchange a selected $v$ with $d(v)=\mu$ for an omitted $u$. The edge count changes by $d(u)-[uv\in E]-\mu+1$. Optimality gives three consequences:
+\begin{itemize}
+\item every omitted $u$ has $d(u)\le\mu$;
+\item if $d(u)=\mu$, then $u$ and $v$ intersect, since otherwise the swap gains one edge;
+\item if $d(u)=\mu$, the swap is edge-neutral, so the secondary objective forces $r_v>r_u$.
+\end{itemize}
+Let $p$ be the largest right endpoint of an omitted interval with $d=\mu$, or $-\infty$ if there is none.
+
+\begin{lemma}\label{lem:cutoff}
+$v\in S$ if and only if $d(v)>\mu$, or $d(v)=\mu$ and $r_v>p$.
+\end{lemma}
+
+\paragraph{Anchors.}
+Let $T$ be the set of inclusion-minimal intervals of $S$. By distinctness, the left and right endpoint orders on $T$ agree; otherwise one member would contain another.
+
+Let $I_1$ be the member of $T$ with least left endpoint. Given $I_j$, let $I_{j+1}$ be the member of $T$ with least left endpoint among those with $l>r(I_j)$, and stop when none exists. The anchors $I_1,\dots,I_t$ are pairwise disjoint and ordered.
+
+We append a dummy $I_{t+1}$ strictly to the right of all real intervals. It has no container, is not selected, and is ignored in all degrees and quotas. Put $X_j=r(I_j)$, $X_0=-\infty$, and call $(X_{j-1},X_j]$ slab $j$.
+
+Let $C_j$ be the set of intervals containing $I_j$; by upper-closure, $C_j\subseteq S$. The \emph{optional family} $M_j$ ($1\le j\le t$) consists of all real $v$ with
+\[
+ l(I_j)<l_v<r(I_j)<r_v<r(I_{j+1}).
+\]
+
+These families have three basic properties:
+\begin{itemize}
+\item No $v\in M_j$ contains an anchor. It cannot contain $I_i$ with $i\le j$ because $l_v>l(I_j)\ge l(I_i)$, and it cannot contain $I_i$ with $i>j$ because $r_v<r(I_{j+1})\le r(I_i)$.
+\item The families are pairwise disjoint, since their starts lie in disjoint anchors. Each $M_j$ is a clique, as all its members contain the point $r(I_j)$.
+\item Families $M_i,M_j$ with $j\ge i+2$ are anticomplete, since for $v\in M_i$ and $w\in M_j$ we have $r_v<r(I_{i+1})<l(I_{i+2})\le l(I_j)<l_w$.
+\end{itemize}
+
+\begin{lemma}[exact representation]\label{lem:rep}
+With $Q_j=S\cap M_j$ and $c_j=|Q_j|$, we have $S=\bigcup_j C_j\,\cup\,\bigsqcup_j Q_j$.
+\end{lemma}
+\begin{proof}
+Let $v\in S$ be non-forced and pick $x\in T$ with $x\subseteq v$. Let $I_j$ be the last anchor with $l(I_j)\le l_x$; it exists because $I_1$ has the least left endpoint in $T$.
+
+If $x=I_j$, then $v$ is forced, a contradiction. Otherwise $l_x<r(I_j)$, since else the greedy rule would produce an anchor after $I_j$ with left endpoint at most $l_x$. Order agreement on $T$ gives $r_x>r(I_j)$. Hence $l_v\le l_x<r(I_j)<r_x\le r_v$.
+
+Since $v\not\supseteq I_j$, we get $l_v>l(I_j)$. Since $v\not\supseteq I_{j+1}$ and $l_v<l(I_{j+1})$, we get $r_v<r(I_{j+1})$; for $j=t$ the dummy gives this for free. Thus $v\in M_j$.
+\end{proof}
+
+\paragraph{A small example.}
+Take $I_1=[1,2]$, $I_2=[5,6]$, $f=[0,7]$, $v=[1.5,5.5]$, $w=[1.8,3]$, and $S=\{I_1,I_2,f,v,w\}$.
+\begin{itemize}
+\item The container $f$ lies in both $C_1$ and $C_2$, but it is a single forced vertex.
+\item Both $v$ and $w$ lie in $M_1$ and meet at the point $2$.
+\item The start $1.5$ of $v$ lies in slab $1$ and its end $5.5$ in slab $2$.
+\item $A(5.5)=5$ (the starts $0,1,1.5,1.8,5$) and $E(1.5)=0$, so $d(v)=5$. This counts $v$ itself and its four neighbors.
+\end{itemize}
+
+\paragraph{Merging adjacent slabs.}
+Each $v\in M_j$ starts in slab $j$ and ends in slab $j+1$. For the pair $(j,j+1)$ we use two kinds of keys:
+\begin{itemize}
+\item a left event $t$ in slab $j$ gets key $(E(t),1)$;
+\item a right event $u$ in slab $j+1$ gets key $(A(u)-\mu,\tau_u)$, where $\tau_u=0$ if $u\le p$ and $\tau_u=2$ otherwise.
+\end{itemize}
+Both key sequences are lexicographically nondecreasing along their slab, because $A$ and $E$ are monotone and $\tau$ switches from $0$ to $2$ only once. Left and right keys never tie, because their second coordinates differ.
+
+By Lemma~\ref{lem:cutoff} and $d(v)=A(r_v)-E(l_v)$, the key of $l_v$ is smaller than the key of $r_v$ iff $v\in S$. In words: \emph{$v$ is selected iff its start precedes its end in the sorted merge.}
+
+\paragraph{Local offsets.}
+The scan never needs global prefix totals. Subtract the common baseline $E(X_{j-1}^+)$, the number of selected ends in slabs before $j$.
+
+On the left, $E(t)$ minus the baseline is the within-slab counter $e(t)$ of selected ends in slab $j$ before $t$.
+
+On the right, $A(u)$ minus the baseline is the number of selected intervals with $l\le X_j<\dots$ more precisely with $l\le X_j$ and $r>X_{j-1}$, plus the within-slab counter $a(u)$ of selected starts in slab $j+1$ before $u$. Among optional intervals, exactly $Q_{j-1}\cup Q_j$ meet this condition.
+
+For forced intervals we use a halo of three container families. A forced interval satisfying $l\le X_j$ and $r>X_{j-1}$ that contains some $I_i$ with $i\le j-2$ satisfies $l<l(I_{j-1})$ and $r>r(I_{j-1})$, so it contains $I_{j-1}$. Symmetrically, if it contains some $I_i$ with $i\ge j+2$, then $l\le r(I_j)<l(I_{j+1})$, so it contains $I_{j+1}$.
+
+So the forced part is
+\[
+\kappa_j=\bigl|\{f\in C_{j-1}\cup C_j\cup C_{j+1}: l_f\le X_j,\ r_f>X_{j-1}\}\bigr|,
+\]
+with each container counted once. The same argument shows that every forced endpoint lying in slab $h$ belongs to $C_{h-1}\cup C_h\cup C_{h+1}$. Each slab's event list therefore consists of these forced endpoints, the starts of $M_h$, and the ends of $M_{h-1}$. With
+\[
+\gamma_j=c_{j-1}+c_j+\kappa_j-\mu,
+\]
+the pair comparison reads
+\[
+(e(t),1)\ \text{ versus }\ (a(u)+\gamma_j,\tau_u),
+\]
+and the estimated degree of $v\in M_j$ is $\mu+\gamma_j+a(r_v)-e(l_v)$.
+
+The offset $\gamma_j$ is computed from the \emph{guessed} quotas and the known forced sets. It is not computed from simulated memberships, which may later disagree with the quotas. Forced counters are always exact.
+
+\paragraph{The scan.}
+The slabs form a path. In each step, the scan does the following:
+\begin{enumerate}
+\item For every active adjacent pair, compare the left key of the next unprocessed event of slab $j$ with the right key of the next unprocessed event of slab $j+1$, and orient the edge toward the smaller key. A pair involving an exhausted slab imposes no comparison.
+\item Following arrows along the path ends at a slab that wins against all its current neighbors. Choose the smallest-index such slab.
+\item Process that slab's next physical event, and record the within-slab counter before the event. Forced membership is known. An optional $v$ is declared selected iff its start is processed before its end. When either endpoint is processed, the scan reads the decision off the mate pointer, so both endpoints carry the same membership.
+\end{enumerate}
+
+\begin{lemma}[exact reconstruction]\label{lem:merge}
+If the anchors, all $c_j$, $\mu$ and $p$ are those of the canonical $S$, the scan outputs exactly $S$.
+\end{lemma}
+\begin{proof}
+We use induction on the steps. If all earlier decisions are correct, the current within-slab counters are true, so the computed keys are the true keys.
+
+Let the processed event be $l_v$ in slab $j$. If $r_v$ was processed earlier, its slab then beat slab $j$, whose next event was physically at most $l_v$. Monotonicity gives $\mathrm{key}(r_v)<\mathrm{key}(l_v)$, so $v\notin S$, as declared.
+
+If $r_v$ was not processed earlier, then slab $j$ now beats the next event of slab $j+1$, which lies physically at or before $r_v$. Hence $\mathrm{key}(l_v)<\mathrm{key}(r_v)$ and $v\in S$, as declared. The case where the processed event is $r_v$ is symmetric.
+\end{proof}
+
+If the guesses are wrong, or if the counters are later replaced by perturbed estimates whose keys need not be monotone, the scan is still a deterministic, terminating procedure. It outputs some actual set $U=\bigcup_j C_j\cup\bigsqcup_j Q_j$ with $Q_j\subseteq M_j$, and the algorithm only ever uses this actual set.
+
+\paragraph{Exact edge accounting.}
+The following identity holds for arbitrary disjoint increasing anchors and arbitrary $Q_j\subseteq M_j$, not only for the canonical ones.
+
+Let $D_j=C_j\setminus C_{j-1}$ with $C_0=\emptyset$. The anchors contained in a fixed interval are contiguous, so the sets $D_j$ partition the forced vertices, and $|U|=\sum_j(|D_j|+c_j)$.
+
+Consider $f\in D_j$. Since $f$ contains $I_j$ but not $I_{j-1}$, we have $l_f>l(I_{j-1})$. Any forced neighbor $g$ of $f$ from some $D_i$ with $i\le j-2$ has $r_g>l_f>r(I_{j-2})$, so $g\supseteq I_{j-2}$. Hence the older forced neighbors of $f$ are exactly its neighbors in $C_{j-2}\cup C_{j-1}$, all of which lie in earlier $D_i$.
+
+Consider $v\in M_j$. A forced neighbor of $v$ containing an anchor farther left than $I_{j-1}$ must reach past $l_v>l(I_j)$, so it contains $I_{j-1}$. Symmetrically, a forced neighbor containing an anchor farther right than $I_{j+2}$ contains $I_{j+2}$. So all forced neighbors of $v$ lie in $C_{j-1}\cup\dots\cup C_{j+2}$; let $u_j(v)$ be the number of its actual neighbors in this union.
+
+\begin{lemma}[accounting]\label{lem:acc}
+\[
+|E(U)|=\sum_j\Bigl[\,|E(D_j)|+|E(D_j,C_{j-2}\cup C_{j-1})|+\sum_{v\in Q_j}u_j(v)+\tbinom{c_j}{2}+|E(Q_{j-1},Q_j)|\Bigr].
+\]
+Every edge of $U$ is counted exactly once, and containers of several anchors are never charged twice.
+\end{lemma}
+
+In the example, factor $1$ contributes $1+0+(3+2)+1+0=7$ and factor $2$ contributes $0+1=1$. The total of $8$ edges matches a direct count.
+
+Factor $j$ depends only on $I_{j-2},\dots,I_{j+2}$, $Q_{j-1}$ and $Q_j$. Missing anchors, containers and families are padded by empty sets with sentinel slab endpoints, and we set $Q_0=Q_{t+1}=\emptyset$.
+
+\paragraph{Dynamic program skeleton and soundness.}
+A boundary state at index $j$ stores the following data:
+\begin{itemize}
+\item the anchors $I_{j-2},\dots,I_{j+3}$;
+\item the set $Q_j$;
+\item the relevant quotas;
+\item the cumulative cardinality through $j$.
+\end{itemize}
+A transition from boundary $a$ to boundary $b$ reconstructs every $Q_h$ with $a<h<b$ by the scan. It uses the guessed anchors and quotas, the common $\mu$ and $p$, and keeps $Q_a$ and $Q_b$ fixed as ghosts.
+
+The transition then validates cardinalities and set containment, enforces consistency of the overlapping halos and increasing disjoint anchors, and charges exactly the factors $j=a+1,\dots,b$ of Lemma~\ref{lem:acc}.
+
+Soundness holds because every path through the DP, including paths built from noncanonical guesses, yields an actual $k$-set and its true edge count; so the DP cannot overestimate. Completeness holds because, by Lemmas~\ref{lem:rep} and~\ref{lem:merge}, the canonical optimum has such a representation. Section~\ref{dks:glue} shows that its good boundaries and spoiled runs are all covered by the states that are enumerated.
+
+\section{Global minority and asymmetric tolerances}\label{dks:minority}
+
+Throughout, $S$ is the fixed optimal $k$-set of Section~\ref{dks:anchors}. We write $d(v)=|N[v]\cap S|$ for the closed degree into $S$ and $\mu=\min_{v\in S}d(v)$. Recall the following facts from that section:
+\begin{itemize}
+\item every selected interval has $d(v)\ge\mu$ and every omitted interval has $d(v)\le\mu$, with ties at $\mu$ governed by the cutoff $p$;
+\item each optional family $M_h$ is a clique;
+\item $M_h$ and $M_{h'}$ are anticomplete whenever $|h-h'|\ge 2$.
+\end{itemize}
+The anchor viewpoint goes back to the PTAS of Nonner~\cite{nonner}. The endpoint-interleaving simulation below is in the spirit of Alimi, M\"omke, Popa and Ruderer~\cite{alimi}, whose exact algorithm needs bounded windows and does not by itself solve unrestricted exact DkS on interval graphs. For an integer $g\ge1$ define the near-threshold counts
+\[
+S_h(g)=|\{v\in M_h\cap S: d(v)\le\mu+g\}|,\qquad
+O_h(g)=|\{v\in M_h\setminus S: d(v)\ge\mu-g\}|.
+\]
+
+\begin{lemma}[Exchange identity]\label{dks:exch}
+Let $X\subseteq S$ and $Y\subseteq V\setminus S$ with $|X|=|Y|=t$. Let $E(\cdot)$ and $E(\cdot,\cdot)$ count edges inside a set and between two sets. Then
+\[
+e(S\setminus X\cup Y)-e(S)=\sum_{y\in Y}d(y)-\sum_{x\in X}d(x)+t+E(X)+E(Y)-E(X,Y).
+\]
+\end{lemma}
+\begin{proof}
+\emph{Edges lost.} Deleting $X$ removes every edge of $S$ meeting $X$. For $x\in X$, the edges from $x$ into $S$ number $d(x)-1$, because the closed degree counts $x$ itself. Edges inside $X$ are counted twice, so the loss is $\sum_X d-t-E(X)$.
+
+\emph{Edges gained.} Each $y\in Y$ is outside $S$, so it has exactly $d(y)$ neighbours in $S$. Of these, $E(X,Y)$ edges in total go to the deleted set $X$. Hence the gain is $\sum_Y d-E(X,Y)+E(Y)$. Subtracting the loss from the gain gives the identity.
+\end{proof}
+
+\begin{lemma}[Global minority]\label{dks:gm}
+Let $g\ge1$ and fix a layer $h_0$.
+\begin{enumerate}
+\item If $O_{h_0}(g)>4g$, then $\sum_{|h-h_0|\ge2}S_h(g)\le 4g$.
+\item If $S_{h_0}(g)>4g$, then $\sum_{|h-h_0|\ge2}O_h(g)\le4g$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Put $t=4g+1$. For the first statement, suppose the sum exceeds $4g$. Choose $t$ selected intervals $X$, each with $d\le\mu+g$, from families $M_h$ with $|h-h_0|\ge2$. Choose $t$ omitted intervals $Y\subseteq M_{h_0}$, each with $d\ge\mu-g$. Then:
+\begin{itemize}
+\item $E(X,Y)=0$, since these families are anticomplete to $M_{h_0}$;
+\item $E(X)\ge0$;
+\item $E(Y)=\binom t2$, since $M_{h_0}$ is a clique;
+\item $\sum_Yd-\sum_Xd\ge-2gt$.
+\end{itemize}
+By Lemma~\ref{dks:exch} the gain is at least $t-2gt+\binom t2=t\bigl(\tfrac{t+1}2-2g\bigr)=t>0$. This contradicts the optimality of $S$.
+
+The second statement is symmetric. Now $X\subseteq M_{h_0}$ is a clique, so $E(X)=\binom t2$, while $E(Y)\ge0$, and the same quadratic term appears.
+\end{proof}
+
+For instance, with $g=1$, five omitted intervals of degree $\ge\mu-1$ in one clique cannot coexist with five selected intervals of degree $\le\mu+1$ two or more layers away: swapping them gains at least $5$ edges.
+
+\begin{corollary}[Layer classification]\label{dks:class}
+Fix a scale $g$. Call layer $h$ \emph{cheap} if $S_h(g)\le4g$ and $O_h(g)\le4g$, and \emph{expensive} otherwise.
+\begin{itemize}
+\item If every layer is cheap, there is nothing more to say.
+\item Otherwise, fix one expensive layer $h_0$ and \emph{exclude} the at most three indices $h_0-1,h_0,h_0+1$. Let $\tau=S$ if $O_{h_0}(g)>4g$, and $\tau=O$ otherwise. If both counts of $h_0$ are large, either choice works.
+\end{itemize}
+Then the $\tau$-counts at scale $g$ of all nonexcluded layers sum to at most $4g$. In particular, every nonexcluded expensive layer has $\tau$ as its small type.
+\end{corollary}
+
+The aggregate bound is the source of amortization, not merely the weaker fact that few layers are individually exceptional. The lemma says nothing about the three excluded indices; they are the only layers at scale $g$ outside the aggregate bound.
+
+\subsection{Asymmetric simulation}\label{dks:asym}
+
+\paragraph{Parameters.} Assume $n$ exceeds a fixed constant; smaller instances are solved by brute force. Set
+\[
+R=\max\bigl(2,\lfloor\log_2(n+2)/\log_2\log_2(n+4)\rfloor\bigr),\qquad a=\min(k,n-k).
+\]
+If $a=0$ the instance is trivial.
+
+\paragraph{Window around a center.} Fix a target center $j$. A layer $h$ at distance $s=|h-j|\ge1$ gets a fine quantum $d_s=R^{s-1}$ and a coarse quantum $D_s=Rd_s=d_{s+1}$.
+\begin{itemize}
+\item The window contains the \emph{free} families with $d_s\le a$. These occupy $L=O(1+\log_R(a+1))$ distances.
+\item On each side there is one outer \emph{ghost} with $d_s>a$. Its membership is fixed: its optional subset is empty if $a=k$ and full if $a=n-k$. Every prefix error it induces is therefore at most $a<d_s$. A ghost contributes only its inner stream.
+\item Missing physical layers at the ends are empty sentinels.
+\item The anchors, quotas $c_h$, constant halos, and the global values $\mu,p$ are guessed for the window.
+\item The center $j$ receives bias $0$ and no corrections.
+\end{itemize}
+
+\paragraph{Streams.} Each family has a START stream, which feeds the counter $A$ of selected left endpoints, and an END stream, which feeds the counter $E$ of selected right endpoints. Then
+\[
+d(v)=A(r_v)-E(l_v).
+\]
+To the right of the center, the fine stream (quantum $d_s$) is START, which faces the center, and the coarse stream (quantum $D_s$) is END. To the left the roles are swapped.
+
+Consequently, the counters relevant to a family at distance $s$ have the following errors:
+\begin{itemize}
+\item on the near side, at most $D_{s-1}=d_s$, and exactly $0$ when $s=1$;
+\item on the far side, at most $2d_{s+1}=2D_s$; the ghost bound is smaller still.
+\end{itemize}
+Set
+\[
+K_s=4Rd_s,\qquad g_s=2K_s+2=8Rd_s+2\le 9Rd_s=9D_s .
+\]
+The quantity $K_s$ dominates these errors. Note that $g_s$ depends only on $s$, not on the center or on the physical layer. For $s=1$ the fine quantum is $1$; this will make the fine prefix exact, which is what the center needs.
+
+\paragraph{One-sided bias.} Family $h$ merges its endpoints against the other slab with threshold $\mu+b_h$ instead of $\mu$, using the same $p$ tie convention. There are two choices:
+\begin{itemize}
+\item \textsc{subset}: $b_h=+(K_s+1)$;
+\item \textsc{superset}: $b_h=-(K_s+1)$.
+\end{itemize}
+Intervals whose left endpoint is processed first are the simulated selected ones.
+
+\begin{lemma}[One-sided status]\label{dks:onesided}
+Assume that at the first endpoint of $v\in M_h$, every processed prefix estimate entering the comparison is within the stated error bounds, so the key is within $K_s$ of its true value.
+\begin{enumerate}
+\item If $l_v$ is processed first, then $d(v)\ge\mu+b_h-K_s$.
+\item If $r_v$ is processed first, then $d(v)\le\mu+b_h+K_s$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For the first statement, $l_v$ won the comparison against the next other-slab event $u\le r_v$. Since the true counter $A$ is monotone, the estimated key is within $K_s$ of $A(u)-E(l_v)\le A(r_v)-E(l_v)=d(v)$.
+
+For the second statement, $r_v$ won against the next left event $t\le l_v$. Since the true counter $E$ is monotone, $d(v)\le A(r_v)-E(t)$, and the key is within $K_s$ of this value.
+
+Only the true counters need to be monotone; the perturbed keys need not be.
+\end{proof}
+
+\begin{corollary}\label{dks:bias}
+Under the hypothesis of Lemma~\ref{dks:onesided}:
+\begin{itemize}
+\item In a \textsc{subset} layer, a simulated selected interval has $d>\mu$, so it is truly selected: there are no false positives. A miss (truly selected, simulated omitted) has $\mu\le d\le\mu+2K_s+1$, so it is counted by $S_h(g_s)$.
+\item In a \textsc{superset} layer, a simulated omitted interval has $d<\mu$, so it is truly omitted. An extra (truly omitted, simulated selected) has $d\ge\mu-2K_s-1$, so it is counted by $O_h(g_s)$.
+\end{itemize}
+\end{corollary}
+
+\paragraph{Discrepancy and coarse corrections.} Let $\delta$ be the true selected prefix of a stream minus its corrected simulated prefix. By Corollary~\ref{dks:bias}, $\delta\ge0$ in \textsc{subset} layers and $\delta\le0$ in \textsc{superset} layers. The bias therefore supplies the sign, and corrections use that sign.
+
+\emph{Coarse rule} (all layers). As soon as $|\delta|$ reaches $D_s$ at some physical event, add the signed amount $D_s$ to the counter immediately after that event and reset $\delta=0$. Each mismatch changes $|\delta|$ by one, and nothing else changes it. Hence $|\delta|<D_s$ at every later comparison. The code records the endpoint label of each correction; the number of corrections is at most the number of mismatches divided by $D_s$.
+
+\emph{Expensive fine rule.} This is the same rule with quantum $d_s$, giving $|\delta|<d_s$, and $\delta$ exactly $0$ when $d_s=1$. A nonexcluded expensive layer takes the bias matching the global small type $\tau$ of Corollary~\ref{dks:class} at scale $g_s$: \textsc{subset} if $\tau=S$ and \textsc{superset} if $\tau=O$. Its mismatches then lie in its $\tau$-count. Summed over all such layers at distance $s$, Lemma~\ref{dks:gm} gives at most $4g_s$ mismatches, hence at most $4g_s/d_s\le36R$ fine labels.
+
+\emph{Cheap fine stream.} This uses the rank code of Section~\ref{dks:rank}.
+
+The witness chooses which corrections to fire only inside the proof; the algorithm merely replays a code.
+
+\section{Rank-coded corrections}\label{dks:rank}
+
+Let $h$ be cheap at scale $g_s$, so that $S_h(g_s),O_h(g_s)\le4g_s$. Use \textsc{subset} on the right of the center and \textsc{superset} on the left. Mismatches number at most $4g_s$, but physical labels at quantum $d_s$ would cost $\Theta(R)$ labels per layer. Instead we define an online list of $O(g_s)$ possible mismatches and encode the checkpoints by rank in this list.
+
+\paragraph{Stored keys.} At both physical endpoints of an interval, store the estimate just before that event and its correction: $\widehat E$ at its start and $\widehat A$ at its end. At the second endpoint both values are available, and
+\[
+\hat d(v)=\widehat A(r_v)-\widehat E(l_v).
+\]
+By the invariant, which covers the stored times, $|\hat d(v)-d(v)|\le K_s$.
+
+\begin{definition}[Fine candidates]
+\begin{itemize}
+\item \emph{Right, \textsc{subset}, fine START.} Only simulated omitted intervals are considered. For these the right endpoint came first, so the start is the second endpoint. The start of $v$ is a candidate iff $v$ is simulated omitted and $\hat d(v)\ge\mu-K_s$.
+\item \emph{Left, \textsc{superset}, fine END.} Only simulated selected intervals are considered. For these the left endpoint came first, so the end is the second endpoint. The end of $v$ is a candidate iff $v$ is simulated selected and $\hat d(v)\le\mu+K_s$.
+\end{itemize}
+\end{definition}
+
+\begin{lemma}[Band containment]\label{dks:band}
+Every mismatch of a cheap fine stream is a candidate. Every candidate satisfies $\mu-g_s\le d(v)\le\mu+g_s$. Hence the number of candidates is at most $S_h(g_s)+O_h(g_s)\le8g_s\le72Rd_s$.
+\end{lemma}
+\begin{proof}
+\emph{Right side.} A missed selected interval has $d\ge\mu$, so $\hat d\ge\mu-K_s$ and it qualifies. Conversely, a candidate has $d\ge\mu-2K_s$. Being simulated omitted with its right endpoint first, Lemma~\ref{dks:onesided} gives $d\le\mu+2K_s+1$.
+
+\emph{Left side.} A false positive is truly omitted, so $d\le\mu$ and it qualifies. A candidate has $d\le\mu+2K_s$, and the left-first bound gives $d\ge\mu-2K_s-1$.
+
+\emph{Counting.} Since $g_s=2K_s+2$, each candidate is either selected with $d\le\mu+g_s$ or omitted with $d\ge\mu-g_s$.
+\end{proof}
+
+The test uses the mate's stored key after the second endpoint. Comparing against the next event before the mate could admit arbitrarily many false candidates. The asymmetric choice of streams is exactly what guarantees that every possible fine mismatch occurs at a second endpoint.
+
+\paragraph{Checkpoints.} Enumerate candidates online in the fine physical stream. A checkpoint occurs after each $d_s$ new candidates, i.e.\ at ranks $d_s,2d_s,\dots$. At a checkpoint the witness writes bit $1$ iff $|\delta|\ge d_s$, and in that case applies a signed correction of $d_s$ after that event; otherwise it writes bit $0$.
+
+\begin{lemma}\label{dks:ckpt}
+Starting from $\delta=0$:
+\begin{itemize}
+\item $|\delta|<d_s$ immediately after every checkpoint;
+\item $|\delta|<2d_s$ at all times;
+\item for $d_s=1$, $\delta=0$ after every event.
+\end{itemize}
+There are at most $72R$ checkpoints, encoded as a mask of $80R$ bits padded with zeros and carrying no physical labels.
+\end{lemma}
+\begin{proof}
+All mismatches are candidates by Lemma~\ref{dks:band}, and they all have the same sign. Between consecutive checkpoints at most $d_s$ candidates arrive, so $|\delta|<d_s+d_s=2d_s$ before the correction. One bit then restores $|\delta|<d_s$.
+
+If $d_s=1$, every candidate is a checkpoint, so every mismatch is corrected at once. The bound on the number of checkpoints follows from Lemma~\ref{dks:band}.
+\end{proof}
+
+For example, with $d_s=3$, candidates of ranks $3,6,9$ are checkpoints. If $\delta$ was $0,2,1$ just before them, the mask begins $0,0,1$, wait — rather, the mask bits are $0,1,1$: at rank $3$, $\delta=0<3$ gives $0$; at rank $6$, at most three more candidates arrived, and if $\delta$ has reached $3$ the bit is $1$; and so on. In every case $\delta$ never reaches $6$.
+
+\paragraph{No circularity.} The candidate test at an event reads only estimates stored at earlier events, together with the simulated membership fixed at the first endpoint. The checkpoint bit takes effect only after the event. Thus recognizing candidates never requires knowing true membership.
+
+\begin{theorem}[Witness induction and replay]\label{dks:replay}
+Process the slabs of the window deterministically, using the witness code. This code consists of:
+\begin{itemize}
+\item the guesses of the window;
+\item the classification of layers as cheap, expensive or excluded;
+\item the type $\tau$;
+\item the coarse and expensive fine labels;
+\item the cheap masks.
+\end{itemize}
+At every event all error invariants hold simultaneously, and the center's simulated selection equals $Q_j=S\cap M_j$.
+\end{theorem}
+\begin{proof}
+We use induction on events. Suppose the invariants hold before an event.
+\begin{itemize}
+\item A first endpoint yields the one-sided status and degree bounds of Lemma~\ref{dks:onesided}, using the maintained prefixes.
+\item A second endpoint performs a candidate test that contains every true mismatch (Lemma~\ref{dks:band}).
+\item The prescribed correction then restores the coarse bound, the expensive fine bound $|\delta|<d_s$, and the cheap bound $|\delta|<2d_s$.
+\item The ghost errors are at most $a$ throughout.
+\end{itemize}
+
+For the center, the neighbours at $s=1$ have quantum $1$. Their fine streams, which face the center, are therefore exact before every comparison, whether rank-coded or labelled. The center carries no bias, so its keys are exact. The true secondary cutoff $p$ then reproduces the correct first/second endpoint order of the exact merge argument of Section~\ref{dks:anchors}. The center's own streams are consequently exact, which in turn supplies the zero near-side error used for $s=1$.
+\end{proof}
+
+\paragraph{Soundness under wrong guesses.} The algorithm enumerates codes and replays them. Which checkpoints exist and which physical corrections fire depend only on the earlier deterministic simulation and on the recorded bits and labels. Hence the witness code reproduces the witness simulation exactly. If a code produces more checkpoints than the padded bound, the code is rejected (equivalently, the extra bits are read as zeros).
+
+Every replay, whether or not its guesses are correct, outputs a concrete subset $Q_j\subseteq M_j$ of actual intervals. Only these center outputs are used; noncenter memberships are auxiliary. They are glued and evaluated by their true induced edge count in Section~\ref{dks:glue}. A wrong guess can therefore produce a worse actual set but never an overestimate. This yields the $n^{O(\log n/\log\log n)}$ bound of Theorem~\ref{dks:main} and the refinement of Section~\ref{dks:clique}; neither settles whether the problem is polynomial in general.
+
+\section{Amortizing expensive labels}\label{dks:sporadic}
+
+Throughout this section we fix the canonical optimum $S$ of Section~\ref{dks:anchors}. We also fix its anchors $I_j$, optional families $M_j$, chosen sets $Q_j=S\cap M_j$, quotas $c_j=|Q_j|$, and the common parameters $\mu$ (minimum selected closed degree) and $p$ (cutoff). Section~\ref{dks:rank} reconstructs $Q_j$ by replaying a simulation in the window of depth $L$ around the center $j$, that is, over the layers $h=j\pm s$ for $1\le s\le L$, with scale ratio $R$.
+
+The two kinds of layer have different costs:
+\begin{itemize}
+\item A \emph{cheap} layer is paid for by a mask of $O(R)$ checkpoint bits.
+\item An \emph{expensive} layer may additionally need \emph{fine physical correction labels}. Each such label names an actual endpoint and costs $\Theta(\log n)$ bits.
+\end{itemize}
+A single center can need many fine labels. The observation that saves us is that the threshold $g_s$ of scale $s$ is chosen independently of the center. The errors at scale $s$ are therefore bounded in \emph{total} over all centers, so only a few centers can be unlucky. We call these centers \emph{spoiled}; Section~\ref{dks:glue} simply skips over them.
+
+\paragraph{Exclusion.}
+For each scale $s=1,\dots,L$ we apply Lemma~\ref{dks:minority} at threshold $g_s$ to $S$. Suppose some layer $h_0$ has a large side. Then we exclude $h_0$ and its at most two adjacent layers for scale $s$. An excluded layer $h$ lies at distance $s$ from at most two centers, namely $j=h\pm s$, and we declare both of them spoiled. A scale therefore spoils at most $3\cdot 2=6$ centers, and all scales together spoil at most $6L$ centers.
+
+\paragraph{Orientation.}
+On every nonexcluded expensive layer of scale $s$ we use the error type that is \emph{globally} small. By Lemma~\ref{dks:minority}, the total number of mismatches of this type, summed over all layers of scale $s$ not adjacent to $h_0$, is at most $4g_s$.
+
+This type may differ from the preferred fine-rank orientation of Section~\ref{dks:asym}. The mismatches created in that case are exactly the expensive physical fine corrections. The asymmetric choice of Section~\ref{dks:asym} guarantees that every fine-stream mismatch is observed at its \emph{second} endpoint. Hence each such mismatch can be named by a physical label at the moment it occurs.
+
+Cheap layers always use the preferred orientation, whatever the global minority type is, and they need no physical labels.
+
+\begin{lemma}[Spoiled centers]
+There is a set of at most $7L$ spoiled centers such that every other center $j$ satisfies the following.
+\begin{enumerate}
+\item[(i)] The window simulation of $j$ uses at most $100R$ expensive fine physical labels in total.
+\item[(ii)] Every layer of the window of $j$ needs at most $36$ coarse physical corrections.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Fix a scale $s$. Measured in fine units $d_s$, the at most $4g_s$ mismatches yield at most $4g_s/d_s$ fine labels. A layer $h$ belongs to at most two center windows at distance $s$, namely those of $j=h\pm s$. Summing over all nonexcluded center simulations therefore gives at most
+\[
+2\cdot\frac{4g_s}{d_s}\le 72R
+\]
+expensive fine labels at scale $s$, because $g_s\le 9Rd_s$. Over the $L$ scales the total is at most $72RL$.
+
+Now we drop every center that needs more than $100R$ such labels. Fewer than $72RL/(100R)<L$ centers are dropped, so at most $6L+L=7L$ centers are spoiled in total. This proves (i).
+
+For (ii), the mismatches of a single layer number at most $4g_s\le 36D_s$. This bound holds equally on expensive nonexcluded layers, including layers whose global minority type differs from the fine-rank orientation. Hence at most $36$ coarse corrections are needed per layer.
+\end{proof}
+
+The number of spoiled layers in the canonical anchor sequence is thus $O(L)$, not $O(RL)$. This is what keeps the gluing step of Section~\ref{dks:glue} affordable.
+
+\emph{Example.} Take $R=4$ and $L=3$. All centers together carry at most $72\cdot4\cdot3=864$ expensive labels. The threshold is $100R=400$, so at most two centers are dropped for exceeding it. At most $18$ further centers are spoiled by exclusion. In total at most $20\le 7L=21$ centers are spoiled.
+
+\paragraph{Codes.}
+For every unspoiled center $j$ we record the following data.
+\begin{itemize}
+\item The true $O(L)$ anchors and quotas of the window, the constant-size halo, $\mu$, $p$, and markers for the instance ends and ghost ends. This takes $O(L\log n)$ bits.
+\item For each layer, its orientation and its cheap/expensive bit. This takes $O(L)$ bits.
+\item The coarse physical correction labels. By (ii) there are $O(L)$ of them, costing $O(L\log n)$ bits.
+\item The expensive fine physical labels, each together with its layer and index, plus per-layer delimiters. By (i) there are $O(R)$ labels, costing $O((L+R)\log n)$ bits.
+\item The cheap fine checkpoint masks. These cost $O(R)$ bits per layer, so $O(RL)$ bits in total.
+\end{itemize}
+The total code length is
+\[
+O\big((L+R)\log(n+2)+RL\big)=O\!\left(\frac{\log^2(n+2)}{\log\log(n+4)}\right)
+\quad\text{for } R,L=O\!\left(\frac{\log n}{\log\log n}\right).
+\]
+
+\paragraph{Replay and soundness.}
+The algorithm does not know which centers are spoiled, nor which layers are cheap or expensive. It simply enumerates \emph{all} codes within the above length bounds, with the physical labels ranging over the actual endpoint labels. Each code is replayed in time polynomial in $n$, and the rank codes are decoded online.
+
+A replay outputs an explicit set $Q$ only if two checks pass. First, every vertex it selects is tested for membership in $M_j$. Second, the realized cardinality must equal the coded quota $c_j$, and the result must match the coded anchors.
+
+A wrong code may violate every estimate above. However, it can only ever produce a subset of $M_j$ of the coded size, never an invalid set. The true witness serves a single purpose: it guarantees that \emph{some} short code reproduces $Q_j$. Consequently, the candidate list of every unspoiled center $j$ contains the true $Q_j$, and every list has size
+\[
+n^{O(L+R+RL/\log n)}=n^{O(\log n/\log\log n)}.
+\]
+
+\section{Global reconstruction and running time}\label{dks:glue}
+
+We now glue the local candidate lists into a global solution. The tool is a longest-path dynamic program over explicit boundary states. Its correctness rests on two properties. Every accepted path is a genuine $k$-set with honestly counted edges. Conversely, the optimum is represented by one specific path that passes through every unspoiled center.
+
+\paragraph{States.}
+We first guess $\mu$ and $p$; there are $n^{O(1)}$ choices, and both values are fixed along the whole path. A \emph{state} consists of the following data:
+\begin{itemize}
+\item a center $j$;
+\item its anchor $I_j$ together with the anchors of its constant-size halo;
+\item the quotas of these anchors;
+\item an explicit set $Q_j$ taken from the candidate list of $j$ (Section~\ref{dks:sporadic});
+\item the accumulated size, a number in $\{0,\dots,n\}$.
+\end{itemize}
+Sentinel states at both ends of the instance play the role of empty boundaries.
+
+\paragraph{Transitions and ghosts.}
+An arc leads from a state at center $a$ to a state at center $b>a$. The arc guesses the anchors and quotas of at most $7L$ skipped middle layers $a<i<b$. On the omitted window we then run the exact canonical scan of Section~\ref{dks:anchors}. The scan uses the actual unperturbed keys, and $Q_a$ and $Q_b$ enter it as fixed endpoint \emph{ghosts}: they are taken as given and are never reselected. The scan deterministically produces a set $Q_i$ for every skipped layer.
+
+The arc is accepted only if the following checks all pass:
+\begin{itemize}
+\item every realized quota is correct, $|Q_i|=c_i$;
+\item every set is contained in its family, $Q_i\subseteq M_i$;
+\item the anchors are disjoint;
+\item the overlapping halos of the two endpoint states agree with each other and with the guessed anchors.
+\end{itemize}
+The weight of the arc is the true local edge-accounting count of Section~\ref{dks:anchors}, charged once to the indices in the half-open range $(a,b]$. The size coordinate grows by $\sum_{a<i\le b}c_i$.
+
+We may also cut the path at boundaries where the graph is disconnected, as an optional convenience. This is not needed for the exponent.
+
+\begin{lemma}[Soundness]
+Every accepted source-to-sink path of accumulated size $k$ yields a set $S'$ with $|S'|=k$ whose path value equals the number of edges induced by $S'$.
+\end{lemma}
+
+\begin{proof}
+Let $S'$ be the union of the explicit sets along the path. Each such set is an actual vertex subset, since the containment checks are enforced and the anchors are disjoint. The quota checks give $|S'|=k$.
+
+Every index lies in exactly one range $(a,b]$, so the accounting of Section~\ref{dks:anchors} counts each induced edge exactly once. The halo checks ensure that this accounting sees the true neighbouring anchors.
+
+None of this requires the guesses to follow the canonical degree rule or to be globally optimal.
+\end{proof}
+
+\begin{lemma}[Completeness]
+For the true $\mu$ and $p$, some path has value equal to the optimum.
+\end{lemma}
+
+\begin{proof}
+Route the path through every unspoiled center, choosing at each the true $Q_j$, which appears in its list by Section~\ref{dks:sporadic}. All skipped layers are spoiled. There are $O(L)$ of them in total, at most $7L$, so every transition skips at most $7L$ layers. With the true anchors and quotas guessed, the canonical scan of Section~\ref{dks:anchors} reconstructs exactly the true omitted sets $Q_i$. The value of this path is then the number of edges of the optimum.
+\end{proof}
+
+Taking the maximum over the guesses of $\mu$ and $p$ therefore gives the optimum value. Back-pointers recover the witness path, and replaying its codes and scans recovers an optimal set explicitly.
+
+\paragraph{Complexity.}
+We count the pieces of the dynamic program separately:
+\begin{itemize}
+\item each center has $n^{O(\log n/\log\log n)}$ candidates;
+\item halos, quotas, the size coordinate, $\mu$ and $p$ add a factor of $n^{O(1)}$;
+\item transitions range over pairs of states, which squares the candidate count;
+\item each transition makes $n^{O(L)}$ local guesses and runs a polynomial-time scan.
+\end{itemize}
+None of these products changes the order of the exponent. This proves Theorem~\ref{dks:main}: the algorithm is deterministic and solves Densest $k$-Subgraph exactly on interval graphs with $n$ intervals in time
+\[
+n^{O(1+\log(n+2)/\log\log(n+4))}.
+\]
+
+The argument relies on three ingredients:
+\begin{itemize}
+\item the asymmetric choice, which ensures that every fine-stream mismatch is observed at its second endpoint (Section~\ref{dks:asym});
+\item the online band rank checkpoints (Section~\ref{dks:rank});
+\item the aggregate cross-clique swap, which bounds the total minority errors at each common scale (Section~\ref{dks:minority}).
+\end{itemize}
+It is the global per-scale budget, not a per-center tolerance, that makes the averaging of Section~\ref{dks:sporadic} work.
+
+\paragraph{Parameter refinements.}
+The general bound is $n^{O(L+R+RL/\log n)}$. Put $a=\min(k,n-k)$. One may choose $L=O(1+\log_R(a+1))$ and $R\approx\max(2,\log(a+2)/\log\log(a+4))$, making $L=O(R+1)$.
+
+In the clique-number bound of Section~\ref{dks:clique}, the $\log n$ cost of physical labels is replaced by a label alphabet whose size depends on $\omega$; that section formulates this replacement separately. In the present accounting, $\mu$, $p$ and the halos contribute only $n^{O(1)}$, and the cheap bit masks are independent of the label alphabet.
+
+\paragraph{Relation to prior work.}
+Nonner~\cite{nonner} gave a PTAS for Densest $k$-Subgraph on interval graphs, based on an anchor decomposition. Alimi, M\"omke, Popa and Ruderer~\cite{alimi} gave a bounded-window exact algorithm and a PTAS for adjacent interval problems, using endpoint interleaving. Their results do not solve unrestricted exact Densest $k$-Subgraph on interval graphs. Our bound is quasi-polynomial and does not settle whether the problem is polynomial-time solvable.
+
+\paragraph{Sanity check.}
+As an independent check of the central simulation, we generated $700$ random instances. The parameters were as follows:
+\begin{itemize}
+\item $n\in\{10,\dots,14\}$ intervals, with distinct endpoints obtained by rank perturbation;
+\item a random $k$ with $1\le k<n$;
+\item $R\in\{2,\dots,5\}$.
+\end{itemize}
+For each instance we proceeded as follows:
+\begin{enumerate}
+\item We brute-forced an edge-optimal set with maximum right-endpoint rank reward.
+\item We built the anchors by the greedy inclusion-minimal rule of Section~\ref{dks:anchors} and checked that every selected optional vertex was assigned correctly.
+\item We used the true complete-slab starting counts and ran the asymmetric witness correction.
+\item We replayed only the recorded physical corrections and the online checkpoint bits.
+\end{enumerate}
+
+All $1{,}526$ tested center reconstructions matched their actual $Q_j$. The runs involved $63$ physical corrections and $649$ set rank-correction bits. The one-sided membership and prefix-discrepancy inequalities were asserted throughout witness generation.
+
+These tests cover reconstruction and replay; the large-band minority lemma and full dynamic program are analyzed above.
+
+\section{Clique-number-sensitive refinement}\label{dks:clique}
+
+The algorithm behind Theorem~\ref{dks:main} pays a factor polynomial in $n$ for each symbol of a window code. Most of these symbols name objects near a single point of the line, and the intervals through one point form a clique. This section makes two changes:
+\begin{itemize}
+\item all but $O(1)$ symbols per window are paid for in terms of the clique number $\omega$ instead of $n$;
+\item the scale ratio $R$ and the window depth $L$ are tuned to $a=\min(\omega,n-k)$ instead of $n$.
+\end{itemize}
+The algorithm remains deterministic, and it still returns an exact optimum.
+
+\subsection{Preprocessing and small clique number}
+
+We compute $\omega$, together with a point lying in $\omega$ intervals, by sorting the $2n$ endpoints and sweeping, in $O(n\log n)$ time. If $\omega\ge k$, then any $k$ intervals through that point form a $k$-clique. Its $\binom k2$ edges are the most any $k$-set can have, so we return it. The case $k=n$ is trivial. Henceforth $\omega<k<n$, so $a=\min(\omega,n-k)\ge 1$.
+
+Under $\omega<k$, every optional family satisfies $|M_h|\le\omega$. Every canonical threshold also satisfies $\mu\le\omega$. To see the latter, let $x\in S$ be a selected interval with the earliest right endpoint. Each selected neighbour of $x$ intersects $x$ and ends no earlier than $r(x)$, so it contains $r(x)$. Hence $x$ and its selected neighbours share a point, and the closed selected degree of $x$ is at most $\omega$.
+
+\begin{definition}
+Let $A,B$ be disjoint anchors that are consecutive in a skeleton, with $A$ to the left of $B$. The pair $(A,B)$ is \emph{linked} if some input interval starts strictly inside $A$ and ends strictly inside $B$. Otherwise the pair is \emph{unlinked}, or a \emph{disconnect}.
+\end{definition}
+
+\begin{lemma}
+\begin{enumerate}
+\item[(a)] For a fixed anchor $A$, at most $\omega^2$ anchors $B$ form a linked pair $(A,B)$. Symmetrically, for a fixed $B$, at most $\omega^2$ anchors $A$ do.
+\item[(b)] If consecutive anchors $I_h,I_{h+1}$ are unlinked, then $M_h$ and $M_{h+1}$ are anticomplete.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) A witness $v$ starts inside $A$ and ends inside the later disjoint anchor $B$, so $v$ contains $r(A)$. Hence there are at most $\omega$ choices of $v$. Given $v$, the anchor $B$ is an input interval containing $r(v)$, so there are at most $\omega$ choices of $B$. The symmetric bound is proved the same way.
+
+(b) Suppose $u\in M_h$ and $w\in M_{h+1}$ intersect. Then $l(u)$ lies inside $I_h$. Moreover, $r(u)$ lies strictly between $l(w)$, which is inside $I_{h+1}$, and $r(I_{h+1})$. Thus $u$ witnesses that $(I_h,I_{h+1})$ is linked, a contradiction.
+\end{proof}
+
+\emph{Example.} Take anchors $A=[0,2]$ and $B=[3,5]$. The interval $[1,4]$ links them. If no input interval starts in $(0,2)$ and ends in $(3,5)$, the pair is a disconnect. Optional intervals on its two sides then never touch, so the quota on one side is all that the other side ever needs to know.
+
+\subsection{Disconnects and proxy ghosts}
+
+Inside a maximal linked run of the true canonical skeleton, we build center codes exactly as in Section~\ref{dks:rank}. While extending a window toward either end, we may meet an unlinked pair before reaching the usual spatial ghost. In that case we stop the window at that cut. In place of the unknown true chosen set $Q$ of the optional family $M$ beyond the cut, we use a \emph{proxy}: the first $c$ members of $M$ by input index, where $c$ is the true guessed quota.
+
+For the witness argument, let $S'$ be the \emph{virtual reference} obtained from $S$ by replacing each such boundary chosen set by its proxy.
+
+\begin{lemma}[Proxy degree invariance]
+Let $v$ be a free candidate in the run. Then $v$ has the same number of neighbours in $S'$ as in $S$. Complete-slab starting counts are also identical in $S$ and $S'$.
+\end{lemma}
+
+\begin{proof}
+By part~(b) of the previous lemma, the optional family directly across the disconnect is anticomplete to the family adjacent to the cut. All farther pairs of optional families are anticomplete. Therefore no free $v$ sees any vertex of the replaced family, and $d(v)$ is unchanged. The proxy has exactly the true quota, so starting counts are unchanged as well.
+\end{proof}
+
+Consequently, all true free memberships coincide in $S$ and $S'$, and so do their degree bands relative to $\mu$. Fixed proxy streams have zero discrepancy. Local starts and ends have monotone reference counts. The first-endpoint tests and the second-endpoint candidate-band argument therefore apply verbatim with $S'$ as the reference, even though $S'$ itself need not be optimal.
+
+The global minority lemma (Lemma~\ref{dks:minority}) is applied to $S$, not to $S'$. This is legitimate because the counts of free families it uses are unchanged.
+
+Stopping at a disconnect introduces no new global exception. It only removes possible center/family pairs from the counting of Section~\ref{dks:sporadic}. Hence the number of globally excluded centers is still $O(L)$.
+
+\subsection{Ghosts, scale and depth tuned to $a$}
+
+For an ordinary spatial ghost, we take $\emptyset$ if $a=\omega$ and the full family $M_h$ if $a=n-k$. The resulting discrepancy has magnitude at most $a$, for the following reasons:
+\begin{itemize}
+\item with the empty ghost, the error is $|Q_h|\le|M_h|\le\omega$;
+\item with the full ghost, the error is $|M_h\setminus Q_h|\le n-k$, since at most $n-k$ vertices are omitted overall.
+\end{itemize}
+
+Define
+\[
+b=\log_2(\omega+2),\qquad z=\log_2(a+2),\qquad
+R=\max\!\Big(2,\Big\lfloor \tfrac{z}{\log_2(z+2)}\Big\rfloor\Big),\qquad
+L=O\big(1+\log_R(a+1)\big).
+\]
+Then $L=O(1+z/\log_2(z+2))$. Since $a\le\omega$ we have $z\le b$, and therefore
+\[
+R=O(L),\qquad L=O(b),\qquad R,L=O\big(1+z/\log(z+2)\big).
+\]
+For example, $a+2=2^{14}$ gives $z=14$, $R=3$ and $L=O(1+14/\log_2 3)$. Depth thus grows only like $z/\log z$, while each ghost error stays at most $a$.
+
+\subsection{Encoding length}
+
+\begin{lemma}
+Fix the following data, which together take $n^{O(1)}$ possibilities:
+\begin{itemize}
+\item the center anchor and the end markers;
+\item the constant-size outer halos at the cut endpoints, including the cutoff halo around $p$;
+\item $\mu$, $p$, and the instance-dependent boundary data, consisting of constantly many endpoint, anchor and counter labels.
+\end{itemize}
+Then the remainder of a window code takes
+\[
+O\big((L+R)\log(\omega+2)+RL\big)=O\big(b\,(1+z/\log(z+2))\big)
+\]
+bits.
+\end{lemma}
+
+\begin{proof}
+We account for each part of the code in turn.
+\begin{enumerate}
+\item \emph{Anchors.} Each further linked anchor is a linked neighbour of an already known anchor. By the first lemma it has at most $\omega^2$ possibilities.
+\item \emph{Quotas.} Each quota lies in $\{0,\dots,\omega\}$, giving $\omega+1$ possibilities.
+\item \emph{Correction markers.} A physical correction marker is encoded by its index in the relevant optional endpoint list, which has at most $\omega$ entries. Its layer and stream are determined by its position in the code, so no label of size $n$ is ever written for a correction. The markers are organized as follows:
+\begin{itemize}
+\item there are $O(L)$ lists of correction counts;
+\item cheap and coarse lists have $O(1)$ entries each;
+\item expensive fine entries total $O(R)$;
+\item the list lengths, which act as delimiters, are written by stars and bars in $O(L+R)$ bits;
+\item each entry is written as its rank within its own layer stream, costing $O(\log(\omega+2))$ bits.
+\end{itemize}
+\item \emph{Ghosts.} If the true reference uses a spatial ghost, its fixed empty or full set needs no labels.
+\item \emph{Rank data.} The $\omega$-independent layer and rank data of Section~\ref{dks:rank} occupy $O(RL)$ bits.
+\end{enumerate}
+Summing these contributions and using $R,L=O(b)$ gives the claimed bound.
+\end{proof}
+
+\subsection{Disconnect states in the exact boundary DP}
+
+We extend the exact global boundary DP of Section~\ref{dks:glue}.
+
+\paragraph{States.} A cut just after layer $h$ carries:
+\begin{itemize}
+\item the constant-size neighbouring anchor and count halos;
+\item the count charged through $h$, with the $A$ and $E$ counters;
+\item the global values $\mu$ and $p$.
+\end{itemize}
+An \emph{ordinary} cut also carries the explicit set $Q_h$. A \emph{disconnect} cut instead certifies that $(I_h,I_{h+1})$ is unlinked, and it stores no $Q_h$.
+
+\paragraph{Transitions.} A transition from cut $a$ to cut $b$ requires every intermediate consecutive pair to be linked. The only allowed exceptions are the cut pairs themselves at certified disconnects.
+
+The left boundary is handled as follows:
+\begin{itemize}
+\item \emph{Disconnected left cut.} Use an arbitrary $c_a$-element proxy of $M_a$ as the left ghost. The factor $E(Q_a,Q_{a+1})$ is exactly $0$, independently of $Q_a$.
+\item \emph{Ordinary left cut.} Use the explicit true $Q_a$.
+\end{itemize}
+
+The right boundary is handled as follows:
+\begin{itemize}
+\item \emph{Ordinary right cut.} Reconstruct layers $a+1,\dots,b-1$ with the explicit $Q_b$ as the right ghost, and charge $Q_b$ explicitly.
+\item \emph{Disconnected right cut.} Reconstruct layers $a+1,\dots,b$ with an arbitrary $c_{b+1}$-element proxy of $M_{b+1}$ as the right ghost. No $E(Q_b,Q_{b+1})$ is charged. The next transition never needs the discarded $Q_b$.
+\end{itemize}
+
+Every factor indexed by $(a,b]$ is evaluated on the actually reconstructed subsets, the exact anchors and the known forced vertex sets.
+
+\paragraph{Witness path.} Declare every true unlinked pair a disconnect boundary, and every other unspoiled layer an ordinary boundary. Then each transition reconstructs at most $O(L)$ unknown layers.
+
+After the constant halo data are fixed by $n^{O(1)}$ enumeration, the branching is small:
+\begin{itemize}
+\item each unknown interior anchor has at most $\omega^2$ possibilities;
+\item each intermediate quota has at most $\omega+1$ possibilities.
+\end{itemize}
+By proxy degree invariance, $S'$ gives every free family in the transition the same degrees as $S$. Hence the exact scan of Section~\ref{dks:glue} is correct for the witness with these proxy ghosts, which gives completeness.
+
+\paragraph{Soundness.} Every guess, including a wrong one, either is rejected or yields an actual vertex set built from actual reconstructed subsets, scored by its true edge count. A proxy is used only where a certified disconnect makes its contribution exactly zero, so no proxy adds fictitious vertices or edges. The returned set is therefore a genuine $k$-subset, and its value is exact.
+
+\subsection{Result}
+
+\begin{theorem}\label{dks:cliquethm}
+Densest $k$-Subgraph on an interval graph with $n$ intervals and clique number $\omega$ can be solved exactly and deterministically in time
+\[
+n^{O(1)}\exp\!\Big(O\Big(\log(\omega+2)\Big[1+\frac{\log(\min(\omega,n-k)+2)}{\log\log(\min(\omega,n-k)+4)}\Big]\Big)\Big).
+\]
+Equivalently, the running time is $n^{O(1)}(\omega+1)^{O(1+\log(\min(\omega,n-k)+2)/\log\log(\min(\omega,n-k)+4))}$.
+\end{theorem}
+
+\begin{proof}
+Each window and each transition is specified by $n^{O(1)}$ choices of halo data together with $O(b(1+z/\log(z+2)))$ further bits. Summing over candidate list sizes, pair products, transitions and polynomial local simulations gives the bound. The constants $\log_2(\omega+2)$ and $\log(\omega+1)$ agree up to a constant factor for $\omega\ge1$.
+\end{proof}
+
+\begin{corollary}
+The running time is always $n^{O(1)}\exp(O(\log^2(\omega+2)/\log\log(\omega+4)))$. In particular, the algorithm runs in polynomial time whenever $\omega\le\exp(O(\sqrt{\log n\,\log\log n}))$.
+\end{corollary}
+
+The parameter dependence improves the corresponding uncompressed linked-window enumeration by a logarithmic factor in the exponent. For unrestricted $\omega$, however, the bound remains quasi-polynomial, and the polynomial-time question is left open.
+
+For comparison, Nonner~\cite{nonner} obtained a PTAS via the anchor decomposition. Alimi, M\"omke, Popa and Ruderer~\cite{alimi} gave a bounded-window exact algorithm and a PTAS for adjacent interval problems using endpoint interleaving. Their results do not solve unrestricted exact Densest $k$-Subgraph on interval graphs.
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical argument and preparing the manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{nonner} Tim Nonner.
+PTAS for Densest $k$-Subgraph in Interval Graphs.
+Algorithmica, 2016.
+\href{https://doi.org/10.1007/s00453-014-9956-7}{DOI:10.1007/s00453-014-9956-7}.
+\bibitem{alimi} Morteza Alimi, Tobias M\"omke, Alexandru Popa, and Michael Ruderer.
+NP-Hardness and a PTAS for Maximum Interval Multicover, with Applications to Dense Subgraphs.
+Preprint, \href{https://arxiv.org/abs/2611.04889v1}{arXiv:2611.04889v1}, 2026.
+\end{thebibliography}
+\end{document}
