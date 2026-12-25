@@ -647,7 +647,7 @@ The augmentation used here is the classical residual one. It should not be confu
 
 \section{Scope: insertions and costs}\label{fl:sec-scope}
 
-Theorem~\ref{fl:report} depends on three restrictions: failures only, unit capacities, and no edge costs. The two elementary information-theoretic barriers below show that the first and third restrictions cannot simply be dropped. We claim no priority for them.
+Theorem~\ref{fl:report} depends on three restrictions: failures only, unit capacities, and no edge costs. The two elementary information-theoretic barriers below show that the first and third restrictions cannot simply be dropped. The two-insertion construction is the fixed-pair specialization of the matrix-entry reduction in \cite[Theorem~9.1(a)]{cks26}; adding $\lambda$ parallel baseline arcs is a padding variant. We claim no priority for these barriers.
 
 \begin{proposition}[Two insertions]\label{fl:ins-lb}
 Let $r\ge1$ and $\lambda\ge0$. There is a family of $2^{r^2}$ multigraphs on $n=2r+2$ vertices, each with $\lambda_G(s,t)=\lambda$, for which the following holds. Any data structure that returns $\lambda_{G+\{(s,a_i),(b_j,t)\}}(s,t)$ for all $i,j\in[r]$ must use at least $r^2=\Omega(n^2)$ bits on some member of the family. The same $\Omega(n^2)$ bound holds for data structures that answer each query correctly with probability at least $2/3$.
