@@ -13,6 +13,6 @@ Gray Code 的目标是用最小变化遍历所有组合对象。对于有向树�
 ## 阅读入口
 
 - [组合证明与指定端点](PROOF.md)
-- [小规模构造、复验说明](REPRODUCE.md)
+- [小规模构造、复验说明](reproduction/REPRODUCE.md)
 - [线性总时间方案](LINEAR-TOTAL-TIME-CANDIDATE.md)
-- [参考构造脚本](arbo.js)
+- [参考构造脚本](reproduction/arbo.js)

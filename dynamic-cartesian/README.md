@@ -10,6 +10,13 @@
 
 这里区分固定位置的一般常数大小可组合信息，以及允许按秩插删的旧 MIS 模型。最新方案以位置中缝和跨值域线网组织变化；完整理论、验证性 C++ 基线和增量 Python 局部模型分别保留。
 
+## 主证明
+
+- [固定槽位在线版的主证明及依赖章节](PROOF-ONLINE.md)
+- [完全动态序列和 MIS 的理论证明](PROOF.md)
+- [接缝与守卫](proof-support/SEAM-AND-GUARDS.md)
+- [早期摊还算法和参考实现](research-notes/early-amortized/AMORTIZED-BACKEND.md)
+
 ## 详细算法与实现
 
 ## 最新：单线网逐缝换形（2026-12-24）
@@ -25,4 +32,4 @@
 
 ## 旧版：完全动态序列与 MIS（含秩插删）
 
-[原理论证明](PROOF.md)、[接缝和守卫](SEAM-AND-GUARDS.md)、[早期摊还后端](AMORTIZED-BACKEND.md)、[C++ 参考实现](cartesian-mis-amortized.cpp)。与固定槽位版的问题模型不同。
+[原理论证明](PROOF.md)、[接缝和守卫](proof-support/SEAM-AND-GUARDS.md)、[早期摊还后端](research-notes/early-amortized/AMORTIZED-BACKEND.md)、[C++ 参考实现](research-notes/early-amortized/cartesian-mis-amortized.cpp)。与固定槽位版的问题模型不同。

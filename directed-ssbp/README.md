@@ -10,12 +10,19 @@
 
 本研究避免全局逐点排序，让请求沿动态出口链批量传播，并维护结构变化与阈值恢复。进一步研究三重对数时间的条件归约，其瓶颈在首批真实阈值的构造与批量判定。
 
+## 主证明
+
+- [随机双对数证明](PROOF-RANDOMIZED.md)
+- [确定性偏置追赶证明](PROOF-DETERMINISTIC-BIASED.md)
+- [带权序列、守卫与随机时钟](proof-support/README.md)
+- [条件归约、反例和技术进展](research-notes/README.md)
+
 ## 研究资料
 
-- [OI 题解](EDITORIAL-ZH.md) · [PDF](EDITORIAL-ZH.pdf)
-- [随机双 log 算法](PROOF-RANDOMIZED.md) · [守卫](APPENDIX-GUARDS.md) · [带权序列](APPENDIX-WEIGHTED-SEQUENCES.md) · [随机时钟](APPENDIX-CLOCKS.md)
-- [确定性封组方案](PROOF-DETERMINISTIC.md) · [偏置追赶方案](PROOF-DETERMINISTIC-BIASED.md)
-- [三重 log 条件归约](CONDITIONAL-TRIPLE-LOG.md) · [分量内收费](CONDITIONAL-COMPONENTS.md) · [两轮组查询](CONDITIONAL-BATCH-QUERIES.md)
-- [调度反例](COUNTEREXAMPLES.md) · [局部森林证书](LOCAL-FOREST-CERTIFICATE.md) · [技术进展与实现接口](STATUS.md)
+- [OI 题解](exposition/EDITORIAL-ZH.md) · [PDF](exposition/EDITORIAL-ZH.pdf)
+- [随机双 log 算法](PROOF-RANDOMIZED.md) · [守卫](proof-support/APPENDIX-GUARDS.md) · [带权序列](proof-support/APPENDIX-WEIGHTED-SEQUENCES.md) · [随机时钟](proof-support/APPENDIX-CLOCKS.md)
+- [确定性封组方案](proof-support/PROOF-DETERMINISTIC.md) · [偏置追赶方案](PROOF-DETERMINISTIC-BIASED.md)
+- [三重 log 条件归约](research-notes/CONDITIONAL-TRIPLE-LOG.md) · [分量内收费](research-notes/CONDITIONAL-COMPONENTS.md) · [两轮组查询](research-notes/CONDITIONAL-BATCH-QUERIES.md)
+- [调度反例](research-notes/COUNTEREXAMPLES.md) · [局部森林证书](research-notes/LOCAL-FOREST-CERTIFICATE.md) · [技术进展与实现接口](research-notes/STATUS.md)
 
 三重 log 方案的首批阈值构造与批量判定见条件归约稿。公开基准见 [Duan–Lyu–Wu–Xie](https://arxiv.org/abs/1808.10658)。

@@ -4,7 +4,7 @@
 
 ## 优先阅读
 
-- [期望合并稿](PROOF-RANDOMIZED.md)给出 Las Vegas 期望 O(n+m+m′u)。[确定性封组稿](PROOF-DETERMINISTIC.md)给出最坏 O(n+m+m′u²)。[偏置追赶稿](PROOF-DETERMINISTIC-BIASED.md)把后者的 u² 换成 u^(5/3)。m′ 是去同向平行后的弧数，N 为可达点数加去重后的弧数再加二，L=⌈log₂ N⌉，u=⌈log₂(L+2)⌉。这些版本的空间主张均为 O(n+m) 字。
+- [期望合并稿](../PROOF-RANDOMIZED.md)给出 Las Vegas 期望 O(n+m+m′u)。[确定性封组稿](../proof-support/PROOF-DETERMINISTIC.md)给出最坏 O(n+m+m′u²)。[偏置追赶稿](../PROOF-DETERMINISTIC-BIASED.md)把后者的 u² 换成 u^(5/3)。m′ 是去同向平行后的弧数，N 为可达点数加去重后的弧数再加二，L=⌈log₂ N⌉，u=⌈log₂(L+2)⌉。这些版本的空间主张均为 O(n+m) 字。
 
 - [本轮的选边和开放次序下界](COUNTEREXAMPLES.md)说明在现有最大出口与有序撤点规则下，连逐切口转发全部免费也有 Ω(N log log N) 个容量比较。另一种逐门小批开放的排序量可精确界定。
 

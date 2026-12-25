@@ -22,3 +22,8 @@
 原复验记录包含 8 种定向核、23,472 项要求、14,315 条完整路径、988,440 次严格换边，以及 899 个带标记的圆梯实例。一般归纳和两道接缝的讨论见证明第 7.6 节。
 
 [Behrooznia 与 Mütze，STACS 2025](https://drops.dagstuhl.de/storage/00lipics/lipics-vol327-stacs2025/html/LIPIcs.STACS.2025.16/LIPIcs.STACS.2025.16.html) · [Bonamy 等，2026](https://arxiv.org/abs/2603.28614) · [王金超与谷风，2007，文献索引](https://cnki.istiz.org.cn/kcms/detail/detail.aspx?dbcode=CJFQ&dbname=cjfd2007&filename=LZTX200703041)
+
+
+## 主证明资料
+
+完整组合证明、证书与复现程序为 2026 年 12 月 12 日形成的研究材料。此目录现保留问题定义与构造概述；对应证明文件与复验包尚未加入仓库。

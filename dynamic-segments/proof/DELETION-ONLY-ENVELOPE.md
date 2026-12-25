@@ -121,7 +121,7 @@ $$
 
 ## 5　代回闭线段结构
 
-将本页替换到[两侧补位证明第 6 节](./TWO-SIDED-REPLACEMENTS.md)。全期主条带几何项由 O(Nh+d₀L log L) 降到 O(Nh+d₀L)，其余几何和跨组补位不变。设 L=⌈log₂(N+2)⌉，s=⌈log₂(L+2)⌉²，h=Θ(L/s)。D(u) 表示已有的完全动态小实例在对数规模 u 上的统一均摊更新上界。全期总费现为
+将本页替换到[两侧补位证明第 6 节](TWO-SIDED-REPLACEMENTS.md)。全期主条带几何项由 O(Nh+d₀L log L) 降到 O(Nh+d₀L)，其余几何和跨组补位不变。设 L=⌈log₂(N+2)⌉，s=⌈log₂(L+2)⌉²，h=Θ(L/s)。D(u) 表示已有的完全动态小实例在对数规模 u 上的统一均摊更新上界。全期总费现为
 
 $$
 T_{\rm epoch}=O\big(NL+(NL/s)D(Cs)\big).

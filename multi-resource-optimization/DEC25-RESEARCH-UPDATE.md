@@ -1,5 +1,8 @@
 # 2026-12-25 多预算研究更新
 
+完整证明：[精确保价](PROOF-A-EXACT-PRICE.md) · [强多项式 RSP](PROOF-B-STRONG-RSP.md) · [MinNorm](PROOF-MINNORM.md) · [匹配修复](PROOF-MATCHING-REPAIR.md)。
+
+
 以下整理截至北京时间 10:00 的 AI 辅助理论研究进展。早期密度流和随机提取路线另见对应证明稿。
 
 ## 一般有向图的确定性全目标定理
