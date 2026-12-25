@@ -1,0 +1,799 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+\title{A Subquadratic Strongly Polynomial Algorithm for Minimum Mean Cycle}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a Las Vegas strongly polynomial algorithm for minimum mean cycle on sparse directed graphs with arbitrary real costs. Conditional on the recent real-weight bipartite matching theorem of Matoya~\cite{matoya}, its expected running time is $O_\varepsilon(n^{3/2+\varepsilon})$ for every fixed $\varepsilon>0$. The result also applies to nonnegative polynomially bounded integer transit times, provided every directed cycle has positive transit time. A relative-gap certificate permits exact pruning regardless of how close two cycle values are. Weak directed expander decomposition and compressed flow paths yield sampled cycle witnesses with small congestion; a multiplicative progress bound amortizes their deletion. The final problem has a small feedback vertex set, and we replace parametric shortest-path enumeration by random sampling of integer slope ranks. No unproved directed multicommodity routing theorem is used.
+\end{abstract}
+
+\section{Introduction}
+
+Let $G=(V,E)$ be a directed graph with $n$ vertices, $m$ arcs and real costs $c\colon E\to\mathbb R$. If $G$ has a directed cycle, its \emph{minimum cycle mean} is
+\[
+\mu=\min_C \frac{c(C)}{|C|},
+\]
+where $C$ ranges over directed cycles. More generally, given times $t\colon E\to\mathbb Z_{\ge 0}$ with $t(C)>0$ for every cycle, the \emph{minimum ratio} is $\min_C c(C)/t(C)$.
+
+Karp's algorithm~\cite{karp} computes $\mu$ with $O(nm)$ additions and comparisons. This is $\Theta(n^2)$ on sparse graphs, and it is strongly polynomial. Bringmann, Hansen and Krinninger~\cite{bhk} gave strongly polynomial algorithms for the minimum ratio problem; their bound $\tilde O(m^{3/4}n^{3/2})$ does not improve on $n^2$ for sparse graphs. Our approach builds on recent strongly polynomial algorithms for single-source shortest paths with real, possibly negative, weights, due to Hair, Li, Li and Zhang~\cite{hllz}, and the directed expander decomposition of Fleischmann, Li and Li~\cite{fll}. For further recent progress on related problems, see also Karczmarz et al.~\cite{kns}.
+
+\paragraph{Model.}
+Real numbers are manipulated by unit-cost additions, subtractions and comparisons. We also allow division of a real by a positive integer, for example to evaluate $c(C)/|C|$ or a midpoint. Every path and cycle is output as an explicit list of original arc records.
+
+\paragraph{The external dependency.}
+We use the following result as a hypothesis.
+
+\begin{theorem}[Matoya~\cite{matoya}, assumed]
+For every fixed $\varepsilon>0$, a minimum-weight perfect matching in a bipartite graph with $m$ edges and arbitrary real edge weights can be computed deterministically and exactly with $O_\varepsilon(m^{1+\varepsilon})$ operations.
+\end{theorem}
+
+This theorem is stated in the December 24, 2026 Hexagon preprint 2612.06996v1, which reports a Lean development. Its proof is assumed here. Every result below that invokes it is conditional on it. We use the exact matching value to bound a relative numerical gap. Apart from this theorem, we use only previously published results. In particular, we assume no directed routing theorem without proof.
+
+\begin{theorem}\label{mm:main}
+Assume the theorem of Matoya. There is a Las Vegas algorithm with the following guarantee. Given a directed graph with $n$ vertices, $m=O(n)$ arcs and arbitrary real costs, it either correctly reports that the graph is acyclic, or outputs a cycle $C$ with $c(C)/|C|=\mu$. Its expected number of operations is $O_\varepsilon(n^{3/2+\varepsilon})$ for every fixed $\varepsilon>0$.
+
+The same holds for the minimum ratio problem under two conditions: the times are nonnegative integers bounded by $n^{O(1)}$, and every cycle has positive total time. For unrestricted real transit times this exponent is not asserted; the slope-rank argument explicitly uses the bounded discrete set of possible path-time sums.
+\end{theorem}
+
+Compared with Karp~\cite{karp}, the exponent drops from $2$ to $3/2$ on sparse graphs. The algorithm remains strongly polynomial: no bound depends on the magnitudes of the costs or on any separation between distinct cycle values.
+
+\paragraph{Overview.}
+After a degree reduction, Section~\ref{mm:gap} uses an exact matching value and logarithmically many numeric threshold tests to obtain two things:
+\begin{itemize}
+\item an interval $[L,L+\Delta]\ni\mu$ whose width is tiny relative to the gap between a known cycle and~$\mu$;
+\item a feasible potential, after which every arc of large reduced cost is deleted.
+\end{itemize}
+This deletion keeps every optimal cycle. It also destroys every cycle at least as bad as the known one, simultaneously.
+
+The algorithm uses a weak expander decomposition and compressed flow paths (Section~\ref{mm:weak}), together with birthday collisions in the embedded witness graph (Section~\ref{mm:birthday}). Sampling and deleting expensive witnesses leaves only a small active graph and a small set of frozen exceptions (Section~\ref{mm:sample}). A supplied feedback vertex set reduces the remaining problem to a collection of shortest-path functions on a directed acyclic graph. Our slope-rank method in Section~\ref{mm:slope} makes every such function affine on an interval containing the optimum, and then performs an exact search. The final accounting is in Section~\ref{mm:fast}.
+
+All randomized outputs that affect the algorithm are checked: flow and cut certificates, recorded partitions, actual paths and their congestion, and shortest-path potentials or negative cycles. The resulting optimum has an explicit attaining cycle. Probabilistic guarantees are used to bound the number and cost of attempts, not to decide whether an output is accepted.
+
+\section{Model and degree reduction}
+
+If $G$ has no directed cycle, which a strongly connected component computation detects, we report this and stop. Otherwise, we transform $G$ so that all degrees are bounded, as follows.
+
+\paragraph{Construction.}
+For each vertex $v$:
+\begin{itemize}
+\item create a center $c_v$;
+\item create an \emph{in-port} binary tree whose leaves are the arcs entering $v$, with all tree arcs directed from the leaves toward $c_v$;
+\item create an \emph{out-port} binary tree whose leaves are the arcs leaving $v$, with all tree arcs directed from $c_v$ toward the leaves.
+\end{itemize}
+An original arc $e=(u,v)$ becomes an arc from its designated out-leaf at $u$ to its designated in-leaf at $v$. It keeps its cost $c_e$ and its time $t_e$, where $t_e=1$ in the mean case. Every port arc gets cost $0$ and time $0$.
+
+The resulting graph, again denoted $G=(V,A)$, has $|V|,|A|\le N=O(n+m)=O(n)$. Every in-degree and out-degree is at most $2$.
+
+\paragraph{Correspondence of cycles.}
+The port arcs alone form an acyclic graph, because leaving an out-tree requires an original arc. Consider a simple cycle of the transformed graph. Between consecutive original arcs it follows the unique tree path through one center. Since it passes each center at most once, its sequence of original arcs is a simple cycle of the original graph, possibly a loop, with the same cost and time.
+
+Conversely, every simple original cycle lifts to a simple transformed cycle, because distinct vertices own disjoint trees. Hence the two graphs have the same optimal ratio $\mu$, and their optimal cycles correspond.
+
+\paragraph{Time bound.}
+Let $t_{\max}$ be the largest time, so $t_{\max}=1$ in the mean case, and set $\mathcal T=N t_{\max}$. Then every simple cycle $C$ satisfies $1\le t(C)\le \mathcal T$. Moreover, any family of vertex-disjoint cycles uses at most $|V|\le N$ arcs, so its total time is at most $\mathcal T$. With polynomially bounded times we have $\log\mathcal T=O(\log N)$.
+
+\paragraph{Conventions.}
+From now on we only \emph{delete} arcs. Port trees are never contracted in the live graph, so acyclicity of the time-$0$ arcs and the time bounds persist. All thresholds depend on the fixed initial value~$N$.
+
+We write $\rho(C)=c(C)/t(C)$ for the ratio of a cycle. For a real $\lambda$, the \emph{shifted cost} of an arc is $c_a-\lambda t_a$.
+
+\section{A strongly polynomial relative gap}\label{mm:gap}
+
+\paragraph{The assignment function.}
+Fix a real $\lambda$. Form a bipartite graph $B_\lambda$ as follows:
+\begin{itemize}
+\item its sides are $V_L=\{v_L:v\in V\}$ and $V_R=\{v_R:v\in V\}$;
+\item each live arc $a=(u,v)$ gives an edge $u_Lv_R$ of weight $c_a-\lambda t_a$;
+\item each vertex $v$ gives an \emph{identity edge} $v_Lv_R$ of weight $0$.
+\end{itemize}
+
+An actual self-loop $(v,v)$ yields an edge parallel to an identity edge. Parallel edges are permitted by~\cite{matoya}. Alternatively, we may keep only the cheapest edge of each parallel class, recording its origin. This does not change the optimum, since a perfect matching uses at most one edge between a given pair of vertices.
+
+Let $F(\lambda)$ denote the minimum weight of a perfect matching in $B_\lambda$. The graph $B_\lambda$ has $2N$ vertices and $O(N)$ edges. Hence, under the theorem of Matoya, $F(\lambda)$ is computed exactly with $O_\varepsilon(N^{1+\varepsilon})$ operations.
+
+\begin{lemma}
+For every $\lambda$ we have $F(\lambda)\le 0$. Moreover, $F(\lambda)<0$ if and only if $\lambda>\mu$.
+\end{lemma}
+
+\begin{proof}
+The identity matching has weight $0$, so $F(\lambda)\le 0$.
+
+Take any perfect matching $M$. For each $v$, $M$ matches $v_L$ to some $w_R$, and $v_R$ is matched exactly once. Hence the non-identity edges of $M$ form vertex-disjoint directed cycles of $G$. The weight of $M$ is the sum of the shifted costs of these cycles.
+
+Suppose $\lambda>\mu$. Take an optimal cycle $C^*$ together with identity edges at all vertices outside $C^*$. This perfect matching has weight
+\[
+c(C^*)-\lambda t(C^*)=(\mu-\lambda)\,t(C^*)<0 .
+\]
+
+Conversely, suppose $F(\lambda)<0$. Then some cycle $C$ in the optimal matching has $c(C)-\lambda t(C)<0$. Since $t(C)>0$, this gives $\mu\le\rho(C)<\lambda$.
+\end{proof}
+
+\begin{lemma}[Assignment bracket]
+Let $U=\rho(C_0)$ for some live cycle $C_0$. If $F(U)=0$, then $U=\mu$ and $C_0$ is optimal. Otherwise, $\delta:=U-\mu>0$ and
+\[
+-\frac{F(U)}{\mathcal T}\;\le\;\delta\;\le\;-F(U).
+\]
+\end{lemma}
+
+\begin{proof}
+If $F(U)=0$, the previous lemma gives $U\le\mu$. Since also $\mu\le\rho(C_0)=U$, we get $U=\mu$. Otherwise $F(U)<0$, so $U>\mu$.
+
+For the lower bound on $F(U)$, note that every cycle $C$ satisfies
+\[
+c(C)-U t(C)=(\rho(C)-U)\,t(C)\ge-\delta\, t(C).
+\]
+The cycles of an optimal matching are vertex-disjoint, so their total time is at most $\mathcal T$. Hence $F(U)\ge-\delta\mathcal T$.
+
+For the upper bound on $F(U)$, take an optimal simple cycle $C^*$ completed by identity edges. This gives
+\[
+F(U)\le -\delta\, t(C^*)\le-\delta,
+\]
+since $t(C^*)\ge 1$.
+\end{proof}
+
+Both endpoints of the bracket are computed from $F(U)$ alone. This makes the bracket strongly polynomial: it holds however small $\delta$ is, and it requires no numerical separation assumption.
+
+\begin{lemma}[Bisection]
+Assume $F(U)<0$. With $\lceil\log_2(4N\mathcal T^2)\rceil=O(\log N)$ further evaluations of $F$, one finds reals $L\le\mu\le R$ such that
+\[
+\Delta:=R-L\le\frac{-F(U)}{4N\mathcal T^2}\le\frac{\delta}{4N\mathcal T}.
+\]
+\end{lemma}
+
+\begin{proof}
+Start with $L=U+F(U)$ and $R=U+F(U)/\mathcal T$. By the bracket, $L\le\mu\le R$, and the initial width is at most $-F(U)$.
+
+Repeat the following step. Let $M=(L+R)/2$.
+\begin{itemize}
+\item If $F(M)<0$, then $\mu<M$, and we set $R\leftarrow M$.
+\item Otherwise $F(M)=0$, so $M\le\mu$, and we set $L\leftarrow M$.
+\end{itemize}
+
+Each step preserves $L\le\mu\le R$ and halves the width, which gives the first inequality after the stated number of steps. The second inequality follows from $-F(U)\le\mathcal T\delta$.
+\end{proof}
+
+\paragraph{Feasible-potential pruning.}
+Since $L\le\mu$, every cycle satisfies
+\[
+c(C)-Lt(C)=(\rho(C)-L)\,t(C)\ge 0 .
+\]
+So the shifted costs $c-Lt$ have no negative cycle.
+
+Add a supersource with arcs of weight $0$ to all vertices. Run the Las Vegas real-weight negative-SSSP procedure of~\cite{hllz} on the shifted costs $c-Lt$. This yields a potential $p$. We verify in $O(N)$ operations that
+\[
+r_a:=c_a-Lt_a+p(u)-p(v)\ge 0\qquad\text{for every live arc }a=(u,v).
+\]
+If verification fails, we retry. Then we delete every live arc with $r_a>\mathcal T\Delta$.
+
+\begin{lemma}[Pruning]
+Let $G'$ be the graph after deletion. Then:
+\begin{enumerate}
+\item every optimal cycle of $G$ survives in $G'$, and $\mu(G')=\mu$;
+\item no cycle $C$ of $G$ with $\rho(C)\ge U$ survives in $G'$;
+\item every arc of $G'$ satisfies $0\le r_a\le\mathcal T\Delta\le \delta/(4N)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Along any cycle the potentials telescope, so the residuals satisfy
+\[
+r(C)=c(C)-Lt(C)=(\rho(C)-L)\,t(C).
+\]
+
+For (1), let $C$ be optimal. Then
+\[
+r(C)=(\mu-L)\,t(C)\le\Delta\mathcal T .
+\]
+All residuals are nonnegative, so each arc of $C$ has $r_a\le\mathcal T\Delta$ and is kept. Since $G'\subseteq G$, deletion creates no new cycle, so $\mu(G')\ge\mu$. As $C$ survives, $\mu(G')=\mu$.
+
+For (2), let $\rho(C)\ge U$, and suppose $C$ survived. On one hand,
+\[
+r(C)=(\rho(C)-L)\,t(C)\ge(U-\mu)\cdot 1=\delta .
+\]
+On the other hand, $C$ has at most $N$ arcs, each with residual at most $\mathcal T\Delta$. Hence
+\[
+r(C)\le N\mathcal T\Delta\le\delta/4 .
+\]
+This is a contradiction. The argument applies to all such cycles at once, however they overlap.
+
+Item (3) holds by construction and by the bisection lemma.
+\end{proof}
+
+\begin{corollary}
+Assume the theorem of Matoya, and let $\varepsilon>0$ be fixed. Given a live cycle $C_0$, one can do one of the following:
+\begin{itemize}
+\item certify that $C_0$ is optimal;
+\item produce $L\le\mu\le L+\Delta$ with $\Delta\le\delta/(4N\mathcal T)$, a verified potential, and a pruned graph $G'$ with the three properties of the pruning lemma.
+\end{itemize}
+This uses $O_\varepsilon(N^{1+\varepsilon}\log N)$ operations, plus one expected-cost call of the negative-SSSP procedure, whose cost is accounted for in Section~\ref{mm:fast}. All randomness is verified, so the procedure is Las Vegas and strongly polynomial in the input magnitudes.
+\end{corollary}
+
+\begin{proof}
+Compute $U=c(C_0)/t(C_0)$ by one division by a positive integer, and evaluate $F(U)$. Then apply the bisection and pruning lemmas. There are $O(\log N)$ matching calls, each costing $O_\varepsilon(N^{1+\varepsilon})$. The potential verification costs $O(N)$. In the mean case $\mathcal T=N$, so the width satisfies $\Delta\le -F(U)/(4N^3)\le\delta/(4N^2)$.
+\end{proof}
+
+\section{Compressed weak expander decomposition}\label{mm:weak}
+
+Fix one active batch. Its input is a family of vertex-disjoint active graphs $H_{\mathrm{root}}$ of the degree-reduced instance, which has maximum degree $O(1)$. Isolated vertices are removed. Let $H$ be the total number of arcs, so there are $O(H)$ vertices.
+
+For each $H_{\mathrm{root}}$ fix the even integer weight $d(v)=2\deg_{H_{\mathrm{root}}}(v)\in[2,O(1)]$. Every recursive subgraph $K$ of this batch uses the restriction $d|_K$, and $d$ is never recomputed inside the recursion. Write $d(X)=\sum_{v\in X}d(v)$, and let $E(X,Y)$ be the set of arcs from $X$ to $Y$.
+
+Between batches, $d$ is recomputed from the remaining active incidences. Hence $d$ is pointwise nonincreasing over the whole run, and the vertex partition only refines. Here $\varphi\in(0,1)$ is a reciprocal-integer scale parameter, the number of cut-matching rounds is $T=\log^{O(1)}N$, and $\kappa=O(\log^2N/\varphi)$.
+
+\paragraph{One recursion node.}
+On the current recursive graph $K$ we run the general-demand branch of the cut-matching decomposition of \cite[Thm.~5.1]{fll} (see Remark~5.22 and \S5.5 there), with an exact maximum-flow oracle. The bounded-height degree-demand branch is not used. The procedure returns disjoint sets $C_1,\dots,C_\ell$. Put $R_1=K$ and $R_{j+1}=R_j\setminus C_j$. Then for every $j$,
+\[
+\min\{|E(C_j,R_{j+1})|,|E(R_{j+1},C_j)|\}\le 3\varphi\min\{d(C_j),d(R_{j+1})\},\qquad d(C_j)\le\tfrac23 d(K).
+\]
+Moreover, for an absolute constant $c\in(0,\frac13]$, one of two cases holds.
+\begin{enumerate}
+\item[(i)] Early termination: $d(K\setminus R_{\ell+1})\ge c\,d(K)$.
+\item[(ii)] Mixing: $A:=R_{\ell+1}$ is such that $d|_A$ mixes in the original $K$ with congestion $\kappa$. That is, every demand pair $0\le b,b'\le d|_A$ with $\|b\|_1=\|b'\|_1$ is routable in $K$ with congestion $\kappa$.
+\end{enumerate}
+We recurse on every $C_j$. In case (i) we also recurse on $R_{\ell+1}$. In case (ii), $A$ becomes a terminal piece with a pointer to its parent $K$, so each $K$ has at most one terminal child.
+
+The two displayed inequalities, and the mass inequality of case (i), are checked directly in $O(|E(K)|)$ time; on failure the node is rerun. The mixing property in (ii) is not checked. It enters only as a success-probability estimate for the verified flows constructed below.
+
+\paragraph{Freezing and order.}
+For each $j$, all arcs between $C_j$ and $R_{j+1}$ are frozen. The sparser direction (ties broken arbitrarily) is added to $S$, and the opposite direction $D_j$ is retained. The side from which the $D_j$ arcs leave is placed first: $\mathrm{ord}(R_j)$ is $\mathrm{ord}(C_j)\cdot\mathrm{ord}(R_{j+1})$ or $\mathrm{ord}(R_{j+1})\cdot\mathrm{ord}(C_j)$ accordingly. The order $\mathrm{ord}(R_{\ell+1})$ is either the single terminal piece or the recursive order. No arc is ever unfrozen or reclassified.
+
+\begin{lemma}\label{mm:weak-structure}
+\begin{enumerate}
+\item Every recursive child of $K$ has $d$-mass at most $(1-c)\,d(K)$.
+\item The recursion depth is $O(\log N)$.
+\item The graphs at one recursion level are vertex-disjoint.
+\item In the final order of the pieces, every frozen arc not in $S$ goes from an earlier piece to a later one. Hence the quotient on the current active pieces after deleting $S$ is acyclic, and this persists over all later batches.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), $d(C_j)\le\frac23d(K)\le(1-c)d(K)$. In case (i), $d(R_{\ell+1})\le(1-c)d(K)$.
+
+For (2), every nonempty $K$ satisfies $2\le d(K)\le 4H$, so (1) gives depth $O(\log N)$.
+
+For (3), the children of a node partition a subset of it.
+
+For (4), take an arc $e$ between distinct final pieces. It is frozen at exactly one split, namely the first one that separates its endpoints, at which they lie in $C_j$ and $R_{j+1}$. Concatenation keeps all pieces below $C_j$ on one side of all pieces below $R_{j+1}$. So if $e\notin S$, then $e\in D_j$ points forward. In a later batch each piece is replaced by an ordered concatenation of its subpieces, which preserves all earlier constraints.
+\end{proof}
+
+\begin{lemma}\label{mm:weak-sparse}
+Over the whole algorithm, $|S|=O(\varphi N\log N)$.
+\end{lemma}
+
+\begin{proof}
+Give each vertex $d(v)$ tokens. Pay for the arcs added to $S$ at split $j$, at most $3\varphi\min\{d(C_j),d(R_{j+1})\}$ of them, by charging $3\varphi$ to each token on the smaller side.
+
+The cell containing a token can only shrink, and $d$ only decreases. Therefore the current $d$-mass of that cell is nonincreasing over time. At each charge this mass at least halves.
+
+The mass is at most $4m_0$, where $m_0=O(N)$ is the initial number of arcs. It is at least $1$ while the token exists, and tokens are never created. So every token is charged $O(\log N)$ times, which gives $|S|\le 3\varphi\cdot 4m_0\cdot O(\log N)$.
+\end{proof}
+
+\begin{lemma}\label{mm:weak-flow}
+\begin{enumerate}
+\item Every flow instance of the recursion becomes, after scaling, an integral instance with capacities at most $U$, where $\log U=\log^{O(1)}N$. The instance does not depend on the real input costs.
+\item The whole recursion of the batch runs in expected $H^{1+o(1)}\log^{O(1)}N$ time, Las Vegas.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Capacities are integers polynomial in $N$, coming from $d$ and the congestion bounds. Weighted bisections of partially deleted demands produce at most a halving per round. In round $t$ the demand $d_t$ is the minimum of the integer-scaled in- and out-marginal amounts, so its denominators are powers of two at most $2^t$. Scaling by $2^T$ yields integers bounded by $U=2^T\mathrm{poly}(N)$, so $\log U=O(T+\log N)$.
+
+The exact maximum-flow algorithm of \cite{cklpgs} solves an instance with $m$ arcs in $m^{1+o(1)}\log U$ time with high probability. Every output is verified:
+\begin{itemize}
+\item check capacities, conservation and demands of the integral flow;
+\item compute the residual set reachable from the source, which is an actual cut of value equal to the flow value.
+\end{itemize}
+On failure the instance is rerun, so the flow step is Las Vegas.
+
+Each node uses $T$ flows on $O(|E(K)|)$ arcs. By Lemma~\ref{mm:weak-structure}(3) one level has $\sum|E(K)|\le H$, and there are $O(\log N)$ levels. Arithmetic on these $\log^{O(1)}N$-bit integers and the decompositions of Section~\ref{mm:ropes} add only $\log^{O(1)}N$ factors.
+\end{proof}
+
+\paragraph{Fresh full matchings through the parent.}
+Let $A$ be a terminal piece with parent $K$ and $|A|\ge2$. A singleton piece needs no routes; any self-loop at such a vertex is itself a cycle and is handled directly.
+
+On the vertex set $A$ with weights $d|_A$ we run $T$ rounds of the no-deletion cut-matching game of \cite{fll}. In round $t$ the cut player outputs integral $b_t,b'_t\ge0$ with $b_t+b'_t=d|_A$ and $\|b_t\|_1=\|b'_t\|_1=d(A)/2$. This is possible since $d(A)$ is even; a vertex split across the bisection receives integral portions.
+
+Two flow problems are solved in the whole graph $K$:
+\begin{itemize}
+\item the forward problem has supply $b_t$ and demand $b'_t$;
+\item the reverse problem has supply $b'_t$ and demand $b_t$.
+\end{itemize}
+In both, the vertices of $K\setminus A$ have zero demand and the original arcs have capacity $\lceil\kappa\rceil$. A routed portion from $v$ to itself is a zero-length loop. No deletion or cut step occurs.
+
+\begin{lemma}\label{mm:weak-matching}
+Suppose case (ii) holds for $K$. Then:
+\begin{enumerate}
+\item Both full flows are feasible and have integral optima.
+\item Their path decompositions define an Eulerian multigraph $W$ on $A$ with in- and out-degree $T\,d(v)$ at every vertex.
+\item With high probability, $W$ is an expander with respect to $d$ in the sense of \cite{fll}, of conductance $\Omega(\log^{-O(1)}N)$.
+\item The lazy walk on $W$ mixes pointwise in $L=\log^{O(1)}N$ steps to $\pi(v)=d(v)/d(A)=\Theta(1/|A|)$.
+\end{enumerate}
+If a verified maximum flow has value below $d(A)/2$, then its verified cut certifies infeasibility, and the trial is rejected and rerun.
+\end{lemma}
+
+\begin{proof}
+For (1), mixing of $d|_A$ in $K$ gives fractional routings with congestion $\kappa\le\lceil\kappa\rceil$. Integrality of maximum flow with integer capacities then gives integral optima.
+
+For (2), each unit path from $v$ to $u$ yields an arc $(v,u)$ of $W$ embedded by that path. In round $t$, vertex $v$ gains out-degree $b_t(v)+b'_t(v)=d(v)$ and in-degree $d(v)$, counting both directions together.
+
+For (3), the cut-player analysis of \cite{fll} concerns only the matching matrices. Hence it is unaffected by which network supplies the full matchings, and with no removals it gives the expansion guarantee.
+
+For (4), pointwise mixing in $L$ steps follows as in Section~\ref{mm:birthday}. That bound is used only for success probabilities.
+\end{proof}
+
+Each $K$ has at most one $A$ and runs $2T$ verified flows with $\log U=O(\log N)$. For these polynomial bounds the deterministic algorithm of arXiv:2309.16629 also suffices. Summed over the levels, all graphs $W$ and their compressed embeddings cost $H^{1+o(1)}\log^{O(1)}N$.
+
+Within $K$, every arc carries at most $2T\lceil\kappa\rceil$ embedding paths. Every arc lies in at most one $K$ per level. So the embedding congestion of the batch is $O(T\kappa\log N)=O(\log^{O(1)}N/\varphi)$.
+
+\subsection{Compressed flow-path extraction}\label{mm:ropes}
+
+The input is a digraph with $O(q)$ vertices and arcs, a source $s$ with no entering arcs, and a sink $t$ with no leaving arcs. It carries a flow $f\ge0$ that satisfies conservation outside $\{s,t\}$, possibly contains circulations, and is integral after dyadic scaling.
+
+Keep residual amounts $g$, initially $g=f$. An arc is \emph{live} if $g>0$. Since $g$ only decreases, dead arcs stay dead, and zero-flow arcs are dead from the start.
+
+\paragraph{Data structure.}
+A link-cut tree over vertex nodes and edge nodes stores a forest $F$ of selected live arcs. Each selected arc is the parent arc of its tail, oriented from child to parent. Edge nodes carry the value $g(e)$, and vertex nodes carry $+\infty$. The aggregates are path minimum, argmin, and lazy path addition. A monotone pointer $p(v)$ scans the out-arcs of each vertex $v$.
+
+\paragraph{The extraction loop.}
+Each iteration sets $r=\mathrm{root}(s)$ and acts as follows.
+\begin{enumerate}
+\item[(a)] If $r=t$:
+  \begin{itemize}
+  \item call $\mathrm{access}(s)$ and let $\gamma$ be the path minimum;
+  \item emit the pair $(\rho,\gamma)$, where $\rho$ is the snapshot defined below;
+  \item add $-\gamma$ along the path;
+  \item while the path minimum is $0$, cut its argmin arc, which is now dead.
+  \end{itemize}
+\item[(b)] If $r\ne t$, advance $p(r)$ past dead arcs.
+  \begin{itemize}
+  \item If the out-arcs of $r$ are exhausted, stop.
+  \item Otherwise let $e=(r,w)$ be the arc at the pointer. If $\mathrm{root}(w)\ne r$, link $e$.
+  \item If $\mathrm{root}(w)=r$, then $e$ together with the forest path from $w$ to $r$ is a simple directed cycle. Subtract its minimum $\gamma$ from $e$ and from the path, without emitting anything. Cut the selected arcs that became zero. If $g(e)>0$, then a selected arc on the path from $w$ to $r$ was cut, so $w$ left the tree of $r$; link $e$. Otherwise $e$ is dead.
+  \end{itemize}
+\end{enumerate}
+
+\begin{lemma}\label{mm:ropes-extract}
+The loop performs $O(q)$ link-cut-tree operations and runs in $O(q\log q)$ time. It emits at most $q$ simple $s$--$t$ paths with positive multiplicities. These multiplicities sum to the value of $f$, and on every arc the total multiplicity is at most $f(e)$.
+\end{lemma}
+
+\begin{proof}
+The loop maintains three invariants:
+\begin{itemize}
+\item $g\ge0$, and conservation holds outside $\{s,t\}$;
+\item every selected arc is live, and $F$ is a forest;
+\item every arc before a pointer $p(v)$ is dead.
+\end{itemize}
+
+\emph{Stopping.} Suppose the loop stops at $r\ne s$, and recall $r\ne t$. Then the last selected arc into $r$ is live, so the out-amount of $g$ at $r$ is positive. No out-arc of $r$ is selected, because $r$ is a root, so some live arc lies at or after $p(r)$, a contradiction. Hence the loop stops only when $s$ has no live out-arcs.
+
+\emph{Value.} No cycle contains $s$, since $s$ has no entering arcs. So the whole out-amount of $s$ was removed by emissions, and the multiplicities sum to the value of $f$.
+
+\emph{Termination count.} Every emission and every cycle cancellation kills an arc. A cut happens only to a dead arc, so every arc is linked at most once. Pointer advances total $O(q)$. Hence there are $O(q)$ iterations and $O(q)$ link-cut-tree operations, each of amortized cost $O(\log q)$.
+
+\emph{Paths.} Paths of $F$ are simple, multiplicities are integral, and $g\ge0$ bounds the total multiplicity on each arc by $f(e)$. Each emission kills an arc, so at most $q$ paths are emitted.
+
+\emph{Leftover.} At the end the residual $g$ is a circulation and is discarded. These are the zero cycles, which are never emitted.
+\end{proof}
+
+\paragraph{Path snapshots.}
+Every splay node $x$ stores a reference $\rho(x)$ to an immutable rope, given by a pointer together with an orientation bit. Each edge node owns a permanent leaf, and vertex nodes contribute the empty sequence.
+
+Every pull at $x$ sets $\rho(x)$ to the concatenation of $\rho(\mathrm{left})$, the leaf of $x$, and $\rho(\mathrm{right})$, omitting empty operands. This creates at most two new binary nodes from existing ropes, and no old node is ever copied or modified.
+
+Every rope node stores four pieces of metadata:
+\begin{itemize}
+\item its length;
+\item the first and last original-arc endpoints;
+\item the real cost sum;
+\item the transit-time sum.
+\end{itemize}
+Supersource and supersink leaves have zero sums and no original metadata. The orientation bit reverses the sequence order and swaps first and last, but never changes arc identities. Our operations ($\mathrm{root}$, $\mathrm{access}$, linking a root as a child, and cutting a parent arc) never evert, so reversal bits are needed only for the emission below.
+
+\begin{lemma}\label{mm:ropes-snap}
+\begin{enumerate}
+\item The loop allocates $O(q\log q)$ rope nodes in $O(q\log q)$ time.
+\item At an emission, the reference read after $\mathrm{access}(s)$, with its orientation flipped, denotes exactly the $s$--$t$ path in $s$-to-$t$ order, and it continues to do so forever.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), pulls are $O(1)$ per rotation, access, link and cut, so their number is $O(q\log q)$ amortized.
+
+For (2), after $\mathrm{access}(s)$ the root splay tree holds exactly the path from $s$ to the root $t$, in in-order from shallow to deep, that is, with the $t$ side first. Its rope lists these edge nodes, and the flipped orientation gives the $s$-to-$t$ order. Later changes allocate new nodes only, so the snapshot is immutable.
+\end{proof}
+
+The ropes form a shared DAG rather than a list of paths. In a full rerun of the flows of Lemma~\ref{mm:weak-matching}:
+\begin{itemize}
+\item the supersource and supersink leaves give the endpoints of the corresponding $W$-arc;
+\item a path with no original arcs is a loop;
+\item since $\gamma\le b_t(v)\le d(v)=O(1)$, each pair $(\rho,\gamma)$ splits into $\gamma$ unit $W$-arcs sharing $\rho$, which costs $O(q)$ in total.
+\end{itemize}
+For the partial flows of the weak decomposition, $(\rho,\gamma)$ stays compressed, with a dyadic $\gamma$ of $\log^{O(1)}N$ bits. The cut player reads only endpoints and multiplicities, so it needs no expansion.
+
+\begin{lemma}\label{mm:ropes-expand}
+Expanding a rope with $\ell$ leaves takes $O(\ell)$ time, independently of nesting or sharing.
+\end{lemma}
+
+\begin{proof}
+Use a stack-based traversal that composes orientation bits by XOR along the descent. Every internal node has two nonempty children, so the unfolded traversal is a full binary tree with $2\ell-1$ nodes.
+
+During the traversal, artificial leaves are omitted. Consecutive endpoints are verified, together with the stored length, cost and time sums. Every leaf is an arc of the current batch graph, because ropes are discarded at the end of the batch.
+\end{proof}
+
+\begin{lemma}\label{mm:ropes-occ}
+Keep a counter $\mathrm{occ}(e)$ for every original arc of the batch. Each expansion request for a sampled $W$-arc occurrence is processed as follows: expand its rope fully, increment $\mathrm{occ}$ along its original leaves, and declare overflow if some counter exceeds the cap $\Lambda=\log^{O(1)}N$ used in Section~\ref{mm:sample}. Overflow ends the current sampling round.
+
+Then a round with $R$ requests costs $O(R+(\Lambda+1)H)$, which is $O(R+H\log^{O(1)}N)$.
+\end{lemma}
+
+\begin{proof}
+Before the overflowing request all counters are at most $\Lambda$, so at most $\Lambda H$ leaves have been expanded. The final request expands a simple path, which has at most $H$ original leaves. Each request also incurs $O(1)$ overhead, including loops, and Lemma~\ref{mm:ropes-expand} bounds each expansion by its length.
+\end{proof}
+
+\begin{theorem}\label{mm:weak-batch}
+For one active batch with $H$ arcs, the following are computed in expected $H^{1+o(1)}\log^{O(1)}N$ arithmetic operations, Las Vegas:
+\begin{itemize}
+\item the verified refinement and order of Lemma~\ref{mm:weak-structure};
+\item the additions to $S$ accounted for by Lemma~\ref{mm:weak-sparse};
+\item the terminal pieces with their parent pointers;
+\item the graphs $W$ with rope embeddings of congestion $O(\log^{O(1)}N/\varphi)$.
+\end{itemize}
+Sampled expansions cost an additional $O(R+H\log^{O(1)}N)$. All numerical ranges in these steps are determined by $N$ alone, and the real costs enter only through rope sums.
+\end{theorem}
+
+\begin{proof}
+Combine Lemmas~\ref{mm:weak-structure}--\ref{mm:ropes-occ}. All flows are verified by their cuts and loads, and all splits by direct checks.
+\end{proof}
+\section{Low-congestion return routes in the witness graph}\label{mm:birthday}
+
+Consider a terminal piece $A$ of a weak decomposition, with $s=|A|$ and bounded integer weights $2\le d(v)\le 2\Delta$ inherited from its parent. Its full matching graph $W$ has in- and out-degree $Td(v)$ at every vertex, by Lemma~\ref{mm:weak-matching}. Let $J$ be the original active arcs internal to $A$; their count is $h_J$. Degrees in $J$ are at most $d(v)/2$, so the origin measures needed below are dominated by $d$. The cut-matching expansion guarantee supplies a lower bound $c_2\min(d(U),d(A\setminus U))$ on the directed cut-copy count in $W$, where $c_2$ is at least inverse polylogarithmic. The paths embedding the copies of $W$ lie in its recorded parent, not necessarily in $A$. They are stored by Section~\ref{mm:ropes}.
+
+For $s$ at most $C_1\log^2 N$ use a breadth-first search in $W$ from the head of each sampled nonloop arc to its tail; if no route is found, reject the attempt. The walk has at most $s$ arcs, and the total candidate load on any $W$-copy is polylogarithmic because $h_J\le\Delta s$. For a singleton loop, the loop itself is a witness. For larger pieces, the following random walk analysis yields low expected load of selected routes. Definitions and probability bounds use $d(V)$ with $V=A$. The constants may absorb polylogarithmic conductance guarantees; all overhead remains polylogarithmic.
+\subsection{Stationary law and lazy mixing}
+
+Let $R$ step from $x$ along a uniformly random one of the $Td(x)$ out-copies, and let $\bar R$ step along a uniformly random in-copy, that is, a step in reversed $W$. Set $P=(I+R)/2$ and $\bar P=(I+\bar R)/2$, and let $\pi(v)=d(v)/d(V)$.
+
+By Lemma~\ref{mm:weak-matching}(2), $\pi(x)R(x,y)=m(x,y)/(Td(V))$, where $m$ counts copies. Hence $\pi$ is stationary for $R$ and $\bar R$, and $\bar P$ is the $L^2(\pi)$-adjoint of $P$. Since $2\le d\le2\Delta$, we have $1/(\Delta s)\le\pi\le\Delta/s$.
+
+\begin{lemma}\label{lem:mix}
+Let $\lambda=c_2^2/(8T^2)$ and $L=2\lceil\lambda^{-1}\ln(10\Delta N)\rceil=O(T^2\log N)$. Then $0.9\pi(y)\le P^L(x,y)\le1.1\pi(y)$ for all $x,y$, and the same holds for $\bar P$.
+\end{lemma}
+
+\begin{proof}
+Write $\langle f,g\rangle=\sum\pi fg$. By Jensen and stationarity, $\|Rf\|^2\le\|f\|^2$. Hence
+\[
+\|Pf\|^2=\tfrac14\bigl(\|f\|^2+2\langle f,Rf\rangle+\|Rf\|^2\bigr)\le\tfrac12\bigl(\|f\|^2+\langle f,Rf\rangle\bigr)=\langle f,Qf\rangle,
+\]
+where $Q=(P+\bar P)/2$. The same bound holds for $\bar P$, because $\langle f,\bar Rf\rangle=\langle f,Rf\rangle$. Note that $Q$ is reversible and lazy.
+
+Now take $\pi(U)\le1/2$. The ergodic flow of $Q$ out of $U$ is the average of the $P$-flows $U\to\bar U$ and $\bar U\to U$. These are equal by Lemma~\ref{mm:weak-matching}(2), and each is $|E_W(U,\bar U)|/(2Td(V))\ge c_2\pi(U)/(2T)$. So the conductance of $Q$ is at least $c_2/(2T)$, and the reversible Cheeger inequality gives spectral gap at least $\lambda$. For mean-zero $f$ we therefore get $\|Pf\|^2,\|\bar Pf\|^2\le(1-\lambda)\|f\|^2$; mean zero is preserved because $\pi$ is stationary.
+
+The density $h_t$ of $P^t(x,\cdot)$ evolves by $h_{t+1}=\bar Ph_t$, and the density $k_t$ of $\bar P^t(y,\cdot)$ evolves by $k_{t+1}=Pk_t$. Moreover $\|h_0-1\|^2,\|k_0-1\|^2\le1/\pi_{\min}\le\Delta s$.
+
+With $a=L/2$ we have $P^L(x,y)/\pi(y)=\langle h_a,k_a\rangle$. By Cauchy--Schwarz,
+\[
+|P^L(x,y)/\pi(y)-1|=|\langle h_a-1,k_a-1\rangle|\le(1-\lambda)^{L/2}\Delta s\le e^{-\lambda L/2}\Delta N\le1/10.
+\]
+The argument for $\bar P$ is symmetric. Reversibility of $W$ is not assumed.
+\end{proof}
+
+\subsection{Birthday collisions}
+
+Fix a demand $e=(u,v)$ with $u\ne v$ and let $R_0=\lceil C_0\sqrt{s\ln N}\rceil$. We sample $R_0$ forward $P$-walks of length $L$ from $v$, with endpoints $X_i$, and $R_0$ backward $\bar P$-walks from $u$, with endpoints $Y_j$. All samples are independent, within and across demands.
+
+If some $X_i=Y_j$, we take the lexicographically first such pair by sorting the endpoints, in time $O(R_0\log R_0)$. Let $\omega_e$ be forward walk $i$ followed by the reversal of backward walk $j$, with lazy steps dropped. This is a walk $v\to u$ in $W$ of at most $2L$ arcs. If no pair collides, the demand fails.
+
+Each demand takes time $O(R_0L+R_0\log R_0)=\tilde O(\sqrt s)$, so all demands take $\tilde O(h_J\sqrt s)$.
+
+Let $C=1.1\Delta$ and $c=0.9/\Delta$. By Lemma~\ref{lem:mix}, every endpoint lands on each vertex with probability in $[c/s,C/s]$. Choose $C_0$ with $cC_0^2\ge40$, and $C_1$ large enough that $s\ge C_1\log^2N$ implies $R_0\le s/(4C)$ and $R_0\ge160\ln N$.
+
+\begin{lemma}\label{lem:bday}
+Each demand fails with probability at most $2N^{-20}$.
+\end{lemma}
+
+\begin{proof}
+Conditioned on $X_1,\dots,X_{i-1}$, the endpoint $X_i$ repeats an earlier one with probability at most $CR_0/s\le1/4$. So the number of repeats is dominated by $\mathrm{Bin}(R_0,1/4)$. By Hoeffding, it reaches $R_0/2$ with probability at most $e^{-R_0/8}\le N^{-20}$.
+
+Otherwise the set $Z$ of distinct forward endpoints has $|Z|\ge R_0/2$. Given the forward walks, each $Y_j$ independently lies in $Z$ with probability at least $cR_0/(2s)$. Therefore all $Y_j$ miss $Z$ with probability at most $e^{-cR_0^2/(2s)}\le N^{-cC_0^2/2}\le N^{-20}$.
+\end{proof}
+
+\subsection{Congestion of the selected walks}
+
+For a copy $a$ of $W$, let $Z_{e,a}$ be the number of occurrences of $a$ in $\omega_e$, with $Z_{e,a}=0$ if demand $e$ fails. We count congestion on the selected walks only, not on all samples. Let $M=2CC_0^2L\ln N/T=O(T\log^2N)$.
+
+\begin{lemma}\label{lem:cong}
+For every copy $a$, $\sum_e\mathbb E[Z_{e,a}]\le M$.
+\end{lemma}
+
+\begin{proof}
+Let $N_i(a)$ count the traversals of $a$ by forward walk $i$. The selected pair collides, so the forward part of $\omega_e$ contains $a$ at most $\sum_{i,j}N_i(a)\mathbf 1[X_i=Y_j]$ times; this holds for any selection rule.
+
+Condition on the entire forward walk $i$. The independent endpoint $Y_j$ equals $X_i$ with probability at most $C/s$. Hence the expected forward count is at most $(CR_0^2/s)\,\mathbb E N^{(v)}(a)$, where $N^{(v)}(a)$ counts traversals of $a$ by a single walk from $v$.
+
+Now sum over demands. The start measure is $\mu_0(x)=\mathrm{in}_J(x)\le d(x)/2=\tfrac{d(V)}2\pi(x)$. Domination by a multiple of $\pi$ is preserved by $P$, so $\mu_t\le\tfrac{d(V)}2\pi$ for all $t$. A step at $x=\mathrm{tail}(a)$ uses $a$ with probability $1/(2Td(x))$. So $\sum_e\mathbb E N^{(\mathrm{head}\,e)}(a)\le\sum_{t<L}\tfrac{d(V)}2\pi(x)/(2Td(x))=L/(4T)$.
+
+The backward part is symmetric: use $\bar P$, the start measure $\mathrm{out}_J$, and traversal of $a$ against its direction at $\mathrm{head}(a)$. Finally, $R_0^2\le4C_0^2s\ln N$.
+\end{proof}
+
+For fixed $a$, the variables $Z_{e,a}\in[0,2L]$ are independent over $e$. Apply the Chernoff bound $\Pr[\sum Y\ge\tau]\le2^{-\tau}$, valid for independent $Y\in[0,1]$ and $\tau\ge2e\,\mathbb E\sum Y$, to $Y=Z/(2L)$.
+
+This gives $\Pr[\sum_eZ_{e,a}\ge k^*]\le N^{-30}$ with $k^*:=2eM+60L\log_2N=O(T^2\log^2N)$. A union bound over the $4Th_J\le N^2$ copies shows that with probability at least $1-N^{-28}$, every copy occurs at most $k^*$ times in total.
+
+
+
+\section{Sampling cycle origins and amortizing progress}\label{mm:sample}
+
+Throughout, $G=(V,E)$ is the bounded-degree port-split graph. It has $N$ vertices, $|E|=O(N)$ arcs, real weights $w$, and transit times $\tau\colon E\to\{0,\ldots,t_{\max}\}$. Every cycle $C$ satisfies $\tau(C)\ge 1$, and the minimum mean ratio $\mathrm{OPT}=\min_C w(C)/\tau(C)$ equals that of the original input.
+
+A nonempty closed walk $W$ decomposes into simple cycles. Each of these cycles has at most $N$ arcs and transit at least $1$. Hence
+\begin{equation}\label{eq:mm-hops}
+\tau(W)\ge 1,\qquad \operatorname{hop}(W)\le N\,\tau(W),\qquad \frac{w(W)}{\tau(W)}\ge \mathrm{OPT}.
+\end{equation}
+
+The \emph{active measure} $H$ is the number of arcs that are internal to active pieces. A batch begins with $H>H_0$. It computes the verified weak partition of Section~\ref{mm:weak}, obtained from the exact-flow branch of \cite{fll}. All flow problems in that branch have dyadic capacities of polylogarithmic bit length and are solved exactly by \cite{cklpgs}. No directed multicommodity routing theorem is assumed.
+
+Each new terminal piece $A$ carries its recorded parent $K(A)$. This parent lies inside the pre-batch active piece $P(A)$. Let $H'$ be the number of arcs internal to the new terminal pieces. Arcs crossing the new partition leave the active measure: sparse-direction arcs join the exception set $S$, and all others are frozen. Neither kind ever re-enters an active list.
+
+\paragraph{Route facts.}
+We use the following facts from Sections~\ref{mm:ropes} and~\ref{mm:birthday}. Fix the partition and the parent networks $W$. Each internal arc $e=(u,v)$ of a terminal piece $A$ has a seed $\xi_e$, from which the birthday method produces either a $v$-to-$u$ route $R_e(\xi_e)$ or a declared failure.
+
+\begin{enumerate}
+\item[(R1)] \emph{Locality.} Every arc of $R_e$ is an arc internal to $P(A)$ that was active at the start of the batch. Thus $R_e$ avoids every arc frozen, deleted, or placed in $S$ in an earlier batch. It may use arcs that cross the \emph{new} partition.
+\item[(R2)] \emph{Per-origin multiplicity.} There is $M=O(\operatorname{polylog}N)$ such that every arc $f$ occurs at most $M$ times in the closed walk $e\cdot R_e$. Indeed, $R_e$ consists of $O(\operatorname{polylog}N)$ simple embedding paths and direct arcs.
+\item[(R3)] \emph{Physical load.} Let $X_{e,f}$ be the number of occurrences of $f$ in $e\cdot R_e(\xi_e)$, with $X_{e,f}=0$ on failure. Then $\sum_e\mathbb E[X_{e,f}]\le\kappa=O(\phi^{-1}\operatorname{polylog}N)$. This bound sums the embedded-arc congestion $O(\phi^{-1}\operatorname{polylog}N)$ over the $O(\log N)$ parent occurrences of $f$, using the stationary first-moment bound with start multiplicity at most $d(v)$. The origin arc itself is included.
+\item[(R4)] \emph{Cost and success.} Producing $R_e$ takes $O(\sqrt{|A|}\operatorname{polylog}N)$ operations in the worst case, because walks have fixed budgets. Failure has probability at most $N^{-C_0}$ for any fixed $C_0$ after adjusting the polylogarithm.
+\end{enumerate}
+
+Let $\phi=\varphi$ be the reciprocal-integer scale parameter. Let $p=2^{-\lceil\log_2(1/\phi)\rceil}\in(\phi/2,\phi]$, so that a $\mathrm{Bernoulli}(p)$ variable is realized exactly from fair bits. Fix $C\ge 1$ and set
+\[
+t_0=\max\{2e\,p\kappa/M,\;(C+2)\log_2N\},\qquad \Lambda=Mt_0=O(\operatorname{polylog}N),
+\]
+using $p\kappa\le\phi\kappa=O(\operatorname{polylog}N)$. Let $H_0=\lceil \phi^{-1}\log^{C_H}N\rceil$, with $C_H$ large enough that $pH\ge 12(C+1)\ln N$ whenever $H>H_0$.
+
+\begin{lemma}[Origin sampling]\label{lem:mm-sample}
+Suppose $H'>H_0$. Before any route is generated, draw independent $B_e\sim\mathrm{Bernoulli}(p)$ for all internal arcs $e$, and let all seeds $\xi_e$ be independent of one another and of $(B_e)$. Let $\Sigma=\sum_eB_e$ and $Y_f=\sum_eB_eX_{e,f}$. Then, with probability at least $1-O(N^{-C})$, the following hold simultaneously:
+\begin{enumerate}
+\item[(a)] $pH'/2\le\Sigma\le 3pH'/2$;
+\item[(b)] every sampled route succeeds;
+\item[(c)] $Y_f\le\Lambda$ for every $f\in E$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For the analysis, every origin has a seed. The algorithm reads $\xi_e$ only when $B_e=1$, so its output has the same distribution.
+
+(a) The multiplicative Chernoff bound gives $\Pr[|\Sigma-pH'|>pH'/2]\le 2e^{-pH'/12}\le 2N^{-(C+1)}$, since $pH'>pH_0$.
+
+(b) This follows from (R4) with $C_0=C+2$ and a union bound over the $O(N)$ origins. No individual piece needs a nonempty sample.
+
+(c) Fix $f$. The variables $Z_e=B_eX_{e,f}/M$ lie in $[0,1]$ by (R2). They are independent across $e$, because the pairs $(B_e,\xi_e)$ are independent. Their mean sum satisfies $\mu=p\sum_e\mathbb E[X_{e,f}]/M\le p\kappa/M$, using the independence of $B_e$ and $\xi_e$ and (R3).
+
+For independent $[0,1]$ variables and $t\ge 2e\mu$, we have $\Pr[\sum Z_e\ge t]\le 2^{-t}$; identical distributions are not needed. Taking $t=t_0$ gives $\Pr[Y_f>\Lambda]\le N^{-(C+2)}$. A union bound over the $O(N)$ arcs completes the proof.
+
+The bounded-term form (R2) is essential here. A Chernoff bound with full route lengths as the term range would not give a polylogarithmic cap.
+\end{proof}
+
+\paragraph{A verified attempt.}
+An attempt proceeds as follows.
+\begin{enumerate}
+\item Draw $(B_e)$. Reject if $\Sigma\notin[pH'/2,3pH'/2]$. This happens before any route is generated.
+\item Run the birthday method for each sampled $e$, and reject on any failure.
+\item Expand each closed walk $e\cdot R_e$ into original arcs. Check that consecutive arcs are incident, that the walk closes, and that each arc is a pre-batch active arc internal to $P(A)$. Increment a counter $c_f$ for each occurrence, and abort as soon as some $c_f>\Lambda$.
+\item Check $\tau(e\cdot R_e)\ge 1$.
+\end{enumerate}
+An attempt that passes all four steps is \emph{accepted}. Its closed walks are the \emph{witnesses}.
+
+The expansion visits only pre-batch active arcs and aborts at the first overflow, so it performs at most $\Lambda H+1$ steps. The cost of one attempt is therefore
+\begin{equation}\label{eq:mm-attempt}
+O(H\operatorname{polylog}N)+O(pH'\sqrt N\operatorname{polylog}N).
+\end{equation}
+
+By Lemma~\ref{lem:mm-sample}, each attempt is accepted with probability at least $1/2$ for large $N$. Rejected attempts are retried with fresh randomness, so the expected number of attempts is at most $2$. Every structural property used below is checked directly. Randomness therefore affects only the work, never correctness or the progress bounds.
+
+\paragraph{Pruning against the witnesses.}
+Let $U$ be the minimum mean over the witnesses. By \eqref{eq:mm-hops}, $U\ge\mathrm{OPT}$. Test the feasibility of $w-U\tau$ on the entire current residual graph, including frozen and $S$ arcs, using \cite{hllz}.
+
+\emph{Feasible case.} Then $U=\mathrm{OPT}$. A witness of mean $U$ decomposes into simple cycles, and one of them has mean at most $U$. That simple cycle, together with the potential, is the exact final certificate. Stop.
+
+\emph{Infeasible case.} Now $\delta^*=U-\mathrm{OPT}>0$. Apply the bracket of Section~\ref{mm:gap}, using $\mathcal T=Nt_{\max}$ for the largest possible simple-cycle transit. The matching value is $F<0$ and
+\[
+-F/\mathcal T\le\delta^*\le-F.
+\]
+After $O(\log N)$ threshold tests (since $t_{\max}$ is polynomially bounded in $N$), obtain $L\le\mathrm{OPT}\le R$ with $\Delta=R-L\le \delta^*/(4N\mathcal T)$ and a verified feasible potential $\pi$ at $L$. Write $s(a)=w(a)-L\tau(a)+\pi(\mathrm{tail}\,a)-\pi(\mathrm{head}\,a)$. Delete every arc with $s(a)>\mathcal T\Delta$.
+
+\begin{lemma}\label{lem:mm-prune}
+No optimal simple cycle loses an arc, so $\mathrm{OPT}$ is unchanged. Every witness loses at least one arc occurrence.
+\end{lemma}
+\begin{proof}
+An optimal simple cycle $C$ has $s(C)=\tau(C)(\mathrm{OPT}-L)\le\mathcal T\Delta$. Nonnegative slacks imply every one of its arcs survives. For a witness $W$, its slack is at least $\tau(W)\delta^*$. If every arc survives, by \eqref{eq:mm-hops},
+\[
+s(W)\le \mathcal T\Delta\operatorname{hop}(W)
+\le N\mathcal T\Delta\,\tau(W)
+\le \tau(W)\delta^*/4,
+\]
+a contradiction. The hop bound uses only that each simple cycle has at least unit transit, so this proof applies to polynomially bounded integer times as well.
+\end{proof}
+
+\begin{lemma}[Active-measure progress]\label{lem:mm-progress}
+In an accepted batch, at least $\Sigma/\Lambda\ge pH'/(2\Lambda)$ distinct arcs that were active before the batch leave the active measure during it.
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:mm-prune}, each witness can be assigned one deleted arc $a$ that it uses. By the verified locality check, $a$ was internal to a pre-batch active piece. There are exactly two possibilities:
+\begin{itemize}
+\item $a$ is internal to the new partition, in which case it leaves the active measure by deletion;
+\item $a$ crosses the new partition, in which case it leaves by freezing or by joining $S$, whether or not it is also deleted.
+\end{itemize}
+The verified cap $c_a\le\Lambda$ means each such arc is assigned to at most $\Lambda$ witnesses. Hence at least $\Sigma/\Lambda$ distinct arcs leave.
+
+Routes through newly crossing arcs are therefore still paid for. In later batches none of these arcs can lie on a witness, by (R1), even if frozen arcs persist in the residual graph.
+\end{proof}
+
+\subsection{Multiplicative batch bound}\label{mm:multiplicative}
+
+Each batch is classified as follows:
+\begin{itemize}
+\item \emph{terminal} if $H'\le H_0$ (commit the cuts and stop) or if the feasible case above occurs;
+\item \emph{light} if $H_0<H'<H/2$ (commit the cuts and skip sampling and the oracle);
+\item \emph{heavy} if $H'\ge H/2$ and $H'>H_0$.
+\end{itemize}
+Let $H_{\mathrm{next}}$ be the active measure after the batch, and set $\gamma=\phi/(8\Lambda)\le 1/8$.
+
+\begin{lemma}\label{lem:mm-mult}
+Every nonterminal batch satisfies $H_{\mathrm{next}}\le(1-\gamma)H$.
+\end{lemma}
+
+\begin{proof}
+Arcs leaving the active measure never return, so $H_{\mathrm{next}}\le H'$.
+
+In a light batch, $H_{\mathrm{next}}<H/2\le(1-\gamma)H$.
+
+In a heavy batch, Lemma~\ref{lem:mm-progress} with $p>\phi/2$ and $H'\ge H/2$ gives
+\[
+H-H_{\mathrm{next}}\ge\frac{pH'}{2\Lambda}\ge\frac{\phi H}{8\Lambda}=\gamma H.\qedhere
+\]
+\end{proof}
+
+\begin{corollary}\label{cor:mm-count}
+The number $t$ of successful batches satisfies
+\[
+t\le 1+\gamma^{-1}\ln|E|=O(\phi^{-1}\operatorname{polylog}N),
+\]
+independently of $H_0$. Moreover, $\sum_iH_i\le|E|/\gamma=O(N\phi^{-1}\operatorname{polylog}N)$.
+\end{corollary}
+
+\begin{proof}
+Every batch starts with $H_i>H_0\ge 1$, and $H_1\le|E|$. Lemma~\ref{lem:mm-mult} gives $1<H_t\le(1-\gamma)^{t-1}|E|$, which yields the bound on $t$. The second bound is the sum of a geometric series.
+\end{proof}
+
+The count in Corollary~\ref{cor:mm-count} holds deterministically for verified outputs. Retries contribute only the expected constant factor shown earlier.
+
+The additive bound $N/(\phi H_0)$ on the number of oracle batches, which would charge $\Omega(\phi H_0)$ removals per batch, is superseded. With it the oracle term would depend on $H_0$; with Corollary~\ref{cor:mm-count} it depends only on $\phi$.
+
+
+\section{Integer slope-rank localization}\label{mm:slope}
+
+The remaining task has a much smaller exceptional set. The following lemma is independent of the pruning method and is the main exactification step.
+
+\begin{theorem}\label{mm:slope-thm}
+Let a directed graph of size $O(N)$ have arbitrary real costs, nonnegative integer transit times at most $N^C$ for a constant $C$, and positive transit on every cycle. Given a feedback vertex set $F$ of $k$ vertices, its exact minimum ratio and an attaining cycle can be computed in expected $\tilde O(N^{3/2}+kN+k^3+N^{1+o(1)})$ operations, using the numeric oracle of~\cite{hllz}. The operations are independent of the magnitudes of the costs.
+\end{theorem}
+
+\paragraph{Parametric distances on a DAG.}
+Remove the outgoing arcs of every $p\in F$, producing a DAG $G_0$. For each $p$, use a virtual source with copies of those removed arcs that leave $p$ (the copies have their original costs and times). For any vertex $v$ define
+\[
+ d_{pv}(\lambda)=\min_{P:p\leadsto v}\{c(P)-\lambda t(P)\},
+\]
+where paths start with an arc from the virtual source and continue in $G_0$. A vertex that is unreachable from that source is unreachable for every parameter. Omit such pairs. Each finite $d_{pv}$ is a lower envelope of affine path values, hence concave and piecewise linear. Path transit is an integer in $[0,N^{C+1}]$ up to an absolute factor.
+
+Define $a_{pv}(\lambda)$ and $b_{pv}(\lambda)$ to be the minimum and maximum transit among paths attaining $d_{pv}(\lambda)$. A tie-aware topological DP computes all three numbers per reachable vertex in $O(N)$ for one source. In a relaxation, add the transit of the arc to the path's minimum and maximum time, and on equal shifted costs take the minimum of minima and maximum of maxima. The inward derivatives of the lower envelope are
+\[
+ d'_{pv}(\lambda-)=-a_{pv}(\lambda),\qquad d'_{pv}(\lambda+)=-b_{pv}(\lambda).
+\]
+Thus the time increases at a genuine breakpoint, with an integer jump. This integer jump is the number of slope-rank copies assigned to that breakpoint. We need not compute the envelope or enumerate any paths.
+
+The macro graph on $F$ has $p\to q$ of weight $d_{pq}(\lambda)$ whenever the distance is finite. Every cycle of the original graph touches $F$. Splitting a negative cycle at successive $F$-vertices gives a negative macro closed walk, by replacing each segment by a minimum-cost DAG path. Conversely a negative macro cycle expands to an actual negative closed walk. At the optimum $\lambda^*$ the macro graph has a zero cycle: splitting an optimal cycle gives a macro walk of weight at most zero, and feasibility rules out negative cycles.
+
+\paragraph{Locating one slope rank.}
+After checking existence of a cycle, start with a strict interval $(l,r)$ containing $\lambda^*$, for example $l=-N'\max_e |c(e)|-1$ and $r=N'\max_e|c(e)|+1$, with $N'$ the number of vertices after degree reduction. All simple cycles have transit at least one, so these endpoints are strict. The earlier pruning interval can also be used when strict. For a reachable pair set
+\[
+ D_{pv}=a_{pv}(r)-b_{pv}(l).
+\]
+This is exactly the number of integer thresholds $t$ with $b_{pv}(l)<t\le a_{pv}(r)$ that cross at a breakpoint strictly inside $(l,r)$. A breakpoint at $l$ is excluded by using the right derivative there, and one at $r$ is excluded by the left derivative. Since the envelopes are finite, the inward slopes persist in a one-sided neighborhood of each endpoint.
+
+For any such triple $(p,v,t)$, there is a unique parameter $B$ with $a_{pv}(B)<t\le b_{pv}(B)$. Monotone slopes ensure that a numeric topological DP at an arbitrary $x$ detects exactly which of the three cases holds:
+\[
+\begin{cases}
+b_{pv}(x)<t &: x<B,\\
+a_{pv}(x)\ge t &: x>B,\\
+a_{pv}(x)<t\le b_{pv}(x) &: x=B.
+\end{cases}
+\]
+This is a scalar comparison oracle for $B$, costing $O(N)$ time. In particular, the oracle does not use the full feedback-set graph.
+
+\begin{lemma}\label{mm:one-break}
+One specified breakpoint $B$ can be computed exactly in $\tilde O(N^{3/2})$ operations.
+\end{lemma}
+\begin{proof}
+Take a topological order of the DAG with the virtual source and partition it into consecutive blocks of $B_0=\lceil\sqrt N\rceil$ vertices. In parallel, compute all internal distance rows in each block by separate topological DPs. Total work is $O(NB_0)$ and depth $\tilde O(B_0)$. Then process the blocks in order. At each block, the distance to a vertex $v$ is the minimum of $\mathrm{entry}(u)+d_{\rm internal}(u,v)$ over vertices $u$ in the block. Entry labels are the minima of the crossing relaxations from earlier blocks and the virtual source seed. A directed path cannot leave a block and later return to it. Therefore this computation is exact. All these minima can be computed with parallel reductions in total $\tilde O(NB_0)$ work and $\tilde O(1)$ depth per block, for total depth $\tilde O(B_0+N/B_0)$.
+
+Every value on a fixed branch of this algorithm is affine in the unknown parameter $B$. We resolve its comparisons by parametric search. For any nonidentical pair of affine forms, call the numeric slope-threshold oracle at their intersection. Batch the comparison roots at one parallel level, binary search their rank with $O(\log N)$ oracle calls, then resolve every comparison in that level. If a root equals $B$, finish. Identical affine forms have the same slope and can use a consistent tie convention. Unreachable states need structural tests only.
+
+If the whole branch completes without learning $B$, every distinct-form comparison has a constant sign in an open neighborhood of $B$. Thus the resulting shortest path has one affine value throughout that neighborhood. This contradicts the strict time threshold crossed at $B$. Hence an equality must have been exposed. The total symbolic work plus the depth times numeric comparison cost is
+$\tilde O(NB_0+(B_0+N/B_0)N)=\tilde O(N^{3/2})$.
+\end{proof}
+
+\paragraph{Random slope-rank pivots.}
+Compute the inward endpoint slopes for all $k$ sources. Their total number of remaining threshold copies is $M=\sum_{p,v}D_{pv}$, polynomial in $N$ because times are polynomially bounded integers. When $M>0$, sample one of the $M$ triples uniformly, by cumulative counts over the pairs and then a uniform integer in its interval. Lemma~\ref{mm:one-break} obtains its exact breakpoint $B$. A full numeric oracle on the graph shifted by $B$ determines the location of the true ratio: a negative cycle means $\lambda^*<B$; feasibility with no zero-slack cycle means $B<\lambda^*$; a feasible potential and zero-slack cycle give equality and the answer. Feasible potentials and cycle witnesses are checked directly.
+
+Replace the appropriate endpoint by $B$ and recompute its inward derivatives for all $k$ sources. The new interval is strict, unless the answer was found. All copies at $B$ have disappeared, including those belonging to other pairs. Conceptually sort the finite multiset of copies by their breakpoints, with duplicates counted separately. We have sampled a uniform rank without constructing that list. With probability at least $1/2$, its rank lies in the middle half. Whichever side contains $\lambda^*$, the surviving multiset then has size at most $3M/4$; ties only help. Hence there are $O(\log(M+1))$ iterations in expectation, with no dependence on cost precision.
+
+At $M=0$ all the finite distances are affine on $(l,r)$. Evaluate all $k$ rows at $(l+r)/2$, retaining one path's original cost and transit. Tied paths must have the same affine coefficients, since otherwise there would be a slope jump. This gives the exact affine form of each macro arc throughout the open interval. In a $k$-vertex graph, negative cycles are detected by the diagonal of the min-plus closure of walks of length at most $k$ (pad with zero self loops). Repeated squaring costs $O(k^3\operatorname{polylog}k)$ work and polylogarithmic comparison depth. Simulate this computation at unknown $\lambda^*$, resolving affine crossings by the original full-graph numeric oracle as above. Roots outside the strict interval have known sign. If no equality with $\lambda^*$ were found, the fixed branch would give a constant decision throughout a neighborhood of $\lambda^*$, contradicting the negative-cycle transition there. Thus the ratio is recovered exactly. A final feasible potential at that value and a zero-slack cycle recover an original attaining cycle.
+
+Each sampled pivot costs $\tilde O(N^{3/2}+kN+N^{1+o(1)})$ operations; the final macro pass costs $\tilde O(k^3+N^{1+o(1)})$. This proves Theorem~\ref{mm:slope-thm}.
+
+\section{Putting the bounds together}\label{mm:fast}
+
+Set $\phi=\Theta(N^{-1/2})$ and $H_0=\lceil N^{1/2}\log^{C_0} N\rceil$ for a sufficiently large constant $C_0$. This ensures enough samples in heavy batches. By Corollary~\ref{cor:mm-count}, the total number of successful batches is $\tilde O(1/\phi)$ and the sum of active sizes is $\tilde O(N/\phi)$. Weak decomposition and compressed embeddings therefore cost $N^{1+o(1)}/\phi$ in expectation. The expected cost of sampling and route expansion is bounded by the same sum up to logarithms. The expensive birthday generation is charged separately: in a successful heavy batch, the number of sampled origins is at most a polylogarithmic multiple of the number of arcs leaving the active measure, by Lemma~\ref{lem:mm-progress}. Each arc leaves at most once, and each sampled origin costs $\tilde O(\sqrt N)$. Thus birthday generation totals $\tilde O(N^{3/2})$. Rejected attempts have the same work cap and expected constant multiplicity.
+
+Oracle calls on the full graph occur only in heavy batches. The matching and numeric gap tests cost $O_\eta(N^{1+\eta})$ plus subpolynomial factors per batch, for every fixed $\eta>0$. The number of batches gives $O_\eta(N^{3/2+\eta+o(1)})$ total.
+
+When we stop, the sparse exception set is of size $\tilde O(\phi N)$, and the remaining internal arcs number at most $H_0$. Remove all arcs of both types. The frozen order of Lemma~\ref{mm:weak-structure} is then a topological order, so choosing all their tails as a feedback set gives $k=\tilde O(\sqrt N)$. Removing every outgoing arc of this set is permitted and leaves a DAG. Pruning has retained every attaining cycle, and the final application of Theorem~\ref{mm:slope-thm} takes $\tilde O(N^{3/2})$ plus the numeric oracle cost. The balance is summarized by
+\[
+\begin{array}{l|l}
+\text{component}&\text{expected work}\\\hline
+\text{decomposition and compressed embeddings}&N^{3/2+o(1)}\\
+\text{birthday origin sampling and routes}&\tilde O(N^{3/2})\\
+\text{matching and numeric threshold tests}&O_\eta(N^{3/2+\eta+o(1)})\\
+\text{feedback-set slope-rank exactification}&N^{3/2+o(1)} .
+\end{array}
+\]
+Choose the fixed exponent $\eta<\varepsilon$ in the matching theorem and absorb logarithmic and subpolynomial factors. As the port graph has $N=O(n+m)$, the total is $O_\varepsilon((n+m)^{3/2+\varepsilon})$ expected operations. On sparse graphs this proves Theorem~\ref{mm:main}. All certificates are exact. Integers used by the decomposition are independent of the arbitrary real costs, and the number of rank pivots is controlled by the number of slope ranks, not by a numerical separation assumption.
+
+\paragraph{Beyond integer transit.} The companion proof gives an exact $O_\varepsilon(N^{5/3+\varepsilon})$ algorithm under a polynomial intrinsic transit-range promise, replacing slope localization by a hybrid strongly connected component exactification. The slope-rank subroutine also admits polynomial-size time dictionaries with efficient rank and select, but a magnitude-independent pruning and gap bound for arbitrary real transit times remains open.
+
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical arguments and preparing this manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{matoya} Kazuki Matoya.
+Strongly polynomial weighted bipartite matching in $O_\varepsilon(m^{1+\varepsilon})$ operations by binary isolation.
+\href{https://hexagonmath.org/2612.06996v1}{Hexagon preprint 2612.06996v1}, December 24, 2026.
+\bibitem{karp} Richard M. Karp.
+A characterization of the minimum cycle mean in a digraph.
+Discrete Mathematics, 23(3):309--311, 1978.
+\bibitem{bhk} Karl Bringmann, Thomas Dueholm Hansen, and Sebastian Krinninger.
+Improved algorithms for computing the cycle of minimum cost-to-time ratio in directed graphs.
+ICALP 2017. \href{https://arxiv.org/abs/1704.08122}{arXiv:1704.08122}.
+\bibitem{fll} Henry Fleischmann, George Z. Li, and Jason Li.
+Improved directed expander decompositions.
+\href{https://arxiv.org/abs/2507.09729v2}{arXiv:2507.09729v2}, 2025.
+\bibitem{hllz} Isaac M. Hair, George Z. Li, Jason Li, and Junkai Zhang.
+Bellman-Ford in almost-linear time.
+\href{https://arxiv.org/abs/2607.19346v1}{arXiv:2607.19346v1}, 2026.
+\bibitem{kns}
+Strongly polynomial parallel work-depth tradeoffs for directed SSSP.
+\href{https://arxiv.org/abs/2510.19780}{arXiv:2510.19780}, 2025.
+\bibitem{cklpgs} Li Chen, Rasmus Kyng, Yang P. Liu, Richard Peng, Maximilian Probst Gutenberg, and Sushant Sachdeva.
+Maximum flow and minimum-cost flow in almost-linear time.
+\href{https://arxiv.org/abs/2203.00671}{arXiv:2203.00671}, 2022.
+\end{thebibliography}
+\end{document}
