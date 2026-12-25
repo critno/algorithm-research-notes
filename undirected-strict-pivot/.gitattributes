@@ -1,0 +1,7 @@
+PROOF.md -text
+exposition/strict-pivot-proof-zh.pdf -text
+reproduction/verify_base.py -text
+reproduction/base_certificates.gz -text
+reproduction/check_double_ladder.py -text
+reproduction/make_base.cpp -text
+reproduction/verification.txt -text

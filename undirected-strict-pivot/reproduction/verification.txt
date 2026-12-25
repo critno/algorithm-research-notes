@@ -1,0 +1,19 @@
+$ python3 verify_base.py
+8 oriented kernels, 3440 starts, 23472 requests
+112 expanded requirements, 4384 expanded paths
+OK: 14315 paths, 1002755 states, 988440 strict pivots
+
+$ python3 check_double_ladder.py
+3 13
+4 34
+5 69
+6 114
+7 153
+8 168
+9 150
+10 108
+11 60
+12 24
+13 6
+verified 899 marked prism paths
+

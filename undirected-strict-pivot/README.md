@@ -10,20 +10,9 @@
 
 有向树形图 Gray 路能提供投影思路，但无向 Gray 环需要额外论证。这份材料侧重环的组合构造及有限基例、接缝检查，不把有限验证等同于一般证明。
 
-## 构造与复验
+## 主证明与复现
 
-每步删去一条树边，加入一条非树边，两条边在原图中须共享端点。计算机辅助证明稿主张，有限连通无向简单图只要含环，允许所有合法支点时，其生成树可组成 Hamilton 环。给每条无向边添上两个方向并固定根，可把有向版的 Hamilton 路投影为无向路，也可禁用选定的根作为支点。环需要额外证明。单环原图中，禁用一个支点会把状态环切成路。
-
-有限核验使用 Python 3.10 及以上版本，仅需标准库。取得复验材料后，把 `verify_base.py`、`base_certificates.gz`、`check_double_ladder.py` 放在同一目录，再执行以下命令。
-
-- `python3 verify_base.py`
-- `python3 check_double_ladder.py`
-
-原复验记录包含 8 种定向核、23,472 项要求、14,315 条完整路径、988,440 次严格换边，以及 899 个带标记的圆梯实例。一般归纳和两道接缝的讨论见证明第 7.6 节。
-
-[Behrooznia 与 Mütze，STACS 2025](https://drops.dagstuhl.de/storage/00lipics/lipics-vol327-stacs2025/html/LIPIcs.STACS.2025.16/LIPIcs.STACS.2025.16.html) · [Bonamy 等，2026](https://arxiv.org/abs/2603.28614) · [王金超与谷风，2007，文献索引](https://cnki.istiz.org.cn/kcms/detail/detail.aspx?dbcode=CJFQ&dbname=cjfd2007&filename=LZTX200703041)
-
-
-## 主证明资料
-
-完整组合证明、证书与复现程序为 2026 年 12 月 12 日形成的研究材料。此目录现保留问题定义与构造概述；对应证明文件与复验包尚未加入仓库。
+- [完整中文证明（Markdown）](PROOF.md)：指定支点的 Hamilton 路、一般图 Hamilton 环、归纳和接缝。
+- [20 页中文证明（PDF）](exposition/strict-pivot-proof-zh.pdf)
+- [复验代码与证书](reproduction/README.md)
+- [文件校验值](SHA256SUMS)
