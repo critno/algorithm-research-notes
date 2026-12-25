@@ -1,3 +1,5 @@
+**Literature-status update (Dec 26, 2026):** Alman–Vassilevska Williams, arXiv:2610.06783v1, Corollary 39 and Section 5.3, refutes the polynomially bounded integer minimum-weight clique hypotheses invoked in the historical reductions below. The reductions remain valid implications, not live hardness barriers. The algorithms and proofs below are unchanged.
+
 # Adaptive exact directed weighted replacement paths by attachment inversions
 
 Private research checkpoint, December 26, 2026. This note gives structural/output-sensitive exact algorithms. No claim that the unrestricted arbitrary-real weighted directed replacement-path problem has been solved, and no priority/novelty claim until more literature checking. Primary context: Chechik and Nechushtan, Simplifying and Unifying Replacement Paths Algorithms in Weighted Directed Graphs, ICALP 2020, DOI https://doi.org/10.4230/LIPIcs.ICALP.2020.29, describes directed weighted RP, known DAG/planar/replacement variants and reductions to shortest cycles. The directed path-comparison lower bound cited there does not rule out the restricted/adaptive bounds below.

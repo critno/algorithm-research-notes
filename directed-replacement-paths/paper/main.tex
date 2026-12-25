@@ -26,30 +26,30 @@ We introduce two extremal shortest attachment indices. The index $a(v)$ is the e
 
 We prove an exact split formula: every replacement distance is the minimum of certified direct crossing offers and a shortest-path problem inside the bad region $B_q=\{v:q\in I_v\}$, with cheapest entry and exit labels. A sweep over the failed index gives a deterministic algorithm with time $O(N\log N+\alpha_V\log n+\alpha_E)$ and space $O(N)$. Here $N=m+n$, $\alpha_V=\sum_v|I_v|$ and $\alpha_E=\sum_{(u,v)}|I_u\cap I_v|$, and the algorithm computes both quantities itself. Filtering by lower bounds against certified upper bounds gives an output-sensitive refinement.
 
-The guarantee is adaptive. It is near-linear whenever the inversion area is near-linear, and it is never worse than $k$ independent Dijkstra runs plus $O(N\log N)$. We make no generic subquadratic claim for sparse graphs; such a claim would refute a minimum-weight clique hypothesis.
+The guarantee is adaptive. It is near-linear whenever the inversion area is near-linear, and it is never worse than $k$ independent Dijkstra runs plus $O(N\log N)$. The guarantee concerns structural parameters, rather than a universal sparse subquadratic bound.
 \end{abstract}
 
 \section{Introduction}
 
 Let $P=(p_0=s,\dots,p_k=t)$ be a shortest path, and write $e_q=(p_q,p_{q+1})$. The replacement paths problem asks for all distances $d_q=\operatorname{dist}_{G-e_q}(s,t)$. For directed graphs with arbitrary nonnegative real weights, the classical general bound is $O(mn+n^2\log\log n)$ by Gotthilf and Lewenstein~\cite{gl}.
 
-\paragraph{Barriers and their scope.}
+\paragraph{Fine-grained reductions and their current scope.}
 Agarwal and Ramachandran~\cite{ar} give sparsity-preserving reductions from directed minimum weight cycle to the second simple shortest path. The second simple shortest path is the minimum of the replacement distances, so these reductions also apply to replacement paths, and nonnegative inputs map to nonnegative instances.
 
-Lincoln, Vassilevska Williams and Williams~\cite{lvw} prove a conditional bound. Assume the Minimum Weight $(2\ell+1)$-Clique Hypothesis. Then for each fixed integer $\ell\ge1$ and each $\varepsilon>0$, replacement paths on directed graphs with $m=\Theta(n^{1+1/\ell})$ arcs and polynomially bounded nonnegative integer weights admits no $O(n^2+mn^{1-\varepsilon})$ algorithm.
+Lincoln, Vassilevska Williams and Williams~\cite{lvw} proved the following implication in 2018. Assume the Minimum Weight $(2\ell+1)$-Clique Hypothesis. Then for each fixed integer $\ell\ge1$ and each $\varepsilon>0$, replacement paths on directed graphs with $m=\Theta(n^{1+1/\ell})$ arcs and polynomially bounded nonnegative integer weights admits no $O(n^2+mn^{1-\varepsilon})$ algorithm.
 
-\begin{proposition}\label{rp:main-barrier}
+\begin{proposition}[Historical reduction]\label{rp:main-barrier}
 Suppose that for a fixed $\varepsilon>0$, replacement paths on directed graphs with $m\le 2n$ and nonnegative integer weights is solvable in $O(N^{2-\varepsilon})$ time. Then the Minimum Weight $(2\ell+1)$-Clique Hypothesis fails for every integer $\ell$ with $(\ell+1)\varepsilon>1$.
 \end{proposition}
 \begin{proof}
 Take an instance with $m=\Theta(n^{1+1/\ell})$. Subdivide each record $e=(u,v)$ by a new vertex $z_e$, with arcs $(u,z_e)$ of weight $w(e)$ and $(z_e,v)$ of weight $0$, and subdivide $P$ accordingly. The new graph has $n+m$ vertices and $2m$ arcs, and it preserves all $s$--$t$ walk lengths. The subdivided $P$ is simple and shortest. Since $z_e$ has in- and out-degree one, deleting either half of $e$ is equivalent to deleting $e$.
 
-The hypothetical algorithm therefore runs in $O(m^{2-\varepsilon})=O(n^{2+1/\ell-\delta})=O(mn^{1-\delta})$ time, where $\delta=(1+1/\ell)\varepsilon-1/\ell>0$. This contradicts~\cite{lvw} with $\delta$ in place of $\varepsilon$.
+The hypothetical algorithm therefore runs in $O(m^{2-\varepsilon})=O(n^{2+1/\ell-\delta})=O(mn^{1-\delta})$ time, where $\delta=(1+1/\ell)\varepsilon-1/\ell>0$. Applying the implication in~\cite{lvw} with $\delta$ in place of $\varepsilon$ gives the conclusion.
 \end{proof}
 
 Hershberger, Suri and Bhosle~\cite{hsb} prove an $\Omega(m\sqrt n)$ lower bound for $m=O(n\sqrt n)$. This bound holds only within a path-comparison model.
 
-These barriers are conditional or model-specific. We invoke no all-pairs-shortest-path type hypothesis, and we claim no generic quadratic hardness.
+Importantly, the minimum-weight clique antecedent for polynomially bounded integer weights has since been refuted by Alman and Vassilevska Williams~\cite{av26} (Corollary 39 and the discussion of general graphs in Section 5.3). Thus the preceding reduction is historical context, not a current conditional barrier. The path-comparison lower bound remains model-specific. We invoke no all-pairs-shortest-path hypothesis.
 
 \paragraph{Motivation.}
 Take vertices $s,a,x,t$ with the following arcs:
@@ -1178,7 +1178,7 @@ This block argument adapts to real keys an argument we used previously for word-
 
 \paragraph{Relation to lower bounds.}
 \begin{itemize}
-\item \emph{Conditional lower bound of~\cite{lvw}.} Theorem~\ref{rp:scarce:thm} solves every family of instances with $h=n^{o(1)}$ in $N^{1+o(1)}$ time. Consequently, the sparse hard instances of~\cite{lvw}, which arise from the minimum-weight-clique hypothesis via the subdivision reduction recalled in Section~\ref{rp:main}, must have many positive heads after reweighting if that hypothesis holds. See also~\cite{ar} for related sparse fine-grained reductions.
+\item \emph{Historical reductions.} The earlier sparse reductions~\cite{ar,lvw} motivate the problem, but the integer minimum-weight clique hypothesis used in~\cite{lvw} was refuted in~\cite{av26}; see the discussion in the introduction.
 \item \emph{Comparison-model lower bound of~\cite{hsb}.} That bound is specific to its path-comparison model. We do not discuss whether our algorithm lies within that model, and we claim nothing for instances with large $h$.
 \end{itemize}
 Nothing here implies generic quadratic hardness or a generic subquadratic algorithm for sparse graphs.
@@ -1197,6 +1197,7 @@ plus the preprocessing. The constant factor is the number of algorithms run, and
 \bibitem{gl} Z. Gotthilf and M. Lewenstein. Improved algorithms for the k simple shortest paths and the replacement paths problems. \emph{Information Processing Letters}, 109(7), 2009.
 \bibitem{ar} U. Agarwal and V. Ramachandran. Fine-grained complexity and conditional hardness for sparse graphs. \url{https://arxiv.org/abs/1611.07008}.
 \bibitem{lvw} A. Lincoln, V. Vassilevska Williams, and R. Williams. Tight hardness for shortest cycles and paths in sparse graphs. SODA 2018. \url{https://arxiv.org/abs/1712.08147}.
+\bibitem{av26} J. Alman and V. Vassilevska Williams. Truly subquadratic 3SUM and truly subcubic APSP via triangles in sparse lopsided graphs. 2026. \url{https://arxiv.org/abs/2610.06783}.
 \bibitem{hsb} J. Hershberger, S. Suri, and A. Bhosle. On the difficulty of some shortest path problems. \emph{ACM Transactions on Algorithms}, 3(1), 2007.
 \bibitem{bhosle} A. M. Bhosle. Improved algorithms for replacement paths problems in restricted graphs. \emph{Operations Research Letters}, 33(5), 459--466, 2005.
 \bibitem{cn} S. Chechik and O. Nechushtan. Simplifying and unifying replacement paths algorithms in weighted directed graphs. ICALP 2020. \url{https://doi.org/10.4230/LIPIcs.ICALP.2020.29}.
