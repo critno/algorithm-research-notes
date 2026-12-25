@@ -1,0 +1,1358 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\title{Dynamic Counting of Distinct Substrings}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We maintain the number of distinct nonempty substrings of a dynamic text $T$ of length at most a fixed, known capacity $N$, over a polynomial-size integer alphabet. The structure is exact and deterministic and reports the count in $O(1)$ worst-case time.
+
+\textbf{Update costs (amortized).}
+\begin{itemize}
+\item A single-character substitution, insertion or deletion costs $O(\log^5 N\,\mathrm{poly}(\log\log N))$.
+\item A block copy, cut-and-paste, deletion, or assignment of a repeated character costs $O(\log^6 N\,\mathrm{poly}(\log\log N))$, using a live rope DAG.
+\end{itemize}
+The base space and preprocessing are $O(N\,\mathrm{polylog}\,N)$.
+
+\textbf{Method.} Every word of length at least $4$ receives an intrinsic canonical key at its dyadic length scale.
+\begin{itemize}
+\item A word whose prefix is nonperiodic is split at its first deterministic synchronizing position.
+\item A word whose prefix is periodic is split at its first periodic break.
+\item A word that is long and fully periodic is counted through one global necklace--phase--length counter.
+\end{itemize}
+The pair keys are counted exactly as a masked union of anchored rectangles over heavy chains of two compressed tries.
+
+\textbf{Complementary results.} We give a static full distinct-substring profile for SLP-compressed texts, a deterministic worst-case $\Omega(\log N/\log\log N)$ lower bound for point edits, and OMv-conditional lower bounds for block reversal.
+\end{abstract}
+
+\section{Introduction}
+
+Counting the distinct nonempty substrings of a string is classical in the static setting. Under edits it is much harder. One edit can create or destroy $\Theta(n^2)$ occurrences, yet it changes the distinct count only through words whose occurrences are all affected.
+
+We give the first, to our knowledge, exact deterministic polylogarithmic amortized solution supporting both point edits and block edits. Prior and related work is as follows.
+\begin{itemize}
+\item Kucherov and Nekrich~\cite{kn} treat the append-only setting.
+\item Fischer, Kurpicz and Nalbach~\cite{fkn} give a PLCP-based profile in the compressed static setting. We do not claim the first compressed distinct-substring profile.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Tools and attribution.}\quad  We use the following existing results.
+\begin{itemize}
+\item \emph{Dynamic strings.} We use the deterministic dynamic strings of Kempa and Kociumaka~\cite{kk}: split, concatenation, exact comparison and LCE, $2$-period queries, IPM and \textup{canShift}. We also use their nonadaptive locally sparse synchronizing sets $S_{\mathrm{sig}}(\tau,T)$ (\cite[Def.~2.1, Lemma~9.3, Obs.~9.4, Cor.~9.5, Prop.~9.7]{kk}).
+\item \emph{Heavy chain pairs.} The idea of maintaining two dynamic tries and heavy-chain-pair structures for a bichromatic maximization is due to Charalampopoulos, Gawrychowski and Pokorski~\cite[Lemmas~4.9--4.10, \S\S4.3--4.4]{cgp}, in their dynamic longest common substring algorithm. We claim neither heavy-path decomposition nor this pairing, nor the first dynamic LCS.
+\item \emph{Long periodic words.} These are handled with the dynamic runs and the exact prefix/suffix-maximum profiles of~\cite{squares}.
+\item \emph{Compressed variants.} These use the live grammar size $g$ and the current LZ size $z$, following~\cite{nishimoto,knp}.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{New ingredients.}\quad  Our new ingredients are:
+\begin{enumerate}
+\item intrinsic deterministic canonical splits for all words, including the periodic-prefix and no-break cases (Section~\ref{sub:keys});
+\item an exact \emph{masked union} of anchored rectangles that counts every prefix-pair word once, where~\cite{cgp} needs only a maximum (Section~\ref{sub:union});
+\item a selective heavy-child remapping that rebases only $O(1)$ affected axis segments, instead of rebuilding all path-product rectangles (Sections~\ref{sub:hld} and~\ref{sub:updates}).
+\end{enumerate}
+
+\par\smallskip\noindent\textbf{Out of scope.}\quad  Distinct-substring frequency thresholds and LCS adaptations appear in a separate paper. No internal-substring distinct query and no multiplicity claim is made here.
+
+\par\smallskip\noindent\textbf{Conventions.}\quad  All fragments are $0$-based and half-open: $T[i..j)=T[i]\cdots T[j-1]$, and $\mathrm{per}(\cdot)$ is the least period. Logarithms are smoothed, $\log N:=\log_2(N+2)$. A machine word holds $O(\log N)$ bits.
+
+We use
+\[
+Q(N)=O\!\left(\log N\,(\log^* N)^2\left(\log^* N+\tfrac{(\log\log N)^2}{\log\log\log N}\right)\right)
+\]
+for the cost of a dynamic-string operation of~\cite{kk}. Within a generation a single signature function is shared by all stored strings, so all handles are exact and no hashing is used. Reverse left contexts are kept as paired forward/reverse handles maintained by split and concatenation; this is not a reversal of the text.
+
+\subsection{Main result}\label{sub:main}
+
+\begin{theorem}\label{thm:main}
+Fix a capacity $N$ and a polynomial-size integer alphabet. There is a deterministic data structure that maintains a text $T$ with $|T|\le N$ and reports
+\[
+\#\{W:\ W \text{ is a nonempty substring of } T\}
+\]
+in $O(1)$ worst-case time. It supports the following updates.
+\begin{enumerate}
+\item Single-character substitution, insertion and deletion, in amortized $O(\log^5 N\,\mathrm{poly}(\log\log N))$ time.
+\item Block operations, in amortized $O(\log^6 N\,\mathrm{poly}(\log\log N))$ time:
+  \begin{itemize}
+  \item copying a fragment of the current text to a position;
+  \item cut-and-paste (move) of a fragment;
+  \item deletion of a fragment;
+  \item assigning $c^L$ to a fragment.
+  \end{itemize}
+  In the LZ-signature variant, assignment costs one extra logarithmic factor.
+\item Insertion of an external string of length $L$, charged as $L$ new characters.
+\end{enumerate}
+Space and preprocessing are $O(N\,\mathrm{polylog}\,N)$ in the base representation. Large deletions are amortized; arbitrary block reversal is not supported.
+\end{theorem}
+
+\par\smallskip\noindent\textbf{Proof roadmap.}\quad  The proof of the theorem is spread across the paper:
+\begin{itemize}
+\item canonical keys (Section~\ref{sub:keys});
+\item the union counter (Section~\ref{sub:union});
+\item trie and heavy-chain maintenance (Section~\ref{sub:hld});
+\item point updates (Section~\ref{sub:updates});
+\item block updates via the live DAG (Section~\ref{sub:block}).
+\end{itemize}
+A conservative first analysis is one logarithm slower. The selective remapping of Section~\ref{sub:updates} supersedes it, so the earlier six- and seven-logarithm bounds remain true but are not the headline.
+
+\par\smallskip\noindent\textbf{Complementary results.}\quad 
+\begin{itemize}
+\item Compressed live representations are treated in Section~\ref{sub:compressed}.
+\item The static SLP profile $D(k)$ is in Section~\ref{sub:profile}.
+\item Section~\ref{sub:lower} proves a deterministic \emph{worst-case} $\Omega(\log N/\log\log N)$ lower bound for point edits, by reduction from the list-verification problem of~\cite[\S5.1]{cgp}. No amortized lower bound is claimed.
+\item OMv-conditional lower bounds for block reversal~\cite{hkns} hold for polynomial alphabets.
+\end{itemize}
+
+\subsection{Canonical classes and pair keys}\label{sub:keys}
+
+\par\smallskip\noindent\textbf{Scales.}\quad  Words of length $1,2,3$ are counted by a direct dictionary (Section~\ref{sub:updates}). For $m\ge4$, let $\ell=2^{\lfloor\log_2 m\rfloor}\ge4$, so that $m\in[\ell,2\ell-1]$. Put
+\[
+\tau=\lfloor \ell/3\rfloor\ge1,\qquad L_0=3\tau-1\le \ell-1<m .
+\]
+Scales with $n<\ell$ are skipped.
+
+\par\smallskip\noindent\textbf{The three classes.}\quad  For a word $W$ in bucket $\ell$, exactly one of the following holds:
+\begin{itemize}
+\item[(A)] $\mathrm{per}(W[0..L_0))>\tau/3$;
+\item[(B)] $\delta:=\mathrm{per}(W[0..L_0))\le\tau/3$ and $W$ does not have period $\delta$;
+\item[(C)] $\delta\le\tau/3$ and $W$ has period $\delta$.
+\end{itemize}
+These classes are intrinsic to $W$ and pairwise disjoint, and every word of length at least $4$ lies in exactly one scale and one class. If $\tau<3$, no positive period is at most $\tau/3$, so (B) and (C) are empty.
+
+\begin{lemma}[period transfer]\label{lem:transfer}
+Let $F$ have least period $\delta$, and let $G$ be a fragment of $F$ with $|G|\ge2\delta$. Then $\mathrm{per}(G)=\delta$. Moreover, if $\mathrm{per}(W)=P$ and $|W|\ge2P$, then $W[0..P)$ is primitive.
+\end{lemma}
+
+\begin{proof}
+Suppose $G$ has a period $p<\delta$. Since $|G|\ge2\delta\ge p+\delta$, Fine and Wilf give the period $g=\gcd(p,\delta)<\delta$, with $g\mid\delta$. Let $G=F[j_0..)$. Because $F$ is $\delta$-periodic, $F[j]=G[(j-j_0)\bmod\delta]$ for all $j$. The cyclic word $G[0..\delta)$ has period $g$ dividing its length, so it is invariant under rotation by $g$. Hence $F$ has period $g<\delta$, a contradiction.
+
+For the second claim, suppose $W[0..P)=u^k$ with $k\ge2$. Then $|u|\mid P$ and $W$, being $P$-periodic, has period $|u|<P$, a contradiction.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Synchronizing sets.}\quad  From~\cite{kk} (Def.~2.1, Lemma~9.3, Obs.~9.4, Cor.~9.5) we use two properties of $S(T):=S_{\mathrm{sig}}(\tau,T)$.
+\begin{itemize}
+\item[(S1)] \emph{Consistency across strings.} Let $T,T'$ be any strings stored in the same generation, with $j+2\tau\le|T|$, $j'+2\tau\le|T'|$, and $T[j..j+2\tau)=T'[j'..j'+2\tau)$. Then $j\in S(T)$ if and only if $j'\in S(T')$.
+\item[(S2)] \emph{Density.} If $i+3\tau-1\le|T|$, then
+\[
+S(T)\cap[i,i+\tau)=\emptyset \iff \mathrm{per}(T[i..i+3\tau-1))\le\tau/3 .
+\]
+\end{itemize}
+Proposition~9.7 of~\cite{kk} enumerates $S(T)$ on a stored fragment of length $M$ in $O((M/\tau)\,Q(M))$ time.
+
+\par\smallskip\noindent\textbf{Class A.}\quad  Let $W$ be in class A and occur at $i$, with $|W|=m$. Since $i+L_0\le i+m\le n$, (S2) gives some $s\in S(T)\cap[i,i+\tau)$. For every $j\in[0,\tau)$, the context $T[i+j..i+j+2\tau)$ ends at or before $i+3\tau-1=i+L_0\le i+m$, so it lies inside $W$. By (S1), the least such $j$ in $S$ depends only on $W$. Call it $\lambda(W)$. This holds even when equal copies of $W$ sit in different stored node strings.
+
+The key of $W$ is
+\[
+\kappa(W)=\big(\overleftarrow{W[0..\lambda)},\,W[\lambda..m)\big),
+\]
+where $\overleftarrow{\cdot}$ denotes reversal and the left part may be empty. The map $W\mapsto\kappa(W)$ is injective, since $W=\overleftarrow{\kappa_1}\,\kappa_2$. No physical anchor identity enters the key.
+
+For each $s\in S(T)$, let $p$ be the predecessor of $s$ in $S(T)$, or $-1$ if there is none. The descriptor of $s$ is the pair
+\[
+\mathrm A_s=\overleftarrow{T[s-a..s)},\quad a=\min(\tau-1,\,s,\,s-p-1);\qquad
+\mathrm B_s=T[s..s+b),\quad b=\min(2\ell-1,\,n-s),
+\]
+with mask $\mathcal M_A=\{(x,y):x,y\ge0,\ \ell\le x+y\le2\ell-1\}$.
+
+\begin{lemma}\label{lem:classA}
+The set of words of class A at scale $\ell$ equals
+\[
+\{\overleftarrow{\mathrm A_s[0..x)}\,\mathrm B_s[0..y): s\in S(T),\ x\le a,\ y\le b,\ (x,y)\in\mathcal M_A\},
+\]
+and for each word of this set, $\kappa(W)=(\mathrm A_s[0..x),\mathrm B_s[0..y))$.
+\end{lemma}
+
+\begin{proof}
+\emph{Generated words lie in class A.} Fix $s$, $x$, $y$ as in the statement and let $i=s-x$. Since $x\le\tau-1$, we have $s\in[i,i+\tau)$. Since $x\le s-p-1$, we have $i>p$, so $s$ is the first element of $S$ in $[i,i+\tau)$. Since $x+y\ge\ell>L_0$ and $s+y\le n$, we get $i+L_0\le n$, and (S2) shows that $W=T[i..i+x+y)$ is in class A. Moreover $y\ge\ell-\tau+1\ge2\tau+1$, so all candidate contexts lie inside $W$. Therefore $\lambda(W)=x$.
+
+\emph{Every class-A word is generated.} Take an occurrence $i$ of a class-A word with first anchor $s=i+\lambda$. Then $\lambda<\tau$ and $\lambda\le s$. Since $S\cap[i,s)=\emptyset$, we have $p<i$, hence $\lambda\le s-p-1$. Finally $m-\lambda\le\min(2\ell-1,n-s)$.
+
+Both caps depend only on $O(\ell)$ characters around $s$: if $p<s-\tau$, then $p$ is irrelevant to $a$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Class B.}\quad  Let $W$ be in class B, with $\delta=\mathrm{per}(W[0..L_0))$. Let $x<m$ be the length of the longest $\delta$-periodic prefix of $W$, so $W[x]\ne W[x-\delta]$, and put $y=m-x\ge1$. Both $\delta$ and $x$ are intrinsic to $W$. The key is
+\[
+\kappa(W)=\big(\overleftarrow{W[0..x)},\,W[x..m)\big),
+\]
+which is injective. No $\delta$ tag is needed, since $W$, and hence $\delta$, is recovered from the pair.
+
+Call a position $b<n$ a \emph{break} if $b\ge L_0$, $\delta_b:=\mathrm{per}(T[b-L_0..b))\le\tau/3$, and $T[b]\ne T[b-\delta_b]$. For a break $b$, let $F=[a_b,b)$ be the maximal $\delta_b$-periodic fragment ending at $b$. The descriptor of $b$ is the pair
+\[
+\mathrm A_b=\overleftarrow{T[b-u..b)},\quad u=\min(2\ell-1,\,b-a_b);\qquad
+\mathrm B_b=T[b..b+v),\quad v=\min(2\ell-1,\,n-b),
+\]
+with mask $\mathcal M_B=\{(x,y):x\ge L_0,\ y\ge1,\ \ell\le x+y\le 2\ell-1\}$.
+
+The predicate is local, and $u$ requires scanning at most $2\ell-1$ characters to the left. So each descriptor depends only on $O(\ell)$ characters near $b$, even when the run continues far to the left. The position $b=n$ is never a break, since there is no right character. No per-run global identity enters the key.
+
+\begin{lemma}\label{lem:classB}
+The set of words of class B at scale $\ell$ equals
+\[
+\{\overleftarrow{\mathrm A_b[0..x)}\,\mathrm B_b[0..y): b \text{ a break},\ x\le u,\ y\le v,\ (x,y)\in\mathcal M_B\},
+\]
+with matching keys.
+\end{lemma}
+
+\begin{proof}
+\emph{Generated words lie in class B.} Fix a break $b$, write $\delta=\delta_b$, and take $(x,y)$ as in the statement. Let $W=T[b-x..b+y)$.
+\begin{itemize}
+\item The left part $T[b-x..b)$ is a suffix of $F$, so it is $\delta$-periodic.
+\item By Lemma~\ref{lem:transfer} applied to the $\delta$-periodic fragment $T[b-x..b)\supseteq T[b-L_0..b)$, its least period is $\delta$. Because $L_0=3\tau-1\ge9\delta-1\ge2\delta$, the same lemma gives $\mathrm{per}(W[0..L_0))=\delta\le\tau/3$.
+\item Since $x\ge L_0\ge\delta$, the inequality $T[b]\ne T[b-\delta]$ shows that $x$ is exactly the longest $\delta$-periodic prefix of $W$, and that $x<m$.
+\end{itemize}
+
+\emph{Every class-B word is generated.} Take an occurrence $i$ of a class-B word. The prefix $T[i..i+x)$ extends to the maximal $\delta$-periodic fragment $[a,b)$, where $b=i+x<n$ because the mismatch is witnessed inside $W$. Then $T[b-L_0..b)$ is a $\delta$-periodic fragment of $T[i..b)$ of length $\ge2\delta$, so $\mathrm{per}(T[b-L_0..b))=\delta$ by Lemma~\ref{lem:transfer}. Hence $b$ is a break with $a_b=a\le i$. This gives $x\le u$ and $y=m-x\le v$.
+
+\emph{Uniqueness of the period.} Two maximal runs of periods $\delta,\delta'\le\tau/3$ ending at the same $b$, both of length $\ge L_0$, share their suffix $T[b-L_0..b)$. By the computation above, that suffix has least period both $\delta$ and $\delta'$. Hence the qualifying $\delta$ at each $b$ is unique.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Class C.}\quad  If $W$ is in class C, then $\mathrm{per}(W)=:P$ equals $\delta$. Indeed, $W$ has period $\delta$, and any period of $W$ is a period of its prefix of least period $\delta$.
+
+We claim that $\delta\le\tau/3$ if and only if $9\delta\le\ell$. Since $3\delta$ is an integer, $3\delta\le\lfloor\ell/3\rfloor$ holds if and only if $3\delta\le\ell/3$.
+
+Conversely, suppose $\mathrm{per}(W)=P$ and $9P\le\ell\le m$. Then $\tau\ge3P$ and $L_0\ge9P-1\ge2P$. By Lemma~\ref{lem:transfer}, $\mathrm{per}(W[0..L_0))=P\le\tau/3$, and $W$ is $P$-periodic, so $W$ is in class C.
+
+Let $T(P)$ be the least power of two that is at least $9P$; note $T(P)\ge16$. Since $\ell=2^{\lfloor\log_2 m\rfloor}$, we have $9P\le\ell$ if and only if $m\ge T(P)$. Hence:
+
+\begin{lemma}
+Across all scales, the class C words are exactly the words $W$ with $|W|\ge T(P)$, where $P=\mathrm{per}(W)$. Each is counted once, and they are disjoint from classes A and B and from the short lengths.
+\end{lemma}
+
+\par\smallskip\noindent\textbf{Necklace keys for class C.}\quad  Let $W$ be a class C word. By Lemma~\ref{lem:transfer}, $W[0..P)$ is primitive. Let $C$ be its canonical (minimal) rotation, and let $x\in[0,P)$ be the phase with $W[0..P)=C[x..P)\,C[0..x)$. Then $W\leftrightarrow(C,x,|W|)$ is a bijection onto its image.
+
+Every occurrence of $W$ lies in a maximal run of period $P$. That run has least period $P$ by Lemma~\ref{lem:transfer}, its length $R$ satisfies $R\ge|W|\ge T(P)$, and its root class is $C$.
+
+Consider a run $[a,a+R)$ with start phase $s$. The occurrences of phase $x$ in it start at positions $a+((x-s)\bmod P)+kP$. The realized lengths for phase $x$ are therefore exactly $T(P),\dots,R-((x-s)\bmod P)$. Their number is
+\[
+h_R(x)=\max\bigl(0,\;R-T(P)+1-((x-s)\bmod P)\bigr).
+\]
+For fixed $(C,x)$, every run realizes an initial interval of lengths, so the union over runs has cardinality $\max_R h_R(x)$.
+
+Put $I_R=R-T(P)+1+s$. Then $h_R(x)=\max(0,I_R-x)$ for $x\ge s$, and $h_R(x)=\max(0,I_R-P-x)$ for $x<s$. Hence
+\[
+\#\{\text{class C words with root } C\}=\sum_{x=0}^{P-1}\max\bigl(0,M_C(x)-x\bigr),
+\]
+where
+\[
+M_C(x)=\max\Bigl(\max_{s_R\le x}I_R,\ \max_{s_R>x}I_R-P\Bigr).
+\]
+The first term is a prefix maximum over run phases and the second a suffix maximum. These are exactly the persistent monotone prefix/suffix-maximum clamping profiles of~\cite{squares}, with one crossing between the winners and an aggregated positive part. Each insertion or deletion of a run $(C,s_R,I_R)$ costs $O(\log^2N)$, and no special phase split is needed.
+
+Runs with $R<T(P)$, which include all runs of exponent below $9$, contribute nothing. The long runs are explicitly available per edit neighborhood from the dynamic runs structure of~\cite{squares}, and the canonical rotation is computed with \textup{canShift}~\cite{kk}. A single global counter serves all of class C. Point updates cost $O(\log N\,Q(N)+\log^3N)$, and initialization from the static runs costs $O(N\,\mathrm{polylog}\,N)$. Block certificates use the same counter.
+
+\subsection{Exact trie prefix identity and masked anchored rectangle union}\label{sub:union}
+
+\par\smallskip\noindent\textbf{Setting.}\quad  Fix a scale $\ell$ and a class $\in\{\mathrm A,\mathrm B\}$. The mask is
+\[
+\mathcal M=\{x\ge X_{\min},\ y\ge Y_{\min},\ \ell\le x+y\le2\ell-1\},
+\]
+with $(X_{\min},Y_{\min})=(0,0)$ for class A and $(L_0,1)$ for class B. We maintain a multiset $\mathcal D$ of descriptors $(\mathrm A,\mathrm B)$; caps are applied by truncating these strings. By Lemmas~\ref{lem:classA} and~\ref{lem:classB}, the target is
+\[
+\Bigl|\bigcup_{(\mathrm A,\mathrm B)\in\mathcal D}\{(\mathrm A[0..x),\mathrm B[0..y)) : x\le|\mathrm A|,\ y\le|\mathrm B|,\ (x,y)\in\mathcal M\}\Bigr| .
+\]
+Duplicate and overlapping descriptors are permitted.
+
+\par\smallskip\noindent\textbf{Tries and prefix locations.}\quad  We keep two incremental compressed tries, $\mathcal T_L$ and $\mathcal T_R$. They contain all left (respectively right) descriptor strings ever inserted in the current generation. Inactive endpoints are retained, so the topology never shrinks.
+
+Explicit nodes are the root (depth $0$, the empty prefix), the endpoints, and the branching nodes; there are $O(H)$ of them after $H$ endpoint insertions. An edge from depth $d_p$ to depth $d_c$ carries the \emph{prefix locations} at depths $d_p+1,\dots,d_c$.
+
+Each prefix string of a stored string has exactly one location, and equal prefixes occupy the same location. In particular, a location is never conflated with another of the same depth. An insertion locates its endpoint by maximal LCP with its lexicographic predecessor and successor (exact comparisons from~\cite{kk}) and splits at most one edge. Depths are at most $2\ell-1$.
+
+\par\smallskip\noindent\textbf{Heavy chains.}\quad  Take a heavy-child decomposition by endpoint counts, whose dynamic maintenance is described in Section~\ref{sub:hld}. It partitions locations into chains as follows:
+\begin{itemize}
+\item the root location starts the root chain, with head depth $0$;
+\item a heavy edge assigns its locations and its child to the parent's chain;
+\item a light edge from depth $d_p$ starts a new chain with head depth $d_p+1$, whose head may be a virtual location inside the edge.
+\end{itemize}
+Each chain occupies a contiguous range of depths with one location per depth. Hence $(\text{chain},\text{depth})$ identifies a prefix string uniquely.
+
+The locations on the root path to an endpoint of depth $d$ form a disjoint union of chain prefixes $[\mathrm{head}(c),e_c]$, where $e_c$ is a genuine location. A path meets $O(\log H)$ light edges, hence $O(\log H)$ chains.
+
+\begin{lemma}[exact prefix-pair identity]\label{lem:identity}
+Let a descriptor have left segments $(c,[\alpha_c,e_c])$ and right segments $(c',[\beta_{c'},e'_{c'}])$. Then its prefix pairs are the disjoint union, over ordered chain pairs $(c,c')$, of the anchored rectangles
+\[
+\{((c,x),(c',y)):x\in[\alpha_c,e_c],\ y\in[\beta_{c'},e'_{c'}]\},
+\]
+which gives $O(\log^2H)$ rectangles. The cells $((c,x),(c',y))$ correspond bijectively to pairs of prefix strings, and the mask depends only on $(x,y)$. Consequently,
+\[
+\text{target}=\sum_{(c,c')}\Bigl|\mathcal M\cap\bigcup\{\text{rectangles of group }(c,c')\}\Bigr| .
+\]
+\end{lemma}
+
+\begin{proof}
+Distinct ordered chain pairs contain disjoint sets of string pairs, because each prefix string has a unique location. Within a group, a cell is counted once by the union irrespective of how many descriptors cover it, and the mask removes exactly the pairs outside $\mathcal M$.
+\end{proof}
+
+When the heavy decomposition changes, the affected rectangles are removed and rebased (Sections~\ref{sub:hld} and~\ref{sub:updates}). The semantics of Lemma~\ref{lem:identity} is invariant under such changes.
+
+\par\smallskip\noindent\textbf{One group.}\quad  Fix a group with head depths $(\alpha,\beta)$. Its rectangles are $[\alpha,X]\times[\beta,Y]$, where $X$ and $Y$ are genuine endpoint depths, so the union never covers locations outside the chains.
+
+For each $x\ge\alpha$, let $\lambda(x)$ be the maximum of the multiset of values $Y$ over rectangles with $X=x$, or $-1$ if there are none. Define
+\[
+F(x)=\max_{x'\ge x}\lambda(x'),
+\]
+which is nonincreasing. The union is $\{(x,y):\beta\le y\le F(x)\}$. With $K=2\ell-1$ and $B_0=\max(\beta,Y_{\min})$, the masked count of column $x$ at height $Y$ is
+\[
+g(x,Y)=[x\ge X_{\min}]\cdot\max\bigl(0,\ \min(Y,K-x)-\max(B_0,\ell-x)+1\bigr),
+\]
+and $Y=-1$ gives $0$. The group contributes $\Sigma=\sum_{x\ge\alpha}g(x,F(x))$.
+
+\begin{lemma}[closed form]\label{lem:closed}
+For integers $l<r$ and a constant $Y$, the sum $\sum_{x\in[l,r)}g(x,Y)$ is computable in $O(1)$ word operations.
+\end{lemma}
+
+\begin{proof}
+Intersect $[l,r)$ with $x\ge X_{\min}$. The breakpoints $x=K-Y$ (for the minimum) and $x=\ell-B_0$ (for the maximum) cut the interval into at most three pieces. On each piece the inner expression is one of
+\[
+Y-B_0,\qquad Y-\ell+x,\qquad K-B_0-x,\qquad K-\ell,
+\]
+so it is affine with slope in $\{-1,0,1\}$. Its positivity set is an interval, and the sum over it is an arithmetic series. All thresholds are exact integers.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Profile tree.}\quad  Build an implicit, fixed-coordinate binary tree over the slots $x\in[\alpha,\alpha+D)$, where $D=2^{\lceil\log_2(2N+1)\rceil}$ and untouched subtrees are uniform sentinels. A leaf stores a balanced multiset of the values $Y$; multiplicities allow deletion of duplicates.
+
+A node $v$ with interval $I_v$ and children $l,r$ stores $\mathrm{mx}_v=\max_{I_v}\lambda$ together with a persistent profile
+\[
+P_v(x)=\max_{x'\in I_v,\,x'\ge x}\lambda(x'),
+\]
+represented over the aligned dyadic subintervals of $I_v$. Each representing node is either a uniform tag $Y$ or has two parts, and it caches the sum of $g(x,P_v(x))$ over its interval. A uniform tag's sum is given by Lemma~\ref{lem:closed}; other sums add their parts.
+
+The profile combines as follows: $P_v=P_r$ on $I_r$, and $P_v=\max(P_l,\mathrm{mx}_r)$ on $I_l$. Since $P_l$ is nonincreasing, the set where $P_l<\mathrm{mx}_r$ is a suffix of $I_l$. Its boundary is found in $O(\log N)$ steps by descending on stored minima, which are last values. That suffix is then overwritten by the uniform tag $\mathrm{mx}_r$ through a persistent range assignment creating $O(\log N)$ nodes, and the result is joined with $P_r$ by sharing. At the root, $P_{\mathrm{root}}=F$ and the cached sum is $\Sigma$.
+
+\begin{lemma}[masked anchored union]\label{lem:union}
+Inserting or deleting one anchored rectangle updates $\Sigma$ exactly in $O(\log^2N)$ worst-case time with $O(\log^2N)$ new records.
+\end{lemma}
+
+\begin{proof}
+The leaf multiset update costs $O(\log N)$. Each of the $O(\log N)$ ancestors is rebuilt by one boundary search and one range assignment, each costing $O(\log N)$. Correctness follows by induction on the tree, from the combine rule and from Lemma~\ref{lem:closed}.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Totals.}\quad  A dictionary keyed by ordered pairs of chain identifiers holds the nonempty groups; a group is created on its first rectangle and discarded when it becomes empty. The global count is the sum of the group values $\Sigma$, adjusted after each rectangle event. Records are bounded by the epoch history.
+
+No general dynamic rectangle-union structure is assumed. The common origin $(\alpha,\beta)$ makes the union a monotone staircase, and the diagonal length mask only changes the aggregate formula.
+
+Combining Lemmas~\ref{lem:identity} and~\ref{lem:union}, a descriptor insertion or deletion costs $O(\log^4N)$, apart from heavy-chain changes. The amortized $O(\log^4N)$ pair-descriptor update, including selective rebasing, is proved in Sections~\ref{sub:hld} and~\ref{sub:updates}.
+
+\subsection{Incremental compressed tries and selective heavy-switch remapping}\label{sub:hld}
+
+This subsection supplies, for each of the two axes, the prefix-location coordinates used by the anchored rectangles of \S\ref{sub:union}. It proves that maintaining them costs $O(\log^4 N)$ amortized per descriptor operation, plus comparison cost.
+
+Heavy-path decompositions are classical. Dynamic heavy-chain pair mapping with bichromatic maxima for tries is in \cite[Lemmas~4.9--4.10]{cgp}. What is new here is the following:
+\begin{enumerate}
+\item[(i)] edge splits never change the coordinate of any prefix location, including virtual locations inside compressed edges;
+\item[(ii)] a heavy switch changes only $O(1)$ chain segments of an affected descriptor, and only on the switching axis;
+\item[(iii)] switch work is charged to historical light-edge events, never to trie depth.
+\end{enumerate}
+The selective remap below supersedes the conservative remap, which rebuilds all rectangles of every affected descriptor. The conservative remap gives $O(\log^5 N)$ per descriptor and hence the earlier six/seven-log headline bounds. Its correctness is the special case of Lemma~\ref{lem:hld-remap} in which every tuple is declared changed.
+
+Let $Q$ be the cost of one character access, lexicographic comparison, or LCE query between endpoint strings (\S\ref{sub:keys}). Let $R=O(\log^2 N)$ be the cost of inserting or deleting one anchored rectangle in \S\ref{sub:union}. All depth ranges are $0$-based and half-open.
+
+\par\smallskip\noindent\textbf{Setting.}\quad 
+Fix one axis and its compressed trie $\mathcal T$. Within the current generation, $\mathcal T$ is the compressed trie of all endpoint strings inserted so far; nothing is removed before the generation rebuild of \S\ref{sub:updates}.
+\begin{itemize}
+\item A \emph{location} is a prefix of an endpoint string, and $\mathrm{dep}(\ell)=|\ell|$.
+\item The \emph{explicit nodes} are the root $\varepsilon$, the endpoint strings, and the branching locations. All other locations are \emph{virtual}: they lie in the interior of a compressed edge.
+\item $\mathrm{sub}(\ell)$ is the set of locations having $\ell$ as a prefix.
+\item For an explicit node $u$ and a letter $a$, the \emph{branch} $(u,a)$ is $\mathrm{sub}(ua)$. Its child node may later be replaced by a split node, but the branch identity is unchanged.
+\end{itemize}
+
+The \emph{historical weight} $\mathrm w(\ell)$ is the number of endpoint insertions so far in the generation whose string lies in $\mathrm{sub}(\ell)$. It counts multiplicity: repeated insertions of one string, descriptors deleted since, and insertions equal to $\ell$ itself all count. We write $\mathrm w(u,a)=\mathrm w(ua)$. Let $M$ be the number of endpoint insertions into $\mathcal T$ in the generation, so $\mathrm w(\varepsilon)=M$. The generation scheme of \S\ref{sub:updates} guarantees $M\le N^{O(1)}$, so $\log M=O(\log N)$. The following facts are immediate.
+\begin{itemize}
+\item[(F1)] $\mathrm w$ never decreases within a generation.
+\item[(F2)] At most $\mathrm w(u)$ active descriptor instances have their endpoint on this axis in $\mathrm{sub}(u)$, since each such instance maps injectively to its own insertion.
+\item[(F3)] $\mathrm{sub}(u)$ contains at most $2\mathrm w(u)+1$ explicit nodes. Every leaf is a distinct endpoint string, and non-endpoint branching nodes are fewer than leaves.
+\end{itemize}
+
+Each active descriptor instance $\delta$ stores:
+\begin{itemize}
+\item its immutable endpoint strings;
+\item a record in the active list at each of its two endpoint nodes, so deletion is by pointer;
+\item its current \emph{segment lists} $L_1(\delta),L_2(\delta)$, defined below;
+\item one record, with a numeric ID, per rectangle event currently present.
+\end{itemize}
+Duplicate instances are separate records.
+
+\par\smallskip\noindent\textbf{Heavy children, chains, coordinates.}\quad 
+Every explicit node with children has one designated heavy child. Edges to its other children are light. In every quiescent state (between endpoint insertions) we maintain
+\[
+\text{(B)}\qquad \mathrm w(c)\le \tfrac23\,\mathrm w(v)\quad\text{for every light child $c$ of $v$.}
+\]
+
+\begin{lemma}\label{lem:hld-light}
+Under (B), if $x$ is explicit with $\mathrm w(x)\ge1$, then the root-to-$x$ path has at most $\log_{3/2}(M/\mathrm w(x))\le\log_{3/2}M$ light edges.
+\end{lemma}
+\begin{proof}
+Weights do not increase going down the path, and every light edge multiplies the weight by at most $2/3$. The path starts at weight $M$ and ends at weight $\mathrm w(x)\ge1$.
+\end{proof}
+
+A \emph{chain} $C$ is a maximal path of heavy edges between explicit nodes. It carries:
+\begin{itemize}
+\item a fresh, never reused identifier $\mathrm{id}(C)$;
+\item a head node;
+\item its \emph{head depth} $\mathrm{hd}(C)$, which is $0$ for the root chain and $\mathrm{dep}(p)+1$ otherwise, where $p$ is the parent of the head;
+\item an \emph{outside-parent} node pointer $\mathrm{op}(C)=p$, which is null for the root chain.
+\end{itemize}
+For a location $\ell$, let $c(\ell)$ be $\ell$ itself if $\ell$ is explicit, and otherwise the lower endpoint of the edge containing $\ell$. Define $\mathrm{coord}(\ell)=(\mathrm{id}(C),\mathrm{dep}(\ell))$, where $C$ is the chain of $c(\ell)$.
+
+\begin{lemma}\label{lem:hld-coord}
+$\mathrm{coord}$ is injective on current locations. The locations with chain $C$ form the vertical path of depths $[\mathrm{hd}(C),\mathrm{dep}(\mathrm{bottom}(C))+1)$, with one location per depth.
+\end{lemma}
+\begin{proof}
+Every non-root location lies on a unique edge $p\to c$, at a depth in $(\mathrm{dep}(p),\mathrm{dep}(c)]$.
+\begin{itemize}
+\item If $p\to c$ is heavy, then $p$ and $c$ lie on the same chain.
+\item If $p\to c$ is light, then $c$ heads its chain $C$ and $\mathrm{hd}(C)=\mathrm{dep}(p)+1$.
+\end{itemize}
+In both cases the locations attributed to a chain are exactly the locations of one root-directed path between the stated depths. Distinct depths on a path are distinct locations.
+\end{proof}
+
+For a location $x$, the root-to-$x$ path meets chains $C_0,\dots,C_k$ in order. Its segment list consists of the tuples $(\mathrm{id}(C_i),\mathrm{hd}(C_i),e_i)$, where:
+\begin{itemize}
+\item $e_i=\mathrm{hd}(C_{i+1})=\mathrm{dep}(\mathrm{op}(C_{i+1}))+1$ for $i<k$;
+\item $e_k=\mathrm{dep}(x)+1$.
+\end{itemize}
+The ranges $[\mathrm{hd}(C_i),e_i)$ partition $[0,\mathrm{dep}(x)+1)$. By Lemma~\ref{lem:hld-coord}, the list represents every prefix of $x$ exactly once, including prefixes that are virtual on long compressed edges. A root path enters each chain at most once.
+
+\par\smallskip\noindent\textbf{Data structures.}\quad 
+\begin{itemize}
+\item Per chain: a balanced sequence BST of its explicit nodes ordered by depth. It stores $\mathrm w$ with lazy additive tags and supports split, join, point read, and prefix-add in $O(\log M)$. Node handles are stable under rotations, splits, and joins.
+\item Per explicit node: its parent, its heavy child, a child dictionary keyed by next letter (a BST, $O(\log M)$ per operation), and a pointer to its chain object.
+\item Per chain object: $\mathrm{id}$, $\mathrm{hd}$, $\mathrm{op}$, and the BST root.
+\item Per trie: a lexicographically ordered BST of the distinct endpoint strings, each pointing to its node.
+\end{itemize}
+The segment list of an explicit $x$ is computed by repeatedly reading the chain of the current node and jumping to $\mathrm{op}$. This costs $O(1)$ per tuple.
+
+\par\smallskip\noindent\textbf{Endpoint insertion of a string $S$.}\quad 
+\begin{enumerate}
+\item[(a)] \emph{Locate.} Find the lexicographic predecessor and successor of $S$ with $O(\log M)$ comparisons. Let $\lambda$ be the larger of the two LCPs; this is the maximum LCP of $S$ with any endpoint string, i.e., the depth of the deepest location that is a prefix of $S$. Take the neighbour $y$ attaining $\lambda$. Jump from $y$ by chain heads until reaching the chain $C$ with $\mathrm{hd}(C)\le\lambda$. Then find, in $C$'s BST, the explicit node at depth $\lambda$ or the edge containing depth $\lambda$. Cost: $O(Q\log M+\log^2 M)$.
+\item[(b)] \emph{Topology.}
+ \begin{itemize}
+ \item If depth $\lambda$ is an explicit node $v$ and $\lambda=|S|$, then $v$ is the endpoint and nothing changes.
+ \item If depth $\lambda$ is an explicit node $v$ and $\lambda<|S|$, create a leaf in branch $(v,S[\lambda])$. If $v$ had no child, the leaf becomes heavy and is appended at the bottom of $v$'s chain. Otherwise it heads a fresh light chain with $\mathrm{hd}=\lambda+1$ and $\mathrm{op}=v$.
+ \item If $\lambda$ is interior to an edge $p\to c$, create $u$ at depth $\lambda$ with $\mathrm w(u):=\mathrm w(c)$, by the split rule of Lemma~\ref{lem:hld-split}. If $\lambda<|S|$, add a new light leaf under $u$ with a fresh chain; otherwise $u$ is the endpoint.
+ \end{itemize}
+\item[(c)] \emph{Record and increment.} Compute the segment list of the endpoint $x$ and record the light edges $(v,c)$ on the path, i.e., each $\mathrm{op}(C_{i})$ and the head of $C_i$. Then prefix-add $1$ on the explicit nodes of each $C_i$ of depth $<e_i$; these are exactly the explicit ancestors of $x$, including $x$. Insert $S$ into the lexicographic BST if it is new. Virtual locations carry no weight.
+\item[(d)] \emph{Rebalance.} For each recorded light edge $(v,c)$, read $\mathrm w(c)$ and $\mathrm w(v)$. If $\mathrm w(c)>\frac23\mathrm w(v)$, perform a heavy switch at $v$ to $c$.
+\end{enumerate}
+
+\begin{lemma}\label{lem:hld-split}
+Splitting an edge $p\to c$ at a new node $u$ preserves $\mathrm{coord}(\ell)$ for every old location $\ell$. It also preserves every stored segment list and the ratio $\mathrm w(u)/\mathrm w(p)=\mathrm w(c)/\mathrm w(p)$.
+\end{lemma}
+\begin{proof}
+There are two cases.
+\begin{itemize}
+\item If $p\to c$ is heavy, make $p\to u$ and $u\to c$ heavy, and insert $u$ into the common chain's BST by depth.
+\item If $p\to c$ is light with chain $C$, make $p\to u$ light and $u\to c$ heavy. Then $u$ becomes the head of $C$, keeping the same $\mathrm{id}(C)$, $\mathrm{hd}(C)=\mathrm{dep}(p)+1$ and $\mathrm{op}(C)=p$.
+\end{itemize}
+In both cases every old location of the edge keeps its chain and its depth. No other chain's identifier, head depth, or outside parent changes. Hence every root-path segment list is unchanged; a tuple contains only an identifier and depths.
+
+Before the new insertion is counted, $\mathrm{sub}(u)=\mathrm{sub}(c)$ as far as historical endpoints are concerned, so $\mathrm w(u)=\mathrm w(c)$ is the correct weight. The branch $(p,c[\mathrm{dep}(p)])$ keeps its identity and its weight.
+\end{proof}
+
+\begin{lemma}\label{lem:hld-balance}
+After (d), (B) holds. Each insertion records at most $\log_{3/2}M+1$ light edges and performs at most that many switches. The new descriptor plays no role in (a)--(d).
+\end{lemma}
+\begin{proof}
+\emph{(B) holds after (b), before the increment.} Old nodes keep their ratios by Lemma~\ref{lem:hld-split}, and new leaves have weight $0$. Lemma~\ref{lem:hld-light} applied to the deepest old or split ancestor of $x$, plus at most one new leaf edge, bounds the recorded light edges by $\log_{3/2}M+1$.
+
+\emph{Only recorded edges can violate (B) after the increment.} Consider a parent $v$ on the path, with path child $c$. Both $\mathrm w(v)$ and $\mathrm w(c)$ grow by $1$; all other children of $v$ keep their weights, so their ratios do not increase. Hence $v$ can violate (B) only through $c$, and only if $v\to c$ is light. If $v=x$, all ratios at $v$ drop.
+
+\emph{Each switch repairs its own node and breaks nothing.} At most one child can exceed $\frac23\mathrm w(v)$. After switching to it, the old heavy child $o$ satisfies $\mathrm w(o)\le\mathrm w(v)-\mathrm w(c)<\frac13\mathrm w(v)$. A switch changes neither weights nor heavy designations at other nodes, and recorded parents are distinct. So after processing all recorded edges, (B) holds everywhere.
+
+\emph{The new descriptor is not involved.} It becomes active, gaining lists and events, only after both tries finished (a)--(d).
+\end{proof}
+
+\par\smallskip\noindent\textbf{Rectangles and the main invariant.}\quad 
+The rectangle events of $\delta$ are the products $t_1\times t_2$ for $t_1\in L_1(\delta)$ and $t_2\in L_2(\delta)$. A product of tuples $(\mathrm{id}_1,h_1,e_1)\times(\mathrm{id}_2,h_2,e_2)$, together with $\delta$'s fixed length masks, is the anchored rectangle of \S\ref{sub:union} in the chain pair $(\mathrm{id}_1,\mathrm{id}_2)$ with depth ranges $[h_1,e_1)\times[h_2,e_2)$.
+
+The structures of \S\ref{sub:union} refer to a location only through its coordinate (chain identifier, depth). They are therefore untouched by BST splits and joins of explicit nodes, and the chain identifier names the structure. We maintain:
+
+\smallskip
+\noindent\textbf{(I)} In every quiescent state, for every active $\delta$ and each axis $j$, $L_j(\delta)$ is the current segment list of $\delta$'s endpoint. Moreover, the union structures contain exactly the multiset $\biguplus_{\delta\text{ active}}L_1(\delta)\times L_2(\delta)$ of rectangle events.
+\smallskip
+
+Given (I) and Lemma~\ref{lem:hld-coord}, each event denotes exactly the set of prefix-location pairs it was created for, so the union count of \S\ref{sub:union} is exact.
+
+The operations preserve (I) as follows.
+\begin{itemize}
+\item Descriptor insertion computes both lists and inserts $|L_1||L_2|=O(\log^2 N)$ events.
+\item Deletion removes exactly the stored events and the list records. It does not touch weights or topology.
+\item Steps (a)--(c) preserve (I) by Lemma~\ref{lem:hld-split}; increments do not touch coordinates.
+\item Switches preserve (I) by Lemma~\ref{lem:hld-remap}.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Heavy switch at $u$ from $o$ to $h$.}\quad 
+Let $U$ be $u$'s chain, so $u,o\in U$, and let $H$ be $h$'s light chain, with $\mathrm{hd}(H)=\mathrm{dep}(u)+1$ and $\mathrm{op}(H)=u$.
+\begin{enumerate}
+\item[(S1)] Enumerate the active instances with their endpoint on this axis in $\mathrm{sub}(o)\cup\mathrm{sub}(h)$, by DFS over explicit nodes and their active lists. By (F2) and (F3) this takes $O(\mathrm w(u))$.
+\item[(S2)] Split $U$'s BST after $u$. The tail $T$ (headed by $o$) becomes a chain with a fresh identifier, $\mathrm{hd}(T)=\mathrm{dep}(u)+1$ and $\mathrm{op}(T)=u$. Join $H$'s BST below $u$; the resulting chain keeps $\mathrm{id}(U)$ and $\mathrm{hd}(U)$. Set $\mathrm{heavy}(u)=h$ and repoint the chain pointers of the explicit nodes of $T$ and $H$; this costs $O(\mathrm w(u))$ by (F3). Retire $\mathrm{id}(H)$. Lazy tags survive the split and join, so all weights are unchanged. Light chains hanging off nodes of $T$ or $H$ keep their identifier, head depth, and outside-parent \emph{node}, even though that node changed chain.
+\item[(S3)] For each enumerated $\delta$, with switching axis $j$ and other axis $j'$, compute the new list $L_j'$ by Lemma~\ref{lem:hld-remap}. Set $D^-=L_j\setminus L_j'$ and $D^+=L_j'\setminus L_j$. Delete the events $D^-\times L_{j'}$ by their stored IDs, insert the events $D^+\times L_{j'}$, and set $L_j:=L_j'$.
+\end{enumerate}
+Old events naming $\mathrm{id}(U)$ beyond depth $\mathrm{dep}(u)$, or naming $\mathrm{id}(H)$, stay valid records until (S3) deletes them; deletion uses numeric IDs and exact multiset counts. No count query is issued during a switch. No historical weight is incremented and no descriptor is re-inserted: rebasing events is not an endpoint insertion, so $M$ and $\mathrm w$ are unaffected and the charge below has no cycle. A later switch on the other axis uses the already updated $L_j$.
+
+\begin{lemma}\label{lem:hld-remap}
+Let $x$ be the endpoint of $\delta$ on the switching axis. Write $d=\mathrm{dep}(u)+1$ and $h_U=\mathrm{hd}(U)$.
+\begin{itemize}
+\item If $x\in\mathrm{sub}(o)$, the single tuple $(\mathrm{id}(U),h_U,e)$ with $e>d$ is replaced by $(\mathrm{id}(U),h_U,d)$ and $(\mathrm{id}(T),d,e)$.
+\item If $x\in\mathrm{sub}(h)$, the two tuples $(\mathrm{id}(U),h_U,d)$ and $(\mathrm{id}(H),d,e)$ are replaced by $(\mathrm{id}(U),h_U,e)$.
+\item Otherwise the list is unchanged.
+\end{itemize}
+All other tuples are unchanged and keep the same location sets. Consequently (S3) restores (I), touches at most $3|L_{j'}|=O(\log N)$ events per $\delta$, leaves $\mathrm{id}(H)$'s structures empty, and leaves the other axis unchanged.
+\end{lemma}
+\begin{proof}
+By (S2), the only locations whose coordinate changes are:
+\begin{itemize}
+\item those attributed to $T$, which are the old $U$-locations of depth $\ge d$ and lie in $\mathrm{sub}(o)$;
+\item those attributed to $H$, which now carry $\mathrm{id}(U)$ and lie in $\mathrm{sub}(h)$.
+\end{itemize}
+Each keeps its depth. Every other chain keeps its identifier and head depth, and every outside parent keeps its depth. Hence any tuple of a chain other than $U$, $T$, $H$ is unchanged, both as a triple and as a location set. So is any $U$-tuple ending at $e\le d$.
+
+\emph{Case $x\in\mathrm{sub}(o)$.} The path enters $U$, passes $u$, and continues along $u\to o$, so its $U$-tuple has $e>d$. The part of depth $\ge d$ now lies in $T$, which starts at $d$, and the following tuples begin at $e$ as before.
+
+\emph{Case $x\in\mathrm{sub}(h)$.} The path left $U$ at $u$ (end $d$) into $H$ (start $d$, end $e$). Now $H$'s locations continue $U$.
+
+\emph{Otherwise.} Either $x=u$, or $x$ is not below $u$, or $x$ lies in another branch of $u$. In each case the path uses no changed location: its $U$-tuple ends at most at $d$, and its later chains are unchanged.
+
+\emph{Consequences.} Unchanged tuples paired with any tuple of $L_{j'}$ denote the same location pairs as before, so their events stay valid. Every event involving $\mathrm{id}(H)$ belongs to some $x\in\mathrm{sub}(h)$ and is deleted. Since $|D^-|+|D^+|\le3$ and $L_{j'}$ is not modified, the claims follow, and (I) holds after (S3).
+\end{proof}
+
+Locating the $U$-tuple in $L_j$ is an $O(\log N)$ scan. Thus the work of (S3) per $\delta$ is $O(\log N\cdot R+\log N)=O(\log^3N)$, and one switch costs $O(\mathrm w(u)\log^3N+\log M)$.
+
+\par\smallskip\noindent\textbf{Historical light-event charge.}\quad 
+At an explicit node $u$, a \emph{decision moment} is either
+\begin{itemize}
+\item the first time $u$ gets a child, taken before that insertion's increment: the child is $c$ for a split node, or the new leaf if $u$ was childless or is the root; or
+\item a switch at $u$, taken after the triggering increment.
+\end{itemize}
+The heavy branch at $u$ is constant between consecutive decision moments. Edge splits below $u$ replace the child node but not the branch (Lemma~\ref{lem:hld-split}).
+
+Charge the pair $(I,u)$ whenever insertion $I$, in its recorded path of step (c), traverses a light edge out of $u$.
+
+\begin{lemma}\label{lem:hld-charge}
+Over a generation, $\sum_{\text{switches}}\mathrm w(u)\le 6M(\log_{3/2}M+1)$, where $\mathrm w(u)$ is the weight at switch time.
+\end{lemma}
+\begin{proof}
+Consider a switch at $u$ at time $t$ to branch $b$, with $W=\mathrm w_t(u)$. Let $t_0$ be the previous decision moment, which chose the branch $a\ne b$, and let $W_0=\mathrm w_{t_0}(u)\le W$ by (F1).
+
+\emph{Step 1: $\mathrm w_{t_0}(u,b)\le W_0/2$.}
+\begin{itemize}
+\item If $t_0$ is a first-child moment, every branch other than $a$ has weight $0$ before the increment: it is either the new leaf or nonexistent.
+\item If $t_0$ is a switch moment, then $\mathrm w_{t_0}(u,b)\le W_0-\mathrm w_{t_0}(u,a)<W_0/3$.
+\end{itemize}
+
+\emph{Step 2: many insertions entered $b$ through a light edge.} At $t$ we have $\mathrm w_t(u,b)>\frac23W$, so the number of insertions $I$ in $(t_0,t]$ that entered branch $b$ is
+\[
+\mathrm w_t(u,b)-\mathrm w_{t_0}(u,b)>\tfrac23W-\tfrac12W_0\ge\tfrac16W .
+\]
+Each such $I$ entered $b$ via a light edge out of $u$ in its recorded path. During $[t_0,t)$ the heavy branch was $a\ne b$, and the switch at $t$ happens after $I$'s path was recorded in (c). At a first-child moment $t_0$, the triggering insertion enters either the heavy branch $a$ or the light new leaf, so it is counted only if light. Hence each switch receives more than $W/6$ charges $(I,u)$.
+
+\emph{Step 3: no double counting.} Intervals $(t_0,t]$ at the same $u$ are disjoint. By Lemma~\ref{lem:hld-balance}, each $I$ records at most $\log_{3/2}M+1$ light edges. Therefore
+\[
+\sum W<6\cdot\#\text{charges}\le6M(\log_{3/2}M+1). \qedhere
+\]
+\end{proof}
+
+The bound never depends on trie depth or compressed-edge lengths. Since deletions never shrink weights, (B) and the charge survive arbitrary deletions. Repeated insertions of one string contribute weight and charges as required.
+
+\begin{theorem}\label{thm:hld}
+Consider a generation with $M$ endpoint insertions (two per descriptor insertion, over both tries) and $D_{\mathrm{del}}$ descriptor deletions. The total time is
+\[
+O\big(M(\log^4N+Q\log N)+D_{\mathrm{del}}\log^4N\big),
+\]
+i.e., $O(\log^4N)$ amortized per descriptor operation plus $O(Q\log N)$ comparison cost. Space allocated is $O(M\operatorname{polylog}N)$, and (I) holds in every quiescent state.
+\end{theorem}
+\begin{proof}
+\emph{Ordinary insertion.} Per endpoint insertion, (a) costs $O(Q\log M+\log^2M)$, (b) costs $O(\log M)$, and (c) and (d) cost $O(\log^2M)$: there are $O(\log M)$ range-adds and point reads by Lemma~\ref{lem:hld-balance}. Activating a descriptor costs $O(\log^2N)$ events, i.e., $O(\log^2N\cdot R)=O(\log^4N)$. Deletion costs the same.
+
+\emph{Switches.} One switch at $u$ costs $O(\mathrm w(u)\log^3N+\log M)$. By Lemma~\ref{lem:hld-charge}, applied to each trie, and since switches number at most $O(M\log M)$ (Lemma~\ref{lem:hld-balance}), the total over all switches is $O(M\log M\log^3N)=O(M\log^4N)$, using $\log M=O(\log N)$.
+
+\emph{Correctness and space.} (I) follows from Lemmas~\ref{lem:hld-split} and~\ref{lem:hld-remap}. Space consists of $O(M)$ nodes, chains, BST entries, and dictionary entries, $O(\log N)$ tuples and $O(\log^2N)$ event records per active instance, and the structures of \S\ref{sub:union}.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Remark.}\quad 
+With the conservative remap, each affected instance rebuilds all $O(\log^2N)$ events. One switch then costs $O(\mathrm w(u)\log^4N)$, and the total is $O(M\log^5N)$. That bound is valid but is superseded by Theorem~\ref{thm:hld}.
+
+Feeding Theorem~\ref{thm:hld} into \S\ref{sub:updates} saves one logarithm:
+\begin{itemize}
+\item point updates take $O(\log^5N\operatorname{polyloglog}N)$;
+\item block copy/cut/delete/assign take $O(\log^6N\operatorname{polyloglog}N)$ (\S\ref{sub:block});
+\item preprocessing and space bounds are unchanged.
+\end{itemize}
+The refinement changes only the rectangle remapping bookkeeping. It requires no new backend primitive beyond the comparisons and LCE of \S\ref{sub:keys}. The empty string is the root, so no empty-handle primitive is needed.
+
+\subsection{Local descriptor enumeration and exact point updates}\label{sub:updates}
+
+Throughout, intervals are $0$-based and half-open, $T=T[0,n)$ is the stored string, and $n\le N$ for a fixed known capacity $N$. For a dyadic length bucket $\ell\ge 4$ let $\tau=\lfloor \ell/3\rfloor$ and $L_0=3\tau-1$. Classes A, B, C and short words are as in \S\ref{sub:keys}. $Q(N)$ denotes the deterministic time of one operation of the unlabelled dynamic-string backend of \cite{kk}: LCE/LCS, period query, signature, or extraction of a length-$O(\ell)$ fragment as a handle. Within one rebuild generation, all strings, nodes and versions share one signature function. By \cite[Obs.~9.4]{kk}, synchronizing-set membership of a position therefore depends only on its context, so it is consistent across all stored strings. No suffix-array labels are used.
+
+\begin{lemma}[Local class-A enumeration]\label{lem:encA}
+Let $J=[j_0,j_1)$ be an interval of length $O(\ell)$, clipped to $[0,n)$. In $O(Q(N))$ time plus $O(Q(N))$ per output we can report every class-A anchor $s\in J$ with $s+2\tau\le n$, together with its full descriptor of \S\ref{sub:keys}. There are $O(\log^{*}N)$ outputs.
+\end{lemma}
+\begin{proof}
+Let $U=T[u,u')$ with $u=\max(0,j_0-\tau)$ and $u'=\min(n,j_1+2\tau)$. If $|U|<\min(n,3\tau-1)$, enlarge $U$ inside $[0,n)$ to that length; we still have $|U|=O(\tau)$.
+
+By \cite[Prop.~9.7]{kk}, the set $S_{\mathrm{sig}}(\tau,U)$ is built in $O((|U|/\tau)Q(N))=O(Q(N))$ time. By \cite[Cor.~9.5]{kk}, after shifting by $u$, it consists exactly of the synchronizing positions $s$ of $T$ with $[s,s+2\tau)\subseteq[u,u')$. This includes every candidate $s\in[j_0-\tau,j_1)$ with $s+2\tau\le n$. By local sparsity \cite[Lemma~9.3]{kk}, applied to the $O(1)$ length-$\tau$ windows covering $[j_0-\tau,j_1)$, there are $O(\log^{*}N)$ such positions. Near the ends we use the last valid window; scales with $n<\ell$ are inactive.
+
+Scanning them in order gives, for each $s\in J$, the capped gap to the previous anchor: if no anchor lies in $[s-\tau,s)$, the gap is recorded as $\tau-1$. The A-predicate and the left and right contexts, each capped at $2\ell$, are then extracted from $T$ in $O(Q(N))$ time. The right cap may leave $U$. Left contexts are read through the paired reversed handle.
+\end{proof}
+
+\begin{lemma}[Local class-B enumeration]\label{lem:encB}
+For $J$ as above, the following can be enumerated in $O(Q(N))$ time with $O(1)$ outputs. Let $F=[a,b)$ be a maximal fragment with least period $\delta\le\tau/3$, $|F|\ge L_0$, $b\in J$ and $b<n$. We report every pair $(b,\delta)$ arising from such an $F$, together with its descriptor.
+\end{lemma}
+\begin{proof}
+If $\tau/3<1$, there is nothing to report. Otherwise probe every $i\equiv 0\pmod\tau$ in $[j_0-3\tau,j_1)$ with $i+2\tau\le n$. Each probe asks the period query on $P_i=T[i,i+2\tau)$, which gives $O(1)$ probes.
+
+Fix a qualifying $F$. The integer interval $[b-3\tau+1,\,b-2\tau]$ has $\tau$ elements, so it contains some grid point $i$. Then $a\le b-L_0=b-3\tau+1\le i$ and $i+2\tau\le b$, so $P_i\subseteq F$. Also $i\in[j_0-3\tau,j_1)$.
+
+Let $q\le\delta$ be the least period of $P_i$. Since $|P_i|=2\tau\ge q+\delta$, Fine--Wilf shows that $g=\gcd(q,\delta)$ is a period of $P_i$. Hence $g$ is a period of a full $\delta$-block of $F$, and therefore of $F$. Minimality of $\delta$ gives $g=\delta$, so $q=\delta$, and the query returns $\delta$.
+
+Conversely, for each probe whose least period is $\delta'\le\tau/3$, extend maximally by LCE/LCS queries; the left extension is capped at $2\ell-1$. Accept iff the extension has length at least $L_0$, its end $b$ lies in $J$, and $b<n$. This reports every qualifying $(b,\delta)$, and duplicates are removed. Each pair has its descriptor of \S\ref{sub:keys}: the length-$L_0$ witness ending at $b$, the mismatch $T[b]\ne T[b-\delta]$, and contexts capped at $2\ell-1$ on both sides. These are extracted in $O(Q(N))$ time. (\cite[Prop.~9.6]{kk} gives a similar construction for small-period runs.)
+\end{proof}
+
+\begin{lemma}[Locality]\label{lem:local}
+Whether an A-anchor $s$ or a B-boundary $b$ exists, and its full descriptor content, depend only on $T$ within distance $3\ell$ of it, with clipping at $0$ and $n$ treated as part of the content.
+\end{lemma}
+\begin{proof}
+An A-anchor depends on the following data: its membership, determined by $T[s,s+2\tau)$; the memberships of earlier anchors within $\tau$ to its left, each determined by a $2\tau$-context; and its two $2\ell$-capped contexts.
+
+A B-boundary depends on the following data: the witness $T[b-L_0,b]$; and its two $(2\ell-1)$-capped contexts.
+
+The far-left end of the underlying maximal $\delta$-run may move, but the capped content does not.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Long periodic class C via max-height profiles.}\quad 
+For class C we use the dynamic maintenance of runs and repetends from \cite{squares}, and we need only the following count.
+
+Fix a Lyndon root $\rho$ of length $P$, and let $T(P)$ be the least power of two that is at least $9P$. Class-C words with root class $\rho$ are exactly the words $W$ with $\operatorname{per}(W)=P$, root conjugate to $\rho$, and $|W|\ge T(P)$. Since $\rho$ is primitive and $|W|>P$, such a $W$ is determined by its phase $\varphi\in[0,P)$ and its length $L$; here $W[j]=\rho[(\varphi+j)\bmod P]$.
+
+Let $R$ be a qualifying run, with $|R|\ge T(P)$ and starting phase $\varphi_R$. Then $R$ contains $(\varphi,L)$ iff $L\le h_R(\varphi)=|R|-((\varphi-\varphi_R)\bmod P)$. Hence
+\[
+C_\rho=\sum_{\varphi=0}^{P-1}\max\bigl(0,\;H(\varphi)-T(P)+1\bigr),\qquad H(\varphi)=\max_R h_R(\varphi).
+\]
+Put $e_R=|R|+\varphi_R$. Then
+\[
+H(\varphi)+\varphi=\max\bigl(\mathrm{Pre}(\varphi),\,\mathrm{Suf}(\varphi)-P\bigr),
+\]
+where $\mathrm{Pre}(\varphi)=\max\{e_R:\varphi_R\le\varphi\}$ and $\mathrm{Suf}(\varphi)=\max\{e_R:\varphi_R>\varphi\}$.
+
+$\mathrm{Pre}$ is a nondecreasing prefix profile and $\mathrm{Suf}$ a nonincreasing suffix profile. Their difference is monotone, so one crossing phase splits the sum. On each constant step of a profile, the summands form a clipped arithmetic progression.
+
+We keep a balanced tree keyed by $\varphi_R$, holding the multiset of the values $e_R$. Each node stores the clipped prefix-maximum and suffix-maximum sums of its subtree, combined by the standard recursive prefix-maximum aggregation. An insertion or deletion of a run therefore updates $C_\rho$ in $O(\log^2N)$ time. Multiplicities make the structure correct for multisets of runs, as needed in \S\ref{sub:block}.
+
+\begin{theorem}[Exact point update]\label{thm:point}
+Substitution, insertion and deletion of a single character are supported in deterministic amortized $O(\log^{5}N\operatorname{poly}(\log\log N))$ time. The number of distinct nonempty substrings of $T$ is maintained in $O(1)$ query time, and the space is $O(N\operatorname{polylog}N)$.
+\end{theorem}
+\begin{proof}
+\emph{Storage by content.} For each scale and class, the union structure of \S\ref{sub:union} stores active descriptor instances in a dictionary. The key is the exact full content pair, mapped to an ID and a multiplicity; absolute positions are not stored.
+
+A removal recomputes the old pair, finds any active instance with that content, and deletes its \emph{current} rectangle and endpoint lists. Identical instances are interchangeable, so no stale positional keys survive a shift.
+
+\emph{Windows.} Let $B=8\ell$ and edit position $x$. For a substitution, use $J=J'=[x-B,x+B)$. For an insertion before $x$, use the old window $J=[x-B,x+B)$ and the new window $J'=[x-B,x+B+1)$. A deletion is the inverse of an insertion. All windows are clipped to the current text.
+
+Before the backend edit, enumerate old A/B descriptors in $J$ by Lemmas~\ref{lem:encA} and~\ref{lem:encB} and remove them. Apply the edit. Then enumerate new descriptors in $J'$ and insert them, using the same signature function.
+
+\emph{Outside the window.} An old position $p\notin J$ maps bijectively to a new position $p'\notin J'$: $p'=p$ if $p<x-B$, and $p'=p+1$ otherwise. By Lemma~\ref{lem:local}, the $3\ell$-neighbourhood of $p$ avoids the edit. This includes its clipping: for $p<x-B$ we have $p+3\ell<x\le n$, and truncation at $n$ shifts with the text. Hence $p$ and $p'$ carry identical descriptors.
+
+\emph{Scale activation.} The B-condition $b<n$ is changed only near the end of the text, which then lies in the window. If $n$ crosses the activation threshold of scale $\ell$, then $n\le\ell+1<B$, so $[0,n)$ lies inside the window. In that case all appearing and disappearing descriptors are processed.
+
+\emph{Short words and class C.} Words of length $1..3$ are kept in a dictionary of exact words with occurrence multiplicities. We update the $O(1)$ occurrences meeting $[x-2,x+2)$, in $O(\log N)$ time.
+
+For class C, the qualifying runs changed by the edit are found as in \cite{squares}; there are $O(\log N)$ of them. These are runs whose length is at least $9$ times their period and that meet the edit. Each is removed from or inserted into its $\rho$-profile, at total cost $O(\log N\,Q(N)+\log^3N)$.
+
+\emph{Correctness.} Each distinct word belongs to exactly one bucket, class and scale, by intrinsic tests (\S\ref{sub:keys}). Short words are counted directly, and class C exactly by $(\rho,\varphi,L)$.
+
+Classes A and B split each word canonically into an ordered pair, and the pair reconstructs the word. The masked union of \S\ref{sub:union} counts each realisable pair once: prefix locations are exact trie identities, and fixed masks exclude invalid pairs. Equal words arising from different anchors receive equal pairs. The maintained count is the $O(1)$ cached sum of all counters; no inclusion--exclusion over positions is used.
+
+\emph{Time.} There are $O(\log N)$ scales, with $O(\log^{*}N)$ old and new descriptors per scale. Each descriptor costs $O(Q(N))$ for extraction plus one pair update. By the selective heavy-child remapping (\S\ref{sub:hld}, which supersedes the earlier whole-subtree rebuilding), a pair update costs amortized $O(\log^4N+\log N\,Q(N))$. The total is
+\[
+O\bigl(\log N\log^{*}N(\log^4N+\log N\,Q(N))+\log N\,Q(N)+\log^3N\bigr)=O(\log^5N\operatorname{poly}(\log\log N)),
+\]
+using $\log N\cdot Q(N)=O(\log^4N\operatorname{poly}(\log\log N))$ for the deterministic backend (\S\ref{sub:keys}). This bound supersedes the earlier $O(\log^6N\operatorname{poly}(\log\log N))$ bound. It is amortized even for ordinary edits, because a single heavy switch can be large.
+
+\emph{Initialization and rebuilding.} At each scale, descriptors are enumerated over disjoint windows of length $\Theta(\tau)$, giving $O(n/\tau)$ windows and $O(N\log^{*}N)$ descriptors in total over all scales. Class C is initialised from the $O(N)$ static runs, and short words in $O(N)$ time. Preprocessing therefore takes $O(N\operatorname{polylog}N)$ time.
+
+After $\Theta(N)$ operations we rebuild the backend, tries, decompositions and counters, and discard the old arena. Within one generation, the descriptor events number $O(N\log N\log^{*}N)$. The total remapping mass is $O(M\log M)$ over $M$ such events, which bounds the allocated history by $O(N\operatorname{polylog}N)$.
+
+A rebuild costs $O(N\log^{*}N(\log^4N+\log N\,Q(N))+N\operatorname{polylog}N)$, which amortizes below the update bound. Signatures and canonical IDs are local to a generation and are renamed consistently at each rebuild. Since $N$ is the fixed capacity, all lengths, IDs and counts (at most $O(N^2)$) are polynomial, as \cite{kk} assumes. No current-length guarantee is claimed after a large deletion.
+\end{proof}
+
+\subsection{Block operations via local certificates on a live rope DAG}\label{sub:block}
+
+The text is the root of a balanced persistent rope DAG whose leaves are single characters. Every node string is held as an unlabelled backend handle. Let $S=S_LS_R$ be an internal node with cut $k=|S_L|$.
+
+\begin{definition}[Local certificate]
+$\mathrm{cert}(S)$ consists of the following items.
+\begin{enumerate}
+\item The words of length at most $3$ crossing the cut.
+\item The class-C run records of $S$: maximal runs of $S$ that qualify for class C and meet $[k-1,k]$. These are inserted into the $\rho$-profiles; regular bulk inside a run is not enumerated.
+\item For every scale $\ell\le|S|$, all A/B descriptors of $S$ with anchors in $J=[k-2\ell-2,\,k+2\ell+2)$, clipped to $[0,|S|)$. These are found by Lemmas~\ref{lem:encA} and~\ref{lem:encB}, applied to fragments of the handle of $S$.
+\end{enumerate}
+A leaf contributes its single character.
+\end{definition}
+
+All descriptors are entered in full, even when the word lies inside one child: such a word genuinely occurs in $S$, and the union absorbs duplicates. All nodes share the global class/scale dictionaries. Because \cite[Obs.~9.4]{kk} gives one signature function for all handles, equal words in different nodes receive equal canonical splits. Different clips cannot separate equal keys, because the split position is intrinsic to the word.
+
+\begin{lemma}[Coverage]\label{lem:cover}
+The union of $\mathrm{cert}(S)$ over all live nodes $S$ (nodes reachable from the current root) is exactly the set of distinct nonempty substrings of $T$.
+\end{lemma}
+\begin{proof}
+Every live node's string is a substring of $T$, so the union is contained in the substring set.
+
+Conversely, let $W$ occur in $T$, and take the minimal live node containing this occurrence. That node is a leaf, or the occurrence crosses its cut. In the crossing case there are three possibilities.
+\begin{itemize}
+\item If $|W|\le3$, $W$ is listed in item~1.
+\item If $W$ is in class C, its maximal $\operatorname{per}(W)$-periodic extension inside $S$ is a run of $S$ meeting the cut, so $W$ is counted by its $\rho$-profile. Here $\operatorname{per}$ of the extension equals $\operatorname{per}(W)$ by Fine--Wilf.
+\item If $W$ is in class A or B at scale $\ell$, then $|W|<2\ell$ and its canonical anchor lies inside the occurrence, hence in $J$.
+\end{itemize}
+In the last case, by Lemma~\ref{lem:local} the descriptor computed inside $S$ equals the intrinsic one, because the caps are clipped by the boundaries of the word, not of $S$.
+\end{proof}
+
+\begin{theorem}[Block edits]\label{thm:block}
+Copy, cut, delete and uniform assignment of blocks run in deterministic amortized $O(\log^{6}N\operatorname{poly}(\log\log N))$ time. Point edits and the $O(1)$ count query are as in Theorem~\ref{thm:point}.
+\end{theorem}
+\begin{proof}
+Physical nodes carry reference counts. The new root is added before the old one is released. We recursively activate exactly the nodes whose count goes from $0$ to $1$, inserting their certificates, and deactivate exactly those whose count goes from $1$ to $0$.
+
+Removal recomputes the certificate from the immutable handle of the node. It then deletes an active instance with the same content, using that instance's current rectangle list, even if the heavy partition has changed since insertion. Copies share physical nodes, so duplicate occurrences are not counted twice.
+
+A block operation consists of $O(1)$ splits and joins of the balanced rope, which create $O(\log N)$ fresh nodes. Uniform assignment builds a balanced DAG with at most two distinct lengths per halving level, so it also creates $O(\log N)$ fresh nodes. An explicit external string of length $L$ adds $O(L)$ nodes. Dead versions are never resurrected, so one cannot copy from a stale clipboard without activating its nodes as new.
+
+Over $T'$ operations there are $O(N+T'\log N)$ activation and death events. By Lemma~\ref{lem:cover} the counters remain exact. One event costs $O(\log N\log^{*}N)$ descriptor updates plus $O(\log N)$ class-C runs and $O(1)$ short words, for a total of $O(\log^5N\operatorname{poly}(\log\log N))$ as in Theorem~\ref{thm:point}. Hence a block operation costs amortized $O(\log^6N\operatorname{poly}(\log\log N))$. This supersedes the earlier $\log^7$ bound.
+
+Epochs of $\Theta(N)$ block operations create $O(N\log N)$ nodes and $O(N\log^2N\log^{*}N)$ pair events, with remapping mass $O(M\log M)$. A rebuild by traversing the current root and recomputing certificates costs $O(N\log^5N\operatorname{poly}(\log\log N))$, which amortizes. A single huge deletion may be expensive, so all bounds are amortized.
+\end{proof}
+
+\begin{remark}[Scope of the block result]
+Capacity $N$ is fixed and known. In the compressed variant of \S\ref{sub:compressed}, node handles are signatures over the live LZ-based DAG \cite{nishimoto,knp}, and deactivation is amortized. There, building the handle for a uniform assignment costs one extra $\log N$ factor, giving $O(\log^7N\operatorname{poly}(\log\log N))$ for assignment only.
+
+We support no internal-substring count query, since querying a subroot would require changing many live certificates. We support no block reversal and no alphabet involution; see \S\ref{sub:lower}.
+
+The labelled copy-paste hardness of \cite{kk} for dynamic suffix arrays does not transfer to this setting. Our backend is unlabelled, and we count distinct words rather than suffix ranks.
+\end{remark}
+
+\subsection{Lower bounds and model scope}\label{sub:lower}
+
+\begin{theorem}[Block reversal, conditional]\label{thm:omv}
+Consider strings of length at most $N$ over an alphabet of size $\operatorname{poly}(N)$, under substring reversal, with queries for the number of distinct nonempty substrings. Suppose some algorithm has preprocessing time $O(N^{3/2-\epsilon})$ and amortized update and query time $O(N^{1/2-\epsilon})$. Then the OMv conjecture of \cite{hkns} fails.
+\end{theorem}
+\begin{proof}
+\emph{Construction.} Let $M\in\{0,1\}^{r\times r}$. Row $i$ uses private symbols $x_i\ne y_i$, and we put $A_i=x_iy_ix_iy_i$ and $B_i=y_ix_iy_ix_i=A_i^{R}$. The text consists of three sections:
+\begin{itemize}
+\item a reference section with $B_1,\dots,B_r$;
+\item a selector section with $A_1,\dots,A_r$;
+\item for each column $j$, a block containing $B_i$ for every $i$ with $M_{ij}=1$.
+\end{itemize}
+Every gadget is followed by a fresh delimiter symbol, also between sections. Each delimiter occurs exactly once in the text, and $N=O(r^2)$.
+
+\emph{Reversals preserve the delimiter layout.} Reverse a column block from the first character of its first gadget to the last character of its last gadget. With $k$ gadgets, internal delimiters sit at offsets $5t+4$, and the map $o\mapsto 5k-2-o$ sends this set to itself. So delimiter positions are invariant, delimiters stay unique, and each gadget flips between $A_i$ and $B_i$. Reversing a selector gadget flips it as well.
+
+\emph{Delimiter-containing words.} If two occurrences of a word contain a delimiter, they contain the same unique delimiter at the same offset, so they start at the same position. Hence delimiter-containing words contribute exactly $D_0$, the number of positional intervals that contain a delimiter position. $D_0$ is invariant under all operations of the reduction.
+
+\emph{Delimiter-free words.} Every other word lies inside one gadget. For each row $i$, $A_i$ and $B_i$ have the same six words of length $1..3$ (namely $x,y,xy,yx,xyx,yxy$), and these are always present through $B_i$. $B_i$ itself is always present. $A_i$ is present iff its selector currently reads $A_i$, or some column block with $M_{ij}=1$ is reversed.
+
+\emph{Answering a vector.} Keep column $j$ reversed iff $v_j=1$; this needs at most $r$ reversals per vector. To evaluate row $i$, reverse selector $i$, query the count, and reverse it back. The count equals $D_0+8r-1+(Mv)_i$, where $(Mv)_i$ is the Boolean product.
+
+\emph{Contradiction.} Each vector costs $O(r)$ operations, so $r$ vectors cost $O(r^2\cdot r^{1-2\epsilon})$ in total. Preprocessing costs $O(r^{3-2\epsilon})$. Together this solves OMv in $O(r^{3-2\epsilon})$ total time, contradicting the conjecture.
+\end{proof}
+
+The bound is conditional and uses an alphabet of polynomial size; no constant-alphabet claim is made. It rests on plain OMv \cite{hkns}, not on any hinted variant. It is independent of every upper bound in this paper, and it explains why block reversal is excluded.
+
+\begin{theorem}[Point edits, deterministic worst case]\label{thm:list}
+Consider the word RAM with words of $\Theta(\log N)$ bits, data structures of polynomial space, an alphabet of size $\operatorname{poly}(N)$, and point insertion, deletion and substitution. Any deterministic structure that maintains the exact number of distinct nonempty substrings, distinct squares, distinct repetitive words ($|W|\ge2\operatorname{per}(W)$) or distinct palindromes requires $\Omega(\log N/\log\log N)$ worst-case time for $\max(\text{update},\text{query})$.
+\end{theorem}
+\begin{proof}
+We reduce from dynamic list verification: insert or delete elements in a list $L$ over $[m]$ with $|L|\le m$, and ask whether $L[i]=x$. Following \cite[\S5.1]{cgp}, this problem requires $\Omega(\log m/\log\log m)$ deterministic worst-case time under the stated model, via Husfeldt--Rauhe and Fredman--Saks. We use only this worst-case statement.
+
+\emph{Layout.} The text has a fixed reference section followed by a list section. All gadgets have the same length within each target problem. There is a special symbol $\$\notin[m]$. Every gadget is followed by a unique delimiter drawn from a pool of $O(m^2+m)$ symbols; freed delimiters are reused, so live delimiters stay unique.
+
+\emph{Simulation.} A list update becomes $O(1)$ character edits at a known offset. The reference section can be padded so that $N=\Theta(m^2)$, giving $\log N=\Theta(\log m)$. To test whether $L[i]=x$, substitute $x$ for the $\$$ letters of gadget $i$, compare the count before and after, then revert. Text length and delimiter positions are unchanged during a test. As in Theorem~\ref{thm:omv}, delimiter-containing words then contribute a constant.
+
+\emph{All substrings.} The reference contains the gadgets $ax$ for all $a\ne x$ and $a\$$ for all $a$; list gadgets have the form $a\$$. Delimiter-free words are single characters or gadget words. Changing $a\$$ to $ax$ leaves the set of single characters unchanged, and $a\$$ is still present in the reference. The new word $ax$ is new iff $a=x$. So the count rises by $1$ iff $L[i]=x$.
+
+\emph{Squares and repetitive words.} The reference contains $axax$ for all $a\ne x$ and $a\$a\$$ for all $a$; list gadgets have the form $a\$a\$$. A word with $|W|\ge2\operatorname{per}(W)$ repeats every character, so it contains no delimiter. A gadget $abab$ with $a\ne b$ contributes only itself.
+
+The test replaces both $\$$ letters by $x$. If $a\ne x$, the word $axax$ is already present. If $a=x$, the gadget $aaaa$ adds the squares $aa,aaaa$ (count $+2$), or the repetitive words $aa,aaa,aaaa$ (count $+3$); none of these occurs elsewhere. Only the counts before and after both substitutions are compared, so the intermediate state is irrelevant.
+
+\emph{Palindromes.} Between gadgets we place two consecutive distinct unique delimiters. A palindrome containing a delimiter must have it at its centre. One neighbour of that centre is the other delimiter or a text boundary, which cannot be mirrored. So delimiters contribute only singletons, a constant number.
+
+The reference contains singletons of every $a\in[m]$ and of $\$$, and unequal pair gadgets $ab$ with $a\ne b$, which have no length-$2$ palindrome. Changing $a\$$ to $ax$ creates $aa$ iff $a=x$, and $aa$ occurs nowhere else. So the count rises by $1$ iff $L[i]=x$.
+
+\emph{Conclusion.} Each list operation costs $O(1)$ edits and count queries, which transfers the lower bound.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Attribution and scope.}\quad  The list-verification reduction is due to \cite{cgp}; our new step is the exact count encodings above. We claim no bound for substitutions alone, for fixed binary alphabets, or for amortized or Las Vegas structures. Theorem~\ref{thm:list} is therefore consistent with our amortized polylogarithmic upper bounds.
+
+Dynamic heavy-path pairs over two tries, with bichromatic maximisation, are prior work \cite[Lemmas~4.9--4.10]{cgp}. We claim neither heavy-light decomposition nor the first dynamic LCS algorithm. Our additions are the following:
+\begin{itemize}
+\item the intrinsic canonical split based on the deterministic anchors of \cite{kk}, including the periodic classes B and C;
+\item the exact masked union of anchored rectangles, which counts each word once;
+\item the max-height profiles for class C;
+\item selective remapping.
+\end{itemize}
+Frequency thresholds, distinct-frequency queries and LCS are treated in a separate paper.
+
+\subsection{Compressed live-DAG space and live LZ-grammar updates}\label{sub:compressed}
+
+This subsection shows two things about the exact \emph{presence} counters of \S\ref{sub:block}. First, they can be maintained in space polylogarithmic per \emph{physical} node of the text representation that is actually stored. Second, they can be driven by the live signature grammar of \cite{nishimoto}, which gives $O((z+1)\operatorname{polylog}N)$ space.
+
+The counters covered are:
+\begin{itemize}
+\item the number of distinct nonempty words;
+\item the number of distinct square words;
+\item the number of distinct repetitive words ($|W|\ge 2\operatorname{per}(W)$);
+\item the number of distinct palindromic words;
+\item any independent combination of the above;
+\item the number of common distinct words and the longest common substring (LCS) of two independent texts.
+\end{itemize}
+We make no claim about occurrence frequencies or multiplicity thresholds, and none about distinct counts of internal intervals. Those counters use physical anchor positions rather than a union of node certificates, and are treated in a separate paper.
+
+\par\smallskip\noindent\textbf{Setting.}\quad 
+The capacity $N$ bounds every expanded text length and is known in advance. The model is the word RAM with $\Theta(\log N)$-bit words and a polynomial-size alphabet. Indices are $0$-based and intervals are half-open; $S[i\mathinner{.\,.}j)$ denotes a fragment.
+
+The text is represented as a DAG of \emph{immutable physical nodes}. Each node $v$ is one of:
+\begin{itemize}
+\item a leaf, which is a character;
+\item a concatenation node $v\to Y_1\cdots Y_c$ with $c=O(1)$;
+\item (in the grammar variant only) a power node $v\to Y^k$ with $k\ge2$.
+\end{itemize}
+Write $\exp(v)$ for the expansion of $v$. A node is \emph{live} if it is reachable from a current root. Let $g$ be the number of live physical nodes. Note that $g$ is the size of the representation actually maintained. It is neither a minimum SLP size nor the substring complexity $\delta$ (see \cite{knp} for these measures). In particular, $g$ may grow under edits even when the content stays highly compressible.
+
+Every live node occurs in the unfolded derivation tree of a text of length at most $N$ (at most $2N$ transiently). Hence $g=O(N)$ always.
+
+\par\smallskip\noindent\textbf{Facts recalled from earlier subsections.}\quad 
+Fix one of the families $\mathcal F$ of target words above. For a string $S$ and a cut $0<c<|S|$, define
+\[
+\operatorname{Cross}_{\mathcal F}(S,c)=\{S[s\mathinner{.\,.}e)\in\mathcal F:\ 0\le s<c<e\le|S|\}.
+\]
+
+\begin{itemize}
+\item[(R1)] \emph{Local certificates.} Given dynamic-string handles \cite{kk} of $S$ and of $S^{R}$, one can compute a set $\operatorname{Cert}_{\mathcal F}(S,c)$ of compact descriptors (\S\ref{sub:keys}) that represents exactly $\operatorname{Cross}_{\mathcal F}(S,c)$. For a leaf $a$, set $\operatorname{Leaf}_{\mathcal F}(a)=\{a\}\cap\mathcal F$.
+
+\item[(R2)] \emph{Counters.} A \emph{generation} consists of one instance of the string backend of \cite{kk} with one shared signature function, plus the counters of \S\S\ref{sub:union}--\ref{sub:updates}.
+  \begin{itemize}
+  \item A generation maintains the exact size of the union of the represented sets of its active contributions (for two texts: per colour, the common count, and the bichromatic maximum). Queries take $O(1)$ time.
+  \item Starting from an empty generation, adding or removing the contribution of one node costs amortized $D_{\mathcal F}(N)$. This includes all heavy-switch charges, measured per descriptor and bounded by light-edge amortization, and all selective-remapping charges.
+  \item The total allocation of a generation is $O(\operatorname{polylog}N)$ per contribution inserted into it. Heavy switches are \emph{not} additional logical insertions.
+  \item The per-node costs are: $D=O(\log^5N\,\operatorname{polyloglog}N)$ for all distinct words and for the common count/LCS; $D=O(\log N\,Q+\log^2N)$ for squares; $D=O(\log N\,Q+\log^3N)$ for repetitive words; $D=O(\log^2N\,Q)$ for palindromes. Here $Q$ is as in \S\ref{sub:block}, and the run machinery for squares and repetitive words is that of \cite{squares}.
+  \end{itemize}
+
+\item[(R3)] \emph{Content keys.} Within one generation, every descriptor key depends only on the represented words. It does not depend on the string handle that hosts the fragment. This follows from the consistency of synchronizers and anchors under a shared signature function (\cite[Obs.~9.4, Cor.~9.5, Prop.~9.7]{kk}). The heavy-chain pair mapping and bichromatic maximum of \cite[Lemmas~4.9--4.10]{cgp} are applied to these keys, as in \S\ref{sub:hld}.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Node contributions.}\quad 
+For a live node $v$ define its contribution $\operatorname{Contrib}(v)$ as follows:
+\begin{itemize}
+\item if $v$ is a leaf $a$: $\operatorname{Leaf}_{\mathcal F}(a)$;
+\item if $v\to Y_1\cdots Y_c$ with child boundaries $b_1<\dots<b_{c-1}$ in $\exp(v)$: $\bigcup_i\operatorname{Cert}_{\mathcal F}(\exp(v),b_i)$;
+\item if $v\to Y^k$: $\operatorname{Cert}_{\mathcal F}(\exp(v),\lfloor k/2\rfloor|Y|)$.
+\end{itemize}
+Certificates are always computed on the whole expansion $\exp(v)$.
+
+\begin{lemma}[One cut suffices for a power rule]\label{lem:power-cut}
+Let $X=Y^k$ with $k\ge2$ and $P=|Y|\ge1$; $Y$ need not be primitive. Put $c=\lfloor k/2\rfloor P$. Then $P\le c\le(k-1)P$. Moreover, every word $W$ occurring in $X$ either occurs in $Y$, or has an occurrence $X[s\mathinner{.\,.}s+|W|)$ with $s<c<s+|W|$. Consequently, for every family $\mathcal F$, the $\mathcal F$-words of $X$ are exactly the $\mathcal F$-words of $Y$ together with $\operatorname{Cross}_{\mathcal F}(X,c)$.
+\end{lemma}
+
+\begin{proof}
+\emph{Bounds on $c$.} Since $k\ge2$, we have $1\le\lfloor k/2\rfloor\le k-1$, which gives $P\le c\le(k-1)P$.
+
+\emph{Setup.} Let $m=|W|$, and fix an occurrence starting at $s_0=t+j_0P$ with $0\le t<P$. Since $X$ has period $P$, every translate $I_j=[t+jP,\,t+jP+m)\subseteq[0,kP)$ is also an occurrence of the same word $W$.
+
+\emph{Case 1: $t+m\le P$.} Then $I_0\subseteq[0,P)$, so $W$ occurs in $Y$.
+
+\emph{Case 2: $m\le P<t+m$.} Take $j=\lfloor k/2\rfloor-1\ge0$. Then $I_j=[t+c-P,\ t+c-P+m)$. Its start is less than $c$ because $t<P$. Its end exceeds $c$ because $t+m>P$. Its end is also less than $c+P=(\lfloor k/2\rfloor+1)P\le kP$, because $t+m<2P$. So $I_j$ fits in $X$ and crosses $c$ strictly.
+
+\emph{Case 3: $m>P$.} Let $J=\lfloor(kP-t-m)/P\rfloor$. We have $J\ge0$ because $t+m\le s_0+m\le kP$. The intervals $I_0,\dots,I_J$ all fit in $[0,kP)$. Consecutive ones overlap in positive length, since $t+(j+1)P<t+jP+m$. Therefore the union of their open interiors is the open interval $(t,\ t+JP+m)$.
+
+This interval contains $c$:
+\begin{itemize}
+\item on the left, $t<P\le c$;
+\item on the right, maximality of $J$ gives $t+(J+1)P+m>kP$, hence $t+JP+m>(k-1)P\ge c$.
+\end{itemize}
+So some $I_j$ satisfies $t+jP<c<t+jP+m$.
+
+\emph{Completeness of the cases.} The case $m=P$, $t=0$ is Case~1, and the case $m=P$, $t>0$ is Case~2.
+
+\emph{Consequence.} The inclusion of the $\mathcal F$-words of $Y$ and of $\operatorname{Cross}_{\mathcal F}(X,c)$ in the $\mathcal F$-words of $X$ is immediate. The reverse inclusion is the claim just proved, since translating an occurrence preserves the literal word.
+\end{proof}
+
+The crossing occurrence produced by Lemma~\ref{lem:power-cut} may be a translate of the occurrence we started from. This is harmless for presence and for an LCS witness. It is \emph{not} harmless for multiplicities, which is one reason no frequency claim is made here.
+
+\begin{lemma}[Union over the live DAG]\label{lem:live-union}
+For every current root $r$, the set of $\mathcal F$-words of $\exp(r)$ equals $\bigcup_{v\text{ live below }r}[\operatorname{Contrib}(v)]$, where $[\cdot]$ denotes the represented word set.
+\end{lemma}
+
+\begin{proof}
+\emph{($\supseteq$)} Each represented word occurs in $\exp(v)$, and $\exp(v)$ occurs in $\exp(r)$ because $v$ is reachable from $r$.
+
+\emph{($\subseteq$)} We prove by induction on height that every $\mathcal F$-word of $\exp(v)$ lies in the union over the nodes below $v$.
+\begin{itemize}
+\item \emph{Leaves:} immediate.
+\item \emph{Concatenation $v\to Y_1\cdots Y_c$:} take an occurrence $[s,e)$ of the word, and let $Y_i$ be the child containing position $s$. If $e$ is at most the right boundary of $Y_i$, the occurrence lies inside $Y_i$ and induction applies. Otherwise its start is before boundary $b_i$ and its end is after it, so the word lies in $\operatorname{Cross}(\exp(v),b_i)$.
+\item \emph{Power $v\to Y^k$:} use Lemma~\ref{lem:power-cut}, then induction on $Y$.\qedhere
+\end{itemize}
+\end{proof}
+
+Building the handle of a power node $Y^k$ takes $O(\log k)$ concatenations by binary powering, for both $Y$ and $Y^R$. Intermediate lengths are at most $|X|\le 2N$, and no expansion is materialized. The cost is $O(\log N\cdot Q)$, which is absorbed into $D_{\mathcal F}(N)$. A power node is processed once, not once per copy: there are no $O(k)$ boundaries and no $O(\log k)$ expanded productions.
+
+\par\smallskip\noindent\textbf{Monitor, tokens, and namespace.}\quad 
+The \emph{monitor} records, for each live node, an immutable \emph{token} $\theta(v)$. Tokens are never reused within a generation. The record of $\theta(v)$ stores:
+\begin{itemize}
+\item the right-hand side of $v$, as tokens of the children together with the exponent $k$;
+\item the forward and reverse handles of $\exp(v)$ in the current generation;
+\item the list of contribution identifiers that were inserted for $v$;
+\item a reference count, equal to the number of live parent child-slots plus root references;
+\item a doubly linked list of live incoming edges.
+\end{itemize}
+In the grammar variant, the dictionary of \cite{nishimoto} may recycle the numeric name of a freed variable. A recycled name receives a fresh token at its creation, and the map from names to tokens is updated at that moment. A power child is referenced once, not $k$ times. Repeated concatenation edges to the same child are allowed and counted with multiplicity.
+
+\begin{lemma}[Immutable tokens and exact namespace]\label{lem:tokens}
+After every completed operation, the following invariants hold:
+\begin{itemize}
+\item[(I1)] the active contributions are exactly $\{\operatorname{Contrib}(v): v\text{ live}\}$, with one contribution per live token;
+\item[(I2)] every stored descriptor, key, and handle belongs to the current generation;
+\item[(I3)] no raw backend variable name occurs in any key.
+\end{itemize}
+Consequently, each counter equals the exact value for the current text or texts.
+\end{lemma}
+
+\begin{proof}
+\emph{Processing order.} Updates are processed \emph{add-before-remove}.
+\begin{enumerate}
+\item The new root is referenced first. Activation recurses from it: activating a token increments the reference counts of its children and activates any child that is inactive.
+\item Only then are the references of the old root released. A token whose count drops to $0$ is deactivated, and its children are decremented recursively.
+\end{enumerate}
+
+\emph{Fresh nodes only.} In the rope variant, every source of a copy is reachable in the current text. Shared subtrees of the new root were therefore live before the update and stay active. Activations thus occur only at freshly created nodes.
+
+In the grammar variant, we intercept the dictionary's create and free events. Each creation of a variable is an activation, and each freeing is a deactivation. These events are processed eagerly and in chronological order; temporary variables are created and freed, and are charged to creations. After an update the backend retains exactly its useful variables, that is, the reachable ones \cite{nishimoto}. Hence the final active set is the reachable DAG. This holds with no scan of all $g$ variables.
+
+\emph{Proof of (I1).}
+\begin{itemize}
+\item On activation, $\operatorname{Contrib}(v)$ is computed from the current handles of $v$'s own children. No historic parse object is ever reactivated: a re-created expansion is a new token whose right-hand side consists of current symbols.
+\item On deactivation, exactly the stored contribution identifiers are removed. Nothing is recomputed from the current text. The record, including its handles, survives until this removal is done, even if the backend has already recycled the numeric name.
+\item Since tokens are never reused, no contribution is removed twice or attributed to the wrong node.
+\end{itemize}
+
+\emph{Proof of (I2) and (I3).} Keys are produced only by (R3) from handles of the current generation, so they are content semantics or phase identifiers only. A rebuild (below) replaces the backend, the handles, the keys, and every counter in a single step between operations. Nothing in the new generation refers to the old one, so equality identifiers are never mixed.
+
+\emph{Exactness.} Exactness of the counters now follows from Lemma~\ref{lem:live-union} and (R2).
+\end{proof}
+
+\emph{Two texts.} Each text has its own roots and its own physical nodes; there is no copying between texts. Liveness and contributions are colour-specific. The backend of \cite{kk} may be shared, since (R3) is purely content-based.
+
+\emph{LCS witness.} An LCS witness is stored as a pair (token, offset in $\exp(v)$). A text position is recovered in $O(\log N)$ time by walking any live incoming edge up to a root and summing child offsets. The first copy of a power child has offset $0$.
+
+\emph{Palindrome reversal.} For palindromes, block reversal flips orientation bits of views. Liveness ignores orientation, because the set of palindromic words of $S^R$ equals that of $S$. The base-cut certificates therefore suffice. For the other families no arbitrary reversal is supported; recall the OMv-based barrier for block reversal over polynomial alphabets (\cite{hkns}).
+
+\par\smallskip\noindent\textbf{Adaptive epochs.}\quad 
+Let the \emph{pad} be $\pi=\lceil\log_2(N+2)\rceil$ for ropes, and $\pi=\lceil\log_2(N+2)\rceil\lceil\log^*M\rceil$ with $M=N^{O(1)}$ for the grammar variant. Choose a constant $c_0$ such that every ordinary operation creates at most $c_0\pi$ physical nodes or variables, temporaries included.
+
+An epoch starts with a fresh generation built from the current DAG. It sets $H=\max(g_0,\pi)$, where $g_0$ is the live size at that moment, and $B=0$.
+
+Each completed operation adds the following \emph{work units} to $B$:
+\begin{itemize}
+\item[(u1)] the number of nodes or variables created, including temporaries and recycled names;
+\item[(u2)] the number of activations and deactivations;
+\item[(u3)] the pad $\pi$;
+\item[(u4)] the length $L$ of any explicit external input.
+\end{itemize}
+Units count only representation events. Derived rectangle reinsertions and heavy switches are not counted, so there is no circular reweighting.
+
+After an operation completes, we rebuild if and only if
+\[
+B\ge H\quad\text{or}\quad H_{\rm cur}:=\max(g,\pi)<H/2 .
+\]
+The second trigger uses $H_{\rm cur}$ rather than $g$. This prevents a rebuild loop when the text is tiny.
+
+\emph{Rebuild.}
+\begin{enumerate}
+\item Create a new instance of the backend of \cite{kk}.
+\item Traverse the live DAG once, in topological order with children first.
+\item Build forward and reverse handles by concatenation and powering.
+\item Insert every $\operatorname{Contrib}(v)$ into fresh counters, with fresh tokens.
+\item Switch to the new generation and release the whole old arena synchronously.
+\end{enumerate}
+The rope itself, or the backend grammar of \cite{nishimoto}, is not modified, and no physical node is created. Multiple counters on one shared backend cost the sum of their certificate costs.
+
+\begin{lemma}[No history leak]\label{lem:epoch-space}
+After every completed operation, all records of the current generation together with the representation occupy $O((g+\pi)\operatorname{polylog}N)$ words.
+\end{lemma}
+
+\begin{proof}
+\emph{Representation.} Dead nodes are freed when their reference count reaches $0$. Unreachable temporaries are freed at the end of the operation. Hence the representation has size $O(g)$ in the rope variant, and $O(g\operatorname{polylog}N)$ for the backend of \cite{nishimoto}.
+
+\emph{Case 1: a rebuild just occurred.} The generation holds $g$ insertions. By (R2) it has allocated $O(g\operatorname{polylog}N)$ words.
+
+\emph{Case 2: no rebuild occurred.} Then $B<H$ and $H\le 2H_{\rm cur}$. The generation has received $g_0+(\text{activations})\le H+B<2H$ insertions. By (R2), which covers the dynamic-string records, trie, chain and profile histories, quotient trees, group dictionaries, and heavy-switch histories, its allocation is $O(H\operatorname{polylog}N)=O(H_{\rm cur}\operatorname{polylog}N)$.
+\end{proof}
+
+The guarantee holds only at completed operations. During a mass deletion or a rebuild, the old and new arenas coexist, and the space may depend on the preceding value of $g$. This is unavoidable while old structures are being removed, and no instantaneous current-size bound is claimed there.
+
+\begin{lemma}[Amortized time]\label{lem:epoch-time}
+Consider a run with $T$ operations, initial live size $g_{\rm init}$, and $\Lambda$ explicit input characters. The total time, including all rebuilds and releases, is
+\[
+O\bigl((g_{\rm init}+T\pi+\Lambda)\,D_{\mathcal F}(N)\bigr)
+\]
+plus the time of the underlying backend.
+\end{lemma}
+
+\begin{proof}
+\emph{Bound on the units.} Each node is activated at most once and deactivated at most once over its lifetime. Rebuilds create no nodes, and their insertions are not liveness events. Let $U$ be the total number of units over all epochs. Then
+\[
+U\le 2g_{\rm init}+3\,\#\text{created}+T\pi+\Lambda=O(g_{\rm init}+T\pi+\Lambda).
+\]
+
+\emph{Work inside a generation.} Each generation starts empty. By (R2), its total actual counter work is $O(D)$ per insertion or removal. This consists of $O(H D)$ for the initial insertions, which are paid by the rebuild that created the generation, plus $O(D)$ per unit of (u2). Releasing a record is charged to its allocation, and allocation count is at most actual time. Backend deletions that free many variables cost time proportional to the number of dead symbols \cite{nishimoto}, and are charged to the deaths in (u2).
+
+\emph{Cost of a triggering rebuild.} Consider an operation that triggers a rebuild, and let $B'<H$ be the value of $B$ before it. At that point $g\le g_0+B'<2H$. The operation creates at most $c_0\pi\le c_0H$ nodes. It kills at most $2H+c_0H$ nodes. It reads $L$ input characters. Hence afterwards
+\[
+B=O(H+L),\qquad g=O(H+L),
+\]
+and the rebuild costs $O((H+L)D)$.
+
+\emph{Both triggers give enough units.} We show $B\ge H/2$ at every trigger.
+\begin{itemize}
+\item If $B\ge H$, this is immediate.
+\item Otherwise $H_{\rm cur}<H/2$. Since $H_{\rm cur}\ge\pi$, we get $H>2\pi$, so $H=g_0$. Then $g<g_0/2$, so more than $g_0/2=H/2$ of the epoch's initial live nodes have died. Each death is a (u2) unit.
+\end{itemize}
+Together with $B\ge L$ from (u4), the rebuild cost is $O(B\cdot D)$. This cost is charged to the units of its own epoch.
+
+\emph{Conclusion.} Epochs are disjoint, so each unit pays $O(D)$ only a constant number of times. The first epoch's setup is $O(g_{\rm init}D+\pi D)$; the pad absorbs the overhead for tiny texts. No step scans expanded positions, including on shrink.
+\end{proof}
+
+No knowledge of the future and no estimate of $\delta$ is needed: the scheme monitors only $g$ and $B$. We make no deamortization claim in compressed space.
+
+\par\smallskip\noindent\textbf{Word-size and ID bounds.}\quad  An epoch has $B=O(H+L)=O(N)$ units and $O(N\operatorname{polylog}N)$ string operations. All handle lengths are at most $2N$. The polynomial-size assumptions of \cite{kk} therefore hold. A change of capacity would require a separate rebuild, which we do not claim.
+
+\begin{lemma}[Initialization in compressed time]\label{lem:init}
+Suppose a height-balanced shared rope with $g_0$ nodes is given. Then setup takes $O(g_0D_{\mathcal F}(N)+\pi D_{\mathcal F}(N))$ time and $O((g_0+\pi)\operatorname{polylog}N)$ space, with no expansion.
+
+Suppose instead an arbitrary binary SLP of size $g_0$ with expansion length at most $N$ is given. Convert it bottom-up: each production becomes a persistent balanced concatenation of its children's ropes, and unused intermediate nodes are discarded. This yields a rope with $O(g_0\log N)$ physical nodes in $O(g_0\log N)$ time. Setup then costs $O(g_0\log N\cdot D_{\mathcal F}(N))$.
+
+In the grammar variant, once the backend of \cite{nishimoto} holds a signature encoding with $g$ variables, our additional initialization costs $O(g\,D_{\mathcal F}(N))$. This holds whichever input form that construction accepts. A plain input text of length $n$ must, of course, first be read.
+\end{lemma}
+
+\begin{proof}
+\emph{Rope input.} Run the rebuild procedure on the given DAG. Leaf access takes $O(1)$ time. Each node needs $O(1)$ handle concatenations and one contribution, which costs $D$ by (R1) and (R2). Reference counts are computed from the actual parent edges and root references.
+
+\emph{SLP input.} All ropes have height $O(\log N)$. A persistent join of two balanced ropes creates $O(\log N)$ nodes along its spine. Doing this once per production gives the stated bounds. The resulting $g$ counts these physical nodes; no linear-size balancing is assumed.
+
+\emph{Grammar variant.} This is the same traversal over the useful variables. Each power rule costs $O(\log N\,Q)\subseteq O(D)$.
+\end{proof}
+
+\begin{theorem}[Compressed live-DAG space]\label{thm:compressed-rope}
+Maintain the text as a height-balanced shared rope, and let $g$ be its live physical node count. Supported operations are:
+\begin{itemize}
+\item point edits;
+\item copy from the same current text, cut-paste, block deletion, and assignment of $c^L$ (built by doubling with $O(\log L)$ shared nodes);
+\item palindrome-only reversal via oriented views.
+\end{itemize}
+Then every counter above is exact after each completed operation and answers queries in $O(1)$ time. The space is $O((g+\log N)\operatorname{polylog}N)$ words. The deterministic amortized time per operation is $O(\log N\cdot D_{\mathcal F}(N))$:
+\begin{itemize}
+\item $O(\log^6N\operatorname{polyloglog}N)$ for all distinct words and for the two-text common count/LCS;
+\item $O(\log^2N\,Q+\log^3N)$ for squares;
+\item $O(\log^2N\,Q+\log^4N)$ for repetitive words;
+\item $O(\log^3N\,Q)$ for palindromes.
+\end{itemize}
+An explicit insertion of $L$ external characters additionally costs $O(L\,D_{\mathcal F}(N))$.
+\end{theorem}
+
+\begin{proof}
+Each operation creates $O(\log N)$ rope nodes. Correctness follows from Lemma~\ref{lem:tokens}, space from Lemma~\ref{lem:epoch-space}, time from Lemma~\ref{lem:epoch-time} with $\pi=\Theta(\log N)$, and setup from Lemma~\ref{lem:init}.
+\end{proof}
+
+\begin{theorem}[Live LZ-grammar updates]\label{thm:compressed-lz}
+Use as the text representation the dynamic signature encoding of \cite{nishimoto} (Theorems~1--3, Lemmas~9--11 and Section~5 of that paper). This is a run-length SLP of height $O(\log N)$ with terminal rules, constant-arity concatenation rules and power rules. It has $g=O(\min(n,\ z\log n\log^*M))$ useful variables, where $z$ is the LZ77 size of the current text. Each point insertion, deletion or substitution, and each insertion of a copy of a substring of the current text, creates $O(\log N\log^*M)$ signatures. A block deletion additionally frees the useless variables, and this cost is charged per dead symbol.
+
+Cut-paste is implemented as a copy followed by a deletion, with temporary capacity $2N$. Then every counter above is exact and answers queries in $O(1)$ time. The space after each completed operation is $O((g+\pi)\operatorname{polylog}N)=O((z+1)\operatorname{polylog}N)$. The amortized time per primitive operation is $O(\log N\log^*M\cdot D_{\mathcal F}(N))$, for instance $O(\log^6N\operatorname{polyloglog}N)$ for all distinct words and for LCS.
+
+Assignment of $c^L$ is implemented as a deletion, an insertion of $c$, and $O(\log L)$ doubling and partial copies. It therefore costs one extra logarithmic factor; this is conservative, and the assignment bound of Theorem~\ref{thm:compressed-rope} is not claimed here.
+\end{theorem}
+
+\begin{proof}
+\emph{Contributions.} Power rules contribute one cut by Lemma~\ref{lem:power-cut}. Concatenation rules contribute $c-1=O(1)$ cuts.
+
+\emph{Correctness.} By Lemma~\ref{lem:tokens} applied to the intercepted create/free events, the counters are exact. Recycled names become fresh births, and their records survive until their removal is processed. An unchanged variable contributes once, however many parse occurrences it has.
+
+\emph{Space and time.} Lemmas~\ref{lem:epoch-space} and \ref{lem:epoch-time} apply with $\pi=\Theta(\log N\log^*M)$. The factor $\log^*M$ is absorbed into $\operatorname{polyloglog}N$. For a nonempty text $z\ge1$, so the bound on $g$ gives $O((g+\pi)\operatorname{polylog}N)=O((z+1)\operatorname{polylog}N)$.
+
+\emph{Point edits.} A single-character edit already costs one extra logarithm over the direct point bound of \S\ref{sub:main}. The reason is that it pays for $O(\log N\log^*M)$ grammar certificates rather than a single positional neighbourhood.
+
+\emph{Initialization.} Use Lemma~\ref{lem:init}.
+
+\emph{Rebuilds.} A rebuild replaces only the annotation map and the backend of \cite{kk}. The signature encoding of \cite{nishimoto} is untouched. We deliberately do not bound the size of a fresh KK grammar for arbitrary stored handles. Space is controlled solely by Lemma~\ref{lem:epoch-space}, and is therefore independent of the allocation behaviour of the string backend.
+\end{proof}
+
+\begin{remark}[Scope]
+\begin{itemize}
+\item There is no copying from unreachable historic versions and none between differently coloured texts.
+\item There is no arbitrary reversal in the signature layer.
+\item No dynamic suffix-array or copy-paste indexing result is claimed.
+\item No bound in terms of an optimal compression measure is claimed. In particular there is no $\delta$-optimal claim and no recompression of $g$. An initially uncompressed text may have $g\approx N$.
+\item The static SLP profile is treated separately in \S\ref{sub:profile}, following prior work \cite{fkn}.
+\item All times are amortized. Large deletions in particular are not worst-case bounded.
+\item As stated at the outset, no frequency, multiplicity, or internal-interval counts are claimed.
+\end{itemize}
+\end{remark}
+
+\subsection{Static compressed profiles, fixed lengths, and approximate $\delta$}\label{sub:profile}
+
+For a text $T$ of length $n$ and $k\ge 1$, let $d_T(k)=|\{T[i\mathinner{.\,.}i+k):0\le i\le n-k\}|$. This is $0$ for $k>n$. The \emph{normalized substring complexity} is $\delta(T)=\max_{k\ge1}d_T(k)/k$, with $\delta(\varepsilon)=0$. We call $(d_T(k))_{k=1}^{n}$ the \emph{diversity profile}.
+
+\par\smallskip\noindent\textbf{Prior work.}\quad 
+\begin{itemize}
+\item Kawamoto and I (SPIRE 2022, arXiv:2205.12421) compute substring complexities of run-length compressed strings in time near-linear in the run-length size.
+\item Bernardini et al.\ (ISAAC 2023) compute $d_T(k)$ exactly in sublinear space. They use $\tilde O(n^2/b)$ time and $\tilde O(b)$ space for $b\ge\sqrt n$, so their time depends on $n$, not on a compressed size.
+\item Kucherov and Nekrich~\cite{kn} maintain $\delta$ exactly under appends, in $O(\log n)$ amortized or $O(\log^3 n)$ worst-case time per character.
+\item Fischer, Kurpicz and Nalbach~\cite{fkn} compute $\delta$ and the profile exactly in $O(n+r\log r)$ time and $O(r)$ space, where $r$ is the number of BWT runs. Their profile representation has at most $2r$ slope changes derived from the PLCP array.
+\end{itemize}
+Combining~\cite{fkn} with the conversion of Kempa and Kociumaka (FOCS 2020) to the run-length BWT and with compressed suffix-array/LCE machinery could plausibly give a compressed-size-time static computation of $\delta$. We therefore claim \emph{no} firstness for Theorem~\ref{thm:slp-profile}. Our route is direct and independent of the BWT. It uses synchronizers, tries and anchored unions, needs no suffix-array samples, and outputs the entire profile.
+
+The sketches of arXiv:2310.17980 approximate $\delta$ in a streaming/mergeable model. Corollary~\ref{cor:approx-delta} is different: it keeps \emph{exact} counters at sampled lengths under edits.
+
+\subsubsection{Exact profile of a static SLP}
+
+We work on the word RAM with $\Theta(\log N)$-bit words and an alphabet of size polynomial in $N$. We write $Q=Q(N)=O(\log N\,\mathrm{polyloglog}\,N)$ for the deterministic cost of one comparison, LCE, or local-enumeration step on the handles of~\cite{kk} (\S\ref{sub:keys}).
+
+\begin{theorem}\label{thm:slp-profile}
+Let $\mathcal G$ be a binary SLP with $g$ reachable productions of the form $X\to YZ$ or $X\to c$, whose root expands to $T$ with $|T|=N\ge1$.
+
+One can compute, deterministically in $O(g\log^4N\,\mathrm{polyloglog}\,N)$ time and space, a partition of $[1,N]$ into $O(g\log^3N\log^*N)$ intervals, each with integers $(a,b)$ such that $d_T(k)=ak+b$ on that interval. From this one obtains in the same time:
+\begin{itemize}
+\item the number $\sum_k d_T(k)$ of distinct nonempty substrings;
+\item the exact rational $\delta(T)$;
+\item a structure answering $d_T(k)$ for any $k$ in $O(\log(g\log N))$ time.
+\end{itemize}
+Run-length rules $X\to Y^m$ are allowed at the price of one extra $\log N$ factor.
+\end{theorem}
+
+Every reachable nonterminal labels a node of the derivation tree, which has $2N-1$ nodes. Hence $g\le 2N-1$ and $\log g=O(\log N)$. A rule $X\to Y^m$ is replaced by $O(\log m)=O(\log N)$ binary rules via repeated doubling, giving $g'=O(g\log N)$; this is the extra factor. Unreachable productions are discarded first. The grammar need not be balanced, because each production is processed independently and no root-to-leaf depth enters the bounds.
+
+\begin{proof}
+\emph{Step 1: handles and local certificates.} We process productions bottom-up. For each production we build exact handles of $\mathrm{exp}(X)$ and of its reverse with the dynamic strings of~\cite{kk}, using one global signature function. For $X\to YZ$ this costs $O(1)$ concatenations: $\mathrm{exp}(Y)\mathrm{exp}(Z)$ and $\mathrm{rev}(Z)\mathrm{rev}(Y)$. The text is never expanded.
+
+For $X\to YZ$ with cut $c=|\mathrm{exp}(Y)|$, the \emph{certificate} of $X$ consists of three parts:
+\begin{enumerate}
+\item[(a)] the words of length at most $3$ containing $\mathrm{exp}(X)[c-1]$ and $\mathrm{exp}(X)[c]$;
+\item[(b)] for every dyadic scale $\ell\ge4$ with $\ell\le|\mathrm{exp}(X)|$, the class-A and class-B pair descriptors of \S\ref{sub:keys} whose anchors lie within distance $O(\ell)$ of $c$. These are enumerated on $O(\ell)$-length fragments in $O(Q)$ time per descriptor by~\cite[Prop.~9.7]{kk}; each periodic-break grid step costs $O(1)$.
+\item[(c)] the maximal runs of $\mathrm{exp}(X)$ with least period $P$ and length $R\ge T(P)$ that contain positions $c-1$ and $c$.
+\end{enumerate}
+A leaf $X\to c$ contributes the singleton word $c$.
+
+\emph{Correctness of the certificates.} Every recorded word occurs in $\mathrm{exp}(X)$, hence in $T$, because $X$ is reachable. Recording extra words that do not cross the cut is harmless, since we take a union.
+
+Conversely, take an occurrence $T[i\mathinner{.\,.}j)$ of a word $W$. Descend in the derivation tree to the deepest node whose expansion contains $[i,j)$. Either that node is a leaf and $|W|=1$, or the occurrence crosses the node's cut.
+
+Exact anchors depend only on the word itself (\cite[Obs.~9.4, Cor.~9.5]{kk} and \S\ref{sub:keys}). Therefore the key emitted for $W$ at this node is the key of $W$, whichever occurrence produced it. For class C, the run of $\mathrm{exp}(X)$ containing this occurrence meets the cut. Moreover, every run of a node expansion lies inside a run of $T$.
+
+Hence the union, over the $g$ productions taken \emph{once each}, of the keys in the certificates equals the set of keys of distinct nonempty substrings of $T$. This holds even if a production occurs exponentially often. No reference counts or epochs are needed.
+
+\emph{Size of the certificates.} There are $O(\log^*N)$ descriptors per scale per production, so $M=O(g\log N\log^*N)$ descriptors in total, and $\log M=O(\log N)$. Extracting their contexts costs $O(MQ)$.
+
+For part (c) we show that only $O(\log N)$ runs per cut qualify. A qualifying run has exponent at least $9$, so it has at least $4P$ positions on one side of the cut. Consider two qualifying runs on the same side, say the right, with periods $p<q$.
+\begin{itemize}
+\item The window $\mathrm{exp}(X)[c\mathinner{.\,.}c+4p)$ has periods $p$ and $q$.
+\item If $q<2p$, then $4p\ge p+q$, so by Fine and Wilf the window has period $\gcd(p,q)<p$, which divides $p$.
+\item The window covers every residue class modulo $p$. So the whole $p$-run would have this smaller period, contradicting the minimality of $p$.
+\end{itemize}
+Thus $q\ge 2p$ on each side, giving $O(\log N)$ qualifying runs per cut and $O(g\log N)$ in total. They are computed from the handles as in~\cite{squares}.
+
+\emph{Step 2: classes A and B as anchored slabs.} Fix a scale $\ell$ and a class $\in\{\mathrm A,\mathrm B\}$. Build the tries as follows:
+\begin{itemize}
+\item Sort the left contexts (reversed) and the right contexts of all $M_{\ell}$ descriptors of the group, in $O(M_\ell\log M_\ell\,Q)$ time.
+\item Build both compressed tries from adjacent LCPs with a stack.
+\item Take the static heaviest-child decomposition by endpoint counts. Every root-to-location path then meets $O(\log M)$ chains, each in a prefix that starts at the chain head. A location inside a compressed edge belongs to the chain of the edge's lower node, as in \S\ref{sub:hld}.
+\end{itemize}
+
+Each descriptor's set of admissible lengths $(x,y)$ is a product of two root paths. It therefore splits into $O(\log^2M)$ rectangles $[\alpha,x_e]\times[\beta_0,y_e]$, indexed by an ordered chain pair, where $(\alpha,\beta_0)$ are the depths of the two heads. On a chain pair the lower masks $X_{\min},Y_{\min}$ are constant (\S\ref{sub:union}). By the key lemma, the cells of the union with $X_{\min}\le x$, $Y_{\min}\le y$ and $\ell\le x+y\le 2\ell-1$ correspond bijectively to the distinct words of the group, and the word of cell $(x,y)$ has length $x+y$.
+
+All rectangles of a chain pair share the corner $(\alpha,\beta_0)$. Their union is therefore the skyline $\{(x,y):\alpha\le x,\ \beta_0\le y\le H(x)\}$, where $H(x)=\max\{y_e: x_e\ge x\}$. The function $H$ is a non-increasing step function. Sorting the $x_e$ in decreasing order and sweeping cuts the union into disjoint \emph{slabs} $[l,r]\times[\beta_0,H]$, with integer inclusive coordinates. Their number is at most the number of rectangles plus one per chain pair.
+
+In total there are $R_0=O(M\log^2N)$ rectangles and slabs, produced in $O(R_0\log R_0)$ time. Distinct chain pairs, classes and scales represent distinct words (by the keys, and by the disjoint length bands across scales). Hence the slab counts add up without double counting.
+
+\emph{Counting cells of one slab by word length.} Clip the slab to $l'=\max(l,X_{\min})$ and $\beta=\max(\beta_0,Y_{\min})$, and discard it if $l'>r$ or $\beta>H$. The number of its cells with $x+y=k$ is
+\[
+c_S(k)=\max\bigl(0,\ \min(r,k-\beta)-\max(l',k-H)+1\bigr).
+\]
+Let $u=r-l'+1$, $v=H-\beta+1$, $s_0=l'+\beta$, $m=\min(u,v)$ and $m^+=\max(u,v)$. A direct case check gives the trapezoid
+\[
+c_S(k)=\begin{cases}
+k-s_0+1, & k\in[s_0,\ s_0+m-1],\\
+m, & k\in[s_0+m,\ s_0+m^+-1],\\
+r+H+1-k, & k\in[s_0+m^+,\ s_0+u+v-2],
+\end{cases}
+\]
+and $c_S(k)=0$ otherwise. Each piece is then intersected with the band $[\ell,\min(2\ell-1,N)]$. Every slab thus yields at most three \emph{interval-affine terms}, that is, triples $([k_1,k_2],a,b)$ contributing $ak+b$ on $[k_1,k_2]$. No loop over $k$ is ever performed.
+
+\emph{Step 3: class C via prefix/suffix height profiles.} Group the qualifying runs by the canonical necklace $C$ of their primitive root, of length $P$ (\S\ref{sub:keys}). Duplicate runs, coming from several productions, are harmless.
+
+Fix $\rho_C$, the canonical rotation of $C$. A position $j$ of a run has \emph{phase} $x\in[0,P)$ if $T[j\mathinner{.\,.}j+P)$ is the rotation of $\rho_C$ by $x$. Phases are determined by content, so they do not depend on absolute positions.
+
+By \S\ref{sub:keys}, the class-C words with necklace $C$ are the words with keys $(C,x,k)$ for $x\in[0,P)$ and $k\ge T(P)$. Each such word is the length-$k$ prefix of the infinite power of the rotation of $\rho_C$ by $x$. Distinct keys give distinct words. A key is realized exactly when some run with necklace $C$ contains a position of phase $x$ followed by at least $k$ characters of the run.
+
+Consider a run of length $R$ whose first position has phase $s$. The longest realized length at phase $x$ is $R-((x-s)\bmod P)$. This equals $(R+s)-x$ for $x\ge s$, and $(R+s-P)-x$ for $x<s$. Therefore the height $h(x)$, the maximum realized length at phase $x$, satisfies
+\[
+h(x)=A(x)-x,\qquad A(x)=\max\bigl(F(x),G(x)\bigr),
+\]
+where
+\begin{itemize}
+\item $F(x)=\max\{R+s: s\le x\}$ is a prefix maximum, non-decreasing in $x$;
+\item $G(x)=\max\{R+s-P: s>x\}$ is a suffix maximum, non-increasing in $x$;
+\item both maxima range over the runs of $C$, with $\max\emptyset=-\infty$.
+\end{itemize}
+
+Sorting the runs of $C$ by $s$ and sweeping yields both step functions. They cross at most once, so $A$ is piecewise constant with $O(\#\text{runs})$ pieces; pieces with $A=-\infty$ are skipped.
+
+On a piece $[l,r]$ with constant value $A$, the number of distinct length-$k$ words is $\max(0,\min(r,A-k)-l+1)$ for $k\ge T(P)$, and $0$ for $k<T(P)$. This expression equals $r-l+1$ for $k\le A-r$ and $A+1-l-k$ for $A-r<k\le A-l$. After intersecting with $[T(P),N]$, it gives at most two interval-affine terms. Over all necklaces this produces $O(g\log N)$ terms.
+
+The words of length at most $3$ are deduplicated in a tuple dictionary and contribute constant terms at $k=1,2,3$.
+
+\emph{Step 4: assembly.} By Steps 1–3, $d_T$ is the sum of $E=O(R_0+g\log N)$ interval-affine terms. To evaluate the sum:
+\begin{itemize}
+\item Sort the $2E$ endpoints. A term on $[k_1,k_2]$ adds $(a,b)$ at $k_1$ and subtracts it at $k_2+1$.
+\item Sweep $k$ over $[1,N]$, maintaining the aggregate pair $(a,b)$. Between consecutive endpoints, $d_T(k)=ak+b$.
+\end{itemize}
+This gives $O(g\log^3N\log^*N)$ segments with exact integer coefficients; all values fit in $O(1)$ words, since $\sum_kd_T(k)\le N(N+1)/2$.
+
+The total $\sum_kd_T(k)$ follows by summing an arithmetic series on each segment. On a segment, $d_T(k)/k=a+b/k$ is monotone in $k>0$. So $\delta(T)$ is the maximum of $d_T(k)/k$ over segment endpoints. These ratios are compared by cross-multiplication, and the result is a rational number with numerator and denominator at most $N$. A query $d_T(k)$ is answered by predecessor search over the segments followed by evaluation of $ak+b$.
+
+\emph{Costs.} The cost splits as follows:
+\begin{itemize}
+\item handles and descriptors: $O(MQ)$;
+\item lexicographic sorting: $O(M\log M\,Q)=O(g\log^3N\log^*N\,\mathrm{polyloglog}\,N)$;
+\item rectangle emission: $O(M\log^2N)$;
+\item sorting rectangles and events: $O(R_0\log R_0)=O(g\log^4N\log^*N)$.
+\end{itemize}
+The total is $O(g\log^4N\,\mathrm{polyloglog}\,N)$, with $O(R_0)=O(g\log^3N\log^*N)$ words of working space. No dynamic remapping or persistent height structure is needed in the static setting.
+\end{proof}
+
+\begin{remark}
+For a forest of grammar roots, the same proof computes the profile of the \emph{union} of the substring sets, with a common signature function over all reachable nodes. Here $N$ is replaced by the maximum expanded length. Theorem~\ref{thm:slp-profile} is a direct SLP algorithm. It is not claimed to beat RLE- or BWT-based static algorithms on inputs where those apply.
+\end{remark}
+
+\subsubsection{Exact counting at one fixed length}
+
+\begin{theorem}\label{thm:fixed-length}
+Fix the capacity $N$ and an integer $1\le\lambda\le N$ before any update. Consider a text of length $n\le N$ under single-character insertions, deletions and substitutions. One can deterministically maintain $d_T(\lambda)$, which is $0$ when $n<\lambda$, with the following bounds:
+\begin{itemize}
+\item $O(1)$ query time;
+\item $O(\log^5N\,\mathrm{polyloglog}\,N)$ amortized time per character update;
+\item $O(\log^6N\,\mathrm{polyloglog}\,N)$ amortized time per block copy, cut, delete or assign of \S\ref{sub:block}, with the extra assignment logarithm of the LZ-signature variant;
+\item $O(N\,\mathrm{polylog}\,N)$ preprocessing and space.
+\end{itemize}
+\end{theorem}
+
+\begin{proof}
+For $\lambda\le3$ we keep only the length-$\lambda$ part of the short-word component of \S\ref{sub:updates} and \S\ref{sub:block}.
+
+For $\lambda\ge4$, let $\ell$ be the dyadic scale with $\ell\le\lambda<2\ell$ and $\tau=\lfloor\ell/3\rfloor$. We keep only the scale-$\ell$ class-A/B machinery of \S\ref{sub:updates}, with the same local descriptors and the dynamic heavy chain-pair mapping (cf.~\cite{cgp}). The band mask $\ell\le x+y\le2\ell-1$ is replaced by the equality mask $x+y=\lambda$.
+
+Take a column $x\ge X_{\min}$ of a chain-pair skyline with height $H$ and base $\beta=\max(b,Y_{\min})$. Its contribution is
+\[
+\max\bigl(0,\ \min(H,\lambda-x)-\max(\beta,\lambda-x)+1\bigr),
+\]
+which equals $[\beta\le\lambda-x\le H]$, i.e.\ one cell per feasible column. This is exactly the uniform aggregate of \S\ref{sub:union}, with the upper mask $2\ell-1-x$ and the lower mask $\ell-x$ both replaced by $\lambda-x$. Both masks remain lines of slope $-1$, so the masked union and the selective remapping of \S\ref{sub:union}, \S\ref{sub:hld} and \S\ref{sub:updates} apply verbatim.
+
+Per edit, the descriptor and remapping work is a subset of the work done at scale $\ell$ by the full counter. Hence it is bounded by the selective-remap bound $O(\log^5N\,\mathrm{polyloglog}\,N)$ of \S\ref{sub:updates}; this supersedes the earlier six- and seven-logarithm bounds. No saving is claimed from restricting to one scale.
+
+For class C, only necklaces with $T(P)\le\lambda$ and runs with $R\ge\lambda$ matter. A run with start phase $s$ realizes the cyclic phase interval $[s,s+R-\lambda]\bmod P$, of length $\min(P,R-\lambda+1)$. For each such necklace we keep these intervals in a balanced coverage structure that maintains the length of their union. By Step~3, this union length is the number of length-$\lambda$ class-C words of the necklace. These counts are added to the A/B count; they are disjoint from it and from each other.
+
+A point edit changes only runs that contain or abut the edited position. Among runs with exponent at least $9$, there are $O(\log N)$ such runs, by the doubling argument of Step~1. They are maintained as in~\cite{squares}. Phases are determined by content, so shifts caused by insertions and deletions do not change the intervals of untouched runs. This costs $O(\log N\cdot Q+\log^2N)$ per edit.
+
+Scale data is maintained whenever $n\ge\ell$, with activation and deactivation as in \S\ref{sub:updates}. The mask ensures that only length-$\lambda$ words are counted, so $n<\lambda$ automatically yields $0$. The block bound follows from the local certificates of \S\ref{sub:block}, which cost one more logarithm.
+
+The mask $\lambda$ is built into the structure. Arbitrary lengths supplied only at query time are \emph{not} supported.
+\end{proof}
+
+\subsubsection{Dynamic $(1+\varepsilon)$-approximation of $\delta$}
+
+\begin{lemma}\label{lem:extend}
+For a text $T$ of length $n$ and integers $1\le k\le\lambda\le n$, we have $d_T(k)\le d_T(\lambda)+(\lambda-k)$.
+\end{lemma}
+
+\begin{proof}
+Split the distinct length-$k$ substrings $W$ of $T$ into two kinds.
+\begin{itemize}
+\item If $W$ occurs at some start $i\le n-\lambda$, map $W$ to $T[i\mathinner{.\,.}i+\lambda)$ for one such $i$. Then $W$ is the length-$k$ prefix of its image, so the map is injective into the length-$\lambda$ substrings.
+\item Every remaining $W$ occurs only at starts in $(n-\lambda,n-k]$. This interval contains $\lambda-k$ starts, so there are at most $\lambda-k$ such words.
+\end{itemize}
+Adding the two bounds gives the claim.
+\end{proof}
+
+\begin{corollary}\label{cor:approx-delta}
+Fix $N$ and $\varepsilon\in(0,1]$, and let $\eta=\varepsilon/2$. Define the grid by $\lambda_1=1$ and
+\[
+\lambda_{j+1}=\min\bigl(N,\max(\lambda_j+1,\lfloor(1+\eta)\lambda_j\rfloor)\bigr),
+\]
+stopping at $N$. Its size is $J=O(\min(N,\varepsilon^{-1}\log N))$.
+
+Under the updates of Theorem~\ref{thm:fixed-length}, one can maintain an exact rational $\tilde\delta$ with
+\[
+\tilde\delta\le\delta(T)\le(1+\varepsilon)\tilde\delta .
+\]
+The bounds are:
+\begin{itemize}
+\item $O(1)$ query time;
+\item $O(\varepsilon^{-1}\log^6N\,\mathrm{polyloglog}\,N)$ amortized time per character update;
+\item $O(\varepsilon^{-1}\log^7N\,\mathrm{polyloglog}\,N)$ amortized time per block operation;
+\item $O(\varepsilon^{-1}N\,\mathrm{polylog}\,N)$ space.
+\end{itemize}
+The guarantee is deterministic.
+\end{corollary}
+
+\begin{proof}
+\emph{Grid size.} While $\lambda_j<2/\eta$ the grid advances by at least $1$. Afterwards, $\lfloor(1+\eta)\lambda_j\rfloor\ge(1+\eta/2)\lambda_j$. Hence $J=O(\eta^{-1}+\eta^{-1}\log N)$, and trivially $J\le N$. For $\varepsilon<1/N$ the grid is all of $[1,N]$ and the answer is exact.
+
+\emph{Maintenance.} Run one instance of Theorem~\ref{thm:fixed-length} for each $\lambda_j$. After every update, rescan the $J$ values and set
+\[
+\tilde\delta=\max_{\lambda_j\le n}d_T(\lambda_j)/\lambda_j ,
+\]
+with $\tilde\delta=0$ if $n=0$, comparing ratios by cross-multiplication. The rescan is dominated by the counter updates.
+
+\emph{Lower bound.} $\tilde\delta\le\delta(T)$ holds trivially. For $n\ge1$ we also have $\tilde\delta\ge d_T(1)\ge1$.
+
+\emph{Upper bound.} Fix $k\in[1,n]$ that is not a grid value. Let $\lambda_j<k<\lambda_{j+1}$; such $j$ exists because $\lambda_1=1$. Then $\lambda_{j+1}\ge\lambda_j+2$, so $\lambda_{j+1}\le\lfloor(1+\eta)\lambda_j\rfloor$; the cap at $N$ only decreases it. Put $\lambda=\min(\lambda_{j+1},n)$. Then
+\[
+k\le\lambda\le(1+\eta)\lambda_j<(1+\eta)k .
+\]
+Lemma~\ref{lem:extend} gives
+\[
+\frac{d_T(k)}k\le\frac{\lambda}{k}\cdot\frac{d_T(\lambda)}{\lambda}+\frac{\lambda-k}{k}<(1+\eta)\frac{d_T(\lambda)}{\lambda}+\eta .
+\]
+We bound $d_T(\lambda)/\lambda$ by $\tilde\delta$ in two cases.
+\begin{itemize}
+\item If $\lambda=\lambda_{j+1}$, then $d_T(\lambda)/\lambda\le\tilde\delta$ by definition.
+\item Otherwise $\lambda=n$, and $d_T(n)/n=1/n\le1\le\tilde\delta$.
+\end{itemize}
+Using $\tilde\delta\ge1$, we get $d_T(k)/k<(1+2\eta)\tilde\delta=(1+\varepsilon)\tilde\delta$. Grid values $k$ satisfy the bound trivially. Taking the maximum over $k$ proves the claim.
+
+\emph{Costs.} Times and space are $J$ times those of Theorem~\ref{thm:fixed-length}.
+\end{proof}
+
+Unlike the exact append-only algorithm of~\cite{kn}, Corollary~\ref{cor:approx-delta} supports arbitrary point edits and internal block copy, cut, delete and assign, but it is only approximate. Block reversal is not supported. The proof relies on the exact dynamic counters of Theorem~\ref{thm:fixed-length}, not on probabilistic sketches.
+
+\begin{thebibliography}{99}
+\bibitem{kk} D. Kempa and T. Kociumaka. Dynamic suffix array with polylogarithmic queries and updates. STOC 2022. \url{https://arxiv.org/abs/2201.01285}.
+\bibitem{cgp} P. Charalampopoulos, P. Gawrychowski, and K. Pokorski. Dynamic longest common substring in polylogarithmic time. ICALP 2020 and extended version. \url{https://arxiv.org/abs/2006.02408v2}.
+\bibitem{kn} G. Kucherov and Y. Nekrich. Online computation of normalized substring complexity. \url{https://arxiv.org/abs/2510.16454}.
+\bibitem{fkn} J. Fischer, F. Kurpicz, and L. Nalbach. Substring complexity in BWT-runs bounded space. \url{https://arxiv.org/abs/2610.39482v2}.
+\bibitem{nishimoto} T. Nishimoto, T. I, S. Inenaga, H. Bannai, and M. Takeda. Fully dynamic data structure for LCE queries in compressed space. MFCS 2016. \url{https://arxiv.org/abs/1605.01488}.
+\bibitem{knp} T. Kociumaka, G. Navarro, and N. Prezza. Towards a definitive measure of repetitiveness. \url{https://arxiv.org/abs/1910.02151}.
+\bibitem{hkns} M. Henzinger, S. Krinninger, D. Nanongkai, and T. Saranurak. Unifying and strengthening hardness for dynamic problems via the online matrix-vector multiplication conjecture. STOC 2015. \url{https://arxiv.org/abs/1511.06773}.
+\bibitem{squares} X. Chen. Dynamic counting of distinct square substrings and runs. December 26, 2026. \url{https://github.com/critno/algorithm-research-notes/tree/main/dynamic-runs}.
+\end{thebibliography}
+\end{document}
