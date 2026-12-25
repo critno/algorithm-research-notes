@@ -2,7 +2,7 @@
 
 ## Abstract / 摘要
 
-给定有限有向图及能到达所有点的固定根，研究能否将全部向外生成树依次排列，使相邻两棵树只改变一个非根点的父弧。组合证明稿处理一般有向图，并加强为首树可包含任意给定根始简单路径。在此基础上线性总时间方案在允许预生成事件、使用 \(O(n+m+T)\) 工作字的 RAM 上，目标为 \(O(n+m+T)\) 总时间输出全部 \(T\) 棵树的变更流。
+给定有限有向图及能到达所有点的固定根，研究能否将全部向外生成树依次排列，使相邻两棵树只改变一个非根点的父弧。组合存在性定理已形式化为 Lean 4 的 explicit_listing，处理一般有向图，并加强为首树可包含任意给定根始简单路径。在此基础上线性总时间方案在允许预生成事件、使用 \(O(n+m+T)\) 工作字的 RAM 上，目标为 \(O(n+m+T)\) 总时间输出全部 \(T\) 棵树的变更流。
 
 ## Introduction / 引言
 
@@ -13,6 +13,7 @@ Gray Code 的目标是用最小变化遍历所有组合对象。对于有向树�
 ## 阅读入口
 
 - [组合证明与指定端点](PROOF.md)
+- [Lean 4 形式化存在性定理](https://github.com/critno/arborescence-gray-code-lean/blob/13eb987c4085cddf004b6a5a51aacb6daac4d592/Explicit.lean#L24)：一般图、恰好一次、同头换弧与指定首路径。线性总时间另见纸笔证明。
 - [小规模构造、复验说明](reproduction/REPRODUCE.md)
 - [线性总时间方案](LINEAR-TOTAL-TIME-CANDIDATE.md)
 - [参考构造脚本](reproduction/arbo.js)
