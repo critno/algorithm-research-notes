@@ -1,0 +1,1134 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\emergencystretch=2em
+\title{Dynamic Weighted LIS Parameterized by Deletion Distance to Width Two}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study the fully dynamic maximum-weight increasing subsequence problem (weighted LIS) with arbitrary nonnegative real weights. We parametrize it by the \emph{current} deficit $k$, the least number of points whose removal leaves a sequence that splits into two strictly increasing subsequences. We give a deterministic structure with near-linear space and polylogarithmic worst-case representation updates. It answers exact whole-sequence or rectangle queries in $O((k+1)\,\mathrm{polylog}\,n)$ worst-case time, and $k$ need not be known. On a fixed universe of width two, weight assignments cost $O(\log n)$ and global queries $O(1)$. The core consists of a constant-size composable summary of a greedy capacitated interval matching, combined with a packing of disjoint nonincreasing triples. 
+\end{abstract}
+
+\section{Introduction}\label{wt:sec-intro}
+Let a sequence carry weights $w\ge 0$. We view it as the point set $P=\{(i,s_i)\}$ under strict dominance, $p\prec q\iff x_p<x_q,\ y_p<y_q$. Strictly increasing subsequences are then exactly chains, and antichains are nonincreasing subsequences. Equal values are ordered by decreasing position, which preserves strict dominance and makes all coordinates distinct. By Dilworth's theorem, $P$ has width at most two iff it contains no nonincreasing triple iff it splits into two increasing chains. We measure distance from this regime by
+\[ k=\min\{|D| : P\setminus D \text{ has width at most } 2\}, \]
+evaluated on the current points. The parameter $k$ need not be known, constant, or monotone.
+
+\paragraph{Intuition.}
+Picture the two chains as two lanes of an ascending staircase. A chain of $P$ may use both lanes. However, whenever a point of one lane is incomparable to a point of the other, at least one of the two must be sacrificed. The weight lost is therefore a minimum-weight cover of these conflicts. By duality, this equals the largest mass that the first lane can ship to the second along conflict edges.
+
+Each lane is sorted, so the conflicts of a point form an interval of the other lane, and these intervals slide monotonically. Consequently, shipping greedily to the earliest available receiver is optimal. The state of this process is a single real number: a pointer on the line of cumulative demand. Consecutive steps compose into a five-number summary, and a balanced tree maintains the answer.
+
+\begin{theorem}[Main theorem]\label{wt:thm-main}
+Maintain a sequence under insertions, deletions, substitutions and weight assignments at arbitrary online ranks, with arbitrary nonnegative real weights. Let $k$ be the current deficit to width two. There is a deterministic data structure with $n\,\mathrm{polylog}\,n$ storage and preprocessing that updates its representation in polylogarithmic worst-case time. It returns the exact maximum weight of an increasing subsequence in $O((k+1)\,\mathrm{polylog}(n+2))$ worst-case time, either for the whole sequence or for the points in an arbitrary axis-parallel rectangle of the (position, value) plane.
+\end{theorem}
+
+Hence an operation that updates the sequence and immediately returns the global answer also runs within the query bound. Three regimes illustrate the bound:
+\begin{itemize}
+\item For $k=0$, the theorem gives fully dynamic width-two weighted LIS with polylogarithmic operations.
+\item For $k=O(\sqrt n)$, it gives $\tilde O(\sqrt n)$ time per update-plus-answer.
+\item For $k=\Theta(n)$, the bound is essentially linear, so the theorem does \emph{not} yield unrestricted sublinear dynamic weighted LIS.
+\end{itemize}
+
+\paragraph{Model.}
+We assume exact real comparisons, additions and subtractions, together with ordinary pointer and balanced-tree operations on indices. A global rank tree holds all current points. Two positions are compared through subtree-size ranks in $O(\log n)$ time, so insertions at arbitrary ranks need no numeric labels and never change the relative order of existing keys. Weight-zero deletions may be performed physically, and $k$ is measured on the actual current points. The result is self-contained and does not depend on static rectangle guides.
+
+\begin{theorem}[Fixed universe]\label{wt:thm-fixed}
+Let $P$ be a fixed set of $n$ points of width at most two. Weights are assigned online as nonnegative reals, with weight $0$ encoding deletion. The exact maximum chain weight can be maintained deterministically with:
+\begin{itemize}
+\item $O(\log(n+2))$ worst-case time per assignment and $O(1)$ time per query;
+\item $O(n)$ space;
+\item $O(n\log n)$ preprocessing, or $O(n)$ preprocessing if the two chains are supplied.
+\end{itemize}
+No bound on weight magnitudes is required.
+\end{theorem}
+
+Sections~\ref{wt:sec-matching} and~\ref{wt:sec-mutable} prove the theorem for both supply and demand weight assignments.
+
+\paragraph{The deficit parameter.}
+Let $\mathcal T$ be a maximal family of pairwise disjoint nonincreasing triples.
+\begin{itemize}
+\item Every admissible $D$ meets each triple of $\mathcal T$, so $|\mathcal T|\le k$.
+\item By maximality, removing $\bigcup\mathcal T$ destroys all nonincreasing triples, so $k\le 3|\mathcal T|$.
+\end{itemize}
+Thus a disjoint triple packing isolates a \emph{dirty} set of $O(k)$ points whose complement is a width-two \emph{clean} set. The summaries of Section~\ref{wt:sec-matching} serve the clean set. Combining them with the dirty points is the source of the factor $k+1$.
+
+\paragraph{Related work.}
+\begin{itemize}
+\item Kociumaka and Seddighin~\cite{ks} give a randomized exact algorithm for dynamic unweighted LIS with $\tilde O(n^{2/3})$ time per operation, as well as approximation algorithms.
+\item Gawrychowski and Janczewski~\cite{gj} study conditional lower bounds for dynamic weighted LIS. We neither assume nor refute their hypotheses, and our bounds become near-linear when $k=\Theta(n)$.
+\item Korogi~\cite{korogi} answers static one-dimensional range weighted LIS queries.
+\item Zu, Zhang and Yu~\cite{zu} maintain ordinary vertex-weighted matchings in dynamic convex bipartite graphs. Our incidence is also convex, but we need real-capacitated maximum flow, equivalently minimum-weight vertex cover, which is a different problem.
+\end{itemize}
+Our main ingredients are the constant-size summary and its combination with triple packings.
+
+\paragraph{Organization.}
+Section~\ref{wt:sec-matching} develops the matching reduction and the summaries. The fully dynamic structure is assembled in Sections~\ref{wt:sec-mutable}, \ref{wt:sec-components}, \ref{wt:sec-rectangle}, \ref{wt:sec-batch}, \ref{wt:sec-dirty} and~\ref{wt:sec-core}.
+
+\section{The capacitated interval matching reduction}\label{wt:sec-matching}
+Fix $P$ of width at most two with distinct coordinates. We find two chains by best-fit patience partition: append each point to the chain whose last value is largest below it, and open a new chain if none exists. Width two guarantees that at most two chains arise. Call them $A_1,\dots,A_p$ and $B_1,\dots,B_q$, each increasing in both coordinates; this takes $O(n\log n)$ time. Let $a_i=w(A_i)$, $b_j=w(B_j)$ and $W=w(P)$. A zero-weight point can be dropped from any chain, so weight $0$ realizes deletion.
+
+\begin{lemma}\label{wt:lem-cover}
+Build a network with arcs $s\to A_i$ of capacity $a_i$, arcs $B_j\to t$ of capacity $b_j$, and an arc $A_i\to B_j$ of infinite capacity whenever $A_i$ and $B_j$ are incomparable. If $\nu$ is its maximum flow value, then the maximum chain weight equals $W-\nu$.
+\end{lemma}
+\begin{proof}
+Within a chain all pairs are comparable, so the incomparability graph is bipartite with sides $A$ and $B$. Its independent sets are exactly the chains of $P$, and their complements are exactly the vertex covers.
+
+Let $(S,\bar S)$ be a finite cut. Then $(A\setminus S)\cup(B\cap S)$ is a vertex cover whose weight equals the cut capacity. Conversely, every vertex cover $K$ arises from the cut $S=\{s\}\cup(A\setminus K)\cup(B\cap K)$, which is finite because no infinite arc leaves $S$. Max-flow min-cut holds for nonnegative real capacities, which completes the proof.
+\end{proof}
+
+\begin{lemma}\label{wt:lem-interval}
+Let $X_i$ and $Y_i$ count the $B_j$ with $x(B_j)<x(A_i)$ and with $y(B_j)<y(A_i)$, respectively. Then $A_i$ is incomparable exactly to the $B_j$ with $l_i\le j\le r_i$, where
+\[ l_i=\min(X_i,Y_i)+1,\qquad r_i=\max(X_i,Y_i). \]
+Both $l_i$ and $r_i$ are nondecreasing in $i$.
+\end{lemma}
+\begin{proof}
+Since $B$ is increasing, the two counted sets are $\{j\le X_i\}$ and $\{j\le Y_i\}$. With distinct coordinates, $A_i$ and $B_j$ are incomparable iff exactly one of the two conditions holds, that is, iff $l_i\le j\le r_i$. Finally, $X_i$ and $Y_i$ are nondecreasing because $A$ is increasing.
+\end{proof}
+
+Given the chains, two linear merges compute all $X_i$ and $Y_i$. We drop every $A_i$ with an empty interval from the network; its weight stays in $W$. The remaining sources keep nonempty intervals with nondecreasing endpoints and are renumbered $1,\dots,p$. If no source remains, then $\nu=0$.
+
+\subsection{Exact greedy}
+The greedy flow $G$ processes $i=1,\dots,p$ in order. Each $A_i$ sends its supply to the residual demands of $B_{l_i},B_{l_i+1},\dots,B_{r_i}$ in this order, until either its supply or the eligible demand is exhausted.
+
+\begin{lemma}\label{wt:lem-greedy}
+$G$ is a maximum flow, for arbitrary nonnegative real capacities.
+\end{lemma}
+\begin{proof}
+Let $\rho_j$ be the residual demand of $B_j$ after greedy has processed the sources before $i$. We prove by induction on $i$ that some maximum flow $F$ agrees with $G$ on all arcs leaving $A_1,\dots,A_{i-1}$. For $i=1$ this holds because the maximum flows form a nonempty compact polytope.
+
+Among the agreeing maximum flows, choose $F$ maximizing
+\[ \Phi(F)=\sum_{t=l_i}^{r_i}\sum_{j=l_i}^{t}F(i,j), \]
+which is possible by compactness. The flow $F$ satisfies $F(i,j)\le\rho_j$ and $\sum_j F(i,j)\le a_i$. Hence each prefix sum of $F(i,\cdot)$ is at most $\min(a_i,\sum_{l_i\le j\le t}\rho_j)$, which is the corresponding prefix sum of $G(i,\cdot)$.
+
+Suppose $F(i,\cdot)\ne G(i,\cdot)$, and let $j$ be the least index where they differ. By prefix dominance, $F(i,j)<G(i,j)\le\rho_j$. Two facts follow.
+\begin{itemize}
+\item On the demand side, either some $k>i$ has $F(k,j)>0$, or $B_j$ has slack.
+\item On the supply side, either $A_i$ has slack, or $\sum F(i,\cdot)=a_i\ge\sum G(i,\cdot)$. In the latter case, prefix dominance yields some $j'>j$ with $F(i,j')>G(i,j')$.
+\end{itemize}
+Let $\varepsilon>0$ be small. The four combinations give the following modifications.
+\begin{enumerate}
+\item If $k$ exists and $A_i$ has slack, move $\varepsilon$ from $(k,j)$ to $(i,j)$.
+\item If $k$ and $j'$ exist, decrease $(i,j')$ and $(k,j)$ by $\varepsilon$, and increase $(i,j)$ and $(k,j')$ by $\varepsilon$. The arc $(k,j')$ exists because $l_k\le j<j'\le r_i\le r_k$.
+\item If $B_j$ has slack and $j'$ exists, move $\varepsilon$ from $(i,j')$ to $(i,j)$.
+\item If $B_j$ and $A_i$ both have slack, increase $(i,j)$ by $\varepsilon$.
+\end{enumerate}
+Cases 1--3 preserve feasibility, the flow value, and agreement before $i$, while they increase $\Phi$ by $\varepsilon(r_i-j+1)$ or by $\varepsilon(j'-j)$. Case~4 increases the flow value. Each case contradicts the choice of $F$. Hence $F(i,\cdot)=G(i,\cdot)$, which completes the induction. After the last source, $G=F$ is maximum.
+\end{proof}
+
+\subsection{The scalar step}
+Let $B(j)=\sum_{t\le j}b_t$, and view $B_j$ as the segment $(B(j-1),B(j)]$ of a demand line. Set $L_i=B(l_i-1)$ and $R_i=B(r_i)$; both are nondecreasing, and $L_i\le R_i$. Define
+\[ f_i(y)=\min(\max(y,L_i)+a_i,R_i), \]
+\[ g_i(y)=f_i(y)-\max(y,L_i)=\min(a_i,\,R_i-L_i,\,R_i-y). \]
+
+\begin{lemma}\label{wt:lem-scalar}
+Let $y_0=0$ and $y_i=f_i(y_{i-1})$. In $G$, the source $A_i$ sends $g_i(y_{i-1})\ge 0$ units, so $\nu=\sum_i g_i(y_{i-1})$.
+\end{lemma}
+\begin{proof}
+We prove by induction the following invariant: after step $i-1$, the demand in $(0,y_{i-1}]$ is consumed or permanently ineligible, the demand beyond $y_{i-1}$ is untouched, and $y_{i-1}\le R_i$. The base case holds since $y_0=0\le R_1$.
+
+At step $i$, the demand in $(y_{i-1},L_i]$ is never eligible again, because later left endpoints $l$ do not decrease. The eligible residual is therefore $(\max(y_{i-1},L_i),R_i]$. Greedy fills it from the left with up to $a_i$ units. It stops at $f_i(y_{i-1})\le R_i\le R_{i+1}$ after sending $g_i(y_{i-1})$ units, which restores the invariant.
+\end{proof}
+
+For the algebra below, we extend $f_i$ and $g_i$ to all real $y$ by the same formulas. Outside valid inputs, $g_i$ may become a formal negative loss. Nevertheless, the identities are exact, and they are evaluated only from $y_0=0$.
+
+\subsection{Constant-size summaries}
+Write $\mathrm{clamp}(z,l,r)=\min(\max(z,l),r)$ and $\mathrm{hinge}(z)=\max(0,z)$. A \emph{summary} is a tuple $(S,lo,hi,C,T)$ with $lo\le hi$. It represents the functions
+\[ f(y)=\mathrm{clamp}(y+S,lo,hi),\qquad g(y)=C-\mathrm{hinge}(y-T), \]
+and it must satisfy the invariant $lo<hi\Rightarrow T=hi-S$. A block of consecutive steps is represented by a summary when $f$ is its composite consumed coordinate and $g$ is its total matched mass.
+
+\begin{lemma}\label{wt:lem-summary}
+The following hold.
+\begin{enumerate}
+\item[(a)] Step $i$ is represented by
+\[ S=a_i,\quad lo=\min(L_i+a_i,R_i),\quad hi=R_i,\quad C=\min(a_i,R_i-L_i),\quad T=R_i-C. \]
+\item[(b)] Suppose summaries $1$ and $2$ represent consecutive blocks. Their concatenation is represented by
+\[ S=S_1+S_2,\qquad lo=f_2(lo_1),\qquad hi=f_2(hi_1), \]
+together with
+\[ (C,T)=\begin{cases}\bigl(C_1+g_2(lo_1),\ T_1\bigr) & \text{if } lo_1=hi_1,\\[2pt] \bigl(C_1+C_2-\mathrm{hinge}(lo_1-T_2),\ \mathrm{clamp}(T_2,lo_1,hi_1)-S_1\bigr) & \text{otherwise.}\end{cases} \]
+\end{enumerate}
+Each composition takes $O(1)$ operations.
+\end{lemma}
+\begin{proof}
+(a) We have $f_i(y)=\min(\max(y+a_i,L_i+a_i),R_i)$. If $L_i+a_i\le R_i$, this is $\mathrm{clamp}(y+a_i,lo,hi)$ directly; otherwise both expressions equal $R_i$. Next, $g_i(y)=\min(C,R_i-y)=C-\mathrm{hinge}(y-T)$. For the invariant, $lo<hi$ forces $L_i+a_i<R_i$, so $C=a_i$ and $T=hi-S$.
+
+(b) Composition of $f$. We have $f_1(y)+S_2=\mathrm{clamp}(y+S,lo_1+S_2,hi_1+S_2)$. For $\alpha\le\beta$ and $\gamma\le\delta$,
+\[ \mathrm{clamp}(\mathrm{clamp}(z,\alpha,\beta),\gamma,\delta)=\mathrm{clamp}\bigl(z,\mathrm{clamp}(\alpha,\gamma,\delta),\mathrm{clamp}(\beta,\gamma,\delta)\bigr), \]
+as one checks on the three ranges $z\le\alpha$, $\alpha\le z\le\beta$ and $z\ge\beta$. Therefore $f_2\circ f_1=\mathrm{clamp}(y+S,f_2(lo_1),f_2(hi_1))$.
+
+Composition of $g$. The total matched mass is $g_1(y)+g_2(f_1(y))$. If $lo_1=hi_1$, then $f_1\equiv lo_1$ and the stated $(C,T)$ follows at once. Otherwise the invariant gives $T_1=hi_1-S_1$. Put $u=y+S_1$, and let $T$ be the second-case value. We claim
+\[ \mathrm{hinge}(f_1(y)-T_2)=\mathrm{hinge}(lo_1-T_2)+\mathrm{hinge}(y-T)-\mathrm{hinge}(y-T_1). \]
+This is verified in three cases.
+\begin{itemize}
+\item If $T_2\le lo_1$, the right side is $lo_1-T_2+\mathrm{clamp}(u,lo_1,hi_1)-lo_1$, which equals the left side.
+\item If $lo_1<T_2<hi_1$, the right side is $\mathrm{clamp}(u,T_2,hi_1)-T_2$, which again equals the left side.
+\item If $T_2\ge hi_1$, both sides vanish.
+\end{itemize}
+Substituting the identity, the terms $\mathrm{hinge}(y-T_1)$ cancel, leaving $g=C-\mathrm{hinge}(y-T)$.
+
+Invariant. Suppose $lo<hi$. Then $f_1$ and $f_2$ are both nonconstant, so $T_1=hi_1-S_1$ and $T_2=hi_2-S_2$. If $hi_1+S_2<lo_2$, then $f_2(lo_1)=f_2(hi_1)=lo_2$. If $T_2\le lo_1$, then $f_2(lo_1)=f_2(hi_1)=hi_2$. Both contradict $lo<hi$. Hence $hi=\min(hi_1+S_2,hi_2)$ and $T_2>lo_1$, and therefore
+\[ T=\min(T_2,hi_1)-S_1=\min(hi_2-S_2,\ hi_1)-S_1=hi-S. \qedhere \]
+\end{proof}
+
+\paragraph{Algorithm.}
+Store the step summaries at the leaves of a balanced tree over the sources, and store composed summaries at the internal nodes. The root gives $\nu=g(0)=C-\mathrm{hinge}(-T)$ by Lemmas~\ref{wt:lem-greedy} and~\ref{wt:lem-scalar}. By Lemma~\ref{wt:lem-cover}, the query returns $W-\nu$ in $O(1)$ time. The structure uses $O(n)$ space, and given the chains it is built in linear time. Changing $a_i$ recomputes one leaf and its $O(\log n)$ ancestors and updates $W$.
+
+\paragraph{Demand changes.} Changing a demand weight affects two classes of intervals (translation and a common-intersection range). Section~\ref{wt:sec-mutable} gives the lazy update and the proof of the fixed-universe bound.
+
+\section{Mutable chain summaries}\label{wt:sec-mutable}
+
+This section makes the constant-size greedy summaries of Section~\ref{wt:sec-matching} mutable. We first treat a fixed point set with changing weights, and then a mutable two-chain interface.
+
+Throughout, $A=(a_1,\dots,a_m)$ is the supply chain in increasing order and $B=(b_1,\dots,b_{m'})$ is the demand chain. All weights are nonnegative reals, and $B(t)=\sum_{s\le t}b_s$. Source $i$ is incomparable exactly with the index interval $[l_i,r_i]$ of $B$. Its cumulative-demand endpoints are $L_i=B(l_i-1)\le R_i=B(r_i)$, and both are nondecreasing in $i$.
+
+The greedy scalar process keeps the consumed demand coordinate $y$. Step $i$ discards demand below $L_i$ and then matches as much of $a_i$ as fits below $R_i$. Started from $y=0$, every input to step $i$ satisfies $y\le R_i$: an output never exceeds the preceding $R$, and $R$ is nondecreasing. All identities below are claimed on this reachable domain, which is closed under composition.
+
+A block of consecutive steps has an output map $f$ and a matched-mass map $g$. These are stored as $(S,\mathrm{lo},\mathrm{hi},C,T)$, where $S$ is the block supply, and they are composed in $O(1)$ as in Section~\ref{wt:sec-matching}. The flow is $g_{\mathrm{root}}(0)$, and the maximum weight of a chain is the total weight minus this flow.
+
+\paragraph{Intuition.}
+Picture customers standing along a road, customer $s$ occupying the segment $(B(s-1),B(s)]$. Warehouses are served in order, and warehouse $i$ may deliver anywhere on the stretch $[L_i,R_i]$. Raising one customer's demand by $\delta$ pushes every address beyond her forward by $\delta$. Stretches lying entirely beyond her slide rigidly. Stretches containing her are lengthened only at their right end.
+
+Sliding is easy for any block. Lengthening is easy exactly when all stretches of a block share a common address. Such a block forgets its internal order and acts as a single clamp.
+
+\subsection{Endpoint extrema}\label{wt:sec-mutable-extrema}
+
+Inside a block, let $S^{<}_i$ and $S^{\le}_i$ denote the local supply sums before step $i$ and through step $i$ (excluding and including $a_i$, respectively). Put
+\[
+\ell_i=L_i-S^{<}_i,\qquad u_i=R_i-S^{\le}_i,\qquad
+L_{\max}=\max_i \ell_i,\qquad U_{\min}=\min_i u_i .
+\]
+A single step has $L_{\max}=L$ and $U_{\min}=R-a$. For a concatenation of blocks $1,2$ with supply $S_1$ in block 1,
+\[
+L_{\max}=\max(L_{\max,1},\,L_{\max,2}-S_1),\qquad
+U_{\min}=\min(U_{\min,1},\,U_{\min,2}-S_1),
+\]
+which is an $O(1)$ addition to every join.
+
+In the normalized variable $x=y-S^{<}_i$, step $i$ is
+\[
+x\leftarrow\max(x,\ell_i),\qquad x\leftarrow\min(x,u_i).
+\]
+To see this, let $y'=\max(y,L_i)$. Then $y'\le R_i$, and the step matches $\min(a_i,R_i-y')$. Hence the new normalized value is $\min(x',u_i)$ with $x'=y'-S^{<}_i$. The shortfall $a_i-\min(a_i,R_i-y')$ equals $[x'-u_i]^+$, where $[z]^+=\max(0,z)$.
+
+So a lower clamp represents discarded demand, and the decrease at an upper clamp is unfinished supply. Consequently, the total matched mass of a block is $S$ minus the total decrease at its upper clamps.
+
+\subsection{Uniform translation}
+
+\begin{lemma}\label{wt:lem-translate}
+If every $L_i,R_i$ in a block increases by $\delta\in\mathbb{R}$, then $f_{\mathrm{new}}(y)=\delta+f_{\mathrm{old}}(y-\delta)$ and $g_{\mathrm{new}}(y)=g_{\mathrm{old}}(y-\delta)$. Thus $S$ and $C$ are unchanged, while $\mathrm{lo},\mathrm{hi},T,L_{\max},U_{\min}$ each increase by $\delta$.
+\end{lemma}
+
+\begin{proof}
+A single shifted step applied to $y$ equals $\delta$ plus the old step applied to $y-\delta$, and it matches the same mass. The claim follows by induction through the greedy process. The statements about $L_{\max}$ and $U_{\min}$ are immediate from their definitions.
+\end{proof}
+
+This is an $O(1)$ lazy rule valid on \emph{any} block.
+
+\subsection{Common-intersection blocks}
+
+\begin{lemma}\label{wt:lem-common}
+Suppose some real $z_0$ satisfies $L_i\le z_0\le R_i$ for every step $i$ of a block. Then
+\[
+f(y)=S+\min\bigl(\max(y,L_{\max}),U_{\min}\bigr),\qquad
+g(y)=S-\bigl[\max(y,L_{\max})-U_{\min}\bigr]^+ .
+\]
+Equivalently,
+\[
+\mathrm{lo}=S+\min(L_{\max},U_{\min}),\quad
+\mathrm{hi}=S+U_{\min},\quad
+C=S-[L_{\max}-U_{\min}]^+,\quad
+T=\max(L_{\max},U_{\min}).
+\]
+This holds also when $L_{\max}>U_{\min}$, in which case $f$ is constant.
+\end{lemma}
+
+\begin{proof}
+Let $i<j$ be steps of the block. Supplies are nonnegative, so $S^{<}_j\ge S^{\le}_i$, and therefore
+\[
+\ell_j=L_j-S^{<}_j\le z_0-S^{\le}_i\le R_i-S^{\le}_i=u_i .
+\]
+For thresholds $\ell\le u$, the maps $\max(\cdot,\ell)$ and $\min(\cdot,u)$ commute, since both orders clamp to $[\ell,u]$. Moreover, the decrease at the upper clamp is unchanged by the swap: $[\max(x,\ell)-u]^+=[x-u]^+$ because $\ell\le u$. All other clamps see identical values.
+
+Hence every later lower clamp may be moved before every earlier upper clamp without changing the composed map or any upper-clamp decrease. After this reordering, the lower clamps collapse to $x\mapsto\max(x,L_{\max})$, and the upper clamps collapse to $\min(\cdot,U_{\min})$. The upper decreases telescope to $[\max(y,L_{\max})-U_{\min}]^+$.
+
+The block starts at $x=y$ (since $S^{<}_1=0$) and ends at offset $S$. The two stated formulas follow, and the parameter equations are read off from them.
+\end{proof}
+
+When all index intervals contain a common index $j$, the value $z_0=B(j-1)$ works, even if $b_j=0$.
+
+The lemma has a crucial consequence. Suppose only the $R$-endpoints of such a block shift by $\delta$, and a common coordinate persists after the shift. Then we set $U_{\min}\mathrel{+}=\delta$, leave $L_{\max}$ unchanged, and recompute $\mathrm{lo},\mathrm{hi},C,T$ in $O(1)$ without descending to the individual steps.
+
+We do not claim that arbitrary upper-only shifts on blocks without a common coordinate are lazily composable. The common-coordinate condition is essential, and it is guaranteed by the update ranges used below.
+
+\subsection{Fixed universe: weight assignment}\label{wt:sec-mutable-fixed}
+
+\begin{proposition}\label{wt:prop-fixed}
+Let the point set and its partition into chains $A,B$ be fixed. Then weights can be reassigned arbitrarily in $O(\log n)$ worst-case time per vertex, the global maximum chain weight can be reported in $O(1)$, and the structure uses $O(n)$ space. Preprocessing takes $O(n)$ time given the partition, and $O(n\log n)$ time to find the partition otherwise.
+\end{proposition}
+
+\begin{proof}
+Build a balanced segment tree on the sources with nonempty intervals, in $A$ order. Sources with empty neighborhoods only contribute to the total weight. Each node stores its summary, $L_{\max},U_{\min}$, two lazy real tags $(d_L,d_R)$, and a fixed Boolean flag. The flag records whether $\max l_i\le\min r_i$ over the node's block. By monotonicity this equals $l_{\mathrm{last}}\le r_{\mathrm{first}}$, and it depends only on the incidence geometry.
+
+\emph{Tag application.} A tag with $d_L=d_R$ is applied by Lemma~\ref{wt:lem-translate}. A tag with $d_L\neq d_R$ is applied only at flagged nodes: shift $L_{\max}$ by $d_L$ and $U_{\min}$ by $d_R$, then recompute by Lemma~\ref{wt:lem-common}. This is valid because a flagged node has the common index $\max l_i$ and hence, under any current weights, the common coordinate $B(\max l_i-1)$. Every descendant of a flagged node is flagged, so pushing accumulated unequal tags to children is valid. Children are joined by Section~\ref{wt:sec-matching} together with the extrema rule.
+
+\emph{Supply update.} To change $a_i$, push tags along the leaf's path. The leaf then knows $L=L_{\max}$ and $R=U_{\min}+a_{\mathrm{old}}$. Recompute the leaf with the new $a_i$ and rejoin its ancestors.
+
+\emph{Demand update.} Changing $b_j$ by $\delta$ shifts $R_i$ by $\delta$ exactly when $r_i\ge j$, and shifts $L_i$ by $\delta$ exactly when $l_i>j$. Both sets are suffixes of $A$ order. The second suffix starts no earlier than the first, because $l_i\le r_i$. Their difference is the contiguous band $\{i: l_i\le j\le r_i\}$, whose intervals all contain $j$. Both boundaries are found by binary search on the fixed $r$ and $l$ endpoints.
+
+We then apply an $R$-only shift $\delta$ to the band and a two-endpoint shift $\delta$ to the suffix $l_i>j$. Each is a standard range update touching $O(\log n)$ nodes with $O(1)$ joins. Every node wholly covered by the band is flagged. The case $\delta<0$ is equally valid, because the common coordinate comes from the index $j$, not from positivity of $b_j$. A demand vertex with no eligible source simply gets an empty band.
+
+\emph{Query and preprocessing.} The total weight is maintained separately. The answer is the total weight minus $g_{\mathrm{root}}(0)$, or minus $0$ if no source is retained. Preprocessing computes the prefix sums and all neighborhood endpoints by two pointers in $O(n)$ and builds the tree bottom-up.
+\end{proof}
+
+\subsection{Geometry and repeated values}
+
+Points carry strictly ordered $x$ keys and $y$ keys. Repeated values are ordered by the pair (value, reverse $x$ order). Under this order, two equal values are incomparable, and strict dominance coincides exactly with a strictly increasing subsequence of the original values. Width at most two therefore means that no nonincreasing subsequence of length three exists.
+
+New $x$ ranks come from an order-maintenance list or from a direct ordered coordinate input. Existing keys never change their relative order. A substitution is a deletion followed by an insertion; the intermediate deletion preserves the width promise.
+
+For width at most two, the incomparability graph is bipartite by Dilworth's theorem, and a two-coloring yields two increasing chains. The reduction and summaries of Section~\ref{wt:sec-matching} apply whenever these chains are known. We maintain the coloring through changes rather than recomputing it. Complexity counts comparisons and arithmetic operations on reals, not magnitudes.
+
+\subsection{Mutable two-chain structures}\label{wt:sec-mutable-trees}
+
+Each chain is stored in a deterministic balanced split/join tree keyed by $x$; $y$ also increases along it. A node stores its point's weight, its endpoints $L,R$, and its supply step. A subtree stores its total weight, the concatenated summary $(S,\mathrm{lo},\mathrm{hi},C,T,L_{\max},U_{\min})$, and lazy endpoint tags.
+
+Both orientations are kept simultaneously. The $A$ tree uses $A$ as supply and $B$ as demand, and the $B$ tree uses the reverse. Either root's $g(0)$ is the same exact matching value. Keeping both orientations costs a constant factor, and it allows a component's two colors to be flipped by swapping tree pointers.
+
+For a point $u$ with respect to the opposite chain $B$, let $X(u)$ be the number of points of $B$ with $x<x_u$, and $Y(u)$ the number with $y<y_u$. Then
+\[
+L=B\bigl(\min(X(u),Y(u))\bigr),\qquad R=B\bigl(\max(X(u),Y(u))\bigr).
+\]
+Both $L$ and $R$ are nondecreasing along the chain. Both counts, and the corresponding prefix weights, take logarithmic time, since the chain is monotone in both coordinates.
+
+An empty neighborhood is retained as $L=R$ rather than omitted. Its step discards demand up to $L$ and matches zero, because the reachable input satisfies $y\le R$. This is correct, since no later source can use earlier demand when $L$ is nondecreasing. Consequently, neighborhoods may become empty or nonempty without inserting or removing steps.
+
+Split and join operations push tags before touching children and recompute each node as $\mathrm{concat}(\text{left},\text{own step},\text{right})$. Standard AVL or red--black split/join takes $O(\log n)$ structural steps; we claim only polylogarithmic worst-case time.
+
+\subsection{Insertion, deletion, and reweighting}\label{wt:sec-mutable-updates}
+
+To insert $u$ into $A$, the caller guarantees that $u$ is comparable with every point of $A$. We compute $L,R$ for $u$ from prefix sums of $B$ and insert its step into the $A$ tree.
+
+In the $B$ orientation, $u$ is new demand of mass $\delta=w(u)$, and it affects a point $v\in B$ as follows.
+\begin{itemize}
+\item If $v$ lies strictly southwest of $u$ (a prefix of $B$), nothing changes.
+\item If $v$ is incomparable with $u$ (a contiguous interval of $B$ between the $x$ and $y$ thresholds of $u$), then $u$ lies in the longer of $v$'s two nested prefixes only, so $R_v\mathrel{+}=\delta$ while $L_v$ is unchanged.
+\item If $v$ lies strictly northeast of $u$ (a suffix of $B$), both endpoints increase by $\delta$.
+\end{itemize}
+Two ordered searches locate the three ranges, and splits and joins apply the two lazy shifts.
+
+Let $P$ be the $A$-mass preceding $u$. Every incomparable $v$ satisfies $L_v\le P\le R_v$ both before and after the update. Hence Lemma~\ref{wt:lem-common} applies to the isolated middle tree.
+
+Deleting $u$ is the same operation with $\delta=-w(u)$, together with removing its step. Coinciding endpoints are allowed. Changing $w(u)$ recomputes $u$'s own step after pushing tags, and then applies $\delta=w_{\mathrm{new}}-w_{\mathrm{old}}$ as a demand shift in the opposite tree. All current weights remain nonnegative.
+
+No fixed common-index flag is needed here. Lemma~\ref{wt:lem-common} only requires a real common coordinate. If a node's accumulated tags are unequal, the node has received at least one $R$-only shift over its whole block. Its intervals then had a common coordinate at that time. Later two-endpoint shifts translate this coordinate, and later $R$-only shifts supply a new one. Hence the node's final intervals share a coordinate, and so does every child subset. Pushing combined tags is therefore valid. Structural operations push before restructuring, so tags always refer to a fixed block.
+
+\subsection{Ordinal concatenation and splitting}\label{wt:sec-mutable-concat}
+
+Let $C$ and $D$ be point sets such that every point of $C$ is strictly dominated by every point of $D$. Then no incomparability edges cross between them. To form their union, optionally swap the colors in either set, and then concatenate equal colors in the order $C,D$.
+
+Every point of $B_C$ precedes each point of $A_D$ in both coordinates. So we first translate the $A_D$ tree by $w(B_C)$ using Lemma~\ref{wt:lem-translate}, and then join $A_C$ with $A_D$. Symmetrically, we translate $B_D$ by $w(A_C)$ and join $B_C$ with $B_D$. The trees of $C$ need no change, because the opposite points of $D$ follow them in both coordinates. The total cost is polylogarithmic.
+
+Splitting into ordinally ordered pieces is the inverse operation. Split both trees at the corresponding cuts, and translate each later piece by minus the weight of all earlier opposite-chain pieces. A one-color piece without incomparabilities then has $L=R=0$ at every step: it is an isolated chain with matching zero.
+
+\subsection{Interface}\label{wt:sec-mutable-interface}
+
+\begin{proposition}\label{wt:prop-interface}
+A two-chain partition of a width-two set of $n$ points can be maintained under the following operations, each in polylogarithmic worst-case time and in $O(n)$ space overall:
+\begin{itemize}
+\item insertion into a caller-specified compatible chain;
+\item deletion;
+\item arbitrary reweighting;
+\item swapping the two colors;
+\item ordinal concatenation and splitting.
+\end{itemize}
+The exact maximum chain weight, namely the total weight minus $g_{\mathrm{root}}(0)$, is available in $O(1)$ time after each operation.
+\end{proposition}
+
+\begin{proof}
+Correctness follows from Sections~\ref{wt:sec-mutable-trees}--\ref{wt:sec-mutable-concat}, Lemmas~\ref{wt:lem-translate} and~\ref{wt:lem-common}, and the greedy composition of Section~\ref{wt:sec-matching}. Each operation performs $O(1)$ searches, splits, joins, and lazy shifts.
+\end{proof}
+
+The next section maintains the chain coloring when the geometry changes.
+
+\section{Maintaining incomparability components}\label{wt:sec-components}
+
+Throughout this section $P$ is the current point set. A point $p$ has sequence position $x_p$ and value $y_p$, and $p\prec q$ means $x_p<x_q$ and $y_p<y_q$. Equal values are ordered by reverse position, so all value keys are distinct and every comparison below is strict. With this convention, a point $p\neq u$ is incomparable with $u$ exactly when $p$ is \emph{northwest} of $u$ ($x_p<x_u$, $y_p>y_u$) or \emph{southeast} of $u$ ($x_p>x_u$, $y_p<y_u$).
+
+Let $G(P)$ be the incomparability graph of $P$. We assume that $P$ has width at most two. Then $G(P)$ is bipartite, and each colour class is a chain.
+
+For intuition, picture a time series that occasionally \emph{clears}: at such a moment every earlier value lies below every later value. Between two clearing moments the series is a tangled episode of two interleaved increasing runs, and no two episodes interact. These episodes are exactly the components of $G(P)$. We maintain them explicitly, storing each one through the chain trees of Section~\ref{wt:sec-mutable}.
+
+\subsection{Ordinal order and singleton compression}
+
+\begin{lemma}\label{wt:lem-comp-order}
+Let $C\neq D$ be components of $G(P)$. Then either $c\prec d$ for all $c\in C$ and $d\in D$, or $d\prec c$ for all such pairs. Hence the components are totally ordered, and each one occupies a contiguous block both of the position order and of the value order of $P$.
+\end{lemma}
+
+\begin{proof}
+Every pair in $C\times D$ is comparable, since an incomparable pair would be an edge joining the two components.
+
+Fix $d\in D$, and let $c,c'$ be adjacent in $C$. If $c\prec d\prec c'$ or $c'\prec d\prec c$, then transitivity would make $c$ and $c'$ comparable, which is impossible. So adjacent vertices of $C$ have the same relation to $d$. Because $C$ is connected, all of $C$ lies on one side of $d$.
+
+Suppose $C\prec d_0$ for some $d_0\in D$. Exchanging the roles of $C$ and $D$ in the argument above, each fixed $c\in C$ has one common relation to all of $D$. Since $c\prec d_0$, we get $c\prec d$ for every $d\in D$. Thus $C\prec D$ holds entirely.
+
+The relation ``$C\prec D$ entirely'' is therefore total, and it is antisymmetric and transitive. Now let $z\in D$ have position strictly between the positions of two points $c,c'\in C$. If $C\prec D$, then $x_z>x_{c'}$; if $D\prec C$, then $x_z<x_c$. Either way we reach a contradiction. The argument for values is the same.
+\end{proof}
+
+\paragraph{Records.}
+A nonsingleton component is stored as a \emph{component record}. It consists of its two colour classes, kept as chain trees in both orientations (Section~\ref{wt:sec-mutable}), together with its \emph{score}: total weight minus the value of its greedy capacitated interval matching.
+
+The singletons of a maximal consecutive run of singleton components are pairwise comparable. By Lemma~\ref{wt:lem-comp-order} they are also ordinally consecutive, so they form one increasing chain. Such a run is stored as a \emph{run record}: one single-colour chain tree in which all interval endpoints are zero (there are no matching edges), with score equal to its total weight.
+
+Records are kept in a balanced \emph{record tree} ordered by minimum position, and this tree aggregates the sum of the scores. By maximality of runs, two consecutive records are never both run records.
+
+\begin{lemma}\label{wt:lem-sum}
+The maximum weight of a chain in $P$ equals the sum of all record scores.
+\end{lemma}
+
+\begin{proof}
+A chain of $P$ meets each component in a chain. Conversely, by Lemma~\ref{wt:lem-comp-order}, chains chosen independently in the components concatenate, in component order, into a chain of $P$. Hence the global optimum is the sum of the component optima. A run is itself a chain, so its optimum is its total weight. For a component record, the score equals the component optimum by Section~\ref{wt:sec-mutable}.
+\end{proof}
+
+To locate the record of a point $q$, take the predecessor of $x_q$ among the record minima and compare $x_q$ with that record's maximum position; contiguity makes this test exact. Points store no record pointers, so splitting or joining records never touches individual points.
+
+We also keep a balanced \emph{global tree} over $P$ in position order, augmented with subtree minimum and maximum value keys and with subtree sizes. To find the earliest northwest point of $u$, proceed as follows:
+\begin{enumerate}
+\item decompose the positions below $x_u$ into $O(\log n)$ canonical subtrees;
+\item take the first of these whose maximum value key exceeds $y_u$;
+\item descend inside it to the leftmost leaf with value key greater than $y_u$.
+\end{enumerate}
+The latest northwest point is found symmetrically, and the earliest and latest southeast points are found the same way using subtree minima. Each search costs $O(\log n)$ comparisons.
+
+\subsection{Insertion merges at most two nonsingleton components}
+
+Let $u$ be the new point and let $N$ be its neighbourhood in $G(P\cup\{u\})$. Only edges at $u$ are added. Hence every component of $G(P)$ disjoint from $N$ is still a component, and the remaining components merge with $u$ into one component. If $N=\emptyset$, that component is $\{u\}$ alone.
+
+Under the width-two promise, $N$ cannot contain both a northwest point $p$ and a southeast point $q$ of $u$. Such points satisfy $x_p<x_u<x_q$ and $y_p>y_u>y_q$, so $p,q,u$ would be an antichain. Consequently the leftmost neighbour is the earliest northwest point if one exists, and otherwise the earliest southeast point. Symmetrically, the rightmost neighbour is the latest southeast point if one exists, and otherwise the latest northwest point. Finding points on both sides certifies that the promise is violated.
+
+\begin{lemma}\label{wt:lem-ins-isolated}
+If $N=\emptyset$, then $x_u$ is not strictly inside the position span of any nonsingleton component.
+\end{lemma}
+
+\begin{proof}
+Suppose a component $C$ has points on both sides of $x_u$. Each $c\in C$ with $x_c<x_u$ is comparable with $u$ and earlier than it, so $c\prec u$. Likewise $u\prec c$ for each $c\in C$ with $x_c>x_u$. Then every earlier point of $C$ precedes every later one, so no edge of $C$ crosses $x_u$, and $C$ is disconnected.
+\end{proof}
+
+So when $N=\emptyset$, the point $u$ is handled in one of three ways:
+\begin{itemize}
+\item inserted into the run record whose span contains $x_u$, by chain insertion;
+\item appended to the unique adjacent run record, if one exists;
+\item made into a new run record otherwise.
+\end{itemize}
+All endpoints remain zero, and no other record changes.
+
+\begin{lemma}\label{wt:lem-ins-range}
+Let $N\neq\emptyset$, and let $C_-$ and $C_+$ be the first and last components of $G(P)$ that meet $N$. Then the following hold.
+\begin{enumerate}
+\item Every component strictly between $C_-$ and $C_+$ is a singleton contained in $N$.
+\item The merged component consists of $u$, $C_-$, $C_+$ and these intermediate singletons.
+\item No unaffected component has a point strictly inside the position span of the merged component.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (1), take $p\in C_-\cap N$, $r\in C_+\cap N$, and a vertex $v$ of an intermediate component. By Lemma~\ref{wt:lem-comp-order}, $p\prec v\prec r$. If $u\prec v$ then $u\prec r$; if $v\prec u$ then $p\prec u$. Both contradict the incomparability of $u$ with $p$ and $r$, so $v\in N$. Any two neighbours of $u$ are comparable, since otherwise they would form a three-element antichain with $u$ in $P\cup\{u\}$, which has width at most two. Thus an intermediate component has no internal edge. Being connected, it is a singleton.
+
+For (2), components outside the interval from $C_-$ to $C_+$ do not meet $N$, by the choice of $C_\pm$.
+
+For (3), apply Lemma~\ref{wt:lem-comp-order} to $P\cup\{u\}$: the merged component occupies a contiguous position block, and unaffected components are components of the new graph.
+\end{proof}
+
+By (3), $x_u$ lies inside or at the boundary of the stretch of records from $C_-$ to $C_+$. In particular, a nonsingleton component whose span contains $x_u$ is always affected. Boundary components are merged whole, so a previously connected component is never split by an insertion.
+
+The leftmost neighbour $p$ lies in $C_-$ and the rightmost neighbour $r$ lies in $C_+$. If $C_-$ is a singleton, split its run record immediately before $p$; if $C_+$ is a singleton, split its run record immediately after $r$. By Lemma~\ref{wt:lem-ins-range}, the affected part then consists of at most three pieces:
+\begin{itemize}
+\item a nonsingleton record for $C_-$, if $C_-$ is nonsingleton;
+\item one possibly empty run piece;
+\item a nonsingleton record for $C_+$, if $C_+$ is nonsingleton.
+\end{itemize}
+Obtaining these pieces takes at most two run splits.
+
+\begin{lemma}\label{wt:lem-flip}
+In each affected nonsingleton component $C$, all vertices of $C\cap N$ carry the same stored colour.
+\end{lemma}
+
+\begin{proof}
+The graph $G(P\cup\{u\})$ is bipartite. Restrict any proper two-colouring of it to $C$. The edges induced on $C$ are unchanged, so this restriction is a proper colouring of the connected graph on $C$. It therefore agrees with the stored colouring up to a swap of the two colours. In this colouring all of $C\cap N$ receive the colour opposite to that of $u$.
+\end{proof}
+
+\paragraph{Procedure.}
+\begin{enumerate}
+\item Colour $u$ with $A$.
+\item For a nonsingleton $C_-$ (respectively $C_+$), find the colour of $p$ (respectively $r$) by a membership search in its two chain trees. If that colour is $A$, swap the roles of the two trees, which takes $O(1)$ time, so that the neighbour has colour $B$.
+\item Give all run-piece points colour $B$; they lie in $N$.
+\item Join the $A$-trees of $C_-$ and $C_+$, and join the $B$-trees of $C_-$, the run piece and $C_+$, each in component order, using Section~\ref{wt:sec-mutable}.
+\item Insert $u$ at its position into the $A$-tree in both orientations (Section~\ref{wt:sec-mutable}).
+\item Read the new score at the root, and replace the at most three affected records by one record.
+\end{enumerate}
+
+These steps are correct for the following reasons. By Lemma~\ref{wt:lem-comp-order} each concatenation is a chain, and no edges join distinct old components. The join of Section~\ref{wt:sec-mutable} translates endpoints across each seam. By Lemma~\ref{wt:lem-flip}, every point of colour $A$ other than $u$ is a non-neighbour of $u$, hence comparable with $u$, so inserting $u$ keeps the $A$ class a chain. Leftover run pieces are adjacent only to the new nonsingleton record, so runs stay maximal.
+
+If the promise must be checked, search the $A$-trees for an interval incomparable with $u$. A nonempty answer means that one connected component contains neighbours of $u$ in both colours. This contradicts bipartiteness, so the new set does not have width two.
+
+\subsection{Deletion splits into at most two nonsingleton components and one run}
+
+Deleting a point from a run record is an ordinary chain deletion with no matching edges. An emptied run record is removed. Its neighbours are nonsingleton records, so runs stay maximal.
+
+Now let $u$ lie in a nonsingleton component $C$, and rename colours so that $u\in A$. Write the colour classes as $A=a_1\prec\dots\prec a_s$ with $u=a_i$, and $B=b_1\prec\dots\prec b_m$.
+
+For $a\in A$, let $I_a=[l_a,r_a]$ be the set of indices $j$ such that $b_j$ is incomparable with $a$. By Section~\ref{wt:sec-mutable}, $I_a$ is an interval, and $l_a$ and $r_a$ are nondecreasing along $A$. Since $C$ is connected and nonsingleton, and colour classes are independent sets, every $I_a$ is nonempty.
+
+Set
+\[
+R_{\mathrm{prev}}=\begin{cases} r_{a_{i-1}} & \text{if } i>1,\\ 0 & \text{otherwise,}\end{cases}
+\qquad
+L_{\mathrm{next}}=\begin{cases} l_{a_{i+1}} & \text{if } i<s,\\ m+1 & \text{otherwise.}\end{cases}
+\]
+Let $A_<=\{a_h:h<i\}$, $A_>=\{a_h:h>i\}$, and $G'=G(C)-u$.
+
+\begin{lemma}\label{wt:lem-del-split}
+\begin{enumerate}
+\item[(a)] If $i>1$, then $l_u\le R_{\mathrm{prev}}\le r_u$. If $i<s$, then $l_u\le L_{\mathrm{next}}\le r_u$.
+\item[(b)] If $R_{\mathrm{prev}}\ge L_{\mathrm{next}}$, then $G'$ is connected.
+\item[(c)] Otherwise the components of $G'$ are exactly:
+\begin{itemize}
+\item $A_<\cup\{b_1,\dots,b_{R_{\mathrm{prev}}}\}$, if $i>1$;
+\item $A_>\cup\{b_{L_{\mathrm{next}}},\dots,b_m\}$, if $i<s$;
+\item the singletons $\{b_j\}$ for $R_{\mathrm{prev}}<j<L_{\mathrm{next}}$.
+\end{itemize}
+The first two are nonsingleton.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) By monotonicity, $R_{\mathrm{prev}}\le r_u$. Suppose $R_{\mathrm{prev}}<l_u$. Then every $a_h$ with $h<i$ has $r_{a_h}<l_u$, and every $a_h$ with $h\ge i$ has $l_{a_h}\ge l_u$. Hence no edge joins $A_<\cup\{b_j:j<l_u\}$ to $\{a_h:h\ge i\}\cup\{b_j:j\ge l_u\}$. These two sets partition $C$, and they contain $a_{i-1}$ and $u$ respectively. This disconnects $C$, a contradiction. The statement for $L_{\mathrm{next}}$ is symmetric.
+
+We use three facts.
+\begin{itemize}
+\item[(F1)] If $b_j$ is a neighbour of $u$ and also adjacent to some $a_h$ with $h<i$, then $j\le r_{a_h}\le R_{\mathrm{prev}}$, so $j\in[l_u,R_{\mathrm{prev}}]$. Conversely, $[l_u,R_{\mathrm{prev}}]\subseteq I_{a_{i-1}}$, because $l_{a_{i-1}}\le l_u$.
+\item[(F2)] Symmetrically, the neighbours of $u$ adjacent to $A_>$ are exactly the $b_j$ with $j\in[L_{\mathrm{next}},r_u]$, and all of these are adjacent to $a_{i+1}$.
+\item[(F3)] Every component of $G'$ contains a former neighbour of $u$. Indeed, for any $w$ in $G'$, the vertex preceding $u$ on a $w$--$u$ path in $G(C)$ is such a neighbour.
+\end{itemize}
+
+(b) This case forces $i>1$ and $i<s$, because $L_{\mathrm{next}}\ge l_u\ge 1$ and $R_{\mathrm{prev}}\le m$. The neighbours of $u$ are the $b_j$ with $j\in[l_u,R_{\mathrm{prev}}]\cup[L_{\mathrm{next}},r_u]=[l_u,r_u]$. By (F1) and (F2), the prefix is adjacent to $a_{i-1}$ and the suffix to $a_{i+1}$. The point $b_{L_{\mathrm{next}}}$ lies in both, since $l_u\le L_{\mathrm{next}}\le R_{\mathrm{prev}}$. So all neighbours of $u$ lie in one component of $G'$, and by (F3) $G'$ is connected.
+
+(c) Here $R_{\mathrm{prev}}<L_{\mathrm{next}}$, which includes the conventional values when a side is missing. Points of $A_<$ are adjacent only to $b_j$ with $j\le R_{\mathrm{prev}}$, and points of $A_>$ only to $b_j$ with $j\ge L_{\mathrm{next}}$. Colour classes are independent. Hence the three listed groups partition $C\setminus\{u\}$, no edges join them, and each middle point $b_j$ is isolated.
+
+By (F3), each component of $G'$ inside the left group contains a neighbour of $u$. By (F1), these neighbours are $b_{l_u},\dots,b_{R_{\mathrm{prev}}}$, all adjacent to $a_{i-1}$. So the left group is connected. It contains $a_{i-1}$ and the nonempty set $I_{a_{i-1}}$, so it is nonsingleton. The right group is handled symmetrically. If $i=1$ (respectively $i=s$), the left (respectively right) group is empty.
+\end{proof}
+
+\paragraph{Procedure.}
+\begin{enumerate}
+\item Before removing $u$, find $a_{i\pm1}$ as the neighbours of $u$ in the $A$-tree.
+\item Compute $R_{\mathrm{prev}}$ and $L_{\mathrm{next}}$ by ordered strict searches in the $B$-tree. Each is the last or first element of an incomparability interval. The $B$-tree is not affected by deleting a point of $A$.
+\item Delete $u$ from both orientations (Section~\ref{wt:sec-mutable}).
+\item If $R_{\mathrm{prev}}\ge L_{\mathrm{next}}$, only the score of the record changes.
+\item Otherwise, split $A$ at the former place of $u$, and split $B$ after $b_{R_{\mathrm{prev}}}$ and before $b_{L_{\mathrm{next}}}$.
+\item Translate the pieces as described below.
+\item Insert at most three records in the order given by Lemma~\ref{wt:lem-comp-order}. If the left (respectively right) group is empty, join the middle run with an adjacent run record.
+\end{enumerate}
+
+The translation in step 6 relies on how endpoints are stored. Endpoints are prefix-weight offsets into the opposite chain (Section~\ref{wt:sec-mutable}).
+\begin{itemize}
+\item The left piece is already local, since every later opposite point lies strictly above it.
+\item In the right piece, translate the $A$-endpoints by $-w(b_1,\dots,b_{L_{\mathrm{next}}-1})$ and the $B$-endpoints by $-w(A_<)$.
+\item The middle $B$-points have empty intervals located just after $A_<$. All their endpoints therefore equal $w(A_<)$. Translating by $-w(A_<)$ makes every endpoint zero, which yields a valid run record without enumerating its vertices.
+\end{itemize}
+Both orientations remain ready after the splits.
+
+\subsection{Positional comparator and costs}
+
+When operations specify sequence ranks rather than permanent coordinates, we avoid relying on an order-maintenance black box. Each point keeps a pointer to its node in the global tree. Its current rank is computed from subtree sizes and parent pointers in $O(\log n)$ worst-case time. Two positions are compared through their ranks, and so are equal values, which are ordered by reverse position.
+
+Insertions and deletions never change the relative order of surviving points. Hence all trees keyed by these comparators stay valid, even though numerical ranks shift. A new point is inserted into the global tree before its component operation. A deleted point is removed from the global tree only after its component operation, which still needs its position. This costs at most an extra $O(\log n)$ factor and $O(n)$ pointers, and it needs no relabelling and no real-valued midpoint precision.
+
+Each insertion or deletion performs $O(1)$ global-tree searches, $O(1)$ record changes, and $O(1)$ chain-tree splits, joins, translations, insertions and deletions. Every unbounded stretch of merged or isolated singletons is handled by a single split or join. A weight change touches one point in one record and costs the supply and demand work of Section~\ref{wt:sec-mutable}. All bounds are deterministic worst-case $O(\operatorname{polylog} n)$, using balanced trees with constant-size summaries and lazy tags.
+
+Each point lies once in the global tree and in exactly one record chain tree, and there are $O(n)$ records, so the space is $O(n)$. By Lemma~\ref{wt:lem-sum}, the global value is the root aggregate of the record tree and is read in $O(1)$ time. Building the structure by $n$ insertions is valid, because every subset of a width-two set has width at most two. Weight-zero points may either be kept as coordinates or physically deleted; deleted points simply follow the rules above.
+
+The decomposition into two colors relies on bipartiteness of the width-two incomparability graph.
+
+\section{Rectangle queries}\label{wt:sec-rectangle}
+
+The width-two structure of Section~\ref{wt:sec-components} supports more than global queries. It returns the exact maximum weight of an increasing chain inside an arbitrary axis-parallel rectangle $Q=[x_\ell,x_r]\times[y_a,y_b]$ in $O(\mathrm{polylog}\,n)$ worst-case time, and it needs no additional asymptotic storage or update work. Weights are nonnegative and coordinates are compressed and distinct. Repeated original $y$-values are ordered by the keys $(y,-x)$; a query boundary then selects complete tie groups, which preserves every contiguity property used below.
+
+\paragraph{Intuition.} Lay the demand chain $B$ along a ruler, with $B_j$ occupying a segment of length $w(B_j)$. Source $A_i$ may absorb up to $a_i=w(A_i)$ units from its window $[L_i,R_i]$ of the ruler. The greedy matching sweeps the sources in order, and a marker $y$ records how much of the ruler has been consumed or discarded. A rectangle only shortens the ruler to $[D_0,D_1]$. The left cut is free: we simply start the marker at $D_0$. The right cut matters only for sources whose windows extend past $D_1$. Cutting those windows gives them the common right end $D_1$, which is exactly the case in which a block summary has a closed form. Hence no window is ever rewritten.
+
+\subsection{Clipped capacity flow inside one component}\label{wt:sec-rect-local}
+
+Fix a nonsingleton component with increasing chains $A_1,\dots,A_m$ (supply) and $B_1,\dots,B_{m'}$ (demand), and write $B(j)=\sum_{t\le j}w(B_t)$. Let
+\[
+\begin{aligned}\xi_i&=\#\{j:x(B_j)<x(A_i)\},&\eta_i&=\#\{j:y(B_j)<y(A_i)\},\\l_i-1&=\min(\xi_i,\eta_i),&r_i&=\max(\xi_i,\eta_i).\end{aligned}
+\]
+Then $B_j$ is incomparable to $A_i$ if and only if $l_i\le j\le r_i$; the interval is empty when $l_i=r_i+1$. Both endpoints are nondecreasing in $i$. Put $L_i=B(l_i-1)$ and $R_i=B(r_i)$. We reuse from Section~\ref{wt:sec-components} the block summary
+\[
+f(y)=\mathrm{clamp}(y+S,lo,hi),\qquad g(y)=C-\mathrm{hinge}(y-T),\qquad \mathrm{hinge}(t)=\max(0,t).
+\]
+Here $S$ is the total supply, $f$ is the output marker, $g$ is the matched mass, and $L_{\max}$, $U_{\min}$ are the maximum and minimum locally normalized lower and upper endpoints. If all windows of a block share a real coordinate, then
+\begin{equation}\label{wt:eq-common}
+f(y)=S+\min(\max(y,L_{\max}),U_{\min}),\qquad g(y)=S-\mathrm{hinge}(\max(y,L_{\max})-U_{\min}).
+\end{equation}
+
+\begin{lemma}\label{wt:lem-rectangle-local}
+Suppose $Q$ meets the component in $A[a..b]$ and $B[c..d]$. Then the maximum weight of a chain in $Q$ restricted to the component can be computed in $O(\mathrm{polylog}\,n)$ time.
+\end{lemma}
+\begin{proof}
+Both chains increase in both coordinates, so each meets $Q$ in a contiguous interval. A chain is an independent set of the incomparability graph. Restricted to $A[a..b]\cup B[c..d]$, this graph is bipartite, because each $A$ and each $B$ is itself a chain. The answer is therefore the total selected weight $W$ minus a minimum weighted vertex cover, which equals the maximum capacitated matching (flow). If either interval is empty, the answer is $W$.
+
+Let $D_0=B(c-1)$ and $D_1=B(d)$. Only sources in
+\[
+I=\{i\in[a,b]: r_i\ge c,\ l_i\le d\}
+\]
+can have a selected neighbor. Since $r_i$ and $l_i$ are monotone, $\{r_i\ge c\}$ is a suffix and $\{l_i\le d\}$ is a prefix, so $I$ is contiguous. Neither $l_i$ nor $r_i$ is materialized. Instead, $r_i\ge c$ holds if and only if $x(A_i)>x(B_c)$ or $y(A_i)>y(B_c)$, and $l_i\le d$ holds if and only if $x(A_i)<x(B_d)$ or $y(A_i)<y(B_d)$. Both are monotone predicates along $A$, so binary search finds them; we then intersect with $[a,b]$. If $I=\emptyset$, the flow is $0$. A source of $I$ with an empty original window matches nothing and only discards demand that no later source can use.
+
+Within $I$ the clipped windows are $[\max(L_i,D_0),\min(R_i,D_1)]$. Both endpoints are nondecreasing, so by the greedy maximum-flow argument of Section~\ref{wt:sec-components} the greedy sweep started at $y=D_0$ is exact. The lower clip is vacuous, because the marker starts at $D_0$ and never decreases. For the upper clip, split $I=I_1\cup I_2$, where $I_1=\{i\in I:r_i\le d\}$ is a prefix. If $d<m'$, membership in $I_1$ holds if and only if $x(A_i)<x(B_{d+1})$ and $y(A_i)<y(B_{d+1})$; if $d=m'$, then $I_2=\emptyset$.
+
+\emph{Prefix $I_1$.} Here $D_0\le R_i\le D_1$, so the original windows are already clipped. A balanced-tree range aggregate, pushing lazy tags, yields the summary $(f_1,g_1)$. Set $\gamma_1=g_1(D_0)$ and $y_1=f_1(D_0)$. If $I_1=\emptyset$, then $\gamma_1=0$ and $y_1=D_0$.
+
+\emph{Suffix $I_2$.} Replace every upper endpoint by $D_1$. Each $i\in I_2$ has $l_i\le d$, so $L_i\le B(d-1)\le D_1$, and $D_1$ is a common real coordinate. The lower endpoints are unchanged, so the stored $S$ and $L_{\max}$ remain valid. Because supplies are nonnegative, the prefix sums are nondecreasing, which gives
+\[
+U'_{\min}=\min_i\bigl(D_1-S_{\le i}\bigr)=D_1-S.
+\]
+By \eqref{wt:eq-common}, $\gamma_2=S-\mathrm{hinge}(\max(y_1,L_{\max})-D_1+S)$, with $\gamma_2=0$ if $I_2=\emptyset$.
+
+The answer is $W-\gamma_1-\gamma_2$. All membership and split tests compare geometric index counts rather than cumulative masses, so zero weights are harmless. The query uses $O(\log n)$ ordered searches and $O(1)$ summary queries.
+\end{proof}
+
+\subsection{Across components}
+
+\begin{lemma}\label{wt:lem-rectangle-global}
+For the width-two structure, exact rectangle WLIS takes $O(\mathrm{polylog}\,n)$ time.
+\end{lemma}
+\begin{proof}
+Components and compressed singleton runs form records that are ordinally ordered, so their $x$-ranges and $y$-ranges are strictly ordered. Using subtree extrema in the record tree, find the first record $F$ with $\max x\ge x_\ell$ and $\max y\ge y_a$, and the last record $G$ with $\min x\le x_r$ and $\min y\le y_b$. If $F$ comes after $G$, the answer is $0$. Records before $F$ or after $G$ miss $Q$. A record strictly between $F$ and $G$ has its minima above the maxima of $F$, which are at least $(x_\ell,y_a)$, and its maxima below the minima of $G$, which are at most $(x_r,y_b)$; hence it lies inside $Q$. Every point of an earlier record is dominated by every point of a later one, so optimal chains concatenate. The answer is the stored aggregate optimum of the interior records plus the local optima of $F$ and $G$, counted once if $F=G$. A singleton-run boundary record is increasing, so its contribution is a contiguous range weight. A nonsingleton boundary record is handled by Lemma~\ref{wt:lem-rectangle-local}.
+\end{proof}
+
+The same prefix summaries also give the canonical greedy flow on an edge $(A_i,B_j)$. Evaluate the summary of the sources before $i$ at $0$ to obtain $y$. Source $i$ then occupies $[\max(y,L_i),f_i(y)]$, which may be empty, and the edge flow is the length of its intersection with $[B(j-1),B(j)]$. The canonical flow will also be useful for output-sensitive witness extraction.
+
+\section{Batch transitions through a width-two core}\label{wt:sec-batch}
+
+\subsection{Clean list and global orientation aggregation}
+
+Let $C$ be the current clean set, of width at most two, and let $D$ be a disjoint dirty set. Dirty points undergo arbitrary insertions, deletions, and weight changes in a separate ordered set, while $C$ undergoes width-preserving updates. Our goal is the exact WLIS of $C\cup D$ in $O((|D|+1)\,\mathrm{polylog}\,n)$ time.
+
+In every component, name the two maintained chains $A$ and $B$ arbitrarily; a singleton run is named $A$. Concatenate the $A$ chains in component order, and likewise the $B$ chains. Because components are ordinally ordered, this produces global increasing chains $A$ and $B$, and every intercomponent pair is comparable. The definitions of $l_i,r_i,L_i,R_i$ therefore apply verbatim to the global chains, with prefix weights $W_A$ and $W_B$. This is only an aggregate view: recoloring a component changes no per-point label.
+
+Each node of the component tree stores the counts and weights of both colors, together with concatenated summaries in both orientations. To join two subtrees, translate the demand coordinates of the later $A$-summary by the earlier total $B$-weight and then apply the constant-size concatenation of Section~\ref{wt:sec-components}; the $B$-summary is joined symmetrically. A subtree with no supply has the identity summary, but its demand weight still enters the translation. An update, swap, split, or merge touches $O(1)$ records and their ancestors. This yields the following operations in polylogarithmic time:
+\begin{enumerate}
+\item prefix counts and weights $W_A(i)$, $W_B(j)$, selection by chain index, and ranks against arbitrary $x$- or $y$-thresholds;
+\item the summary of any global $A$-index range in global $B$-coordinates, assembled from $O(\mathrm{polylog}\,n)$ translated canonical pieces;
+\item the rectangle queries of Section~\ref{wt:sec-rectangle}, including the global clean optimum;
+\item $\max_{l\le i\le r}\ell_i$ with $\ell_i=L_i-W_A(i-1)$, computed as $L_{\max}-W_A(l-1)$.
+\end{enumerate}
+
+\subsection{The transition formula}
+
+Write $u\prec v$ for strict dominance. The exact recurrence is
+\[
+dp(v)=w(v)+\max\Bigl(\mathrm{opt}_C(\prec v),\ \max_{u\in D,\,u\prec v}\bigl[dp(u)+\mathrm{opt}_C\bigl((x_u,x_v)\times(y_u,y_v)\bigr)\bigr]\Bigr).
+\]
+We accelerate all transitions from a group $U$ of sources with known $dp$ values to a group $V$ of targets, assuming only that every $u\in U$ precedes every $v\in V$. Section~\ref{wt:sec-dirty} shows that CDQ recursion and canonical value groups provide such groups; the dirty points need not be mutually compatible. Define
+\[
+a_0(u)=\max(\#\{A:x\le x_u\},\#\{A:y\le y_u\}),\qquad a_1(v)=\min(\#\{A:x<x_v\},\#\{A:y<y_v\}),
+\]
+and define $b_0$ and $b_1$ in the same way for $B$. When $a_0<a_1$ and $b_0<b_1$, both chain intervals are nonempty and the clean part of the rectangle is exactly $A[a_0+1..a_1]\cup B[b_0+1..b_1]$. With
+\[
+c_u=dp(u)-W_A(a_0(u))-W_B(b_0(u)),
+\]
+where $-\infty$ marks absence and negative values are allowed, the best transition into $v$ before adding $w(v)$ is
+\[
+W_A(a_1(v))+W_B(b_1(v))+\max_{u\in U}\bigl[c_u-\mathrm{flow}\bigl(a_0(u)+1,a_1(v);\,b_0(u)+1,b_1(v)\bigr)\bigr].
+\]
+
+\paragraph{Empty chain intervals.}
+Even when $u\prec v$, either $a_0(u)\ge a_1(v)$ or $b_0(u)\ge b_1(v)$ can hold. The corresponding chain interval then contains no point, so the preceding difference-of-prefix-weights formula must only be used when both intervals are nonempty.
+
+For each compatible source group $U$, build a two-dimensional range tree on $(a_0(u),b_0(u))$. A target $v$ partitions $U$ into four disjoint orthants by $a_0<a_1(v)$ and $b_0<b_1(v)$; the opposite sides include equality. Decompose each orthant into $O(\log^2(|U|+2))$ disjoint canonical source groups. For each group and its assigned targets use:
+\begin{itemize}
+\item both intervals nonempty: the batch formula above, evaluated by Sections~\ref{wt:sec-batch}--\ref{wt:sec-dirty};
+\item $A$ empty and $B$ nonempty: $W_B(b_1(v))+\max_u(dp(u)-W_B(b_0(u)))$;
+\item $B$ empty and $A$ nonempty: $W_A(a_1(v))+\max_u(dp(u)-W_A(a_0(u)))$;
+\item both intervals empty: $\max_u dp(u)$.
+\end{itemize}
+The last three cases are scalar maxima precomputed for the corresponding canonical group. This is exact because a subchain of a single increasing chain has weight equal to the sum of its nonnegative weights. Every source participates in $O(\log^2(|U|+2))$ canonical groups, and every target calls that many groups for each of the four orthants. Thus the extra work is only a polylogarithmic factor. From now on the detailed batch calculation assumes $a_0<a_1$ and $b_0<b_1$ for every assigned pair. We retain the maximum over all four cases, before adding $w(v)$.
+
+\subsection{Separated source and target parameters}
+
+For a source $u$, set
+\[
+z_u=\max\bigl(a_0(u)+1,\ \min\{i:r_i\ge b_0(u)+1\}\bigr),\qquad y_u=W_B(b_0(u)),
+\]
+taking the inner minimum to be $|A|+1$ if no such $i$ exists. For a target $v$, set
+\[
+\begin{aligned}e&=\min\bigl(a_1(v),\max\{i:l_i\le b_1(v)\}\bigr),&k&=\min\{i:r_i>b_1(v)\},\\p&=\min(e,k-1),&D_1&=W_B(b_1(v)).\end{aligned}
+\]
+with $e=0$ and $k=|A|+1$ when the respective sets are empty. From the interval definition, $r_i\ge j$ holds if some coordinate of $B_j$ lies strictly below the corresponding coordinate of $A_i$, and $l_i\le j$ holds if some coordinate of $B_j$ lies strictly above it. Sentinels handle the cases $j\notin[1,|B|]$ and $B=\emptyset$. Note that $(z_u,y_u,c_u)$ depend only on the source, while $(e,p,D_1)$ depend only on the target.
+
+Under the inequalities $a_0<a_1$ and $b_0<b_1$, the clipped-flow analysis of Section~\ref{wt:sec-rect-local} with $(a,b,c,d)=(a_0+1,a_1,b_0+1,b_1)$ partitions the sources into three classes:
+\begin{itemize}
+\item $i<z_u$ or $i>e$: no selected neighbor;
+\item $z_u\le i\le p$: original windows, with $R_i\le D_1$;
+\item $\max(p,z_u-1)<i\le e$: windows clipped to the common cap $D_1$, valid because $L_i\le D_1$.
+\end{itemize}
+These statements hold even with zero weights and empty windows. Hence
+\[
+\mathrm{flow}(u,v)=g_{[z_u,p]}(y_u)+g'_{(\max(p,z_u-1),e]}\bigl(f_{[z_u,p]}(y_u)\bigr),
+\]
+with empty blocks acting as the identity and $\mathrm{flow}=0$ when $z_u>e$. Here $g'$ is given by \eqref{wt:eq-common} with $U'_{\min}=D_1-S$.
+
+\section{Evaluating the batch in near-linear time}\label{wt:sec-dirty}
+
+We now evaluate the batch prepared in Section~\ref{wt:sec-batch}. Each source $u\in U$ carries a state $(y_u,c_u)$ and the index $z_u$ of its first retained supply step in $A$. Each target $v\in V$ fixes an original prefix boundary $p$, a last retained index $e$, and a clip value $D_1$.
+
+Clean weights and geometry are frozen only \emph{during} one evaluation. Between evaluations they may change arbitrarily.
+
+For a fixed target, every source falls into exactly one of three cases: $z_u\le p$, $p<z_u\le e$, or $z_u>e$.
+
+Throughout we use the following conventions:
+\begin{itemize}
+\item $\mathrm{hinge}(x)=\max\{x,0\}$;
+\item $\mathrm{clamp}(x,\mathrm{lo},\mathrm{hi})=\min\{\max\{x,\mathrm{lo}\},\mathrm{hi}\}$, where $\mathrm{lo}\le\mathrm{hi}$;
+\item a maximum over an empty set is $-\infty$, and $-\infty$ absorbs the addition of finite values.
+\end{itemize}
+
+\paragraph{Intuition.}
+Think of each source as a competitor entering the greedy capacitated interval matching sweep. The coordinate $y$ records how far its frontier has advanced. The value $c$ is its score net of the flow matched so far.
+
+A clean block does three things to every competitor:
+\begin{itemize}
+\item it charges the same flow $C$;
+\item it refunds the amount by which the frontier exceeds a threshold $T$;
+\item it moves the frontier by a clamped shift.
+\end{itemize}
+Every quantity we need is therefore a maximum of terms of slope $0$ or $1$ in $y$. Consequently, the sweep sees a population of competitors only through two numbers: its best score $\max c$ and its best score-plus-frontier $\max(c+y)$. This holds no matter how many competitors exist or which of them attain the maxima.
+
+\subsection{Case I: sources with $z_u\le p$}
+
+For such a source we apply the full original greedy steps $z_u,\dots,p$ to $(y_u,c_u)$. A block summary transforms a state by
+\[
+y'=f(y),\qquad c'=c-g(y).
+\]
+After these steps, $c'$ equals $c_u$ minus the matched flow of the unclipped prefix.
+
+For a clean block,
+\[
+f(y)=\mathrm{clamp}(y+S,\mathrm{lo},\mathrm{hi}),\qquad g(y)=C-\mathrm{hinge}(y-T).
+\]
+Whenever $\mathrm{lo}<\mathrm{hi}$, the invariant $T=\mathrm{hi}-S$ holds (Section~\ref{wt:sec-batch}).
+
+For the set of active states define
+\[
+M_0=\max c,\qquad M_1=\max(c+y),
+\]
+both equal to $-\infty$ if no source is active.
+
+\begin{lemma}\label{wt:lem-two-maxima}
+Applying a clean block $(f,g)$ to all active states yields
+\[
+M_0'=\max\{M_0,\,M_1-T\}-C,\qquad
+M_1'=\begin{cases}M_0'+\mathrm{lo}, & \mathrm{lo}=\mathrm{hi},\\[2pt]\max\{M_0+\mathrm{lo},\,M_1+S\}-C, & \mathrm{lo}<\mathrm{hi}.\end{cases}
+\]
+Activating a source $(y_u,c_u)$ replaces $M_0$ by $\max\{M_0,c_u\}$ and $M_1$ by $\max\{M_1,c_u+y_u\}$.
+
+For a read-only terminal correction $g_2(y)=C_2-\mathrm{hinge}(y-T_2)$,
+\[
+\max\bigl(c-g_2(y)\bigr)=\max\{M_0,\,M_1-T_2\}-C_2.
+\]
+\end{lemma}
+
+\begin{proof}
+Each state is mapped to
+\[
+c'=c-C+\mathrm{hinge}(y-T)=\max\{c,\;c+y-T\}-C.
+\]
+Maximizing over states and exchanging the two maxima gives $M_0'$. The identical computation with $(C_2,T_2)$ gives the terminal formula.
+
+If $\mathrm{lo}=\mathrm{hi}$, then $f\equiv\mathrm{lo}$, so $c'+f(y)=c'+\mathrm{lo}$ and $M_1'=M_0'+\mathrm{lo}$.
+
+Otherwise $T=\mathrm{hi}-S$, and we claim that for every real $y$,
+\[
+\mathrm{hinge}(y-T)+f(y)=\max\{\mathrm{lo},\,y+S\}.
+\]
+We check the three regions of $f$:
+\begin{itemize}
+\item \emph{Lower plateau,} $y+S\le\mathrm{lo}$. Then $y\le\mathrm{lo}-S\le T$, so the left side is $0+\mathrm{lo}=\mathrm{lo}$, which equals the right side.
+\item \emph{Linear region,} $\mathrm{lo}\le y+S\le\mathrm{hi}$. Again $y\le T$, so the left side is $y+S$, which equals the right side.
+\item \emph{Upper plateau,} $y+S\ge\mathrm{hi}$. The left side is $(y+S-\mathrm{hi})+\mathrm{hi}=y+S$. Since $y+S\ge\mathrm{hi}\ge\mathrm{lo}$, this equals the right side.
+\end{itemize}
+Hence
+\[
+c'+f(y)=\max\{c+\mathrm{lo},\;c+y+S\}-C,
+\]
+and maximizing over states gives $M_1'$. The activation rule is immediate.
+
+Every formula is a maximum of $M_0$ and $M_1$, each shifted by a constant. It therefore remains exact even when $M_0$ and $M_1$ are attained by different sources. It also propagates $-\infty$ correctly when no source is active.
+\end{proof}
+
+Each update costs $O(1)$ exact real operations. No state set, no search tree, no output enumeration, and no approximation is involved. This two-scalar update is the constant-dimensional core of the batch algorithm. A state representation based on lazy split/join trees is unnecessary once Lemma~\ref{wt:lem-two-maxima} is available. Arbitrary real weights enter only through these scalars.
+
+\paragraph{Event order.}
+Activate source $u$ at boundary $z_u-1$, immediately before its first retained supply step. Sort all activation boundaries and all target positions $p$ in increasing $A$-index order. The boundaries may include a sentinel end of $A$, but no target position exceeds $n_A$.
+
+Between consecutive event positions $q<t$, apply the combined clean summary of steps $q+1,\dots,t$ to $(M_0,M_1)$ via Lemma~\ref{wt:lem-two-maxima}.
+
+At a position $p$, answer all targets with prefix boundary $p$ \emph{before} activating the sources with boundary $p$. Those sources have $z_u=p+1$ and belong to Case~II or~III.
+
+By induction over the events, the live sources at a target query are exactly those with $z_u\le p$. Each of them has received exactly the steps $z_u,\dots,p$. No source starting after the target prefix is included.
+
+\paragraph{Clipped target suffix.}
+If the suffix $p+1,\dots,e$ is empty, the Case-I value is $M_0$.
+
+Otherwise, take the current clean block fields $S_2$ and $L_{\max,2}$ of steps $p+1,\dots,e$, and replace $U_{\min,2}$ by $U'_{\min,2}=D_1-S_2$. The common-coordinate correction of Section~\ref{wt:sec-batch} is
+\[
+g_2(y)=S_2-\mathrm{hinge}\bigl(\max\{y,L_{\max,2}\}-U'_{\min,2}\bigr).
+\]
+Put $T_2=\max\{U'_{\min,2},L_{\max,2}\}$. Then $T_2-U'_{\min,2}=\mathrm{hinge}(L_{\max,2}-U'_{\min,2})$, and
+\[
+\max\{0,\;y-U'_{\min,2},\;L_{\max,2}-U'_{\min,2}\}=(T_2-U'_{\min,2})+\mathrm{hinge}(y-T_2).
+\]
+Therefore
+\[
+g_2(y)=C_2-\mathrm{hinge}(y-T_2),\qquad C_2=S_2-\mathrm{hinge}(L_{\max,2}-U'_{\min,2}).
+\]
+
+This clipped formula is valid because every live candidate satisfies $y\le D_1$:
+\begin{itemize}
+\item its start satisfies $y_u\le D_1$ by source--target compatibility;
+\item every processed original $R_i$ satisfies $R_i\le D_1$.
+\end{itemize}
+
+By Lemma~\ref{wt:lem-two-maxima}, the Case-I score is
+\[
+\max\{M_0,\,M_1-T_2\}-C_2,
+\]
+which is $-\infty$ if no state is live. It is evaluated without modifying $(M_0,M_1)$, since different target suffixes are read-only queries. The score accounts exactly for every Case-I source, including its clipped tail.
+
+There are $O(|U|+|V|)$ events, and each transfer and each target query takes polylogarithmic time through the clean summaries.
+
+\subsection{Case II: sources with $p<z_u\le e$}
+
+Such a source begins after the original prefix boundary. Hence every retained step $z_u,\dots,e$ uses the clipped value $R'_i=D_1$, and the common-coordinate formula applies to the whole block.
+
+We use three quantities:
+\begin{itemize}
+\item the target constant $D=D_1-W_A(e)$;
+\item the source scalar $s_u=c_u+W_A(z_u-1)$;
+\item the index scalar $\ell_i=L_i-W_A(i-1)$, as defined earlier.
+\end{itemize}
+Let $\mathrm{flow}_u$ denote the matched flow of $u$ on the block.
+
+\begin{lemma}\label{wt:lem-case2}
+If $p<z_u\le e$, then
+\[
+c_u-\mathrm{flow}_u=-W_A(e)+\max\Bigl\{s_u,\;\;c_u+y_u-D,\;\;s_u+\max_{z_u\le i\le e}\ell_i-D\Bigr\}.
+\]
+\end{lemma}
+
+\begin{proof}
+Write $z=z_u$. The block has
+\[
+S=W_A(e)-W_A(z-1),\qquad L_{\max}=W_A(z-1)+\max_{z\le i\le e}\ell_i,
+\]
+\[
+U'_{\min}=D_1-S=W_A(z-1)+D,
+\]
+and flow $g=S-\mathrm{hinge}(\max\{y_u,L_{\max}\}-U'_{\min})$. Hence
+\[
+c_u-g=\max\bigl\{c_u-S,\;\;c_u-S+y_u-U'_{\min},\;\;c_u-S+L_{\max}-U'_{\min}\bigr\}.
+\]
+We expand the three terms:
+\begin{itemize}
+\item $c_u-S=s_u-W_A(e)$;
+\item $c_u-S+y_u-U'_{\min}=c_u+y_u-D-W_A(e)$, because the two occurrences of $W_A(z-1)$ cancel;
+\item $c_u-S+L_{\max}-U'_{\min}=s_u+\max_{z\le i\le e}\ell_i-D-W_A(e)$.
+\end{itemize}
+Factoring out $-W_A(e)$ gives the claim.
+\end{proof}
+
+The target therefore enters only through $D$, $W_A(e)$, and the range $[p+1,e]$. No clean jump entries need to be propagated.
+
+The first two terms of Lemma~\ref{wt:lem-case2} are ordinary range maxima of $s_u$ and of $c_u+y_u$ over the sources with $z_u\in[p+1,e]$. The third term is
+\[
+\max_{u:\,p<z_u\le e}\;\max_{i:\,z_u\le i\le e}\,(s_u+\ell_i).
+\]
+
+\paragraph{Ordered pair summary.}
+For an interval $J$ of $A$-indices define
+\begin{itemize}
+\item $P(J)=\max\{s_u: z_u\in J\}$;
+\item $Q(J)=\max\{\ell_i: i\in J\}$;
+\item $M(J)=\max\{s_u+\ell_i:\ z_u\le i,\ z_u,i\in J\}$.
+\end{itemize}
+
+\begin{lemma}\label{wt:lem-pair-monoid}
+Let $J=J_L J_R$ be the concatenation of adjacent intervals. Then $P$ and $Q$ combine by componentwise maxima, and
+\[
+M(J)=\max\{M(J_L),\,M(J_R),\,P(J_L)+Q(J_R)\}.
+\]
+At a leaf $i$, $M=P+\ell_i$. If no source starts at $i$, then $P=M=-\infty$.
+\end{lemma}
+
+\begin{proof}
+Consider a pair $(u,i)$ with $z_u\le i$ in $J$. There are three possibilities:
+\begin{itemize}
+\item both indices lie in $J_L$;
+\item both indices lie in $J_R$;
+\item $z_u\in J_L$ and $i\in J_R$.
+\end{itemize}
+The remaining placement, $z_u\in J_R$ and $i\in J_L$, is impossible because $z_u\le i$. In the third possibility $u$ and $i$ range independently, which contributes $P(J_L)+Q(J_R)$.
+
+At a leaf, the only admissible pairs have $z_u=i$. If several sources start at $i$, then $P$ is the maximum of their scalars $s_u$.
+
+Since $M(J)$ is defined intrinsically, the combination is associative.
+\end{proof}
+
+\paragraph{Sparse dyadic tree.}
+Over $[1,n_A]$, materialize only the dyadic nodes that lie on the root-to-leaf paths of the distinct start indices $z_u\le n_A$. There are $O(|U|\log n)$ such nodes.
+
+Each materialized node stores $P,Q,M$. It also stores the range maxima of $c_u+y_u$ and of $c_u$, which serve the second term and Case~III.
+
+A missing child range contains no source start. Its fields are $P=M=-\infty$, and $Q(J)$ is read directly from the clean summary interface. Building the tree bottom-up takes $|U|$ polylog time.
+
+To answer a query $[p+1,e]$:
+\begin{enumerate}
+\item decompose the range into $O(\log n)$ canonical nodes;
+\item fetch $Q$ for missing nodes from the clean summaries;
+\item combine the nodes left to right by Lemma~\ref{wt:lem-pair-monoid}.
+\end{enumerate}
+This yields all three Case-II maxima, and the Case-II score is
+\[
+-W_A(e)+\max\bigl\{P,\;\max(c_u+y_u)-D,\;M-D\bigr\}.
+\]
+Each query takes polylog time, and no clean $A$ jump profile is ever enumerated.
+
+A sentinel start $z=n_A+1$ has no associated $\ell$ and occurs only in Case~III. Its scalars are stored separately, or at a leaf with $Q=-\infty$.
+
+\subsection{Case III: sources with $z_u>e$}
+
+The source-side and target-side supply constraints leave no retained supply step. The matched flow is therefore $0$, and the score is $\max\{c_u: z_u>e\}$, read from the same source range maxima.
+
+This case covers zero-length $A$ rectangles and the absence of an eligible $B$ neighborhood. Two degenerate situations need no special treatment:
+\begin{itemize}
+\item If an entire clean chain is empty, all flows are trivially zero, and the batch reduces to the maximum source score.
+\item An empty $B$ subinterval ($b_0=b_1$ for some pair) passes through the three case formulas with $y_u=D_1$ and zero clipped residual supply mass, so the total match is $0$.
+\end{itemize}
+
+\subsection{Assembly and complexity}
+
+The conditions $z_u\le p$, $p<z_u\le e$, and $z_u>e$ partition the sources for each target. A source activated at boundary $p$ has $z_u=p+1$ and is assigned to Case~II if $p+1\le e$ and to Case~III otherwise.
+
+The transition value before adding $w(v)$ is the maximum of the three case scores plus the fixed target term
+\[
+W_A(a_1)+W_B(b_1).
+\]
+
+\begin{lemma}\label{wt:lem-dirty-cost}
+The batch is evaluated exactly in $(|U|+|V|)\cdot\mathrm{polylog}\,n$ time, using $|U|\cdot\mathrm{polylog}\,n$ temporary storage.
+\end{lemma}
+
+\begin{proof}
+Correctness follows from three facts:
+\begin{itemize}
+\item the case partition above;
+\item Lemmas~\ref{wt:lem-two-maxima}, \ref{wt:lem-case2} and~\ref{wt:lem-pair-monoid};
+\item the event-order invariant.
+\end{itemize}
+
+For the cost, Case~I processes $O(|U|+|V|)$ sorted events at polylog cost each. Case~II requires $|U|$ polylog preprocessing and polylog time per target, and Case~III reuses the same range maxima.
+
+The total clean length enters only through logarithms, because clean blocks are accessed solely through their summaries.
+\end{proof}
+
+\begin{corollary}[Complete batch]\label{wt:cor-batch}
+For compatible source and target groups as in Section~\ref{wt:sec-batch}, all transition maxima before adding target weights can be found in $(|U|+|V|)\,\mathrm{polylog}(n+2)$ time and near-linear polylogarithmic temporary space.
+\end{corollary}
+\begin{proof}
+Apply the four-orthant range-tree construction of Section~\ref{wt:sec-batch}. Every queried canonical group has fixed emptiness pattern for both chain intervals at each assigned target. Use Lemma~\ref{wt:lem-dirty-cost} for the nonempty/nonempty groups and the scalar maxima for the other three patterns. The total canonical source and target incidences are $O((|U|+|V|)\log^2(|U|+2))$. Taking the maximum of the four patterns proves the assertion.
+\end{proof}
+
+
+\section{Maintaining a width-two core automatically}\label{wt:sec-core}
+
+The preceding sections handle a sequence whose strict-dominance poset has width at most two. Every query reduces to a constant-size greedy capacitated interval matching summary. We now drop the promise of width at most two. Picture the sequence as two interleaved increasing tracks, together with a few rogue points that spoil this shape. Whenever a rogue point appears, we exhibit a \emph{decreasing triple}, which is a certificate that any repair must delete one of its three points. These certificates are kept pairwise disjoint. Their number is therefore a lower bound on the current repair cost~$k$, in the same way that a packing bounds a hitting set from below. The certified points are set aside, and queries route through them by divide and conquer. The structure never needs to know~$k$.
+
+Throughout, coordinates are tie-compressed as in the earlier sections. We write $u\prec v$ if $x_u<x_v$ and $y_u<y_v$. Two points are \emph{incomparable} if one lies strictly north-west of the other. A decreasing triple is a set of three pairwise incomparable points. For a point set $S$, let $W(S)$ denote the maximum weight of a chain in $S$, where the empty chain has value~$0$. Let $P$ be the current point set and $n=|P|$. Let $k$ be the minimum size of a set $X$ such that $P\setminus X$ has width at most two. The open box between two points is
+\[
+\mathrm{Box}(u,v)=\{p: x_u<x_p<x_v,\ y_u<y_p<y_v\}.
+\]
+
+\paragraph{Invariant.} We maintain a partition $P=C\sqcup D$ with the following properties:
+\begin{itemize}
+\item the \emph{clean} set $C$ has width at most two and is stored in the width-two structure;
+\item the \emph{dirty} set $D$ is the union of a family $\mathcal{T}$ of pairwise vertex-disjoint decreasing triples of~$P$;
+\item every dirty point stores a pointer to its triple.
+\end{itemize}
+
+\begin{lemma}\label{wt:lem-packing}
+Under the invariant, $|\mathcal{T}|\le k$ and $|D|\le 3k$, where $k$ is the value for the \emph{current} set~$P$.
+\end{lemma}
+\begin{proof}
+Let $X$ be any set such that $P\setminus X$ has width at most two. Each triple $T\in\mathcal{T}$ consists of current points and is a three-element antichain. Hence $X\cap T\neq\emptyset$. The triples are disjoint, so $|X|\ge|\mathcal{T}|$. Taking $|X|=k$ gives $|\mathcal{T}|\le k$, and therefore $|D|=3|\mathcal{T}|\le 3k$.
+\end{proof}
+
+The bound is a statement about the present sequence only. It involves no amortized charging to earlier values of~$k$, no predictions, and no rebuilds.
+
+\subsection{Exact queries with a dirty set}\label{wt:sec-dirty-query}
+
+We use two guarantees from the earlier sections. First, by Section~\ref{wt:sec-rectangle}, the value $W(C\cap Q)$ of any axis-parallel rectangle~$Q$ is computable in $O(\mathrm{polylog}\,n)$ time. Second, by Corollary~\ref{wt:cor-batch}, consider sources $S$ with values $\mathrm{val}(s)$ and targets $T$ such that $s\prec t$ for all $s\in S$ and $t\in T$. Then the values
+\[
+\max_{s\in S}\bigl(\mathrm{val}(s)+W(C\cap\mathrm{Box}(s,t))\bigr), \qquad t\in T,
+\]
+are computable in $O((|S|+|T|+1)\,\mathrm{polylog}\,n)$ time and scratch space. This computation leaves the clean structure unchanged.
+
+\begin{lemma}\label{wt:lem-dirty}
+Let $R$ be any axis-parallel rectangle; $R$ may be unbounded, which gives the global query. Then $W(P\cap R)$ can be computed exactly in $O((|D|+1)\,\mathrm{polylog}\,n)$ time, using $O((|D|+1)\,\mathrm{polylog}\,n)$ scratch space.
+\end{lemma}
+\begin{proof}
+Scan $D$ and keep the set $D_R=D\cap R$. Let $B=|D_R|$. For $v\in D_R$, let
+\[
+\mathrm{SW}_R(v)=\{p\in R:p\prec v\}, \qquad \mathrm{NE}_R(v)=\{p\in R:v\prec p\}.
+\]
+Both are rectangles. Define
+\[
+f(v)=w(v)+\max\Bigl\{W(C\cap \mathrm{SW}_R(v)),\ \max_{u\in D_R,\,u\prec v}\bigl(f(u)+W(C\cap\mathrm{Box}(u,v))\bigr)\Bigr\}.
+\]
+We claim that
+\[
+W(P\cap R)=\max\Bigl\{W(C\cap R),\ \max_{v\in D_R}\bigl(f(v)+W(C\cap\mathrm{NE}_R(v))\bigr)\Bigr\}.
+\]
+
+\emph{Exactness.} If $u,v\in R$, then $\mathrm{Box}(u,v)\subseteq R$, because $R$ is a product of intervals. Hence every set in the formula lies inside~$R$, and the clean chain structure is consulted only inside~$R$.
+
+For the upper bound, take an optimal chain $\Gamma\subseteq R$. If $\Gamma$ has no dirty point, its weight is at most $W(C\cap R)$. Otherwise, let $d_1\prec\dots\prec d_m$ be its dirty points. The clean pieces of $\Gamma$ lie in $\mathrm{SW}_R(d_1)$, in the boxes $\mathrm{Box}(d_i,d_{i+1})$, and in $\mathrm{NE}_R(d_m)$. Induction on~$i$ shows that $f(d_i)$ is at least the weight of the prefix of $\Gamma$ ending at~$d_i$. Gaps may be empty, so dirty-only chains are covered.
+
+For the lower bound, concatenate the dirty points with chosen clean chains in these regions. By transitivity through the dirty points, the result is a chain in~$R$. Hence every value in the formula is attained.
+
+\emph{Evaluation by CDQ divide and conquer.} Initialize $f(v)$ with its first term using one rectangle query. Order $D_R$ by~$x$. The procedure on an $x$-contiguous block $L$ is as follows:
+\begin{enumerate}
+\item Split $L$ into a left half $L_1$ and a right half $L_2$.
+\item Solve $L_1$ recursively.
+\item Add the contributions from $L_1$ to every target in~$L_2$.
+\item Solve $L_2$ recursively.
+\end{enumerate}
+
+The procedure maintains the following invariant. When a block $L$ is entered, each $f(t)$ with $t\in L$ already includes every $u\prec t$ outside~$L$. Such a $u$ lies left of~$L$, since $x_u<x_t$. On a singleton block, $f(t)$ is therefore final. The invariant passes to the recursive calls because step~3 is done before step~4.
+
+In step~3, sort $L_1$ by~$y$ and build a balanced tree over this order. For $t\in L_2$, we already have $x_s<x_t$ for all $s\in L_1$. Hence $\{s\in L_1:s\prec t\}$ is the prefix of sources with $y_s<y_t$. This prefix decomposes into $O(\log(B+2))$ canonical nodes. Every source of a node $G$ assigned to $t$ precedes~$t$ in both coordinates. Therefore each nonempty queried group $G$, together with its assigned targets $T_G$, satisfies Corollary~\ref{wt:cor-batch} with $\mathrm{val}=f$. The source values are final, because $L_1$ was solved first. Inside each such group, the four-orthant decomposition multiplies source and target incidences by at most $O(\log^2(B+2))$. At one CDQ depth the $y$-canonical incidences are $O(B\log(B+2))$, so across all depths the total before the per-group polylogarithmic work is $O(B\log^4(B+2))$.
+
+Within one recursion depth, the source occurrences and the target occurrences each number $O(B\log B)$. There are $O(\log B)$ depths. Adding the $2B$ rectangle queries and the sorting, the total time is $O((B+1)\,\mathrm{polylog}\,n)$, and the scan of $D$ adds $O(|D|)$. Group trees are freed after their evaluation, so the scratch space is $O((B+1)\,\mathrm{polylog}\,n)$. No static guide is rebuilt.
+\end{proof}
+
+\subsection{Detecting a width-three witness}
+
+\begin{lemma}\label{wt:lem-witness}
+Let $C$ have width at most two, and let $q\notin C$ be compared through its global $x$-rank key. In $O(\mathrm{polylog}\,n)$ time, we can do one of two things:
+\begin{itemize}
+\item report $p,r\in C$ such that $\{q,p,r\}$ is a decreasing triple; or
+\item certify that $C\cup\{q\}$ has width at most two, and insert $q$ into~$C$.
+\end{itemize}
+\end{lemma}
+\begin{proof}
+Since $C$ has width at most two, every decreasing triple in $C\cup\{q\}$ contains~$q$. Call the points of $C$ that are incomparable to $q$ its \emph{neighbors}.
+
+\emph{Case 1: neighbors on both sides.} Query the clean $x$-tree for the maximum~$y$ among points with $x<x_q$, and for the minimum~$y$ among points with $x>x_q$. These queries detect a north-west neighbor $p$ and a south-east neighbor $r$, if they exist. Suppose both exist. Then $x_p<x_q<x_r$ and $y_p>y_q>y_r$, so $p$ and $r$ are incomparable, and $\{p,q,r\}$ is a triple.
+
+\emph{Case 2: all neighbors on one side.} A triple exists if and only if two neighbors are mutually incomparable. By Section~\ref{wt:sec-components}, we have the following facts:
+\begin{itemize}
+\item the incomparability components of $C$ are ordinally ordered, so such a pair lies in one component;
+\item the components containing neighbors form a contiguous range;
+\item every component strictly between the two extremal ones is entirely incomparable to~$q$.
+\end{itemize}
+
+Augment the component tree with subtree counts of nonsingleton components. Each rotation updates these counts in $O(1)$ time. Suppose an interior nonsingleton component exists. We select it in the index range and take any incomparability edge of it; every point there has a nonempty interval in the opposite chain. The two endpoints of the edge are both neighbors of~$q$.
+
+It remains to inspect the at most two extremal components. Singleton components contain no edge, so let the component be nonsingleton, with chains $A$ and $B$. The incomparable partners of $A_i$ form a nonempty interval $[l_i,r_i]$ of~$B$, and both $l_i$ and $r_i$ are monotone in~$i$. On a chain, the points with $x<x_q$ form a prefix and the points with $y>y_q$ form a suffix. The south-east side is symmetric. Hence the neighbors of $q$ within $A$ and within $B$ are intervals $[a_1,a_2]$ and $[b_1,b_2]$, located by threshold searches.
+
+Since every $[l_i,r_i]$ is nonempty, a neighbor pair exists if and only if some $i\in[a_1,a_2]$ satisfies $r_i\ge b_1$ and $l_i\le b_2$. By monotonicity, the indices satisfying each inequality form a suffix and a prefix respectively. Their intersection with $[a_1,a_2]$ is therefore found by two binary searches. If it is nonempty, return such an $A_i$ together with any $B_j$ where $j\in[\max(l_i,b_1),\min(r_i,b_2)]$.
+
+\emph{Completeness.} If no witness is found, no pair of neighbors of $q$ is mutually incomparable. Hence $C\cup\{q\}$ has width at most two. We then insert $q$ by the positional width-two scheme of Section~\ref{wt:sec-components}, which may flip component colors. No neighbor set is enumerated at any point.
+\end{proof}
+
+\subsection{Updates}
+
+\begin{lemma}\label{wt:lem-updates}
+Each insertion, deletion, substitution or weight assignment restores the invariant using $O(1)$ triple records, $O(1)$ core membership operations and $O(1)$ applications of Lemma~\ref{wt:lem-witness}. Hence each update takes worst-case $O(\mathrm{polylog}\,n)$ time.
+\end{lemma}
+\begin{proof}
+Every active point, clean or dirty, has a node in an outer global rank tree. Moving a point between $C$ and $D$ does not change its key. The internal trees of $C$ contain only clean points and compare points through these keys, whose relative order is stable. An insertion creates the rank node before any comparison is made. A deletion removes the rank node after the geometric operations.
+
+\emph{Insertion of $q$.} Apply Lemma~\ref{wt:lem-witness}. If it reports a triple $\{q,p,r\}$, delete $p$ and $r$ from~$C$ and add the triple to~$\mathcal{T}$. The new triple is disjoint from the existing ones, because $p,r\in C$ and $q$ is new. The set $C$ only shrinks, so it keeps width at most two.
+
+\emph{Deletion of a clean $q$.} Remove $q$ from the width-two structure. Every triple of $\mathcal{T}$ remains current.
+
+\emph{Deletion of a dirty $q$.} Dissolve the triple $\{q,a,b\}$ and remove~$q$. Then reinsert $a$ and $b$, one after the other, as in the insertion rule. Each attempt either enters $C$ or creates a triple whose other two points are currently in~$C$. Such a triple is disjoint from the retained triples. Suppose $a$ re-entered~$C$ and $b$'s triple uses~$a$. Then the rule moves $a$ back to~$D$ correctly, and no further attempt is needed. In total there are at most two attempts and at most four core deletions.
+
+\emph{Other updates.} A substitution is a deletion followed by an insertion. A weight assignment changes only the weight record of the point. If the point is clean, it also changes the weight in the width-two supply/demand summary. The geometry, and hence $\mathcal{T}$, is unchanged. Zero-weight deactivation can alternatively be modeled as an ordinary point operation.
+\end{proof}
+
+\subsection{Proof of the main result}
+
+
+\begin{proof}[Proof of Theorem~\ref{wt:thm-main}]
+\emph{Updates.} These follow from Lemma~\ref{wt:lem-updates}.
+
+\emph{Queries.} Lemma~\ref{wt:lem-dirty} gives time $O((|D|+1)\,\mathrm{polylog}\,n)$, and Lemma~\ref{wt:lem-packing} gives $|D|\le 3k$. Together they yield $O((k+1)\,\mathrm{polylog}\,n)$.
+
+\emph{Space.} The core and the outer rank tree use $O(n\,\mathrm{polylog}\,n)$ space. The dirty set and the triple pointers use $O(n)$. Query scratch is $O((k+1)\,\mathrm{polylog}\,n)$.
+
+\emph{Preprocessing.} Starting from the empty structure, perform $n$ insertions without querying. This takes $O(n\,\mathrm{polylog}\,n)$ time.
+
+\emph{Width at most two.} If the current width is at most two, then $k=0$. Lemma~\ref{wt:lem-packing} forces $\mathcal{T}=\emptyset$, so $P=C$.
+\end{proof}
+
+Updates that are not followed by a query cost only polylogarithmic time. The $k$-dependence is paid exactly when an answer is requested.
+
+\paragraph{Validation.} The batch formulas of Sections~\ref{wt:sec-batch}--\ref{wt:sec-dirty} were checked against direct induced greedy matching on randomized monotone interval-incidence instances. The checks covered 2,500 instances, 10,037 grouped target queries and 39,221 source--target comparisons, with zero failures. Companion tests checked the following components:
+\begin{itemize}
+\item scalar greedy summaries;
+\item dynamic weights;
+\item clipped rectangle matching, against explicit maximum flow;
+\item positional width-two component geometry.
+\end{itemize}
+The tests evaluate these local components rather than a full dynamic implementation.
+
+\paragraph{Scope.} The guarantee is parameterized by the current $k$, which can vary from zero to linear in $n$. It supports genuinely online insertions, deletions, substitutions and weight decreases, without a static rectangle-guide rebuild.
+
+\paragraph{Conclusion.} A width-two core can be maintained automatically. Whenever a decreasing triple appears, it is certified locally and set aside, and the disjoint certificates bound the outliers by~$3k$ without knowing~$k$. Exact whole-sequence and rectangle queries route through these at most $3k$ outliers by CDQ over the batch oracle. Updates cost worst-case polylogarithmic time, and queries cost $O((k+1)\,\mathrm{polylog}\,n)$.
+\section*{Acknowledgments}
+AI assistance was used in developing the mathematical argument and preparing the manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{ks}
+Tomasz Kociumaka and Saeed Seddighin.
+Improved dynamic algorithms for longest increasing subsequence.
+\emph{arXiv preprint arXiv:2011.10874}, 2020.
+\href{https://arxiv.org/abs/2011.10874}{arXiv:2011.10874}.
+\bibitem{gj}
+Pawe\l{} Gawrychowski and Wojciech Janczewski.
+Conditional lower bounds for variants of dynamic LIS.
+\emph{arXiv preprint arXiv:2102.11797}, 2021.
+\href{https://arxiv.org/abs/2102.11797}{arXiv:2102.11797}.
+\bibitem{korogi}
+Keisuke Korogi.
+Near-linear preprocessing for range weighted longest increasing subsequence queries.
+\emph{arXiv preprint arXiv:2610.20983}, 2026.
+\href{https://arxiv.org/abs/2610.20983}{arXiv:2610.20983}.
+\bibitem{zu}
+Quan Zu, Miaomiao Zhang and Bin Yu.
+Fast dynamic weight matchings in convex bipartite graphs.
+In \emph{MFCS 2015}, pp.~601--612, 2015.
+\href{https://doi.org/10.1007/978-3-662-48054-0_50}{doi:10.1007/978-3-662-48054-0\_50}.
+\end{thebibliography}
+\end{document}
