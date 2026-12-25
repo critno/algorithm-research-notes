@@ -1,10 +1,10 @@
 # 有向树形图翻转图的 Hamilton 路与指定端点证明稿
 
-> 组合候选证明。小规模构造和检查见[复验说明](REPRODUCE.md)。相关时间界见[线性总时间候选稿](LINEAR-TOTAL-TIME-CANDIDATE.md)。
+小规模构造和检查见[复验说明](REPRODUCE.md)。相关时间界见[线性总时间候选稿](LINEAR-TOTAL-TIME-CANDIDATE.md)。
 
 **定理。** 设 G 为有限有向图，根 r 可以到达所有顶点。任给一条从 r 出发的有向简单路径 P，都能将以 r 为根的全部向外生成树排成一列，每棵恰用一次，首树包含 P，且相邻两树只在一个非根点的父弧上不同。允许带有编号的平行弧。
 
-取 P 只有一个顶点 r，就得到 Knuth《计算机程序设计艺术》§7.2.1.6 习题 102 的有向图结论。这里采用 [Behrooznia 与 Mütze 的问题 2](https://drops.dagstuhl.de/storage/00lipics/lipics-vol327-stacs2025/html/LIPIcs.STACS.2025.16/LIPIcs.STACS.2025.16.html) 的翻转规则。[Bonamy 等人](https://arxiv.org/abs/2603.28614)证明了锦标赛情形，并讨论了阻碍 Hamilton 环的例子。本文给出一般情形的一份候选证明，证明只要求 Hamilton 路。
+取 P 只有一个顶点 r，就得到 Knuth《计算机程序设计艺术》§7.2.1.6 习题 102 的有向图结论。这里采用 [Behrooznia 与 Mütze 的问题 2](https://drops.dagstuhl.de/storage/00lipics/lipics-vol327-stacs2025/html/LIPIcs.STACS.2025.16/LIPIcs.STACS.2025.16.html) 的翻转规则。[Bonamy 等人](https://arxiv.org/abs/2603.28614)证明了锦标赛情形，并讨论了阻碍 Hamilton 环的例子。本文研究一般有向图的 Hamilton 路构造，并加强为指定首树包含任意根始简单路径。
 
 记 F(G) 为翻转图。它的顶点是上述生成树，以下简称树，每条边只替换进入同一个点的一条弧。只有一个状态时，单点路就是 Hamilton 路。文中路径长度按边数计算，允许零长路。记定理的指定首树性质为 A(G,P)。若 P 跨全，首树就被完全指定为这条路径。不能任意指定一棵分叉树为首树。例如 r 分别指向 a,b，再加 a,b 间的相反两弧，翻转图是三点路，根有两个孩子的树居中。核心步骤是把首树包含 P 的要求带过一次删根弧操作。删弧后得到的排列中，同一种父弧可能出现许多不连续的段。
 
