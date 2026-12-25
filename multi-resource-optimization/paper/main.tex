@@ -1,0 +1,875 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+
+\usepackage[margin=1.05in]{geometry}
+\usepackage[cmex10]{amsmath}
+\usepackage{amssymb,amsthm}
+\usepackage{microtype}
+
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!55!black]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\R}{\mathbb R}
+\newcommand{\N}{\mathbb N}
+\newcommand{\TV}{\operatorname{TV}}
+\newcommand{\Top}{\operatorname{Top}}
+\newcommand{\poly}{\operatorname{poly}}
+\newcommand{\ceil}[1]{\left\lceil #1\right\rceil}
+\newcommand{\floor}[1]{\left\lfloor #1\right\rfloor}
+\newcommand{\pos}[1]{(#1)_+}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\F}{\mathcal F}
+\allowdisplaybreaks[2]
+\hypersetup{pdftitle={Near-Linear Multi-Resource Shortest Paths with an Exact Objective},pdfauthor={Xiangle Chen}}
+\DeclareMathOperator{\supp}{supp}
+\title{Near-Linear Multi-Resource Shortest Paths\\with an Exact Objective}
+\author{Xiangle Chen\\Tsinghua University\\{\small\href{mailto:chenxiangle25@mails.tsinghua.edu.cn}{chenxiangle25@mails.tsinghua.edu.cn}}}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study resource-constrained paths in a directed graph whose edges carry \(d\) nonnegative rational resources and one nonnegative scalar price. Given a common source, we give a deterministic algorithm that builds, at every vertex, a small portfolio of paths with the following guarantee. For every vertex and every comparison path that satisfies its resource budgets, the portfolio contains a path whose price is no larger and whose usage of each resource exceeds that of the comparison path by at most \(\eps\) times the corresponding budget. The running time is
+\[
+ C^d\eps^{-2d-O(1)}(m+n\log(n+2))\poly(d,L),
+\]
+where \(C\) is an absolute constant and \(L\) measures numerical precision. Each vertex stores at most \((C/\eps)^d\) path pointers.
+
+The main tool is a nonlinear barrier scan over adaptive nested grids. Each state of the scan holds a grid point, the \emph{nominal} position, together with an actual \emph{representative} walk that may lie below the nominal position but only slightly above it. The grid width in each coordinate adapts to how close an unknown comparison path is to the edge of its tracking window. This avoids the factor of \(n\) per resource that a fixed grid fine enough to absorb \(n-1\) rounding steps would cost. To keep the price exact, we combine two representatives through a shared nominal trajectory and a constant-dimensional signed-charge correction. This avoids taking the product of two \(d\)-dimensional grids. As an application, we obtain a deterministic polynomial-time approximation scheme for Minimum-Norm Shortest Path with a monotone symmetric norm supplied by a value oracle.
+\end{abstract}
+
+\section{Introduction}
+
+A path can be short in distance, cheap in price, and still expensive in other resources such as time, energy, risk, or toll. Resource-constrained optimization asks for a path that balances all of these quantities at once. Even the simplest case is NP-hard: one resource constraint and one scalar objective, the \emph{restricted shortest path} problem (RSP). Approximation algorithms therefore relax the constraint, the objective, or both, by a multiplicative factor. Ashvinkumar, Bernstein, and Karczmarz obtained sub-\(mn\) time for a randomized bicriteria approximation of directed RSP~\cite{abk}. Ashvinkumar then gave a deterministic near-linear-time bicriteria algorithm and extended it to several resources~\cite{ash}.
+
+Our guarantee has a different shape. The scalar objective, which we call the \emph{price}, is not relaxed at all. Each resource may exceed its bound only by an additive fraction \(\eps\) of its budget. Moreover, we do not approximate only the optimum for a single target and a single budget profile. We construct one portfolio of paths that works simultaneously for every target vertex and every feasible comparison path.
+
+Algorithms for resources of logarithmic dimension also arise in the minimization of norms of combinatorial solutions. Chen, Li, Rabani, and Zhang~\cite{clrz} reduce a general framework for minimizing symmetric norms to a multibudget problem. Their paper asks for a polynomial-time approximation algorithm for the minimum-norm shortest path problem. In this reduction the resource vector has logarithmic dimension. A running time that is polynomial for each fixed \(d\) is therefore not enough. We need dependence on \(d\) that is exponential with an absolute constant in the base. Theorem~\ref{thm:main} provides this. Combined with a simple family of count-above-threshold resources, it yields a deterministic PTAS.
+
+\subsection{The key idea: a nominal grid and a representative path}
+
+To see where the difficulty lies, take a single resource with budget \(1\). Consider a comparison path with \(n-1\) edges, each using about \(1/n\) of the budget. The natural dynamic program records, at each vertex, the resource used so far, rounded to a grid of spacing \(\delta\). Each edge can introduce one rounding error of size up to \(\delta\), so a long path accumulates error up to \((n-1)\delta\). Keeping this below \(\eps\) forces \(\delta\approx\eps/n\). That means about \(n/\eps\) grid values per resource and roughly \((n/\eps)^d\) states per vertex. The factor of \(n\) in every coordinate is what we want to remove.
+
+Our scan separates two objects that the fixed-grid program conflates. Each state carries a \emph{nominal position} \(b\), which is a grid point, and an actual walk \(X\), the \emph{representative}, which reaches the current vertex. The representative is only constrained from one side: in every coordinate \(i\) we require \(X_i-b_i<\alpha\), where \(\alpha\) is a dyadic number between \(\eps/128\) and \(\eps/64\). The representative may lie far below its nominal position, but never much above it. A one-sided rational barrier \(f_\alpha\) penalizes the excess \(X_i-b_i\). The barrier vanishes when the excess is nonpositive and tends to infinity as the excess approaches \(\alpha\). Among competing walks, a state keeps the one with the smallest total barrier.
+
+In the analysis we fix an unknown comparison path and let \(S\) denote the resources of its current prefix. Two errors are then in play:
+\[
+ a=X-b\quad\text{(representative versus nominal)},\qquad
+ e=b-S\quad\text{(nominal versus comparison)}.
+\]
+The algorithm sees only \(a\). The error \(e\) exists only in the proof. We think of \(b\) as a \emph{shadow} of the comparison path: it must stay within the window \(|e_i|<\alpha\). Because the scan enumerates all admissible roundings, some sequence of states realizes a good shadow, even though the algorithm never learns which one it is. At the target, \(X-S=a+e\) is less than \(2\alpha\) in each coordinate, measured in the rounded units of Section~\ref{sec:scan}. A second barrier \(H_\alpha(e_i)=f_\alpha(|e_i|)\) keeps the shadow inside its window.
+
+The danger is that the shadow drifts toward the edge of its window. Write \(s_i=\alpha-|e_i|\) for the remaining margin. When \(s_i\) is comparable to \(\alpha\), a coarse grid suffices, because moving \(b_i\) by a grid step changes the barriers very little. When \(s_i\) is small, the curvature of the barrier, of order \(\alpha/s_i^3\), is large, and the same step would be costly. We therefore let the grid width follow the margin. Coordinate \(i\) has a scale \(t_i=\alpha 2^{-j_i}\) with \(t_i\) between roughly \(s_i/2\) and \(2s_i\), and mesh
+\[
+ \delta_i=\kappa t_i^3/\alpha,\qquad \kappa=2^{-40}.
+\]
+The mesh thus shrinks like the cube of the margin, matching the growth of the curvature. The scale is halved or doubled by the rule~\eqref{eq:scale} whenever the margin leaves the band~\eqref{eq:scale-ratio}. The meshes at consecutive scales differ by a factor of eight, so the grids are nested.
+
+With this coupling, the potential increase caused by rounding at an edge is charged either to the resources consumed by that edge or, when the grid coarsens, to the current margin (Lemma~\ref{lem:local}). It is not charged per edge. This is what removes the dependence on the number of edges.
+
+Adaptive widths also explain why the dependence on \(d\) is only exponential. At scale \(j_i\), coordinate \(i\) of the window \([0,1+\alpha]\) contains about \(2^{3j_i}/(\kappa\alpha^2)\) grid points. A fine scale in a coordinate means a small margin there, and hence a large barrier value. The total barrier potential therefore bounds a product of scale factors. For this reason the label space contains only scale vectors with \(\sum_i j_i\leq6d\). The number of nominal positions for one scale vector is then at most \(C^d\alpha^{-2d}\), and the full label space is of the same order up to the \(\eps^{-O(1)}\poly(d)\) factors in Theorem~\ref{thm:main}. Without this coupling, letting every coordinate independently reach its finest scale would cost far more.
+
+\subsection{Keeping the price exact}
+
+Adding a price is more delicate. The obvious approach minimizes a penalized key \(\sum_i f_\alpha(X_i-b_i)+\beta p_X\) for a single multiplier \(\beta\geq0\). This does not directly bound both errors, because a much cheaper representative can pay for a large barrier penalty. Conversely, a representative with small barrier may be more expensive than the comparison path.
+
+We run the scan at consecutive dyadic price multipliers. Suppose that, at some prefix of the comparison path, the higher multiplier first yields a sufficiently large price saving. Then the scan at the lower multiplier supplies a stable nominal trajectory. A secondary scan starts from these inexpensive prefixes. It reuses the nominal states of the first scan as a shared shadow, rather than creating a second spatial grid, which would square the state space. The edge charges of the secondary scan telescope to the true price. Three scalar auxiliary barriers control the signed charges and their variation. Together they ensure that the price saving survives all the way to the target. The resulting correction is constant-dimensional, so it adds only lower-order factors to the running time.
+
+\subsection{Main result and model}
+
+Let \(G=(V,E)\) be a directed multigraph with \(n=|V|\), \(m=|E|\), and source \(s\). Each edge \(a\) has a resource vector \(c(a)\in\R_{\geq0}^d\) and a price \(p(a)\in\R_{\geq0}\), all rational. For a walk or path \(P\), let
+\[
+ c(P)=\sum_{a\in P}c(a),\qquad p(P)=\sum_{a\in P}p(a).
+\]
+The budgets are \(B_i\geq0\). We normalize positive budgets to one; bounds in the original units follow by multiplying by \(B_i\). If \(B_i=0\), we delete the edges that are positive in that coordinate and discard the coordinate. A simple path \(Q\) is \emph{strict} if \(c_i(Q)\leq B_i\) for every \(i\). Simple paths suffice, since resources and prices are nonnegative. If the graph has no edges, all output is immediate.
+
+We use exact rational arithmetic, including integer arithmetic for scaled prices. The numerical parameter \(L\) includes the binary lengths needed to represent the inputs, a common denominator for the prices, the maximum scaled edge price, and the quantities \(\log(n+2)\) and \(\log(1/\eps+2)\). The resulting bound is therefore bit-adjusted. It is not a claim of strong polynomiality in an arithmetic model with arbitrary real inputs. All unspecified constant powers in \(\poly(d,L)\), and the \(O(1)\) in the exponent of \(1/\eps\), are absolute.
+
+\begin{theorem}[All-target exact-price portfolio]\label{thm:main}
+For rational \(0<\eps\leq1\) and \(d\geq1\), there is a deterministic algorithm of running time
+\[
+ C^d\eps^{-2d-O(1)}(m+n\log(n+2))\poly(d,L)
+\]
+that outputs a portfolio of at most \((C/\eps)^d\) path pointers at each vertex. For every vertex \(v\) and every strict simple \(s\)-\(v\) path \(Q\), some path \(P\) in that vertex's portfolio satisfies
+\[
+ p(P)\leq p(Q),\qquad c_i(P)\leq c_i(Q)+\eps B_i
+ \quad(1\leq i\leq d).
+\]
+Every stored path satisfies the augmented resource bounds \(c_i(P)\leq(1+\eps)B_i\). Here and below \(C>1\) is an absolute constant, which may change from line to line.
+\end{theorem}
+
+Paths in the output may share predecessor pointers, so the output need not list every edge of every path explicitly. For each vertex that admits a strict path, the theorem yields an exact-price solution under \((1+\eps)\)-augmented budgets. The guarantee is in fact stronger: each coordinate is compared with the usage of the particular comparison path, not merely with the budget.
+
+Several boundary cases reduce to this setting. If all budgets are zero, the usual shortest-path algorithm on the edges of zero resource cost solves the problem. Signed prices with no negative-price cycle can be handled with a feasible potential that makes all prices nonnegative; the time to compute such a potential is additional. This reweighting does not change price comparisons between paths with the same endpoints. We therefore state and prove the main theorem for nonnegative prices.
+
+Dropping the price gives a simpler statement, which serves as the subroutine in our norm application.
+
+\begin{corollary}[No-price portfolio]\label{cor:noprice}
+With the same resource model and running time without any price-scale factor, a single forward scan produces, for every strict simple \(s\)-\(v\) path \(Q\), a path with resource vector bounded componentwise by \(c(Q)+\eps B\).
+\end{corollary}
+
+\begin{corollary}[Restricted shortest path]\label{cor:rsp}
+For a given source and target, nonnegative rational scalar length and resource cost, and hard resource bound \(B\), the length of a shortest path of cost at most \(B\) can be approximated within \(1+\eps\), without violating \(B\), in
+\[
+ (m+n\log(n+2))\eps^{-O(1)}\poly(L)
+\]
+deterministic time.
+\end{corollary}
+
+We prove Corollary~\ref{cor:rsp} after Theorem~\ref{thm:main}. The proof exchanges the two roles: the length becomes the soft resource, and the original hard resource becomes the exact price. A binary search then finishes the argument. Because Theorem~\ref{thm:main} holds for every target and every comparison path, it also supports tighter threshold profiles within the fixed budget box, with the same additive tolerance.
+
+Section~\ref{sec:scan} describes the preprocessing, the label space, and the scan. Section~\ref{sec:track} carries out the tracking argument sketched above for an unknown comparison path.
+
+\section{Preprocessing and the nonlinear scan}\label{sec:scan}
+
+We begin with three normalizations that make every quantity discrete and bounded. First, scale each positive budget coordinate to one. An edge with an entry greater than one cannot lie on a strict comparator, so we delete it. Fix a dyadic accuracy parameter \(\alpha\) with
+\[
+  \eps/128\leq\alpha\leq\eps/64.
+\]
+
+Second, we round the resources. Choose a positive dyadic mesh \(h\leq\eps/(100n)\) with bit length \(O(\log(n+2)+\log(1/\eps+2))\). Round each normalized resource entry upward to a multiple of \(h\), and then divide by \(1+nh\). We again write \(c\) for the resulting resources. Upward rounding adds less than \(h\) per edge, and a simple path has fewer than \(n\) edges. The division by \(1+nh\) absorbs this excess, so a simple strict comparator with original normalized resources \(S^0\) has rounded resources
+\[
+ S_i\leq (S_i^0+nh)/(1+nh)\leq1.
+\]
+In the other direction, the original normalized resources of any actual walk are at most \(1+nh\) times its rounded resources, and \(nh\leq\eps/100\).
+
+Third, multiply all prices by a common positive integer denominator. This makes them nonnegative integers and leaves every price comparison unchanged. From now on, prices are measured in these integer units.
+
+\subsection{Labels and the algorithm}
+
+The scan penalizes a stored walk for exceeding a reference point, and the penalty becomes infinite at a prescribed distance. For a positive scale \(A\), define the one-sided rational barrier
+\[
+ f_A(x)=
+ \begin{cases}
+  \displaystyle\frac{(\max(x,0)/A)^2}{1-\max(x,0)/A},&x<A,\\
+  +\infty,&x\geq A.
+ \end{cases}
+\]
+Thus \(f_A\) vanishes for \(x\leq0\), grows quadratically for small positive \(x\), and is infinite from \(x=A\) on. The analysis also uses a two-sided version and its margin: set \(H_A(e)=f_A(|e|)\) and \(s(e)=\alpha-|e|\) on \(|e|<\alpha\).
+For \(0<x<A\),
+\[
+ f_A'(x)=\frac{A}{(A-x)^2}-\frac1A,\qquad
+ f_A''(x)=\frac{2A}{(A-x)^3}.
+\]
+For \(x\leq0\) the first derivative is zero, and it is continuous at zero. The functions \(f_A\) and \(H_A\) are convex on their finite domains, and their first derivatives are continuous. Consequently, the stated second-derivative bounds yield Taylor bounds even on intervals that cross zero.
+
+Fix \(\kappa=2^{-40}\). A label of the primary scan is a triple \(q=(b,j,k)\). The vector \(j\) selects a scale \(t_i\) and a mesh \(\delta_i\) in each coordinate, \(b\) is a center on that mesh, and \(k\) counts scale changes:
+\[
+ \begin{gathered}
+ j=(j_1,\dots,j_d)\in\N^d,\quad \sum_i j_i\leq6d,\quad
+ 2^{j_i}\leq128(d+2),\\
+ t_i=\alpha\,2^{-j_i},\quad \delta_i=\kappa t_i^3/\alpha,\qquad
+ b_i\in [0,1+\alpha]\cap\delta_i\mathbb Z,\\
+ 0\leq k\leq \ceil{10000d(d+2)/\alpha}.
+ \end{gathered}
+\]
+Halving a scale divides the mesh by eight, so the meshes for different \(j\) are nested.
+
+A state is a pair consisting of a vertex and a label, written \(u=(v,b,j,k)\) with \(v\in V\). Each state stores one actual walk \(X_u\). We use the same symbol for its rounded resource vector. The walk must satisfy \(X_{u,i}-b_i<\alpha\) for all \(i\). Thus the center \(b\) is a reference point that the stored walk may exceed only by less than \(\alpha\). For a multiplier \(\beta\geq0\), proposed walks are compared by the key \(K_b\):
+\[
+ F(u)=\sum_i f_\alpha(X_{u,i}-b_i),\qquad
+ K_b(X)=\sum_i f_\alpha(X_i-b_i)+\beta p_X.
+\]
+Being below the center costs nothing. Exceeding it is penalized by the barrier, and price is charged at rate \(\beta\). Labels are ordered by increasing \(k\), then by increasing \(\sum_i b_i\), with any fixed tie-breaking. Initially only the empty walk is present, at the state \((s,0,0,0)\).
+
+\paragraph{Transitions.}
+Consider a settled representative \(X\) and an original outgoing edge with resource vector \(c\) and price \(p_e\). Enumerate each of the at most \(3^d\) scale vectors \(j'\) with \(|j_i'-j_i|\leq1\). In each coordinate, the new center is one of the two grid points adjacent to \(b_i+c_i\):
+\[
+ b'_i\in\left\{
+ \delta'_i\floor{(b_i+c_i)/\delta'_i},
+ \delta'_i\ceil{(b_i+c_i)/\delta'_i}
+ \right\},\qquad \delta'_i=\kappa(\alpha 2^{-j'_i})^3/\alpha.
+\]
+Keep only those choices for which \(b'\geq b\), all label caps hold, and the offered vector \(X+c\) lies in the finite barrier domain at \(b'\). The new tally \(k'\) is \(k+1\) if some \(j_i\) changes, and \(k\) otherwise. Send \(X+c\), with its exact price, to the receiving state at the head vertex. The receiver compares the offer by its own key \(K_{b'}\).
+
+The algorithm processes labels in the order above. Within each label it runs a multisource priority-queue scan with one settlement per original vertex. Proposals that arrived from earlier labels initialize the queue. This order is consistent because every transition leads to the same label or a later one. If a scale changes, then \(k\) increases. If a center changes without a scale change, then \(b'\geq b\) with \(b'\neq b\), so \(\sum_ib_i\) strictly increases.
+
+A transition that stays within one label has \(b'=b\). The resource vector grows componentwise, \(f_\alpha\) is nondecreasing, and prices are nonnegative. Hence the key cannot decrease along such a transition. This gives the following comparison property for every generated offer. The lemma does not assume that extending one representative dominates the extension of another.
+\begin{lemma}[Offer comparison]\label{lem:offer}
+For every legal offer \(Y\) generated from a settled state, the final receiving representative \(X'\) satisfies
+\[
+ K_{b'}(X')\leq K_{b'}(Y).
+\]
+This is also true if the receiving state was settled before the offer was generated.
+\end{lemma}
+\begin{proof}
+If the receiving label is later, the offer is made before that label is processed, so it enters the receiver's initial queue. Suppose the label is identical. If the receiving state is unsettled, the queue keeps the minimum offered key. If it is already settled, its key is no greater than that of the state generating the new offer, because settlement keys within a label are nondecreasing. The new offer's key is at least the key of the generating state. In every case the claimed comparison follows. Each recorded predecessor is a previously settled state.
+\end{proof}
+
+\subsection{Tracking an unknown comparison path}\label{sec:track}
+
+Fix a simple strict comparator \(Q\). In this subsection \(h\) indexes prefixes of \(Q\); the preprocessing mesh plays no further role. For the prefix at index \(h\), let \(S_h\) and \(P_h\) denote its rounded resource vector and its exact integer price. These quantities appear only in the analysis, and the algorithm never sees them. Along a tracked sequence of states, define
+\[
+ a=X-b,\qquad e=b-S_h,\qquad
+ E=\sum_{i=1}^d\bigl(f_\alpha(a_i)+H_\alpha(e_i)\bigr),
+ \qquad G_h=P_h-p_X.
+\]
+Here \(a\) is the \emph{actual} discrepancy, from the center to the stored walk. It is visible to the algorithm and penalized one-sidedly. The \emph{nominal} discrepancy \(e\), from the comparator to the center, is penalized on both sides, but only in the analysis. The potential \(E\) collects both penalties, and \(G_h\) is the price saving of the representative over the comparator prefix. Note that \(a+e=X-S_h\).
+
+Initially the errors and the potential are zero and every \(t_i=\alpha\). Before each edge, consider coordinate \(i\) with old margin \(s_i=\alpha-|e_i|\) and old scale \(t_i\). Update the scale by
+\[
+ t_i'=
+ \begin{cases}
+ t_i/2,&s_i/t_i<1/2,\\
+ 2t_i,&s_i/t_i>2,\\
+ t_i,&\text{otherwise}.
+ \end{cases}
+ \tag{1}\label{eq:scale}
+\]
+So the mesh is refined when the nominal discrepancy approaches the barrier wall, and it is coarsened when the margin is large again. We shall show inductively, until a stopping event specified below, that
+\[
+ 1/2-\kappa\leq s_i/t_i\leq2+\kappa.
+ \tag{2}\label{eq:scale-ratio}
+\]
+After a change, the ratio to the new scale \(t_i'\) lies in \([1-2\kappa,1+2\kappa]\). Without a change it lies in \([1/2,2]\). The upper cap \(t_i'\leq\alpha\) holds automatically, because coarsening is impossible at \(t_i=\alpha\). In particular, \(s_i/2\leq t_i'\leq2s_i\).
+
+Now fix a coordinate and write \(m_i=b_i+c_i\) for the unrounded new center and \(v_i=b_i'-m_i\) for its rounding error. Either adjacent rounding gives
+\[
+ |v_i|\leq\delta_i'=\kappa(t_i')^3/\alpha\leq\kappa t_i'\leq2\kappa s_i,
+\]
+where we used \(t_i'\leq\alpha\leq1\). Since the comparator advances by the same \(c\), the two new discrepancies, before the representative is replaced, are \(a_i-v_i\) and \(e_i+v_i\). Rounding thus moves the center, and changes how the fixed gap \(X-S_h\) splits between \(a\) and \(e\). Since \(s(e)\) is \(1\)-Lipschitz, any such rounding preserves \eqref{eq:scale-ratio} as long as the arguments stay in the barrier domains.
+
+\paragraph{A two-resource illustration.}
+Take \(d=2\), \(\alpha=1/64\approx0.0156\), and scales \(t=(\alpha,\alpha)\), so \(j=(0,0)\). The decimals below are rounded; actual centers are multiples of \(\delta_i\). Suppose that at some step
+\[
+\begin{alignedat}{3}
+ S_h&=(0.400,\;0.200)&\qquad&\text{comparator prefix (analysis only)},\\
+ b&=(0.402,\;0.196)&&\text{center of the current label},\\
+ X&=(0.405,\;0.190)&&\text{stored representative},\\
+ a&=X-b=(0.003,\,-0.006),&& e=b-S_h=(0.002,\,-0.004).
+\end{alignedat}
+\]
+The representative lies above its center only in coordinate~\(1\). Hence
+\(f_\alpha(a_1)=0.192^2/0.808\approx0.046\) and \(f_\alpha(a_2)=0\). The nominal penalties are
+\(H_\alpha(e_1)\approx0.019\) and \(H_\alpha(e_2)\approx0.088\), so \(E\approx0.153\). The margins satisfy \(s/\alpha\approx(0.872,\,0.744)\in[1/2,2]^2\). Therefore rule~\eqref{eq:scale} keeps both scales, and \(\delta'_i=\kappa\alpha^2\) in both coordinates.
+
+Now follow an edge with \(c=(0.030,\,0.010)\). Then
+\[
+\begin{alignedat}{2}
+ m&=b+c=(0.432,\;0.206),&\qquad X+c&=(0.435,\;0.200),\\
+ S_{h+1}&=S_h+c=(0.430,\;0.210),&\qquad m_i&=(N_i+\theta_i)\,\delta'_i,\quad N_i\in\mathbb Z,\ 0\leq\theta_i<1 .
+\end{alignedat}
+\]
+The two roundings in coordinate \(i\) give \(v_i=-\theta_i\delta'_i\) (floor) or \(v_i=(1-\theta_i)\delta'_i\) (ceiling). Both satisfy \(b'_i\geq b_i\), because \(b_i\) lies on the grid. The new discrepancies are
+\[
+ a'=(X+c)-b'=a-v,\qquad e'=b'-S_{h+1}=e+v,\qquad a'+e'=a+e=(0.005,\,-0.010).
+\]
+Thus the step itself does not change the gap between the representative and the comparator. Rounding only shifts the boundary between the visible part \(a\) and the hidden part \(e\), and by at most \(\kappa\alpha^2\). The algorithm does not know which rounding keeps \(E\) small, so it offers both. Lemma~\ref{lem:local} shows that one of them is good. The receiving state may then hold a different walk with no larger key; this replacement is accounted for by the slack below.
+
+Next, suppose that over later steps \(e_2\) drifts so that \(s_2/\alpha\) falls just below \(1/2\). Rule~\eqref{eq:scale} then refines \(t_2\) to \(\alpha/2\). The new label has \(j'_2=1\), mesh \(\delta'_2=\kappa\alpha^2/8\), and tally \(k'=k+1\). Since \(\delta_2=8\delta'_2\), the old center already lies on the finer grid. Hence even the floor rounding keeps \(b'_2\geq b_2\).
+
+\begin{lemma}[Local rounding]\label{lem:local}
+Under \eqref{eq:scale-ratio}, the choice of \(t_i'\) in \eqref{eq:scale} has a legal adjacent rounding with nondecreasing \(b_i\), finite barriers, and one-coordinate potential increase at most
+\[
+ \begin{cases}
+ 640\kappa c_i,&\text{if the grid is unchanged or refined},\\
+ 128\kappa s_i,&\text{if the grid is coarsened}.
+ \end{cases}
+\]
+The same choices give \(|b_i'-S_{h+1,i}|<\alpha\).
+\end{lemma}
+\begin{proof}
+Suppress the coordinate index. Let \(s_a=\alpha-\max(a,0)\) be the actual positive margin. We distinguish whether the actual discrepancy is close to its wall.
+
+\emph{Case \(s_a<s/2\).} Choose upward rounding, so \(0\leq v\leq\delta'\) and \(b'\geq b\). Throughout this interval \(a-v\geq e+v\), because \(a>\alpha-s/2\), \(e\leq\alpha-s\), and \(2v\leq s/2\). Along this shift, the derivative of the combined barrier is
+\[
+ -f_\alpha'(a-v)+H_\alpha'(e+v)\leq0,
+\]
+since \(H_\alpha'(z)\leq f_\alpha'(z)\) and \(f_\alpha'\) is nondecreasing. The actual discrepancy only decreases and the nominal one remains finite. Hence the potential does not increase.
+
+\emph{Case \(s_a\geq s/2\).} For \(|v|\leq\delta'\), the actual margin stays at least \(s/2-2\kappa s\) and the nominal margin stays at least \(s-2\kappa s\). The derivative formulas then bound the combined curvature by \(160\alpha/s^3\) and the absolute first derivative by \(16\alpha/s^2\).
+
+Suppose the mesh is unchanged or refined. Since the meshes differ by powers of eight, the old center is a multiple of the new mesh, so both roundings obey \(b'\geq b\). Consider an auxiliary two-point distribution that rounds \(m=b+c\) to its adjacent grid points with mean \(m\). Its error \(v\) satisfies \(\mathbb E v=0\) and \(\mathbb E v^2\leq\delta' c\). Indeed, if \(c<\delta'\) the variance is \(c(\delta'-c)\), and otherwise it is at most \((\delta')^2\). The zero mean cancels the first-order Taylor term. Taylor's inequality therefore shows that some rounding costs at most
+\[
+ 80\alpha\delta' c/s^3\leq640\kappa c.
+\]
+The distribution serves only as an existence argument; the deterministic algorithm enumerates both roundings.
+
+Suppose instead the grid is coarsened. Then the old center need not lie on the new grid. Choose upward rounding to preserve the order of the centers, and use the first-derivative bound. The increase is at most
+\[
+ 16\alpha\delta'/s^2\leq128\kappa s.
+\]
+
+In both cases the nominal discrepancy stays inside \((-\alpha,\alpha)\), so \(b'<S_{h+1}+\alpha\). The ratio invariant follows from the discussion preceding the lemma.
+\end{proof}
+
+Refinement steps are paid for by resource consumption \(c_i\), and coarsening steps by the margin \(s_i\). The next lemma bounds the total margin at coarsenings. It also bounds the scales at which changes occur, which later controls the tally \(k\).
+
+\begin{lemma}[Scale changes]\label{lem:variation}
+For any prefix of a tracked trajectory, including a provisional last offer with finite nominal errors and nondecreasing centers, in each coordinate
+\[
+ \sum_{\text{scale changes}} t_{\mathrm{old}}\leq9,\qquad
+ \sum_{\text{coarsenings}} s(e)\leq20 .
+\]
+\end{lemma}
+\begin{proof}
+Between two scale changes in this coordinate, the old \(t\) is fixed. Consider the pre-step position of the previous change; at the start, use the initial position instead. There, the ratio \(s/t\) with respect to the newly chosen \(t\) was within \(2\kappa\) of one; at the initial position it equals one. At the pre-step position of the current change, the ratio is below \(1/2\) or above \(2\). Hence \(s\) differs by at least \(t/3\) between these two positions. Since \(s(e)\) is \(1\)-Lipschitz, we can charge \(t/3\) to the variation of \(e\) between them. The intervals charged by successive changes are disjoint.
+
+The resource and center coordinates are nondecreasing. For a strict comparator, \(0\leq S_i\leq1\) and \(0\leq b_i<1+\alpha\). Therefore
+\[
+ \TV(e_i)\leq \sum_h\Delta b_i+\sum_h\Delta S_i\leq2+\alpha<3.
+\]
+Summing the charges \(t/3\) gives the first bound. At a coarsening, \(s/t\leq2+\kappa\) by \eqref{eq:scale-ratio}, so the second bound follows from the first.
+\end{proof}
+
+\paragraph{The energy inequality.}
+The \emph{slack} of an offer is its key minus the actual settled key at the receiver. By Lemma~\ref{lem:offer}, every slack \(\sigma_h\) is nonnegative. Now sum the local bounds of Lemma~\ref{lem:local}. The unchanged and refined steps contribute at most \(640\kappa\sum_h c_i\leq640\kappa\) per coordinate, using \(\sum_h c_i\leq1\) for a strict comparator. By Lemma~\ref{lem:variation}, the coarsenings contribute at most \(128\kappa\cdot20=2560\kappa\). Telescoping gives
+\[
+ E_h+\sum_{\ell\leq h}\sigma_\ell
+ \leq \beta G_h+(640+2560)\kappa d
+ \leq \beta G_h+d/64 .
+ \tag{3}\label{eq:primary-energy}
+\]
+At \(\beta=0\) this already gives an all-target resource approximation: the potential stays below \(d/64\), so every discrepancy stays inside its barrier. For \(\beta>0\), a cheaper representative may pay for a larger potential. We therefore follow the comparator only until just after the first index with \(\beta G_h>d\), if such an index exists.
+
+\paragraph{Validity of the tracked labels.}
+The argument above assumed that the receiving labels are legal. We justify \eqref{eq:primary-energy} by induction, without that assumption. Suppose that the last tracked index has \(\beta G_h\leq d\). Then \eqref{eq:primary-energy} gives \(E_h\leq2d\). For \(y=|e_i|/\alpha\),
+\[
+ \alpha/s_i = 1+y+H_\alpha(e_i)\leq2+H_\alpha(e_i).
+\]
+Since \(\sum_iH_\alpha(e_i)\leq E_h\leq2d\), the arithmetic--geometric mean inequality and \(t_i'\geq s_i/2\) give
+\[
+ \prod_i\frac{\alpha}{s_i}\leq4^d,\qquad
+ \frac{\alpha}{s_i}\leq2+2d,\qquad
+ \prod_i\frac{\alpha}{t_i'}\leq8^d,\qquad
+ \frac{\alpha}{t_i'}\leq4+4d .
+\]
+Since \(2^{j'_i}=\alpha/t'_i\), these inequalities imply \(\sum_i j'_i\leq3d\) and \(2^{j'_i}\leq4+4d\). Thus the scale-vector caps hold before anything is known about the receiving representative. The center bounds follow from the proof of Lemma~\ref{lem:local}.
+
+It remains to bound the tally. By the caps already established, every old \(t_i\) used at a change so far is at least \(\alpha/[128(d+2)]\). By Lemma~\ref{lem:variation}, including the final provisional change, each coordinate has at most \(9\cdot128(d+2)/\alpha\) changes. Over all coordinates, the number of changes is at most \(1152d(d+2)/\alpha\). The single tally \(k\) increases at most this often, so it stays within its cap. Therefore the offer exists, and Lemma~\ref{lem:offer} closes the induction for the next index. At every tracked index, including the first stop,
+\[
+ |b_i-S_{h,i}|<\alpha,\qquad X_i-b_i<\alpha,\qquad
+ X_i<S_{h,i}+2\alpha.
+ \tag{4}\label{eq:resource-close}
+\]
+In the illustration above, this says that the stored walk exceeds the comparator by less than \(2\alpha\) in each coordinate. The center absorbs at most \(\alpha\), and the visible discrepancy at most another \(\alpha\).
+
+\subsection{Size of the primary scan}
+
+Scale vectors \(j\in\N^d\) with \(\sum_ij_i\leq6d\) number at most \(\binom{7d}{d}\leq 2^{7d}\). For a fixed \(j\), coordinate \(i\) has at most \(3/\delta_i\) centers in \([0,1+\alpha]\). Hence the number of centers is at most
+\[
+ \prod_i\frac3{\delta_i}
+ =\left(\frac3{\kappa\alpha^2}\right)^d2^{3\sum_i j_i}
+ \leq (C/\alpha^2)^d.
+\]
+The tally contributes a factor \(O(d^2/\alpha)\). Write
+\[
+ N_L\leq C^d\alpha^{-2d}\poly(d,1/\alpha)
+ \tag{5}\label{eq:label-count}
+\]
+for the total number of labels.
+
+From a state and an outgoing edge, at most \(3^d\) scale vectors and \(2^d\) roundings are proposed, so at most \(6^d\) labels. We enumerate all labels, sort them in the specified order, and keep a dictionary of their indices. Sorting and lookups add factors polynomial in \(d,L\). Each label has its own heap with at most \(n\) entries. There are at most \(nN_L\) state settlements and at most \(6^d mN_L\) offers. With a heap supporting amortized constant-time decrease-key and logarithmic extraction (e.g., a Fibonacci heap~\cite{ft}), the graph-time factor is \(m+n\log(n+2)\). A binary heap gives an additional \(\log(n+2)\) factor, which is already absorbed in~\(\poly(d,L)\).
+
+All numbers have polynomial bit length in \(d,L\). Each label center is a rational number of this bit length, and the rounded resource costs share a common denominator. A walk is stored through predecessor pointers and has length at most \(nN_L\). We evaluate \(f_\alpha\) afresh on the actual cumulative vector, rather than accumulating unrelated rational values along a walk. Hence each key uses polynomially many bits in \(d,L\). This proves the running time in Corollary~\ref{cor:noprice}; the output consolidation is discussed below.
+
+\section{Preserving an exact price}\label{sec:price}
+
+The primary scan treats price and resources through a single penalized key, and the energy bound \eqref{eq:primary-energy} reflects this. The barrier energy a representative may carry is bounded by its scaled price saving \(\beta G\) relative to the comparison prefix, plus \(d/64\). Saving money therefore pays for barrier energy. For example, suppose that at multiplier \(\beta\) a representative undercuts the comparison prefix by \(100d/\beta\). Then the right-hand side of \eqref{eq:primary-energy} exceeds \(100d\), which is far above the energy budget used to keep the spatial labels within their caps. A cheap representative is good for the objective. It is dangerous for the invariant, because a large price saving can make the right-hand side large, endangering the label bounds.
+
+For one target one could join two searches from opposite endpoints. Section~\ref{sec:splice} describes this approach. We instead construct a single portfolio for all targets. The key is to keep the same spatial label for two different actual representatives. One representative is cheap and comes from a multiplier \(2\beta\). The other comes from the multiplier \(\beta\) and is spatially stable. The cheap walk follows the nominal trajectory of the stable one, so no second spatial grid is ever built.
+
+\subsection{Stopping scales}
+
+The multipliers form a dyadic ladder. Set \(U=1+n\max_e p(e)\) and choose a dyadic \(\beta_0\in(1/(2U),1/U]\). Run the primary forward scan for multipliers \(\beta_0,2\beta_0,\dots\) until the first multiplier at least \(d\). There are \(O(1+\log(Ud))\) scans. Small multipliers make price saving nearly irrelevant to the key. Multipliers near \(d\) make the price excess smaller than one unit. The analysis looks for the first rung at which some nearby state becomes too cheap.
+
+For any fixed strict comparator \(Q\), call a scale \(\beta\) a \emph{stop} if there is any prefix index \(h\) and any primary state \(u=(v,b,j,k)\) at that prefix's vertex such that
+\[
+ |b_i-S_{h,i}|<\alpha\ (1\leq i\leq d),\qquad
+ \beta(P_h-p_{X_u})>d.
+ \tag{6}\label{eq:stop}
+\]
+In words, a stop occurs when some state whose nominal label lies within \(\alpha\) of the comparator's resource trajectory undercuts the comparator's prefix price by more than \(d/\beta\). Unlike the earlier tracking criterion, this definition includes every state in the table. It is solely an existence predicate in the analysis and is not evaluated by the algorithm. The initial scale cannot be a stop, because \(P_h<U\) and all stored prices are nonnegative.
+
+If no scale stops, the canonical tracking in Section~\ref{sec:track} succeeds through the final multiplier \(\beta\geq d\). By \eqref{eq:primary-energy} it gives \(p_X-p(Q)\leq d/(64\beta)<1\). Both prices are integer, so this path is no dearer than \(Q\). Its resources satisfy \eqref{eq:resource-close}.
+
+Otherwise let \(2\beta\) be the first stopping scale. There is a witness \(w,h_0\) for \eqref{eq:stop} at \(2\beta\). At the preceding scale \(\beta\) the following holds for \emph{all} primary states and every comparison index \(h\):
+\[
+ |b_i-S_{h,i}|<\alpha\ \forall i\quad\Longrightarrow\quad
+ \beta G_h=\beta(P_h-p_{X_u})\leq d .
+ \tag{7}\label{eq:nostop}
+\]
+The two adjacent scales play complementary roles. At \(2\beta\) we have a representative \(w\) with a substantial saving, but no control over its energy. At \(\beta\), the condition \eqref{eq:nostop} says that no state near the comparator is much cheaper than it. The obstruction from the start of this section therefore disappears, and the \(\beta\)-scan supplies a stable nominal trajectory.
+
+Concretely, the canonical tracking at the preceding scale through \(h_0\) produces a state \(u_0\) at that vertex with \(E_0\leq\beta G_0+d/64\leq(1+1/64)d\). Its scale ratios satisfy \eqref{eq:scale-ratio}, and its prior scale-change count is retained. Below we construct a secondary scan simultaneously for every adjacent scale pair. For the selected pair, this scan has an inexpensive representative that can continue the comparator's suffix. The proof relies on \eqref{eq:nostop} for adaptively selected states, not on a predetermined sequence of states. This is why \eqref{eq:stop} quantifies over every state in the table.
+
+\subsection{A simpler fixed-target splice}\label{sec:splice}
+
+The two-scale idea is easiest to see when the target is fixed. As a motivating intermediate step, consider a fixed target \(t\) and a fixed resource bound \(1\) in each normalized coordinate. In addition to the forward primary scans, run backward primary scans from \(t\) on the reversed graph. Fix a strict comparison path \(Q\). Define a stop separately in each orientation by \eqref{eq:stop}, relative to the comparison prefix in that orientation.
+
+If neither orientation ever stops, the final forward scan at \(\beta\geq d\) gives an exact-price solution by \eqref{eq:primary-energy}. Otherwise consider the first stopping multiplier \(2\beta\) in either orientation. Its stopping representative at a comparison vertex has a price saving greater than \(d/(2\beta)\) on the corresponding comparison prefix. By \eqref{eq:resource-close}, its resource excess is at most \(2\alpha\) in each coordinate. At the preceding multiplier \(\beta\), the other orientation has no stop. Its canonical trajectory on the complementary comparison piece has price excess at most \(d/(64\beta)\), and again resource excess at most \(2\alpha\). The saving \(d/(2\beta)\) dominates the excess \(d/(64\beta)\). Concatenating the pieces therefore gives a path of price strictly less than \(p(Q)\) and resources at most \(1+4\alpha\).
+
+The algorithm cannot afford to examine every pair of fine labels. Instead, at each original vertex, group the actual reverse vectors in upward-rounded cells of the ordinary mesh \(\alpha\), ignoring entries greater than \(1+5\alpha\). Store the minimum price and pointer per cell. Then compute all coordinatewise prefix-box minima by a cumulative minimum sweep along each of the \(d\) axes. This takes \(O(d(C/\alpha)^d)\) operations per vertex. Each actual forward vector \(X\) queries the prefix box with upper corner \(1+5\alpha-X\), rounded downward to cell indices, and retains the cheapest compatible reverse representative. The designated complementary piece \(Y\) satisfies \(X+\ceil{Y/\alpha}\alpha\leq1+5\alpha\), so the query cannot cost more than the designated join.
+
+Enumerate both orientations at every adjacent scale pair and include direct endpoint candidates. Resource and price bounds follow after initial rounding and cycle erasure. This gives the same near-linear graph time for a fixed-target exact-price solution. In contrast with Theorem~\ref{thm:main}, this straightforward splice requires reverse scans that depend on the target, and it does not yet give a common portfolio for all comparison profiles. The next construction addresses precisely this issue. We replace the reverse search by a forward continuation of the cheap prefix, guided by the stable \(\beta\)-scan.
+
+\subsection{A shadow graph and inexpensive prefix seeds}\label{sec:shadow}
+
+Here is the obstruction to a forward splice. The stable \(\beta\)-trajectory from \(u_0\) onward belongs to the representative \(X_{u_0}\), not to the cheap prefix \(W\). The scan must let \(W\) itself walk along the suffix, with its own actual resources and price. It should still be steered by the nominal labels that the \(\beta\)-scan has already computed. We record those labels as a graph and measure the walk along it by a separate objective.
+
+We distinguish the \emph{topology} of this graph from its \emph{objective}. The topology is inherited from the \(\beta\)-scan. It records which state can legally offer to which state along which original edge. It does not depend on which actual walk later traverses it. The objective is a scalar charge on each edge, and it telescopes to the true price. The resource vectors of walks in this graph are their own actual vectors. They are not the vectors \(X_u\) stored at the nodes.
+
+For each consecutive pair \(\beta,2\beta\), form a directed graph whose nodes are the settled states of the \(\beta\) primary scan. Each legal offer from a primary state to a receiving state is a directed edge carrying the corresponding original edge. This holds even if the receiver's representative did not change, because the edge records reachability between nominal labels, not the outcome of a comparison. Let \(\widetilde{F}(u)\) be \(F(u)\) rounded down to the mesh \(1/(128n)\), and set
+\[
+ \phi(u)=\beta p_{X_u}+\widetilde F(u),\qquad
+ \theta(u,u')=\beta p_e+\phi(u)-\phi(u').
+ \tag{8}\label{eq:charge}
+\]
+Thus \(\phi\) is the (rounded) primary key of a node, viewed as a potential, and \(\theta\) is the reduced price of an edge. The primary algorithm uses exact nonlinear keys. The rounding here only makes all shadow charges commensurable rational numbers. The charge is allowed to be signed, since an offer can lead to a node with a smaller key. Choose a dyadic
+\[
+ 2^{22}(d+2)^4/\alpha\leq R<2^{23}(d+2)^4/\alpha
+\]
+and omit shadow edges with \(|\theta|>R\).
+
+Next we inject the cheap prefixes of the \(2\beta\)-scan as sources. At each original vertex, group the primary states of the \(2\beta\)-scan by the coarse nominal cell \((\floor{b_i/\alpha})_{i=1}^d\). In each cell keep a cheapest-price actual representative \(W\) and its true path pointer. For each \(\beta\)-state \(u\) at that vertex inspect every such cell intersecting \(\prod_i[b_i(u)-2\alpha,b_i(u)+2\alpha]\). There are at most \(6^d\) such cells. For each chosen \(W\) add a virtual source edge carrying its actual resource vector, price and pointer, with charge
+\[
+ \theta_{\rm seed}=\max(-2d,\ \beta p_W-\phi(u)).
+ \tag{9}\label{eq:seedcharge}
+\]
+Discard the seed if \(|\theta_{\rm seed}|>R\) or \(X_{W,i}-b_i(u)\geq8\alpha\) for some \(i\). A seed is a cheap actual walk of the \(2\beta\)-scan, attached to a nearby node of the \(\beta\)-scan. Its resources are close to the node's nominal label, and its price may be well below the node's price.
+
+A shadow walk \(Z\) is an original prefix \(W\) followed by the original edges corresponding to its shadow edges. Let \(\Theta_Z\) be its total charge including the seed. Consider a seed at \(u_0\) followed by shadow edges \(u_0\to u_1\to u_2\) along original edges \(e_1,e_2\). The potentials cancel in pairs:
+\[
+ (\beta p_W-\phi(u_0))+(\beta p_{e_1}+\phi(u_0)-\phi(u_1))+(\beta p_{e_2}+\phi(u_1)-\phi(u_2))
+ =\beta p_Z-\phi(u_2).
+\]
+Clipping in \eqref{eq:seedcharge} can only raise the seed charge. Hence the telescope in \eqref{eq:charge} and the upward clipping in \eqref{eq:seedcharge} give, for every resulting shadow walk,
+\[
+ \beta p_Z\leq\Theta_Z+\phi(u)\qquad
+ \text{when it ends at }u.
+ \tag{10}\label{eq:price-telescope}
+\]
+In particular, the rounding of \(F\) in \(\phi\) causes no accumulation of error in this price inequality. Each rounded potential appears once with each sign and cancels.
+
+We now check that the stopping witness produces a useful seed. For the stopping witness \(w,h_0\), its cell intersects the examined box at \(u_0\), because both states are nominally close to \(S_{h_0}\). Its retained representative \(W\) satisfies \(p_W\leq p_{X_w}\), and its nominal center differs in each coordinate from that of \(w\) by less than \(\alpha\). With the primary actual-domain guard, this gives \(X_{W,i}-b_i(u_0)<4\alpha\). Moreover, \eqref{eq:primary-energy}, \eqref{eq:nostop}, and the rounding of \(F\) imply
+\[
+ -d/64-1/(128n)\leq \beta P_{h_0}-\phi(u_0)
+ \leq d+1/(128n).
+\]
+Because \(2\beta(P_{h_0}-p_W)>d\), the seed is present, with \(|\theta_{\rm seed}|\leq2d\) and
+\[
+ \theta_{\rm seed}\leq\beta P_{h_0}-\phi(u_0)-d/2 .
+ \tag{11}\label{eq:seed-saving}
+\]
+For the clipped case this inequality follows from the lower bound on \(\beta P_{h_0}-\phi(u_0)\). For the unclipped case it is the price saving at the stopping witness. The seed thus begins with a deficit of at least \(d/2\) relative to the comparator, measured in the \(\beta\)-potential. The rest of the proof shows that this deficit survives to the target. There is no need for a lower bound on \(X_W-b(u_0)\). The barrier at scale \(\beta\) only has to prevent the cheap walk from drifting upward.
+
+\subsection{Secondary state space and settlement}\label{sec:secondary}
+
+The secondary scan explores shadow walks. Its state space is designed so that the shadow graph's topology is reused verbatim, and only a few scalar quantities are added to track the objective. Every secondary state uses an existing primary node \(u=(v,b,j,k)\) and its nominal label. There is no second tuple of resource centers or scales. This is what avoids the product of two \(d\)-dimensional grids. The secondary representatives are actual walks \(Z\) with \(Z_i-b_i<8\alpha\).
+
+Signed charges need care. A walk could accumulate large positive and large negative charges that nearly cancel, and the scan must still control both. To manage the signed charges, define
+\[
+ Z^+=\sum \max(\theta,0),\qquad Z^-=\sum\max(-\theta,0),
+\]
+including the seed. Then \(\Theta_Z=Z^+-Z^-\). For instance, a seed of charge \(+3\) followed by edges of charge \(-2\) and \(+1\) gives \(Z^+=4\), \(Z^-=2\), and \(\Theta_Z=2\). We add only a constant number of scalar coordinates to the state. Set
+\[
+ \begin{gathered}
+ L_0=2^{64d+32},\qquad
+ \zeta=\frac1{2^{12}(R+1)},\qquad
+ k_{\max}=\ceil{\frac{40L_0^2(R+1)}{\zeta}},\\
+ \gamma=\text{largest power of two not exceeding }\frac{\zeta}{2^{12}L_0^2}.
+ \end{gathered}
+\]
+The auxiliary label consists of the following scalars:
+\begin{itemize}
+ \item two counters \(B^+,B^-\in[0,R+1]\cap\gamma\mathbb Z\);
+ \item three slopes \(l_+,l_-,l_s\in[0,L_0]\cap\zeta\mathbb Z\);
+ \item a switch index \(k_s\in[0,k_{\max}]\cap\mathbb Z\).
+\end{itemize}
+Actual split totals obey \(|Z^\pm-B^\pm|\leq\gamma\). The comparison key for proposals at \(u\) is
+\[
+ K_s(Z;u)=\sum_i f_{8\alpha}(Z_i-b_i(u))
+   +l_+ Z^+ +l_- Z^-+l_s(Z^+-Z^-).
+ \tag{12}\label{eq:sec-key}
+\]
+The first term is the same one-sided barrier as before. It is now measured against the borrowed nominal label \(b(u)\) and widened to \(8\alpha\). The three linear terms are scalar auxiliary barriers on the positive charge, the negative charge, and the net charge. Seeds initialize states with slopes and switch index zero, and counters equal to the upward \(\gamma\)-rounding of the two split seed charges.
+
+The secondary scan orders labels first by the primary label order, then by \((k_s,B^++B^-)\), with a fixed tie-break. Transitions follow shadow edges. For each edge, enumerate compatible auxiliary tuples whose counters do not decrease, and whose switch index increases by one if any slope changes and is unchanged otherwise. Those tuples must respect the guard and the caps. All transitions go to identical or later labels. Inside an identical combined label use multisource priority settlement, comparing the shifted key
+\[
+ K_s(Z;u)+l_s\phi(u).
+\]
+This shift does not affect comparisons at a given node. It does make every step nonnegative. For an unchanged label and edge, the physical contribution is nondecreasing. The scalar increments in the shifted key equal \(l_+\theta_++l_-\theta_-+l_s\beta p_e\geq0\) by \eqref{eq:charge}, with \(\theta_+=\max(\theta,0)\), \(\theta_-=\max(-\theta,0)\). The potential terms cancel in the net-charge slope, exactly as in the telescope \eqref{eq:price-telescope}. Thus the same proof as Lemma~\ref{lem:offer} applies: every generated secondary offer is no better than its actual settled receiver in the receiver's own key. It also applies to seed offers. We will only need this property, not any monotonicity between extensions of different representatives.
+
+\subsection{Scalar charge control}\label{sec:scalars}
+
+The secondary key \eqref{eq:sec-key} needs the split charge totals \(Z^+\) and \(Z^-\) of a walk, while the state records only the rounded counters \(B^\pm\) and the slopes \(l_+,l_-,l_s\). The counters are kept slightly ahead of the comparator's charges. The slopes play the role of multipliers that penalize how far ahead the counters run. The argument has two parts. First, the gap between the counters and the comparator stays bounded below \(1/16\), because a one-sided barrier controls it. Second, the slopes track the gradient of that barrier closely and change only rarely, so the finite state space can carry them.
+
+We now describe the trajectory of auxiliary labels that the proof follows. It is a trajectory used in the analysis only, and each of its choices is one of the transitions enumerated above. Along a comparator's chosen shadow suffix let \(S^+\) and \(S^-\) be the cumulative positive and negative parts of its charges \emph{including the seed}. For the counters and the actual secondary representative write
+\[
+ \begin{array}{lll}
+ e_+=B^+-S^+, & e_-=B^--S^-,&e_s=e_+-e_-,\\
+ r_+=Z^+-B^+, & r_-=Z^--B^-,&r_s=r_+-r_- .
+ \end{array}
+\]
+Thus \(e_x\) measures how far the counters run ahead of the comparator, and \(r_x\) measures how far the actual representative deviates from its own counters. For \(x<1/16\) put
+\[
+ h_*(x)=-\log(1-16\max(x,0))-16\max(x,0),\qquad g_*(x)=h_*'(x).
+\]
+This nonnegative one-sided barrier is a mathematical potential only; the algorithm never evaluates it. For negative \(x\) its first and second derivatives vanish. For positive \(x\) they are
+\[
+ g_*(x)=\frac{16}{1-16x}-16,\qquad
+ g_*'(x)=\frac{256}{(1-16x)^2}.
+\]
+The derivative is continuous at zero. On a real edge of charge \(\theta\), choose the new counters by upward rounding
+\[
+ B^{\pm\prime}
+ =\gamma\ceil{\max(B^\pm,Z^\pm+\theta_\pm)/\gamma}.
+ \tag{13}\label{eq:counter}
+\]
+For instance, if \(B^+=3\gamma\), \(Z^+=2.5\gamma\) and \(\theta_+=1.2\gamma\), then the maximum is \(3.7\gamma\) and the new counter is \(4\gamma\). The rule never decreases a counter, and it always covers the actual new total. Since \(Z^\pm-B^\pm\in[-\gamma,\gamma]\), it gives a compatible offer, \(|e_\pm'-e_\pm|\leq2\gamma\), and \(|e_s'-e_s|\leq4\gamma\).
+
+The slopes are updated lazily. At the pre-step errors \(e_x\), for \(x\in\{+,-,s\}\), reset \(l_x\) to the multiple of \(\zeta\) nearest to \(g_*(e_x)\) if \(|l_x-g_*(e_x)|\geq\zeta\); otherwise keep it. Increase \(k_s\) if any reset occurs. Initially \(l_x=0\) and all errors are \(O(\gamma)\), with \(|e_\pm|\leq\gamma\), \(|e_s|\leq\gamma\).
+
+\begin{lemma}[Scalar barrier estimate]\label{lem:scalar}
+Consider any prefix of the chosen shadow suffix through a provisional edge. Suppose the total absolute comparator charge including the seed is at most \(R\), the pre-step combined potential defined in~\eqref{eq:joint} below is at most \(16d\), and these bounds held for previous prefixes. Then the counter, slope and switch caps hold before the new receiver is used. The cumulative scalar Taylor error together with the absolute residual telescope and initial auxiliary potential is less than \(1/8\). Specifically,
+\[
+ \sum_x h_*(e_{x,T})
+ \leq
+ \sum_{h=1}^T\sum_x l_{x,h}(e_{x,h}-e_{x,h-1})
+ +\frac{5\zeta}{4}(8R+6)+\sum_x h_*(e_{x,0}),
+ \tag{14}\label{eq:scalar-taylor}
+\]
+\[
+ \left|\sum_{h=1}^T\sum_x l_{x,h}(r_{x,h-1}-r_{x,h})\right|
+ \leq12\gamma\zeta k_{\max}+4L_0\gamma .
+ \tag{15}\label{eq:residual}
+\]
+\end{lemma}
+
+In words, \eqref{eq:scalar-taylor} says that the barrier grows by no more than the work done against the frozen slopes, up to a small error. Inequality \eqref{eq:residual} says that the mismatch between the counters and the actual representative contributes almost nothing.
+
+\begin{proof}
+We prove \eqref{eq:scalar-taylor} and \eqref{eq:residual}; the cap assertions are established along the way.
+
+\emph{Domain and slope range.} Since \(h_*(x)\geq-\log(1-16 x_+)-1\), whenever \(h_*(e_x)\leq16d\) the positive-domain margin \(1-16(e_x)_+\) is at least \(\exp(-16d-1)\). The whole interval of length \(4\gamma\) around such an \(e_x\) therefore lies inside the barrier domain. On this interval \(g_*\leq L_0/2\), and the Lipschitz constant of \(g_*\) is at most \(L_0^2\). Consequently, throughout a step and after any required reset, the chosen slope differs from \(g_*\) by at most \(\zeta+\zeta/4=5\zeta/4\). In particular the slope stays inside its allowed range.
+
+\emph{Counter cap.} At each previous prefix both \(B^\pm\) and \(S^\pm\) are nondecreasing, with \(S^\pm\leq R\). The new errors remain in the domain, so \(e_\pm'<1/16\), and hence \(B^{\pm\prime}\leq R+1\) already at the provisional step. It follows that
+\[
+ \TV(e_+),\TV(e_-)\leq2R+2,\qquad
+ \TV(e_s)\leq4R+2 .
+\]
+
+\emph{Switch cap.} Just after a reset, the slope differs from the derivative by at most \(\zeta/2\). A new reset therefore requires at least \(\zeta/2\) of gradient variation over the intervening pre-step positions. For the first reset, the initial gradient difference is less than \(\zeta/2\). Lipschitz continuity on the traversed intervals bounds the number of resets, summed over the three directions, by \(2L_0^2(8R+6)/\zeta\leq k_{\max}\). This bounds the switch index before the new receipt.
+
+\emph{Taylor estimate.} Integrate the derivative along each step. The chosen slope is within \(5\zeta/4\) of \(g_*\) on the whole step. Summing over steps with the variation bounds \(\TV(e_+)+\TV(e_-)+\TV(e_s)\leq8R+6\) proves \eqref{eq:scalar-taylor}.
+
+\emph{Residual estimate.} Throughout, \(|r_\pm|\leq\gamma\) and \(|r_s|\leq2\gamma\). A slope that resets jumps by at most \(2\zeta\): the pre-reset gradient error is at most \(5\zeta/4\), and the reset rounding error is at most \(\zeta/2\). Otherwise the slope is unchanged. Discrete summation by parts gives
+\[
+ \sum_{h=1}^T l_{x,h}(r_{x,h-1}-r_{x,h})
+ = l_{x,1}r_{x,0}-l_{x,T}r_{x,T}
+   +\sum_{h=2}^T(l_{x,h}-l_{x,h-1})r_{x,h-1}.
+\]
+Now use the initial slope zero, the reset bound, and \(\sum_x |r_x|\leq4\gamma\) at each step. This proves \eqref{eq:residual} with the displayed conservative constant.
+
+\emph{Constants.} The explicit choices of \(\zeta,\gamma,k_{\max}\) give
+\[
+ \frac{5\zeta}{4}(8R+6)+12\gamma\zeta k_{\max}
+     +4L_0\gamma+\sum_x h_*(e_{x,0})<\frac18.
+\]
+For example, \(\zeta(R+1)=2^{-12}\) bounds the first term by \(10/2^{12}\). Using \(\gamma L_0^2\leq\zeta/2^{12}\), the second term is at most \(480/(2^{24})+12\gamma\zeta\). The remaining terms are smaller still.
+\end{proof}
+
+\subsection{A joint nominal trajectory}\label{sec:joint}
+
+Fix the first stopping scale \(2\beta\) of the comparison path, and the designated seed at \(u_0\) given by Section~\ref{sec:shadow}. We now track the suffix of the original comparator. The proof follows two actual walks at once: a primary representative \(X_u\) and a secondary walk \(Z\), both attached to the same nominal primary state \(u\). Let \(e=b-S_h\), \(a=X_u-b\), and \(a^Z=Z-b\). The analysis is driven by the joint potential
+\[
+ J=\sum_{i=1}^d\bigl(f_\alpha(a_i)+f_{8\alpha}(a_i^Z)
+                         +2H_\alpha(e_i)\bigr)
+       +\sum_{x\in\{+,-,s\}}h_*(e_x).
+ \tag{16}\label{eq:joint}
+\]
+The first two terms are physical: they measure how far each representative has drifted above the shared center. The third term is nominal: it measures how far the center has drifted from the comparator. The last term controls the scalar counters of Section~\ref{sec:scalars}. The invariant maintained along the suffix is that \(J\) stays below \(8d\). Every cap and domain condition used below follows from it.
+
+At the seed state there is a proposal with \(a_i^Z<4\alpha\), and hence \(\sum_i f_{8\alpha}(a_i^Z)\leq d/2\). The actual receiver at the auxiliary label with zero slopes can only reduce this sum. Since \(E_0\leq(1+1/64)d\), the initial joint potential is less than \(3d\); allowing \(4d\) is more than sufficient. Moreover \(\beta G_0\geq-d/64\).
+
+The scale rule is again \eqref{eq:scale}. The rounded center \(b'\) must now protect \emph{both} actual discrepancies as well as the nominal comparator error.
+
+\begin{lemma}[Joint local rounding]\label{lem:joint-local}
+At a tracked suffix prefix satisfying the scale ratio invariant, there is a rounding choice for the next edge, with nondecreasing centers and finite domains, under which the total increase of the physical and nominal part of \(J\), before either representative replacement, is at most the sum over coordinates of
+\[
+ \begin{cases}
+ 2^{17}\kappa c_i,&\text{if not coarsening},\\
+ 2^{13}\kappa s_i,&\text{if coarsening}.
+ \end{cases}
+\]
+Thus the total of such joint rounding errors along any suffix prefix is less than \(d/256\).
+\end{lemma}
+\begin{proof}
+Fix a coordinate. Write \(s=\alpha-|e|\) for the nominal margin, and denote the positive actual margins by \(s_X=\alpha-\max(a,0)\) and \(s_Z=8\alpha-\max(a^Z,0)\). As before \(\delta'\leq2\kappa s\). The proof splits on whether one of the two representatives is close to its barrier.
+
+\emph{An endangered representative.} Suppose an actual margin is below \(s/8\). Then round upward. Raising the center lowers both actual discrepancies, and the barrier of the endangered one is steep enough to pay for the nominal cost. Precisely, on \(0\leq v\leq\delta'\) the endangered actual discrepancy remains positive, with margin at most \(s/8+\delta'\). By the formula for \(f_A'\), using \(A\geq\alpha\) and \(s\leq\alpha\), its derivative is at least \(2\alpha/(s-\delta')^2\). The other actual derivative is nonnegative. Meanwhile \(2H_\alpha'(e+v)\leq2\alpha/(s-\delta')^2\), even when \(e+v<0\). Therefore
+\[
+ \frac{d}{dv}\left[f_\alpha(a-v)+f_{8\alpha}(a^Z-v)
+                         +2H_\alpha(e+v)\right]\leq0.
+\]
+The domains are safe, because both actual errors decrease as \(v\) increases and the nominal margin is positive.
+
+\emph{Both representatives comfortable.} Otherwise both actual margins are at least \(s/8\). On \(|v|\leq\delta'\) they are at least \(s/10\), and the nominal margin is at least \(0.99s\). The derivative formulas bound the combined curvature by \(2^{15}\alpha/s^3\) and the absolute first derivative by \(2^{10}\alpha/s^2\). On an unchanged or refined grid we use the same two-point mean-zero rounding argument as Lemma~\ref{lem:local}, at a cost of at most
+\[
+ 2^{14}\alpha\delta'c/s^3\leq2^{17}\kappa c .
+\]
+On coarsening, upward rounding costs at most \(2^{10}\alpha\delta'/s^2\leq2^{13}\kappa s\).
+
+In both cases the scale ratio and monotone-center arguments are unchanged. Lemma~\ref{lem:variation} applies to the whole nominal trajectory, including the primary prefix preceding the seed. Each strict resource has total at most one, so the joint local errors over the suffix sum to at most \((2^{17}+20\cdot2^{13})\kappa d<d/256\).
+\end{proof}
+
+Once the center is chosen, both offers append the same original edge to their respective current representatives. The primary offer has exact nonlinear sum \(F_X^{\rm off}\) and slack
+\[
+ \sigma=F_X^{\rm off}+\beta(p_X+p_e)-F(u')-\beta p_{X_{u'}}\geq0,\qquad
+ F_X^{\rm off}=\sum_i f_\alpha(X_i+c_i-b_i').
+ \tag{17}\label{eq:slack}
+\]
+The slack is the amount by which the actual primary receiver beats the offer. On the secondary side, choose the auxiliary counters and slopes as in Section~\ref{sec:scalars}. Let \(F_Z^{\rm off}\) and \(F_Z^{\rm new}\) be the secondary physical sums before and after receipt. At a fixed auxiliary tuple the actual receiving key is no larger than the offered key, so
+\[
+ F_Z^{\rm new}-F_Z^{\rm off}
+    +\sum_x l_x'(e_x'-e_x)
+ \leq\sum_x l_x'(r_x-r_x').
+ \tag{18}\label{eq:secondary-comparison}
+\]
+To see this, take one of the two split coordinates. The actual received total minus the actual offered total equals \(e_x'-e_x+r_x'-r_x\), because the comparison charges grow by exactly the edge charge in that coordinate. The same identity holds for the signed difference coordinate. Inserting it into~\eqref{eq:sec-key} gives \eqref{eq:secondary-comparison} directly.
+
+Combine \eqref{eq:slack}, \eqref{eq:secondary-comparison}, and Lemma~\ref{lem:joint-local}, sum along the tracked suffix, and apply \eqref{eq:scalar-taylor}--\eqref{eq:residual}. The slope terms in \eqref{eq:secondary-comparison} cancel against the main term of \eqref{eq:scalar-taylor}, and the residuals are absorbed by \eqref{eq:residual}. This yields, at each prefix,
+\[
+ J_T+\sum_{h=1}^T\sigma_h
+ \leq J_0+\beta(G_T-G_0)+d/256+1/8<8d .
+ \tag{19}\label{eq:joint-energy}
+\]
+The last inequality uses \eqref{eq:nostop}, \(\beta G_0\geq-d/64\), and \(J_0<4d\). Note that \(u'\) may depend on the secondary discrepancy. The analysis does not require the trajectory to continue the previously selected primary comparator trajectory after the seed.
+
+\subsection{Provisional cutoffs: avoiding a circular proof}\label{sec:cutoffs}
+
+Inequality \eqref{eq:joint-energy} is an energy bound at the new endpoint. Its derivation, however, uses transitions whose existence depends on caps and cutoffs, and these caps are themselves consequences of energy bounds. To avoid circularity we argue by induction along the suffix. At each step, every cap needed for the new transition is derived from information already available: the inductive bound at the \emph{old} state, together with quantities at the \emph{offered} endpoint, which are computed before any receiver is chosen. Only after all transitions are known to exist do we apply \eqref{eq:joint-energy} at the new endpoint. The order of the step is as follows: primary scale caps, then the primary offer and its receiver, then the charge cutoff, then the scalar caps, and finally the secondary offer.
+
+Inductively suppose \(J\leq16d\) at the preceding state. Since \(\alpha/s_i\leq2+H_\alpha(e_i)\), the candidate scale vector satisfies
+\[
+ \prod_i\frac{\alpha}{s_i}\leq18^d,\qquad
+ \prod_i\frac{\alpha}{t_i'}\leq36^d,\qquad
+ \frac{\alpha}{t_i'}\leq4+32d .
+\]
+These are within the declared primary caps. The monotone-center bound \(0\leq b'_i<S_{h+1,i}+\alpha\leq1+\alpha\) follows from Lemma~\ref{lem:joint-local}. The switch cap follows from Lemma~\ref{lem:variation}, since all old scales at changes through this provisional offer are at least \(\alpha/[128(d+2)]\), including changes before the seed. Hence the primary offer is valid, before the new representative is used. The local joint step has finite barriers. Using the inductive bound and the provisional local error, the individual \(f_\alpha\) values at the old state and at the \emph{offered} endpoint are each at most \(17d\). The actual primary receiver \(u'\) exists by Lemma~\ref{lem:offer}. Even before we have any energy bound on it, its center is within \(\alpha\) of \(S_{h+1}\), and so \eqref{eq:nostop} gives \(\beta G_{h+1}\leq d\).
+
+Next we bound the total absolute comparator charge through this provisional primary edge, still before choosing the secondary receiver. On the segment from the old discrepancy to the offered discrepancy, convexity and the endpoint bounds \(f_\alpha\leq17d\) give the derivative bound
+\[
+ f_\alpha'\leq (2+17d)^2/\alpha.
+\]
+The discrepancy shift is \(-v_i\) with \(v_i=e_i'-e_i\). Write \(D_F\) for the sum, along the suffix prefix, of \(\left|F_X^{\rm off}(h)-F(u_{h-1})\right|\). Then
+\[
+ D_F\leq
+ \frac{(2+17d)^2}{\alpha}\sum_i\TV(e_i)
+ \leq\frac{3d(2+17d)^2}{\alpha}.
+ \tag{20}\label{eq:DF}
+\]
+Telescoping \eqref{eq:slack} along the suffix gives the following bound, which uses no bound at the last receiving representative:
+\[
+ \sum_h\sigma_h
+ \leq F(u_0)+D_F+\beta(G_T-G_0)\leq4d+D_F .
+\]
+Here we use \(F(u_T)\geq0\), and the nonstopping bound just proved at the provisional primary state is sufficient. By the definitions of \(\phi\) and \(\theta\) and the rounding mesh,
+\[
+ |\theta_h|\leq\sigma_h+
+   \left|F_X^{\rm off}(h)-F(u_{h-1})\right|+2/(128n).
+\]
+The comparator suffix has at most \(n-1\) real edges. Including the seed, the total absolute comparator charge is therefore at most
+\[
+ 2d+4d+2 D_F+1<R .
+\]
+This verifies the edge cutoff of the shadow graph, and it supplies the bound on the scalar comparator charge required by Lemma~\ref{lem:scalar}. The scalar domain and counter tests hold at the provisional endpoint, since each proposed error changes by at most \(4\gamma\). The remaining auxiliary caps follow from Lemma~\ref{lem:scalar}. The chosen secondary label lies in the same or a later combined label, and by Lemma~\ref{lem:joint-local} the offered secondary barrier domains are finite. Thus the secondary offer exists and the secondary comparison \eqref{eq:secondary-comparison} holds. Now \eqref{eq:joint-energy} applies and proves \(J_T<8d\), which is well within the inductive hypothesis \(J\leq16d\). This closes the induction. At no point did we assume the conclusion for a state whose validity had not yet been established.
+
+\subsection{Price and resource guarantees}
+
+At the final shadow state the signed discrepancy obeys \(e_s<1/16\) and \(|r_s|\leq2\gamma\). Therefore \(\Theta_Z\leq\Theta_{\rm comp}+1/8\), where \(\Theta_{\rm comp}\) is the sum of the charges along the chosen sequence of shadow edges, starting from the designated seed. By~\eqref{eq:charge} these charges telescope to the comparison's true suffix price plus the difference of the two potentials \(\phi\). Combining this with \eqref{eq:price-telescope} and \eqref{eq:seed-saving} gives
+\[
+ \begin{split}
+ \beta p_Z
+ &\leq \Theta_Z+\phi(u_{\rm end})\\
+ &\leq \theta_{\rm seed}
+       +\beta(p(Q)-P_{h_0})+\phi(u_0)+1/8\\
+ &\leq \beta p(Q)-d/2+1/8<\beta p(Q).
+ \end{split}
+ \tag{21}\label{eq:exact-fee}
+\]
+The saving of \(d/2\) at the seed absorbs the \(1/8\) lost to the scalar counters, so the price inequality is exact. Meanwhile the actual-domain guard and the nominal closeness ensure
+\[
+ Z_i<b_i+8\alpha<S_{{\rm end},i}+9\alpha \qquad (1\leq i\leq d).
+ \tag{22}\label{eq:final-resource}
+\]
+If a comparator has no stopping scale, the final primary scan alone already gives the exact price inequality and a stronger resource bound. The algorithm computes all primary and secondary tables for consecutive scales. It never needs to know which of the two cases holds, the index of the stop, the designated seed, or a comparator's chosen suffix; these objects appear only in the analysis. The proof shows that for every strict comparator some actual generated path satisfies \eqref{eq:exact-fee} and \eqref{eq:final-resource}.
+
+\section{Complexity and output}\label{sec:complexity}
+
+We first count the work done by the scans, then check that exact rational arithmetic suffices, and finally explain how the stored pointers are consolidated into the output of Theorem~\ref{thm:main}.
+
+\paragraph{Running time.}
+By \eqref{eq:label-count}, the shadow graph has at most \(nN_L\) nodes and \(6^d mN_L\) ordinary edges. Virtual source links add at most \(6^d nN_L\) further edges. At no point do we form a Cartesian product of two spatial label sets. The secondary auxiliary alphabet has only constant dimension: there are at most
+\[
+ \left(\floor{(R+1)/\gamma}+1\right)^2
+ \left(\floor{L_0/\zeta}+1\right)^3(k_{\max}+1)
+\]
+possible auxiliary tuples. Each factor is bounded by a polynomial in \(R,L_0\) with an absolute exponent. Since \(R=\Theta((d+2)^4/\alpha)\) and \(L_0=2^{O(d)}\), the whole alphabet has size \(C^d\poly(d,1/\alpha)\). Consequently, even naive enumeration of all auxiliary receiving labels costs only a factor of this form.
+
+A secondary scan processes a label over the original vertices, and the heap argument of Section~\ref{sec:scan} applies, including the shifted keys discussed above. Enumeration and ordering overhead contribute polynomial factors in \(d,L\). They do not contribute another grid-sized factor in the exponent of \(1/\alpha\). Finally, the number of multipliers is \(O(1+\log(Ud))=\poly(d,L)\). Hence the total time is
+\[
+ C^d\alpha^{-2d}\poly(d,1/\alpha,L)(m+n\log(n+2)).
+\]
+The degrees of all polynomial factors are independent of \(d\). Substituting \(\alpha=\Theta(\eps)\) gives the running time stated in Theorem~\ref{thm:main}.
+
+\paragraph{Exact arithmetic.}
+The original rounded resource totals share a common denominator, and so do the integer prices after scaling. Any chain of predecessor pointers in the primary or secondary graph has length at most the number of settled states plus the length of a seed's primary chain. The logarithm of this number is polynomial in \(d,L\). Every \(\theta\) is computed from \(\widetilde F\), whose denominator \(128n\) is common to all states, and from the dyadic multiplier \(\beta\). Thus all split-charge sums also share a common denominator and have polynomial bit length. Counter meshes and slope meshes have bit lengths polynomial in \(d,L\). Nonlinear keys evaluate the rational function \(f_A\) afresh on the stored true resources; combining \(d\) rational terms increases bit length only polynomially. The algorithm never evaluates the logarithmic barrier of Section~\ref{sec:scalars}. These observations justify the bit-adjusted time bounds using elementary rational arithmetic, without assuming constant-time operations on arbitrarily long integers.
+
+\paragraph{Consolidating the output.}
+At each target, we output all primary and secondary path pointers whose rounded resource vector is bounded componentwise by \(1+10\alpha\). This includes every proof witness, because the strict comparator has rounded vector at most one. To keep the output small, at each vertex we group the candidates by rounding their rounded resource vectors upward to ordinary cells of width \(\eps/8\). In each cell we retain one pointer of cheapest price. There are at most \((C/\eps)^d\) cells. Moreover, replacing a candidate by another one in the same cell increases each coordinate by at most \(\eps/8\).
+
+Let \(P\) be the final stored representative competing with \(Q\). The rounding and rescaling performed at the start then give, in the original normalized units,
+\[
+ c_i^0(P)\leq (1+nh)
+ \bigl(S_i+9\alpha+\eps/8\bigr)
+ \leq c_i^0(Q)+nh+(1+nh)(9\alpha+\eps/8)
+ <c_i^0(Q)+\eps.
+\]
+All output candidates also satisfy the augmented bounds, because their rounded resource vectors were screened at \(1+10\alpha\). Price comparisons use the exact common units, so they survive consolidation.
+
+Since prices and resources are nonnegative, erasing a cycle never increases any of them. If an output pointer represents a walk, we may therefore replace it by the simple path obtained by cycle erasure. This can be done when a pointer is decoded. Alternatively, we can store persistent loop-erased prefix stacks in parallel, as described next. Multiplying back by \(B_i\) proves Theorem~\ref{thm:main}.
+
+\paragraph{Persistent path pointers.}
+Retaining only pointers does not require a separate traversal of a long walk for each output. Alongside each actual walk pointer used by the algorithm, we maintain an immutable record of its loop-erased path. This record is a stack together with a persistent map indexed by vertices. The entry of a vertex refers to its stack node if the vertex is present, and is empty otherwise. Each stack node keeps the map of its own prefix.
+
+When we append an edge whose head is absent, we push the head and update one map entry by path copying in a binary segment tree over vertex indices. When the head is present, we return to the earlier stack node and its stored map, which erases the intervening cycle. Each accepted append costs \(O(\log(n+2))\) time and words, which is absorbed by \(\poly(d,L)\). Each stack endpoint agrees with the actual walk endpoint. The restored paths are simple, and their componentwise costs and prices are bounded by those of the full walks. A seed reuses its primary record. The algorithm itself always evaluates the vector and charge of the full walk; the loop-erased record serves only the output. In this way, the algorithm constructs shared genuine path pointers within the stated time.
+
+\begin{proof}[Proof of Corollary~\ref{cor:noprice}]
+Run only the scan at \(\beta=0\). Since there is no stop, the tracking argument gives a valid representative at every comparison endpoint. Apply the same output consolidation without price comparisons, or retain an arbitrary representative in each cell. The resource inequalities and the complexity bound follow as before.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:rsp}]
+Let \(\ell\) be the original nonnegative length and \(c\) the hard nonnegative cost. The idea is to exchange the roles of the two quantities. The hard cost \(c\) becomes the price, which Theorem~\ref{thm:main} preserves exactly, and the length \(\ell\) becomes a soft resource whose budget we search for.
+
+Concretely, apply Theorem~\ref{thm:main} with \(d=1\), using \(\ell\) as the soft resource and \(c\) as the price. For a trial length bound \(T>0\), we screen the returned path pointers at the target for \(c(P)\leq B\). Suppose a hard-feasible path of length at most \(T\) exists. With resource tolerance \(\eta\), the theorem then guarantees a passing pointer of length at most \((1+\eta)T\). Conversely, every passing pointer is hard-feasible and has length at most \((1+\eta)T\). A failed trial therefore certifies that the optimum exceeds \(T\).
+
+It remains to choose the trial bounds. First, test whether the optimum is zero by a shortest-cost path computation restricted to zero-length edges. Also test feasibility without any length constraint by a shortest-cost computation. If the finite optimum is positive, then the smallest positive input length is a lower bound and \(n\) times the largest input length is an upper bound. We enumerate geometrically increasing trial bounds with ratio \(1+\eta\) between these limits. This uses \(O(\eta^{-1}\poly(L))\) trials, and one of the trial bounds lies in \([\mathrm{OPT},(1+\eta)\mathrm{OPT}]\). Among all trials, choose a shortest hard-feasible returned path. Taking \(\eta\) to be a sufficiently small constant multiple of \(\eps\) gives the claimed \(1+\eps\) approximation. Note that the argument does not require the passing predicate to be monotone at trial bounds below the true optimum.
+\end{proof}
+
+\section{Application: a deterministic PTAS for Minimum-Norm Shortest Path}
+\label{sec:minnorm}
+
+Each edge of the graph carries one nonnegative rational weight \(w_e\). For a simple \(s\)-\(t\) path \(P\), its edge-list vector \(w(P)\in\R_{\geq0}^{m}\) contains the weights of the edges of \(P\) and zeros elsewhere. A monotone symmetric norm \(\nu\) is invariant under permutations of the coordinates and satisfies \(\nu(x)\leq\nu(y)\) for nonnegative \(x\leq y\). The norm is accessed only through a value oracle. In fact, the algorithm ignores the norm entirely until its final step, which selects the best path from a polynomial-size menu. The objective is the norm of the list of selected edge weights. It is not a norm of the sum of several edge-resource vectors.
+
+\paragraph{Top-\(k\) sums.}
+For \(x\geq0\), let \(\Top_k(x)\) be the sum of the \(k\) largest coordinates of \(x\). Recall that weak submajorization, i.e., \(\Top_k(x)\leq\Top_k(y)\) for every \(k\), implies \(\nu(x)\leq\nu(y)\) for such a norm (see~\cite[Lemma 3]{clrz}). For completeness, we include the elementary dual proof. By the dual norm representation, \(\nu(x)=\max_{\nu^*(z)\leq1} \langle z,x\rangle\). For \(x\geq0\), we may replace the negative entries of \(z\) with zero and then sort the entries in the same order as \(x\). Indeed, because \(\nu\) is monotone on the nonnegative orthant, its restriction there admits a nonnegative maximizing supporting functional. More explicitly, replacing \(z\) by \(z_+\) preserves \(\langle z_+,u\rangle\leq\nu(u)\) for all \(u\geq0\). This holds because \(\langle z_+,u\rangle=\langle z,u'\rangle\) for a coordinate-truncated vector \(0\leq u'\leq u\). We may therefore take the supremum over nonnegative functionals dominated by \(\nu\) on this orthant. Symmetry and the rearrangement inequality then allow us to sort the functional together with a sorted \(x\). For sorted nonnegative \(z_1\geq\cdots\geq z_m\), writing \(z_{m+1}=0\), we have
+\[
+ \langle z,x^\downarrow\rangle
+  =\sum_{k=1}^m(z_k-z_{k+1})\Top_k(x).
+\]
+This is at most the corresponding expression for \(y\), which in turn is bounded by \(\nu(y)\).
+
+\paragraph{From top-\(k\) sums to counting resources.}
+Thus it suffices to approximate every top-\(k\) sum of a comparison path simultaneously. Top-\(k\) sums are not additive along a path, but they are determined by an additive quantity: the number of edges whose weight exceeds a threshold. For a path \(P\) and a threshold \(t\), let \(N_P(t)\) be this count. For a fixed \(t\), every edge contributes \(0\) or \(1\) to \(N_P(t)\), so \(N_P(t)\) is an ordinary path resource. Moreover, the \(r\) largest weights can be recovered by integrating the capped counts:
+\[
+ \Top_r(x)=\int_0^\infty\min(r,N(t))\,dt .
+\]
+
+For example, suppose a comparison path \(Q\) has edge weights \(5,3,3,1\). Then \(N_Q(t)=4\) for \(t<1\), \(N_Q(t)=3\) for \(1\leq t<3\), \(N_Q(t)=1\) for \(3\leq t<5\), and \(N_Q(t)=0\) for \(t\geq5\). Capping at \(r=2\) and integrating gives \(2\cdot1+2\cdot2+1\cdot2=8=5+3=\Top_2\). Conversely, the counts of \(Q\) can be encoded as resource budgets. Choose the threshold for rank \(k\) to be the \((k+1)\)-st largest weight of \(Q\). This gives \(t_1=3\), \(t_2=3\), and \(t_3=1\). Each edge then contributes \(\mathbf 1[w_e>t_k]\) to coordinate \(k\), and \(Q\) uses at most \(k\) units of that coordinate, since \(N_Q(3)=1\leq1\), \(N_Q(3)=1\leq2\), and \(N_Q(1)=3\leq3\).
+
+The reduction has exactly this form. We guess, up to a geometric mesh, the thresholds of an unknown comparison path at a logarithmic number of ranks. We then impose one counting resource per rank with budget \(k\), and call Corollary~\ref{cor:noprice}. That corollary loses at most an \(\eta\) fraction of each budget, so every count grows by at most a factor \(1+\eta\). The integral formula converts these count bounds back into top-\(k\) bounds. The number of resources is \(O(\log m/\eta)\). This is why the guarantee of Theorem~\ref{thm:main}, which is exponential in \(d\) with an absolute constant in the base, yields polynomial time here.
+
+\begin{theorem}[Minimum-norm path]\label{thm:norm}
+For every rational \(0<\eps\leq1\), one can deterministically construct a polynomial-size collection of actual simple \(s\)-\(t\) paths such that for every simple comparison path \(Q\) the collection contains \(P\) satisfying
+\[
+ \Top_k(w(P))\leq(1+\eps)\Top_k(w(Q))
+ \qquad(1\leq k\leq m).
+\]
+For fixed \(\eps\) the running time is polynomial in the input size. Choosing a minimum-value member using a value oracle for any monotone symmetric norm gives a deterministic PTAS.
+\end{theorem}
+
+\begin{proof}
+If there is no path, report infeasibility. If a zero-weight path exists, return it as one candidate. Otherwise, fix any comparison path \(Q\) with positive largest edge weight \(M\).
+
+\emph{Guessing the scale.}
+We enumerate all positive input weights as guesses of \(M\). Let \(\eta=\eps/32\). For each guess, we remove the edges heavier than \(M\) and replace weights smaller than \(\eta M/m\) with zero, retaining the other weights exactly. Write \(w'(P)\) for this truncated edge profile. The trial with the actual value of \(M\) retains \(Q\), and the largest truncated weight of \(Q\) is still \(M\).
+
+\emph{Ranks.}
+For nonnegative weights, define the tail-count function
+\[
+ N_P(t)=|\{e\in P:w'_e>t\}|.
+\]
+For a fixed threshold \(t\), this function is additive over traversed edges. We choose an increasing integer sequence of ranks \(k\) by starting at one and setting
+\[
+ k_{\rm next}=\min\{m,\max\{k+1,\floor{(1+\eta)k}\}\}
+\]
+until we reach \(m\). There are \(d=O((1+\log(m+2))/\eta)\) ranks. For every \(1\leq b\leq m\), the least rank \(k\geq b\) satisfies \(k\leq(1+\eta)b\). Indeed, if \(b\) lies strictly between two successive ranks, then the larger rank arose from the multiplicative step.
+
+\emph{Thresholds and resources.}
+For each rank \(k\), we guess a threshold \(t_k\). In the correct guess, \(t_k\) is the truncated \((k+1)\)-st largest weight of \(Q\), rounded upward to the geometric mesh of ratio \(1+\eta\) covering \([\eta M/m,M]\), together with the separate exact value zero. (Here the \((m+1)\)-st largest weight is zero.) The thresholds are guessed jointly as a nonincreasing sequence. The mesh has \(O((\log(m+2)+\log(1/\eta))/\eta)\) levels. The number of guesses is therefore at most the number of combinations with repetition of these levels in \(d\) slots, which is polynomial in \(m+2\) for fixed \(\eta\). All mesh values have polynomial-size rational representations for fixed \(\eta\). For each guess, we create one resource coordinate per rank, in which edge \(e\) contributes \(\mathbf 1[w'_e>t_k]\), with budget \(k\).
+
+\emph{Calling the resource algorithm.}
+The correct guess has \(N_Q(t_k)\leq k\) for each rank. Corollary~\ref{cor:noprice} with approximation tolerance \(\eta\) therefore returns a path \(P\) satisfying \(N_P(t_k)\leq(1+\eta)k\) in all dimensions. We retain all passing simple paths from all trials. A failed or incorrect guess is harmless, because every retained object is an actual simple path and the argument uses only the existence of a successful correct guess. The number of dimensions is \(d=O((1+\log(m+2))/\eta)\), and the scan's state count is exponential in \(d\) with an absolute base, times a fixed power of \(1/\eta\). Hence all trials together take polynomial time for fixed \(\eta\).
+
+\emph{From thresholds to all tail counts.}
+Consider a real threshold \(v\geq0\). Suppose first that \(b=N_Q(v)>0\), and choose the least rank \(k\geq b\). Since at most \(b\leq k\) truncated comparison weights exceed \(v\), the \((k+1)\)-st largest of them is at most \(v\). Hence \(t_k\leq(1+\eta)v\). Using that \(N_P\) is nonincreasing, we obtain
+\[
+ N_P((1+\eta)v)\leq N_P(t_k)\leq(1+\eta)k
+ \leq(1+\eta)^2 N_Q(v).
+ \tag{23}\label{eq:tail}
+\]
+Now suppose \(N_Q(v)=0\). Then \(v\geq M\), since \(Q\) has a largest positive truncated weight \(M\). All edges in the trial have weight at most \(M\), so \eqref{eq:tail} holds in this case as well.
+
+\emph{From tail counts to top-\(r\) sums.}
+For any rank \(r\),
+\[
+ \Top_r(w'(P))=\int_0^\infty\min(r,N_P(t))\,dt
+ \leq(1+\eta)^3\int_0^\infty\min(r,N_Q(v))\,dv
+ =(1+\eta)^3\Top_r(w'(Q)).
+\]
+The two identities follow by summing the lengths of the intervals \([0,y_i)\) over the \(r\) largest weights \(y_i\), as in the example above. The inequality follows from the change of variable \(t=(1+\eta)v\) in the integral together with \eqref{eq:tail}. Finally, we restore the tiny weights. The weights of \(P\) discarded by truncation contribute at most \(r\eta M/m\leq\eta M\), and \(\Top_r(w(Q))\geq M\). Hence
+\[
+ \Top_r(w(P))
+ \leq\bigl((1+\eta)^3+\eta\bigr)\Top_r(w(Q))
+ \leq(1+\eps)\Top_r(w(Q)).
+\]
+For a zero-weight comparator, the separately retained zero path suffices. This proves the menu property. Weak submajorization and homogeneity imply the required approximation for every monotone symmetric norm. Taking the best actual path in the returned menu proves the final claim.
+\end{proof}
+
+\section{Discussion}
+
+The deterministic scan enumerates adjacent rounding decisions explicitly. Unbiased two-point rounding appears only in the existence proof. The nominal centers of the scan are shared by a primary and a secondary resource representative. The exact scalar fee is guaranteed by comparing adjacent multiplier levels and by a charge telescope. In particular, the signed-charge correction does not incur another factor \(\eps^{-2d}\).
+
+The complexity bound is stated for rational numerical data with explicit bit precision. Several questions remain open. Can the exact-price guarantee be obtained in a strongly polynomial comparison--addition model? Can the multiplier and secondary scans be replaced by a single simpler scan? Can the leading precision exponent \(2d\) be improved? Finally, the MinNorm application above is a polynomial-time approximation scheme, not a fully polynomial-time approximation scheme: the exponent of its polynomial running time depends on the desired precision.
+
+\paragraph{AI assistance and provenance.}
+ChatGPT (GPT-6.2 and GPT-6.3 Astra) was used extensively for algorithm design and proof development; Claude Opus 5.5 assisted with rewriting and organizing the exposition throughout the manuscript. The author has studied the main construction and minimum-norm reduction, while some of the detailed proofs have not yet been independently reviewed by the author. The research materials are available at \url{https://github.com/critno/algorithm-research-notes/tree/main/multi-resource-optimization}.
+
+\begin{thebibliography}{9}
+
+\bibitem{abk}
+Vikrant Ashvinkumar, Aaron Bernstein, and Adam Karczmarz.
+\newblock Faster approximation algorithms for restricted shortest paths in directed graphs.
+\newblock In \emph{Proceedings of the ACM-SIAM Symposium on Discrete Algorithms (SODA)}, 2025.
+\newblock \href{https://doi.org/10.1137/1.9781611978322.180}{doi:10.1137/1.9781611978322.180}.
+
+\bibitem{ash}
+Vikrant Ashvinkumar.
+\newblock A deterministic near-linear time approximation algorithm for restricted shortest paths in directed graphs.
+\newblock arXiv:2610.18337v2, 2026.
+\newblock \url{https://arxiv.org/abs/2610.18337v2}.
+
+\bibitem{clrz}
+Kuowen Chen, Jian Li, Yuval Rabani, and Yiran Zhang.
+\newblock New results on a general class of minimum norm optimization problems.
+\newblock In \emph{52nd International Colloquium on Automata, Languages, and Programming (ICALP)}, LIPIcs 334, 2025, Article 50.
+\newblock \href{https://doi.org/10.4230/LIPIcs.ICALP.2025.50}{doi:10.4230/LIPIcs.ICALP.2025.50}.
+
+\bibitem{ft}
+Michael L. Fredman and Robert E. Tarjan.
+\newblock Fibonacci heaps and their uses in improved network optimization algorithms.
+\newblock \emph{Journal of the ACM}, 34(3):596--615, 1987.
+\newblock \href{https://doi.org/10.1145/28869.28874}{doi:10.1145/28869.28874}.
+
+\end{thebibliography}
+\end{document}
