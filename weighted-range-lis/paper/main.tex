@@ -25,7 +25,7 @@ The proof has three parts. First, a planar-grid argument together with a "contin
 
 Weighted range-LIS matrices arise as distance matrices in max-plus composition. Gawrychowski, Gorbachev and Kociumaka~\cite{gkk} developed core-sparse max-plus composition, whose cost is governed by the \emph{core} of a Monge matrix, i.e., its set of nonzero mixed differences. In Appendix~B.1 of~\cite{gkk} they ask, as a separate question, whether the Monge core of weighted range-LIS matrices can be bounded.
 
-This question is distinct from the question of oracle access. An oracle that answers weighted one-dimensional range-LIS queries gives random access to individual entries. It says nothing direct about how many mixed differences are nonzero, and a priori that core could be quadratic. We answer the core question for arbitrary positive real weights.
+This question is distinct from the question of oracle access. An oracle that answers weighted one-dimensional range-LIS queries gives random access to individual entries. It says nothing direct about how many mixed differences are nonzero, and a priori that core could be quadratic. Koo and Moschetti~\cite{km} also identify the weighted core-size question, distinguishing it from their near-linear weighted bichromatic interval data structure, and ask about a stronger linear core bound. We prove an $O(n\log n)$ bound for arbitrary positive real weights.
 
 The intuition is as follows. Fix an absolute column $b$ and follow the jump of the continued row at $b$ as the floor $a$ moves (at and below the floor we retain the original prefix weights). We show that this jump never decreases, so each change of its value is a genuinely new value at column $b$. It therefore suffices to represent all rows using few freshly created jump values at absolute positions. The single-crossing property of Korogi~\cite{korogi} makes this possible: the envelope of two competing families of chains switches winner only once, so their maximum differs from both inputs at a single position.
 
@@ -376,6 +376,10 @@ This settles the representation question of \cite{gkk}, makes weighted LIS summa
 AI assistance was used in developing the mathematical argument and preparing the manuscript.
 
 \begin{thebibliography}{9}
+\bibitem{km} Jaehyun Koo and Dario Moschetti.
+Near-linear time maximum weight clique for objects inscribed in a circle.
+Preprint, November 27, 2026.
+\href{https://arxiv.org/abs/2611.37563v1}{arXiv:2611.37563v1}.
 \bibitem{korogi} Keisuke Korogi.
 Near-linear preprocessing for range weighted longest increasing subsequence queries.
 \emph{arXiv preprint arXiv:2610.20983}, 2026.
