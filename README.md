@@ -23,6 +23,7 @@
 | 有向树形图 Gray Code | [摘要与引言](directed-arborescence/README.md) | [组合证明](directed-arborescence/PROOF.md) · [线性总时间](directed-arborescence/LINEAR-TOTAL-TIME-CANDIDATE.md) |
 | 带权树 k-center（连续与离散） | [摘要与引言](weighted-tree-k-center/README.md) | [连续线性候选完整证明](weighted-tree-k-center/PROOF-CONTINUOUS.md) · [离散 log* 证明](weighted-tree-k-center/PROOF-DISCRETE-LOGSTAR.md) |
 | 固定点对有向图故障可达性与剩余最小割 | [摘要与引言](fixed-pair-fault-oracles/README.md) | [统一证明](fixed-pair-fault-oracles/PROOF.md) · [中文导读](fixed-pair-fault-oracles/GUIDE-zh.md) |
+| 完全动态闭线段上包络 | [摘要与引言](dynamic-segments/README.md) | [机制概述](dynamic-segments/OVERVIEW.md) · [主证明](dynamic-segments/proof/README.md) |
 | 动态本质不同子串数量 | [摘要与引言](dynamic-distinct-substrings/README.md) | [论文](dynamic-distinct-substrings/paper/main.pdf) · [完整证明](dynamic-distinct-substrings/proofs/) |
 | 完全动态 Lyndon 分解 | [摘要与引言](dynamic-lyndon-factorization/README.md) | [论文](dynamic-lyndon-factorization/paper/main.pdf) · [证明](dynamic-lyndon-factorization/proof-notes/) |
 | 动态森林上的固定基数最大权匹配 | [摘要与引言](dynamic-forest-exact-k-matching/README.md) | [论文](dynamic-forest-exact-k-matching/paper/main.pdf) · [完整证明](dynamic-forest-exact-k-matching/proofs/) · [代码](dynamic-forest-exact-k-matching/code/) |
