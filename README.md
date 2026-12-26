@@ -9,7 +9,7 @@
 | 重点方向 | 摘要与完整证明 |
 | --- | --- |
 | 最小语法 SGP 的次对数近似 | [摘要与引言](smallest-grammar-approximation/README.md) · [主证明](smallest-grammar-approximation/PROOF.md) · [中文导读](smallest-grammar-approximation/CHINESE-GUIDE.md) |
-| 动态 LZ77 的压缩空间算法 | [摘要与引言](dynamic-lz77/README.md) · [最早出现与 LPF](dynamic-lz77/COMPRESSED-LEFTMOST-LPF.md) · [次线性虚树算法](dynamic-lz77/SAMPLED-LPF-TREE.md) |
+| 动态 LZ77：最坏 Õ(n^(2/3)) 更新、压缩空间 | [摘要与引言](dynamic-lz77/README.md) · [最新完整证明](dynamic-lz77/proofs-worst-case/START_HERE.md) · [旧版虚树算法](dynamic-lz77/SAMPLED-LPF-TREE.md) |
 | 带权树 k-center（连续与离散线性） | [摘要与引言](weighted-tree-k-center/README.md) · [统一完整证明](weighted-tree-k-center/PROOF.md) |
 | CDAWG 单次及多次编辑敏感度 | [摘要与引言](cdawg-edit-sensitivity/README.md) · [单编辑证明](cdawg-edit-sensitivity/SINGLE-EDIT.md) · [多编辑证明](cdawg-edit-sensitivity/MULTI-EDIT.md) |
 | 动态区间重复结构：不同回文、不同平方串及最长重复子串 | [摘要与引言](dynamic-internal-repetition/README.md) · [论文 PDF](dynamic-internal-repetition/paper/main.pdf) · [完整证明](dynamic-internal-repetition/proofs/) |
