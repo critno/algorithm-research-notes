@@ -31,7 +31,6 @@
 | 以距宽度二的删除距离为参数的动态加权 LIS | [README](dynamic-weighted-lis-width-two/README.md) |
 | 有向图中关于流值多项式空间的故障敏感性查询结构 | [README](flow-sensitivity/README.md) |
 | 区间图 Densest k-Subgraph 的准多项式时间精确算法 | [README](interval-graph-dks/README.md) |
-| 最小平均权环 | [README](minimum-mean-cycle/README.md) |
 | 核心稀疏 Monge 图的所有边数限制最短路 | [README](monge-all-hop-paths/README.md) |
 | 稀疏 Monge 矩阵链 | [README](monge-matrix-chains/README.md) |
 | 区间图的隐式动态边连通度 | [README](proper-interval-mincut/README.md) |
