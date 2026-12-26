@@ -6,6 +6,7 @@
 
 | 研究方向 | 摘要与证明 |
 | --- | --- |
+| 动态森林上的固定基数最大权匹配 | [README](dynamic-forest-exact-k-matching/README.md) · [论文](dynamic-forest-exact-k-matching/paper/main.pdf) · [证明](dynamic-forest-exact-k-matching/proofs/) · [代码](dynamic-forest-exact-k-matching/code/) |
 | 动态一维 Wasserstein 距离 | [README](dynamic-wasserstein/README.md) |
 | β-无环超图实权极小横截集 | [README](beta-acyclic-weighted-minimal-transversal/README.md) |
 | 随机稀疏 Rademacher 与二阶 chaos | [README](rademacher-masked-chaos/README.md) |

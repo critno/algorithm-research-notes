@@ -30,7 +30,6 @@
 | 完全动态闭线段上包络 | [摘要与引言](dynamic-segments/README.md) | [机制概述](dynamic-segments/OVERVIEW.md) · [主证明](dynamic-segments/proof/README.md) |
 | 动态本质不同子串数量 | [摘要与引言](dynamic-distinct-substrings/README.md) | [论文](dynamic-distinct-substrings/paper/main.pdf) · [完整证明](dynamic-distinct-substrings/proofs/) |
 | 完全动态 Lyndon 分解 | [摘要与引言](dynamic-lyndon-factorization/README.md) | [论文](dynamic-lyndon-factorization/paper/main.pdf) · [证明](dynamic-lyndon-factorization/proof-notes/) |
-| 动态森林上的固定基数最大权匹配 | [摘要与引言](dynamic-forest-exact-k-matching/README.md) | [论文](dynamic-forest-exact-k-matching/paper/main.pdf) · [完整证明](dynamic-forest-exact-k-matching/proofs/) · [代码](dynamic-forest-exact-k-matching/code/) |
 | 确定性线性时间素数枚举 | [摘要与引言](prime-enumeration/README.md) | [arXiv:2612.05929](https://arxiv.org/abs/2612.05929) |
 | 确定性实矩阵乘法检验 | [摘要与引言](matrix-product-verification/README.md) | [arXiv:2611.34814](https://arxiv.org/abs/2611.34814) |
 
