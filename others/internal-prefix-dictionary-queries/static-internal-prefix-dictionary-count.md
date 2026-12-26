@@ -1,0 +1,99 @@
+# Static online bordered-prefix range counting via heavypath context caps
+
+Exact problem : preprocess immutable text S of length n, answer [l,r) how many nonempty prefixes S[l:j+1) with l≤j<r have a nonempty proper border. This is NOT counting all bordered factors wholly in [l,r), nor counting border lengths of only S[l:r). The task is used as a static polylogarithmic-query benchmark; the construction below independently derives it from suffix order/LCE and orthogonal incidence. No novelty claim is made. Literature search found related SIAM J. Comput. 2024 Internal Pattern Matching Queries in a Text and Applications, Theorems 1.3–1.4 (single fragment period/border, https://epubs.siam.org/doi/full/10.1137/23M1567618) and OI basic-substring dictionary / QOJ 897 (single fragment border count), but did not locate an exact source for the clarified aggregate benchmark. Distinguish these.
+
+**Main theorem:** For static integer-alphabet text, deterministic O(n log^4 n) preprocessing, O(n log^3 n) words, and O(log^3 n) worst-case online query count endpoints matching any nonempty prefix of an arbitrary internal pattern, with an independent start threshold. Fixed-left bordered-prefix count is a particular case. Sections 8–10 state the refined prefix-persistent implementation and arbitrary pattern length; the five-dimensional first derivation is optional. Uses O(n log n) raw constant-profile pieces and ordinary fixed-dimensional orthogonal range sums. The algorithm is purely suffix-tree/LCE/context geometry; no per-suffix KMP array, no enumeration of all matches, no dynamic union materialization. The naive all-bordered-factors variant over polynomial alphabet is harder: insert distinct one-off separators between array values; only length-1 borders possible, and count equals sum_c binom(freq_c,2), a static range F2 problem.
+
+## 1. Turn borders into maximum start profile
+
+Use half-open intervals and 0-based positions. For a representative suffix at position p, define L_p(k)=LCE(p,k) (including k=p, with L_p(p)=n−p). For integer cap t≥0, let
+  F_{p,t}(j)=max { k : k≤j<k+min(t,L_p(k)) },
+with max of empty set = −∞. Every occurrence start k contributes a covered interval; maximum start is the shortest matching prefix of p ending at j. Define
+  Q_p(a,b;q,t)=#{j∈[a,b): F_{p,t}(j)>q}.
+For actual question use p=l, a=l, b=r, q=l, t=∞. A k>l defines proper border length j−k+1, and conversely any proper border gives k>l. Including self k=l is harmless because threshold is strict. Earlier starts cannot interfere with a qualifying later one. In preprocessing queries q=−∞ means any existing coverage (the sentinel −∞ itself is not >−∞).
+
+## 2. Heavy suffix-tree representatives and capped transition
+
+Build compact suffix tree with suffix leaves labelled starting positions, depths equal string lengths. Terminal symbol can be conceptually present but do not count it in LCE; if a real suffix is a prefix of another, its terminal leaf has zero effective edge length. Heavy child is one with maximum number of descendant leaves. Decompose into heavy paths. Every path C has representative p_C equal its bottom leaf. Along any root-to-leaf path, at most log₂ n light edges; total over all light children c of their subtree leaf counts ≤n log₂ n.
+
+For a nonroot heavy path C entered by light edge v→c from parent heavy path P, let h=depth(v), representative p=p_C and p0=p_P, with effective depth before endmarker. Their common prefix length is h. For every k outside subtree c:
+   L_p(k)=min(h,L_{p0}(k)),
+by suffix-tree LCA (including ancestors outside v). For k within c, L_p(k)≥h. Therefore the whole prefix-match interval system of p is obtained from the old system of p0 by globally capping every length at h, then extending only leaves k in subtree c beyond h to length L_p(k). The extension tails are
+   I_k=[k+h,k+L_p(k)).
+All empty ones omitted. Their number s_C≤size(c). No separate handling of the old or new representative's own suffix is needed. At root heavy path take h=0 and all k, old profile empty. Root representative may be any suffix chosen by HLD. All suffix representatives are unique leaves, one per heavy path, and every suffix leaf is bottom of its own path (possibly root path).
+
+For any cap t≥h, matching intervals decompose into old p0 intervals capped by h, plus I_k further cut at right endpoint k+t. Compute the maximum-start profile G_C(j)=max{k:j∈I_k} of the uncapped tails only. Sweep sorted interval endpoints with max-heap or balanced active set. G is a sequence of at most 2s_C disjoint nonempty constant pieces [u,v), with stored label k; gaps omitted. If capped by t, tail maximum for j is either its existing G=k when j<k+t, or absent: any earlier candidate k'≤k has k'+t≤k+t and hence cannot survive when G fails. Similarly requiring k>q cannot make an earlier candidate useful. Thus the capped eligible tails are exactly the disjoint pieces
+   [u,min(v,k+t)), if k>q and interval nonempty.
+This maximum-start decomposition never duplicates a position, even with highly periodic long tails. For t<h only old capped profile needed; actual operation below uses t≥h (h can equal parent boundary depth).
+
+## 3. The locality lemma that removes the costly interval union
+
+Consider a tail piece labelled k, j in its original segment, d=j−k+1∈[h+1,L_p(k)]. The string S[k:j+1) equals length-d prefix of suffix p. Since d>h, any match of length≤h of prefix of p0 ending at j must start strictly after k, entirely inside S[k:j+1). Also p0 and p agree through length h. Hence
+
+  F_{p0,h}(j) exists
+   iff the length-d prefix of p has a border of length 1..h.
+
+This is intrinsic to d, not k or j. Because all considered lengths≤h<d, every such border is proper. Proof also holds for representative self occurrence k=p. Furthermore if old coverage exists then its start is >k. Therefore when k>q, old coverage (if present) necessarily already qualifies for threshold q. If k≤q, new tail cannot qualify and old coverage is unaffected. For k>q and age≤t, NEW contribution equals exactly those positions in the tail piece whose old cap coverage is absent, regardless of q.
+
+Define integer cumulative hole function for this heavy path:
+   H_C(d)=#{e: h<e≤d, the length-e prefix of p has no border of length≤h}.
+For d≤h set H=0, and d need not exceed n−p. By applying the same locality lemma to occurrence at p, obtain constructive formula
+   H_C(d)=d−h−Q_{p0}(p+h,p+d; −∞, h)     for d≥h.
+Indeed e=h+1,...,d corresponds to integer endpoint j=p+e−1, all inside representative; no earlier/whole-string artifacts. Root h=0 has H(d)=d.
+
+For any original piece [u,v) labelled k, its hole count is H(v−k)−H(u−k). If cap t stops it at k+t, hole count becomes
+   H(min(t,v−k))−H(u−k) provided t>u−k,
+zero otherwise. All arguments are integer, endpoints half-open. All pieces are of length at least one and u−k≥h. This yields exact full-piece contribution even when globally many short borders are dense and nonperiodic.
+
+## 4. Full pieces via static dominance/range sums
+
+For each piece store tuple (u,v,k,lo=u−k,hi=v−k), constants H_lo=H(lo), H_hi=H(hi). A query (a,b;q,t) first treats pieces wholly inside physical endpoint range: u≥a and v≤b, additionally k>q. Those with hi≤t have contribution H_hi−H_lo. Those with lo<t<hi have contribution H(t)−H_lo. Sum the first category by an ordinary static 5-coordinate orthogonal count/sum table with weight H_hi−H_lo; sum second by count·H(t) minus weight sum H_lo over these ranges. At hi=t use first category (no double count), at lo=t use neither. A range tree suffices with O(log^5 n) query, log^O(1) replication/build per item. Coordinates are integer, weights ≤n. For t=∞ only first category occurs. Full pieces do not require actual hole positions, exactly the scalar H values.
+
+It remains to compute H(t) for finite t used by this routine. Main public query uses t=∞. Recursive cap passed from child to parent is exactly child's light attachment depth h, strictly/nondecreasing along path. Thus each heavy path C needs a table of H_C(t) only at the attachment depths of light children of nodes on C (one per outgoing light edge), and perhaps equality cases. All such depths ≤n−p_C; H formula valid. Number of entries O(n) across all paths. If a t≤h is ever requested, immediately go to parent with t and do not ask H_C(t). In actual traversal t≥h because attachment ancestors' depths are nondecreasing. In particular no arbitrary continuous parameter must be materialized.
+
+## 5. Partial boundary pieces and ONE recursive call
+
+The original G_C pieces are disjoint, sorted by positions. In addition to full pieces u≥a,v≤b, at most two intersect [a,b) partially (one contains a strictly in its interior, one contains b strictly in its interior; both may be the same). Find them by binary search. For each, let J=[max(u,a),min(v,b,k+t)), clipped cap. If k≤q or J empty, ignore. If its **capped original piece** [u,min(v,k+t)) lies wholly within [a,b), then it is a full capped piece not included in §4; necessarily u≥a, v>b, cap ends at or before b. Add H(t)−H(lo) (or H of its exact end; if v>b and cap≤b then end is k+t). No boundary-cut needed. There can be at most one such piece, the original right boundary piece.
+
+Otherwise the actual clipped eligible piece J touches at least one of query interval endpoints: it is either a prefix of [a,b) (if original starts before a), a suffix (if capped end strictly beyond b and it starts at u≥a), or the whole range. For every j∈J the new match itself qualifies (k>q and age≤t). Thus union old+new covers ALL J, even where old already covered. Add |J| directly, and trim J from the endpoint(s) of parent query range. At most two such pieces, disjoint except dedup same piece; after trimming their union, remaining query range [a',b') is a single interval (possibly empty). This avoids asking H at arbitrary query-cut coordinates. If original left piece is capped before reaching a, J empty; if it begins before a and cap ends before b, J is still a prefix. If original right piece's cap ends before b, it is full capped and handled above, not an internal removed block. Equality endpoints need no special handling because half-open and strict conditions.
+
+Full-piece sums are computed on original [a,b); they never intersect these truly partially clipped boundary pieces. For one full capped piece counted separately, original partial boundary piece remains disjoint from all full pieces and parent query must retain it. Now recurse **once**:
+   Q_p(a,b;q,t)
+      = Q_{p0}(a',b';q,min(t,h))
+        + sum_of_full_piece_NEW_contributions
+        + sum_of_eligible_boundary_partial_lengths.
+When t≥h, full-piece NEW contribution disjoint from parent coverage by locality; parent old profile qualifies exactly on all old-covered eligible tail positions because short old start>k>q. When t<h all tail contributions absent and parent interval unchanged. Root parent empty. Proof inductively exact for any q and prescribed t.
+
+Key point: naive prefix-sum hole evaluation at arbitrary partial-piece endpoints would branch into two or three ancestor calls and ruin polylog. Clipping the *parent interval* at truly partial eligible boundary pieces keeps exactly one ancestor call. This is the nontrivial whole-interval aggregation step.
+
+## 6. Preprocessing order and complexity
+
+Process heavy-path tree top-down. Root heavy path: build all intervals using LCE, maximum-start pieces, H(d)=d and static range structures. Precompute H(t) for all outgoing light attachments (or root formula). For child path C with boundary depth h, parent query at fixed cap h is already supported because parent has stored H_parent(h), and all earlier attachment caps known. Enumerate all suffix leaf positions in subtree c by suffix array interval (size(c)); obtain LCE(p,k) constant time after suffix array/tree+RMQ. Sweep O(size(c) log n), compute pieces. Obtain each H_lo/H_hi and each H(t) needed by its outgoing light edges via formula §3 using ancestor oracle (one query per integer argument, independent of explicit string lengths). No circularity: H_C evaluation calls only parent P and uses P's stored cap h, which was built before C. Then build C's static range tables. Root H evaluations O(1). Across all paths sum leaf counts O(n log n), therefore O(n log n) total pieces, plus O(n) H cap entries. Each preprocessing H query visits ≤log₂ n ancestors, each O(log^5 n) range sums and binary search, so O(log^6 n) worst case. Total conservatively O(n log^7 n) preprocessing (range table build polylog may be absorbed with another log), O(n log^5 n) words or simply O(n log^{O(1)} n); public query O(log^6 n) worst case. Can reduce dimension with disjoint piece order but not necessary. Exact output ≤n; no probabilistic hashing or weights. Any suffix tree construction/LCE comparator implementing static integer alphabet suffices.
+
+This proof covers the known benchmark's clarified model and illustrates unified structure: suffix ordering + common context cap + local orthogonal incidence. It does not need the arbitrary-interval dictionary count data structure above, and does not immediately extend to changing S (suffix tree heavy paths and global representative profiles can change). Structural obstacle to dynamic port is stable representation of these capped maximum-start profiles, not border/IPM primitive itself. No general dynamic theorem claimed.
+
+## 7. Relation to the all-bordered-factors variant
+
+Every bordered string has a unique shortest nonempty border W, itself unbordered, two copies disjoint. Shortest border≤half length: if copies overlap, their overlap gives strictly shorter border. Any two occurrences of same unbordered W necessarily do not overlap, since overlap would give W a border. Thus for fixed left l one can also write count as sum_{k>l} U_k(min(LCE(l,k),r−k)), where U_k(x) counts unbordered prefixes of suffix k up to length x (assuming r exclusive). This identity explains the local hole lemma but on its own would require too many starts. The present capped representation avoids that sum by silhouette pieces and range sums. For counting all start positions l in a query interval, summing prefix count is linear in interval length and no nearlinear-space polylog guarantee is given.
+
+## 8. Improved explicit exponents: only three dimensions
+
+Section 4 can be simplified and should use this version for final theorem. The original disjoint pieces lying fully in [a,b) form a contiguous index interval I in increasing position order (find first u≥a and last v≤b). Thus physical endpoint filters become one coordinate i. For any eligible piece k>q and finite t, its new count is exactly
+  (H(t)−H(lo))·[lo<t] − (H(t)−H(hi))·[hi<t].
+For t≤lo both vanish; lo<t≤hi gives first term; t>hi gives difference H(hi)−H(lo). Equal boundary hi=t gives zero second term. Use **two static three-dimensional orthogonal range trees**: points (i,k,lo) with aggregate count and H(lo), and points (i,k,hi) with aggregate count and H(hi). Query index interval I, k>q, third coordinate<t; multiply count difference by H(t) and subtract sum difference. For t=∞ all segments fully capped, so use sum H(hi)−sum H(lo) from the two structures with third coordinate unrestricted. (Optionally one simpler two-dimensional tree stores that difference.) No need cache H(∞).
+
+A standard static 3D range tree stores O(s log² s) words and answers weighted rectangle sums in O(log³ s); building all arrays conservatively O(s log³ s). Since total s=O(n log n), active storage O(n log³ n), preprocessing O(n log⁵ n) dominated by O(n log n) H-value evaluations each costing O(log⁴ n), and query O(log⁴ n) worst-case across light-path chain. This improves the conservative 5D exponents without changing the proof; final theorem should quote these 3D bounds. Every preprocessing H evaluation already has its parent's finite cap H value cached, as in §4; the number of such outgoing attachment cache entries is O(n) globally, and query touches at most O(log n) entries. The boundary argument §5 remains unchanged.
+
+A standalone JS brute comparison used 1,120 random strings of lengths 1..40 and alphabets 1..7: all valid actual bordered-prefix queries and 20 random generalized interval/start-threshold/attachment-cap queries per stage matched direct LCE enumeration. It used a fully expanded suffix trie solely for testing and linearly scanned pieces instead of the range tree; the compact suffix-tree complexity and range-sum identity are mathematical. These tests check the complete cap/locality/boundary recurrence rather than claiming an industrial implementation.
+
+## 9. General internal prefix-dictionary endpoint count (same index)
+
+The static Q interface in fact supports arbitrary cap t≥0, not just attachment depths, without changing asymptotic query time. Clamp t to n−p (irrelevant longer lengths). Begin at suffix p's leaf stage. If t≤h, follow parent with unchanged t, until first stage C with t>h (or all empty for t=0). At this first active stage, if its finite H_C(t) is not among precomputed attachment values, evaluate it once on demand from formula §3: a parent query at fixed attachment depth h, whose own finite cap cache entry was precomputed. This costs one additional O(log⁴ n) query. The ordinary main recursion from then on passes to each parent only the immediate child's attachment depth, so all subsequent H(t) values are known. Thus overall still O(log⁴ n), including arbitrary cap t and arbitrary independent start threshold q. At root H(t)=t directly. No per-query memoization beyond this one value is needed.
+
+Consequently, given any internal pattern P=S[p:p+t) and arbitrary text region [a,b), return the number of endpoints j∈[a,b) where **some nonempty prefix of P** has an occurrence fully inside [a,j+1). This is Q_p(a,b;a−1,t); count each ending position once no matter how many prefixes match there. P may lie far away from query region or overlap it. More generally one may impose any start threshold q, independent of endpoint range. This is an exact Boolean output aggregate for the nested prefix-dictionary of one internal pattern, with fixed text and no restriction on pattern length, and directly subsumes the bordered-prefix benchmark by taking p=a=l, q=l, t=n−l. It should not be confused with counting all occurrences of all prefixes (multiplicity), which is a different simpler sum, or arbitrary dynamic dictionary Boolean union.
+
+## 10. Prefix-persistent range sums remove one more logarithm
+
+In the two 3D tables of §8, the first coordinate i is a unique ordered piece index. Build persistent prefixes instead of a general 3D range tree. Compress k and age coordinates for each table, scan pieces in increasing i, and insert each weighted point into a persistent two-dimensional segment tree: the primary segment tree is on k, and at every updated primary node, path-copy its secondary segment tree on age with count and weight aggregates. This copies O(log²(s+2)) nodes per insertion and makes one new root version. Query a rectangle k>q, age<t in O(log²(s+2)) for each of the two versions delimiting I; difference of their aggregates yields exactly points with i∈I. The full-range t=∞ case is the same without age cutoff. Empty/full compressed coordinate ranges handled by ordinary binary search. No online updates in the user model: these versions are all built statically, sharing nodes.
+
+Thus each chain stage now costs O(log² n) worst-case, total public query O(log³ n), including arbitrary cap t via the extra one ancestor query in §9. Each H-value preprocessing query likewise O(log³ n), with O(n log n) evaluations, so preprocessing O(n log⁴ n). Space remains O(n log³ n) words because each of O(n log n) pieces contributes O(log² n) shared nodes. These are the strongest simple explicit exponents of the construction; the earlier 5D/3D range-tree bounds are valid alternative implementations.

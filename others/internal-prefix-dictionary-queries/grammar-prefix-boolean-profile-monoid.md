@@ -1,0 +1,58 @@
+# Immutable grammar composition of prefix-chain Boolean occurrence bitmaps
+
+This is a genuinely different adaptive dynamic solution to the same prefix-chain Boolean endpoint-count problem studied in static-bordered-prefix-online-range-count.md and dynamic-internal-prefix-dictionary-blocks.md. It identifies a particularly simple composition law which applies to explicit strings, static grammars, and dynamic compressed representations. It does not make arbitrary uncompressed fresh-pattern queries polylog in the worst case.
+
+## 1. Model and main identity
+
+Fix immutable nonempty pattern word P. For any finite text word X, define the binary vector V_P(X) of length |X| by
+
+  V_P(X)[j]=1 iff ∃k, 0≤k≤j, such that X[k:j+1) is a nonempty prefix of P.
+
+This counts each endpoint once; starts restricted to X itself. It is stronger than just the total: rank/select/first/last of matching endpoints follow from a compressed bit-vector data structure.
+
+For X=UV, let d=|U| and
+  e_P(U,V)=max(0, max_{0≤k<d}(k + LCE(P,X[k:]) − d)),
+where LCE is capped at |P| and |X|−k. Then 0≤e≤|V|. If U or V empty, e=0 (max empty set interpreted as giving zero). By the cut lemma from dynamic block proof, crossing occurrences end at precisely the first e positions of V: for a start k in U, all prefix-match endpoints in V form [d,k+LCE), if nonempty, and all such intervals share d. Endpoints in U depend only on V_P(U). Any endpoint in V beyond first e with no crossing match can only be matched by a start in V, so precisely V_P(V) at that position. Therefore
+
+   V_P(UV) = V_P(U) · 1^{e_P(U,V)} · V_P(V)[e_P(U,V):].         (1)
+
+When e=0 this is ordinary concatenation; when e=|V| the full right child's bitmap is replaced by an all-one run. All overlap, repeated prefixes, and multiple crossings correctly count a Boolean endpoint once. Empty P, if allowed, gives all-zero bitmap for every X. For a character c, bitmap is one bit [P[0]=c]. No state depends on absolute text coordinates: e depends only on exact contents U,V,P.
+
+Compute e deterministically in O(τ log N) time where τ is cost of exact dynamic-string IPM/LCE on handles, as in the block proof: partition possible starts k<d by dyadic distance d−k, use IPM for P[:ell] in last <2ell chars before cut, each AP of starts can maximize extended endpoint by two periodic-extension boundaries plus at most one equality LCE. All inputs are immutable handles X and P, so no need expand X. This works for an arbitrarily long repeated node, not merely a small explicit block.
+
+Equation (1) is not a scalar monoid with constant-size summary (e depends on long contents of both children and query P). It is a compressed bitmap composition compatible with the common exact-string backend.
+
+## 2. Grammar dynamic-programming implementation
+
+Suppose text X is represented by an immutable acyclic binary concatenation grammar/DAG with g distinct reachable nodes, height H=polylog N, each node's exact content accessible to the LCE/IPM backend. This is the balanced rope / locally consistent immutable grammar setting. Run-length rule Y^a may be converted into O(log(a+1)) binary exponentiation nodes, shared for repeated powers, without explicit expansion; thus binary node count g' = O(g log N) for a run-length grammar and height increases by a log factor. For ordinary binary grammar let g'=g. Empty grammar word handled separately.
+
+Bottom-up, once per distinct reachable text grammar node Y, construct an immutable balanced bit-rope for bitmap V_P(Y), by (1). Each bit-rope node stores length and number of ones, and leaf(s) may represent uniform runs (including 1^e, zeros). Persistent AVL or other deterministic balanced concatenable tree supports split at a bit rank and concatenate two bit ropes in O(log N) time and O(log N) new nodes (conservative polylog sufficient): maintain balanced height and copy only join/split spine; even self-sharing repeated child DAG pointers preserve correct expanded lengths and counts. Uniform-run nodes split in O(1) if used, or represent run via binary powers O(log N). Equation (1) uses a constant number of split/concat operations, does not enumerate bitmap's bits or the number of matches. Drop temporary split outputs not retained by final bitmap and use refcounts. For terminal Y=c, one exact character comparison.
+
+Total time O(g'(τ log N+log N))=g·polylog N, bit-rope space O(g' log N)=g·polylog N plus grammar backend. Count of ones is root aggregate. Prefix rank and select kth one are O(log N) using node lengths and counts; for subinterval, rank difference, selection with earlier prefix offset; first/last are select or null. Output-sensitive actual positions can be enumerated by repeated select or a rope traversal skipping zero runs; compressed bit-rope itself may be returned as a grammar-sized certificate when desired. Bit-vector witness values are exact (not hashing numerical equality). Node identities cache exact P content, not addresses of mutable current substring.
+
+## 3. Independent endpoint region and start clipping
+
+Given current text T, immutable P or current internal fragment P=T[p:p+t), query endpoint [a,b) and allowed start k>q. Let s=max(0,q+1), and if s≥b or P empty or a≥b return zero. Restrict to text word X=T[s:b). All candidate occurrences ending before b and starting k>q lie in X. Endpoints j<s cannot qualify, while for j≥s the condition is exactly V_P(X)[j−s]=1. Thus answer rank over bit-rope interval
+  [max(a,s)−s, b−s).
+For fixed-left bordered-prefix count use P=T[l:r), q=l, a=l,b=r; note X=T[l+1:r), not including self start. A border of T[l:j+1) exists iff a prefix of that P occurs ending at j with k>l. All q thresholds including q<a−1 (starts before endpoint window) handled by this substring extraction, no border-crossing outside X issue. Pattern and text may overlap arbitrarily; exact handle semantics snapshot P at query start. A returned occurrence endpoint is mapped by adding s.
+
+Substring X can be represented by O(polylog N) temporary grammar split/join nodes in a balanced immutable text rope, sharing intact sub-DAGs. DP visits its g_X distinct reachable binary nodes (or g_X log N if run rules expanded), potentially much smaller than |X|. In worst incompressible explicit text g_X=Θ(|X|); no universal polylog fresh-pattern bound. The adaptive query statement is O(g_X polylog N), deterministic. For each arbitrary new P compute temporary cache scoped to this query and discard it afterwards; active size nearlinear in current text/pattern lengths. No historical sequence of arbitrary P queries causes memory blow-up.
+
+## 4. Fixed immutable P under dynamic text edits: polylog after initialization
+
+Assume the text backend point edits change or create only O(polylog N) immutable grammar nodes (including run expansions and new balancing ancestors), as in common dynamic balanced rope/grammar. For a fixed P whose content never changes, initialize cached V_P(Y) for every node Y reachable in the current text DAG, cost g·polylog N. On text edit, child-first compute V_P on the newly created grammar nodes, reusing all unchanged cached children. Each new node costs polylog by §2. Existing immutable node's e and V_P never change even if its occurrence positions move. Consequently polylog additional time per point insertion/deletion/substitution (inherits deterministic/worst-case vs amortized status of underlying exact backend and memory management). Noncopying grammar split/join editing similarly whenever it creates only polylog nodes. A query with start/endpoint clipping creates only polylog temporary grammar nodes for substring X and their bit profiles, while existing sub-DAG caches are present; hence polylog query time, count/rank/select/first/last. This is a dynamic fixed-mode solution where mode=P content, not "same starting index": if a query pattern is a current substring edited internally, it changes P and must be treated as a new pattern, unless its content remains identical. The latter may share cache after exact handle equality.
+
+### Memory and history
+
+Cache only nodes of the live current text DAG, plus temporary substring/query nodes during an operation. If other explicit authorized text versions are concurrently alive, include their nodes in live set; no hidden exponential retention. Release a cache entry when the associated text grammar node is no longer live, under ordinary reachability/refcount for acyclic immutable nodes. Bit-rope nodes created for V_P(Y) may point into cached child's bit-rope and share deep subtrees; if an ancestor text node Y is live, its grammar children remain live too. Thus reachable bit-rope nodes can be charged to O(log N) newly made nodes at each live grammar node (and O(polylog) temporaries); there is no separate retention of dead text nodes by bit-rope, since bit-rope holds only bit children/counts, not mutable text handles. If C is a temporary text grammar node, dropping its cache/rope root leaves underlying shared bit nodes referenced only where legitimately needed by other live nodes. Run-expansion nodes are retained while their originating immutable rule/active expansion is alive; dropping releases refs. A persistent rope split may create temporary discarded roots; release immediately. No need keep history of queried P or substring boundaries.
+
+Reference-count destruction may cascade through many dead nodes in an unusual operation; each freed node was previously allocated, so reclamation cost amortized over creation, or deamortize in backend with bounded garbage queue. The claimed fixed-pattern bound is deterministic amortized polylog unless exact backend and collector provide worst-case guarantees. If backend does occasional epoch compaction/remapping, reconstruct cache for live DAG handles at epoch and charge to its own node-generation/rebuild budget; cache work scales by polylog factor. Pattern P stays as immutable content handle throughout (retain its grammar snapshot); only cache bitmaps for text DAG nodes, not arbitrary historical pattern nodes.
+
+## 5. Combine with general square-root dynamic oracle
+
+The two solutions are complementary:
+ - Keep only dynamic exact immutable grammar, query a fresh pattern in O(g_X polylog N), edit polylog. Strong on compressed texts; for fixed immutable pattern after initial all-live cache, both edit and query polylog.
+ - Keep block oracle of size B as above for arbitrary fresh patterns. Edits O(B polylog N), query O((n/B+1) polylog N), independent of text compressibility.
+ - Optionally maintain both (block update dominates edit bound); answer fresh arbitrary pattern by whichever estimated cost smaller, or interleave cancellation if g_X unknown (e.g. traverse grammar at most O(n/B) distinct nodes, then switch to blocks if threshold exceeded). Achieves O(min(g_X,n/B+1) polylog N) query while retaining block update bound. For fixed P, use its live cache directly after initialization; if arbitrary fresh queries coexist, do not keep unbounded many P caches. Taking B=ceil(sqrt N) recovers worst-case balanced square-root, with adaptively faster query on repetitive/grammar-small texts. These claims hold also for immutable external pattern handles without charging length read if already accessible in exact-string backend. If user requests explicit new P string, charge its input construction separately.
+
+No general improvement of the balanced square-root exponent in the arbitrary fresh-pattern explicit text model yet. No OMv lower claimed for this model. The main reusable structure is the bitmap composition (1): prefix-chain endpoint OR becomes one contiguous overwritten prefix at each concatenation boundary, with the crossing length computed by elementary IPM + LCE periodic extension.

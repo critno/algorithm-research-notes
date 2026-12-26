@@ -1,0 +1,27 @@
+# Related work and model boundaries
+
+## Fixed-cardinality product-weight sampling
+
+See REJECTIVE-REFERENCES.md for the previously assembled detailed comparison, including Hájek conditional Poisson/rejective sampling, Chen–Dempster–Liu, Meister et al. EMNLP 2021, Vieira's static conditional Poisson product tree, the classical tilted rejection baseline, and related general matrix k-DPP results (Calandriello–Dereziński–Valko, NeurIPS 2020; Song et al. AISTATS 2024). The earlier standard product-tree tilt and quota decomposition are credited; our claim is the dynamic, output-sensitive, exact rational/float complexity. These general DPP results are not lower bounds on our special diagonal law.
+
+## General-graph hard-core and local sampling
+
+- Anand, Jerrum, *Perfect sampling in infinite spin systems via strong spatial mixing*, SIAM Journal on Computing, 2022. The one-site "first p-coin then sample all neighbors" recurrence is standard; see Algorithm 1 in the later [Sub-quadratic counting paper](https://homepages.inf.ed.ac.uk/hguo/papers/sub_quadratic_counting.pdf), Appendix A.1, which also proves a subcritical branch bound when λ<1/(Δ−1). The compressed active recursion in proof 03 uses that exact identity, rather than claiming a new Gibbs identity or uniqueness threshold.
+- Guo, Jerrum, Liu, *Uniform Sampling through the Lovász Local Lemma* (STOC 2017 / JACM 2019), [arXiv:1611.01647](https://arxiv.org/abs/1611.01647), partial rejection and exact hard-core at low activity with expected linear population time.
+- Fill, Huber, *The Randomness Recycler: A new technique for perfect sampling*, [arXiv:math/0009242](https://arxiv.org/abs/math/0009242). Huber, *Perfect Sampling Using Bounding Chains*, [arXiv:math/0405284](https://arxiv.org/abs/math/0405284). Earlier exact perfect simulation paradigms, different from the compressed local-prefix implementation here.
+- Feng et al., *Perfect sampling from spatial mixing*, [Random Structures & Algorithms](https://onlinelibrary.wiley.com/doi/abs/10.1002/rsa.21079). Exact O(n) sampler in appropriate spatial-mixing/graph-growth regimes, including hard-core near the uniqueness threshold. Proof 03 uses the more restrictive local activity bound; it pursues sparse output time, not the widest activity regime.
+
+## Tree and bounded-treewidth models
+
+- Tree belief propagation and top-down ancestral sampling from tree graphical models are classical; the partition message recurrence is not new.
+- The standard balanced decomposition theorem is Bodlaender–Hagerup: width t decomposition with O(n) nodes admits rooted binary decomposition of width at most 3t+2 and depth O(log n), constructible in O(tn) time; see the theorem quoted in [Bodlaender, Groenland, Jacob (DMTCS), Lemma 3.6](https://dmtcs.episciences.org/volumes-full/916/916.pdf) and [Courcelle’s Theorem for Lipschitz Continuity, ESA 2025](https://drops.dagstuhl.de/storage/00lipics/lipics-vol351-esa2025/html/LIPIcs.ESA.2025.11/LIPIcs.ESA.2025.11.html). Proof 07 credits this decomposition and the usual finite-state partition DP rather than claiming a new decomposition/counting method.
+- Alstrup, Holm, de Lichtenberg, Thorup, *Maintaining Information in Fully Dynamic Trees with Top Trees* (JACM 2005), [arXiv:cs/0310065](https://arxiv.org/abs/cs/0310065). Standard height O(log n), O(log n) split/join/expose changes. The dynamic contribution is output-sensitive current Gibbs sampling through positive-flag DP, not invention of top trees or finite-state summary techniques.
+
+## Subset sampling, exactness, entropy
+
+- Gan, Umboh, Wang, Wirth, Zhang, *Optimal Dynamic Parameterized Subset Sampling*, PODS 2025, [arXiv:2409.18036v1](https://arxiv.org/abs/2409.18036). Supplies existing integer weighted independent subset sampler with linear preprocessing/space, constant worst-case updates and O(1+expected output) query. Used explicitly for component flags, static group flags and product proposals.
+- Bringmann, Friedrich, *Exact and Efficient Generation of Geometric Random Variates and Random Graphs*, ICALP 2013, [authors' paper](https://hpi.de/friedrich/docs/publications/2013/ICALP_a.pdf). Exact bounded geometric variate generation, enabling sparse independent Bernoulli gap traversal.
+- Bringmann, Panagiotou, *Efficient Sampling Methods for Discrete Distributions*, Algorithmica 2017, [DOI 10.1007/s00453-016-0205-0](https://link.springer.com/article/10.1007/s00453-016-0205-0). Foundational efficient independent subset sampling; note their terminology “sorted subset sampling” refers to probabilities sorted as input, not our original-index ordered output lemma.
+- Draper et al., *Efficient Online Random Sampling via Randomness Recycling*, SODA 2026, [authors' paper](https://www.cs.cmu.edu/~fsaad/assets/papers/2026-DraperEtAl-SODA.pdf). General rational online state recycler used by the entropy refinement. The companion entropy-efficient DPSS proof establishes a simultaneous time/entropy result; the base Gibbs operation-count theorems need ordinary integer DPSS only.
+
+**Scope of review.** This is a focused comparison, not exhaustive evidence that no identical earlier result exists. The new claims concern output-sensitive exact sampling under explicitly stated data-structure models and structural hypotheses. We do not claim a new universal perfect sampler at the uniqueness threshold, a new tree decomposition/top tree, or a general unstructured PSD DPP solver.
