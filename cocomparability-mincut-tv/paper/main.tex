@@ -1,0 +1,1180 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\newtheorem{claim}[theorem]{Claim}
+\DeclareFontShape{OT1}{cmr}{bx}{n}{<->cmbx10}{}
+\title{Score Formulas for Edge Connectivity and Total Variation on Incomparability Graphs}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Let $P$ be a finite poset on $n\ge 2$ elements and let $G$ be its incomparability graph. Assign each element $v$ the integer score $w(v)=n-1+p(v)-q(v)$, where $p(v)$ and $q(v)$ count the elements below and above $v$. We prove that the edge connectivity of $G$ is
+\[
+\lambda(G)=\min\Bigl\{\delta(G),\ \min_{1\le r\le n-1}\Bigl(\textstyle\sum_{i=1}^{r} w_{(i)}-r(r-1)\Bigr)\Bigr\},
+\]
+where $w_{(1)}\le\dots\le w_{(n)}$ are the sorted scores. Every term in this formula is the capacity of an explicit cut: either a singleton or an initial segment of the score order.
+
+If $G$ is connected and $\lambda(G)<\delta(G)$, the structure is more rigid. Every minimum cut is a threshold set $\{v: w(v)\le\theta\}$ of the score, so the minimum cuts form a nested chain and none of them separates two vertices of equal score.
+
+These facts give several algorithms.
+\begin{itemize}
+\item From predecessor and successor counts, $\lambda(G)$ takes $O(n)$ time.
+\item From a transitive orientation of the complement with $\bar m$ arcs, it takes $O(n+\bar m)$ time.
+\item For a permutation graph given by two rank vectors, it takes $O(n\log n)$ time.
+\item Under single promised edits of the order relation, a data structure maintains $\lambda(G)$ in $O(\log n)$ worst-case time per edit, with $O(1)$ query time.
+\item After $O(n)$ preprocessing, the exact effect on $\lambda$ of deleting or inserting one arbitrary unit edge is decided in $O(1)$ time.
+\end{itemize}
+For all pairs of vertices, we also derive a constant-time value oracle after linear preprocessing given the predecessor and successor counts, and compact minimum-cut descriptors. This follows from a terminal-constrained score transform. Weighted monotone-unary cuts and total variation denoising reduce to a common score order.\end{abstract}
+
+\section{Introduction}\label{cc:global-sec-intro}
+
+A \emph{global minimum cut} of an undirected graph $G=(V,E)$ is a partition of $V$ into two nonempty parts that minimizes the number of edges between them. Its value is the edge connectivity $\lambda(G)$. Every singleton $\{v\}$ is a cut of value $d(v)$, so $\lambda(G)\le\delta(G)$ always holds. Two questions are natural:
+\begin{enumerate}
+\item When can a cut beat the minimum degree?
+\item What do such cuts look like?
+\end{enumerate}
+General-purpose minimum-cut algorithms answer these questions by working on the adjacency structure of $G$. For graphs with an underlying order structure, one may hope to read the answer from far less information.
+
+This paper treats cocomparability graphs, that is, incomparability graphs of posets. For them, both questions have a rigid answer. Each vertex receives an integer score that measures its ``net height'' in the poset:
+\[
+w(v)-(n-1)=\#\{\text{elements below }v\}-\#\{\text{elements above }v\}.
+\]
+Any cut that beats the minimum degree is an initial segment of the vertices sorted by score. Computing $\lambda(G)$ therefore reduces to three steps:
+\begin{enumerate}
+\item sort $n$ integers in $\{0,\dots,2n-2\}$;
+\item form prefix sums;
+\item compare with the minimum degree.
+\end{enumerate}
+The adjacency lists of $G$ are never consulted. This matters when $G$ is given implicitly, for instance as a permutation graph, which may have $\Theta(n^2)$ edges.
+
+\par\smallskip\noindent\textbf{Results.}\quad  The unified structural statement is Theorem~\ref{cc:global-thm-main}:
+\begin{enumerate}
+\item[(a)] The global minimum cut value equals the minimum of the minimum degree and the best score-prefix capacity.
+\item[(b)] If $G$ is connected and $\lambda(G)<\delta(G)$, all minimum cuts are threshold sets of the score and hence nested.
+\item[(c)] In the same situation, no minimum cut separates two vertices of equal score.
+\end{enumerate}
+The algorithmic consequences are the following.
+\begin{itemize}
+\item Static computation (Theorem~\ref{cc:global-thm-static}):
+  \begin{itemize}
+  \item $O(n)$ time from predecessor/successor counts;
+  \item $O(n+\bar m)$ time from an explicit transitive orientation of the complement with $\bar m$ arcs;
+  \item $O(n\log n)$ time and $O(n)$ space for a permutation graph given by rank vectors.
+  \end{itemize}
+\item Dynamic maintenance (Theorem~\ref{cc:global-thm-dynamic}): under insertion or deletion of a single ordered relation, with the promise that the result is again a poset, updates take $O(\log n)$ worst-case time and queries take $O(1)$ time.
+\item Sensitivity (Theorem~\ref{cc:global-thm-sensitivity}): for connected $G$ with $\lambda(G)<\delta(G)$, after $O(n)$ preprocessing, one can decide in $O(1)$ time the exact value of $\lambda(G-uv)$ for any edge $uv$, and of $\lambda(G+uv)$ for any non-edge $uv$. The modified graph need not be a cocomparability graph.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Related work.}\quad  Orderings of minimal separators in interval, cocomparability and AT-free graphs were studied by Backer~\cite{Backer2011}. Our direction lemma (Lemma~\ref{cc:global-lem-direction}) uses the same basic fact as that line of work: comparabilities to a connected set of incomparable elements point in one direction. The score ordering and the cut analysis are derived directly here, and the paper is self-contained. We make no claims of priority beyond the statements proved. Results on restricted edge connectivity concern a different quantity and are not used.
+
+\par\smallskip\noindent\textbf{Scope.}\quad  All results concern unit edge capacities and \emph{global} minimum cuts. They do not address weighted edges or $s$--$t$ cuts (Section~\ref{cc:global-sec-scope}).
+
+\section{Preliminaries and the score}\label{cc:global-sec-prelim}
+
+\par\smallskip\noindent\textbf{Posets and incomparability graphs.}\quad  Let $P=(V,<)$ be a strict partial order on a finite set $V$ with $|V|=n\ge 2$. Distinct $u,v$ are \emph{incomparable}, written $u\parallel v$, if neither $u<v$ nor $v<u$. The \emph{incomparability graph} is
+\[
+G=G(P)=(V,\{uv: u\parallel v\}),
+\]
+a simple undirected graph. A graph is a cocomparability graph exactly when its complement has a transitive orientation. Such an orientation is precisely a poset $P$ with $G=G(P)$. The \emph{dual} poset $P^*$ reverses all relations and has the same incomparability graph.
+
+A set $X\subseteq V$ is a \emph{downset} of $P$ if $v\in X$ and $u<v$ imply $u\in X$. Equivalently, $V\setminus X$ is an upset of $P$, or $X$ is an upset of $P^*$.
+
+\par\smallskip\noindent\textbf{Cuts.}\quad  For $X\subseteq V$ write $\overline X=V\setminus X$ and
+\[
+\operatorname{cap}(X)=|E_G(X,\overline X)|,
+\]
+the number of edges of $G$ with exactly one endpoint in $X$. A \emph{cut} is a nonempty proper subset $X$ (identified with $\overline X$), and
+\[
+\lambda(G)=\min_{\emptyset\ne X\subsetneq V}\operatorname{cap}(X).
+\]
+A \emph{minimum cut} is a cut attaining $\lambda(G)$. We write $d(v)$ for the degree of $v$ in $G$, $N(v)$ for its neighbourhood, and $\delta(G)=\min_v d(v)$.
+
+\par\smallskip\noindent\textbf{Counts and score.}\quad  For $v\in V$ let
+\[
+p(v)=\#\{u: u<v\},\qquad q(v)=\#\{u: v<u\}.
+\]
+Every element other than $v$ lies below $v$, above $v$, or is incomparable to $v$, and exactly one of these holds. Hence
+\begin{equation}\label{cc:global-eq-degree}
+d(v)=n-1-p(v)-q(v).
+\end{equation}
+
+\begin{definition}[Score]\label{cc:global-def-score}
+The \emph{score} of $v$ is the integer
+\[
+w(v)=n-1+p(v)-q(v)=d(v)+2p(v).
+\]
+\end{definition}
+
+The two expressions agree by \eqref{cc:global-eq-degree}. Since $0\le p(v),q(v)\le n-1$ and $p(v)+q(v)\le n-1$, every score lies in $\{0,1,\dots,2n-2\}$.
+
+A \emph{score order} is a bijection $\sigma:\{1,\dots,n\}\to V$ with
+\[
+w(\sigma(1))\le w(\sigma(2))\le\dots\le w(\sigma(n)).
+\]
+Ties may be broken arbitrarily. Let $w_{(k)}$ denote the $k$-th smallest score counted with multiplicity; it does not depend on $\sigma$. For $1\le r\le n-1$ put
+\[
+S^\sigma_r=\{\sigma(1),\dots,\sigma(r)\},\qquad
+F(r)=\sum_{i=1}^{r} w_{(i)}-r(r-1).
+\]
+The set $S^\sigma_r$ depends on $\sigma$ only through the tie-breaking at the score $w_{(r)}$. The number $F(r)$ does not depend on $\sigma$ at all.
+
+\begin{remark}[Meaning of $F$]\label{cc:global-rem-meaning}
+Let $X$ be a downset with $|X|=r$. Among the $r(n-r)$ pairs with one element in $X$ and one in $\overline X$, the comparable ones all point upward out of $X$. Their number is therefore
+\[
+\sum_{v\in X}q(v)-\#\{\text{comparable pairs inside }X\}=\sum_{v\in X}\bigl(q(v)-p(v)\bigr).
+\]
+The equality holds because the comparable pairs inside $X$ are counted exactly once by $\sum_{v\in X}p(v)$. All other crossing pairs are edges, so
+\[
+\operatorname{cap}(X)=r(n-r)-\sum_{v\in X}\bigl(q(v)-p(v)\bigr)=\sum_{v\in X}w(v)-r(r-1).
+\]
+Thus $F(r)$ is the capacity of a downset of size $r$ whose total score is as small as possible. Lemma~\ref{cc:global-lem-monotone} shows that such a downset always exists, namely $S^\sigma_r$.
+\end{remark}
+
+\section{Main theorem}\label{cc:global-sec-main}
+
+\begin{theorem}[Score-order characterization]\label{cc:global-thm-main}
+Let $P$ be a poset on $n\ge 2$ elements with incomparability graph $G$, and use the notation of Section~\ref{cc:global-sec-prelim}.
+\begin{enumerate}
+\item[\textup{(a)}] For every score order $\sigma$ and every $1\le r\le n-1$, the set $S^\sigma_r$ is a downset of $P$ and $\operatorname{cap}(S^\sigma_r)=F(r)$. Moreover,
+\begin{equation}\label{cc:global-eq-formula}
+\lambda(G)=\min\Bigl\{\delta(G),\ \min_{1\le r\le n-1}F(r)\Bigr\}.
+\end{equation}
+\item[\textup{(b)}] Suppose $G$ is connected and $\lambda(G)<\delta(G)$, and let
+\[
+B=\{r\in\{1,\dots,n-1\}: F(r)=\lambda(G)\}.
+\]
+Then $B\neq\emptyset$. For every minimum cut $\{X,\overline X\}$, exactly one of $X,\overline X$ is a downset of $P$; call it the \emph{lower side} $L$. With $r=|L|$:
+\begin{enumerate}
+\item[(i)] $r\in B$ and $\delta(G)+1\le r\le n-\delta(G)-1$;
+\item[(ii)] $w_{(r+1)}\ge w_{(r)}+2$;
+\item[(iii)] $L=T_r$, where $T_r=\{v\in V: w(v)\le w_{(r)}\}$.
+\end{enumerate}
+Conversely, for every $r\in B$ the set $T_r$ equals $S^\sigma_r$ for every score order $\sigma$, and it is the lower side of a minimum cut. Consequently $r\mapsto\{T_r,\overline{T_r}\}$ is a bijection from $B$ onto the set of minimum cuts, and $T_r\subsetneq T_{r'}$ whenever $r<r'$ in $B$.
+\item[\textup{(c)}] Under the hypotheses of \textup{(b)}, no minimum cut separates two vertices of equal score.
+\end{enumerate}
+\end{theorem}
+
+Part (a) shows that one needs only the numbers $p(v)$ and $q(v)$, not the adjacency of $G$. Part (b) implies that $G$ has at most $n-2\delta(G)-1$ minimum cuts when $\lambda(G)<\delta(G)$. Let $r_1<\dots<r_k$ be the elements of $B$. The score order is then partitioned into consecutive blocks
+\[
+T_{r_1},\ T_{r_2}\setminus T_{r_1},\ \dots,\ V\setminus T_{r_k},
+\]
+and the minimum cuts are exactly the unions of initial blocks.
+
+\section{The cut identity and score monotonicity}\label{cc:global-sec-identity}
+
+\begin{lemma}[Cut identity]\label{cc:global-lem-identity}
+For every $X\subseteq V$ with $|X|=r$,
+\[
+\operatorname{cap}(X)=\sum_{v\in X}w(v)-r(r-1)-2\,\iota(X),
+\qquad
+\iota(X)=\#\{(u,v): u<v,\ u\notin X,\ v\in X\}.
+\]
+In particular, if $X$ is a downset then $\operatorname{cap}(X)=\sum_{v\in X}w(v)-r(r-1)$.
+\end{lemma}
+
+\begin{proof}
+Let $c(X)$ be the number of comparable pairs with both elements in $X$. Each such pair is an ordered pair $u<v$ with $v\in X$ and $u\in X$. Hence
+\[
+c(X)=\sum_{v\in X}p(v)-\iota(X).
+\]
+Every unordered pair inside $X$ is either comparable or an edge, so
+\[
+|E_G(X)|=\tfrac{r(r-1)}2-c(X).
+\]
+Each edge inside $X$ contributes $2$ to $\sum_{v\in X}d(v)$, and each crossing edge contributes $1$. Therefore
+\[
+\operatorname{cap}(X)=\sum_{v\in X}d(v)-2|E_G(X)|
+=\sum_{v\in X}\bigl(d(v)+2p(v)\bigr)-r(r-1)-2\iota(X).
+\]
+Since $d(v)+2p(v)=w(v)$, this is the claimed identity. For a downset, $\iota(X)=0$.
+\end{proof}
+
+\begin{lemma}[Score monotonicity]\label{cc:global-lem-monotone}
+If $u<v$ in $P$, then $w(v)\ge w(u)+2$. Consequently, for every score order $\sigma$ and every $1\le r\le n-1$, the set $S^\sigma_r$ is a downset of $P$.
+\end{lemma}
+
+\begin{proof}
+By transitivity, every predecessor of $u$ is a predecessor of $v$, and $u$ itself is a predecessor of $v$ but not of $u$. Hence $p(v)\ge p(u)+1$. Symmetrically, every successor of $v$ is a successor of $u$, and so is $v$. Hence $q(u)\ge q(v)+1$. Therefore
+\[
+w(v)-w(u)=\bigl(p(v)-p(u)\bigr)+\bigl(q(u)-q(v)\bigr)\ge 2.
+\]
+For the second claim, let $v\in S^\sigma_r$ and $u<v$. Then $w(u)<w(v)$. Since $\sigma$ lists scores in nondecreasing order, $u$ appears before $v$, so $u\in S^\sigma_r$.
+\end{proof}
+
+\begin{corollary}[Score prefixes are optimal downsets]\label{cc:global-cor-prefix}
+For every $1\le r\le n-1$ and every score order $\sigma$, $\operatorname{cap}(S^\sigma_r)=F(r)$. Moreover, every downset $X$ with $|X|=r$ satisfies $\operatorname{cap}(X)\ge F(r)$.
+\end{corollary}
+
+\begin{proof}
+By Lemma~\ref{cc:global-lem-monotone}, $S^\sigma_r$ is a downset. Its score sum is $\sum_{i\le r}w_{(i)}$, so Lemma~\ref{cc:global-lem-identity} gives $\operatorname{cap}(S^\sigma_r)=F(r)$. For an arbitrary $r$-element downset $X$, Lemma~\ref{cc:global-lem-identity} gives
+\[
+\operatorname{cap}(X)=\sum_{v\in X}w(v)-r(r-1)\ge\sum_{i\le r}w_{(i)}-r(r-1)=F(r),
+\]
+because no $r$-element set has smaller score sum than the $r$ smallest scores.
+\end{proof}
+
+\section{Small cuts are downsets}\label{cc:global-sec-downset}
+
+\begin{lemma}[Direction lemma]\label{cc:global-lem-direction}
+Let $A\subseteq V$ induce a connected subgraph of $G$, and let $z\notin A$ be comparable to every element of $A$. Then either $z<a$ for all $a\in A$, or $a<z$ for all $a\in A$.
+\end{lemma}
+
+\begin{proof}
+Let $ab$ be an edge of $G[A]$, so $a\parallel b$. Suppose $z<a$ and $b<z$. Then $b<a$ by transitivity, a contradiction. The case $z<b$ and $a<z$ is symmetric. Hence the direction of the comparability between $z$ and an element of $A$ is the same at both ends of every edge of $G[A]$. Since $G[A]$ is connected, it is the same on all of $A$.
+\end{proof}
+
+\begin{lemma}[Disconnected case]\label{cc:global-lem-disconnected}
+Suppose $G$ is disconnected, with components $C_1,\dots,C_k$, where $k\ge 2$. For distinct components $C,D$, either $c<d$ for all $c\in C$, $d\in D$, or $d<c$ for all such pairs. The resulting relation on components is a strict total order. Its minimum component $C_{\min}$ is a downset of $P$ with $\emptyset\ne C_{\min}\subsetneq V$ and $\operatorname{cap}(C_{\min})=0$.
+\end{lemma}
+
+\begin{proof}
+Fix distinct components $C,D$ and let $c\in C$. There are no edges between components, so $c$ is comparable to every element of the connected set $D$. By Lemma~\ref{cc:global-lem-direction}, $c<D$ or $c>D$ (meaning below all, respectively above all, elements of $D$).
+
+Suppose $c,c'\in C$ are adjacent with $c<D$ and $c'>D$. Picking $d\in D$ gives $c<d<c'$, contradicting $c\parallel c'$. Since $G[C]$ is connected, the direction is the same for all of $C$. Hence $C<D$ wholly or $D<C$ wholly.
+
+The relation is irreflexive. Transitivity and antisymmetry follow from those of $P$. Totality was just shown. So it is a strict total order on the finitely many components and has a minimum $C_{\min}$.
+
+Let $v\in C_{\min}$ and $u<v$. If $u$ lay in a component $D\neq C_{\min}$, then $D<C_{\min}$ by the dichotomy, contradicting minimality. So $C_{\min}$ is a downset. It is nonempty and proper because $k\ge 2$, and $\operatorname{cap}(C_{\min})=0$.
+\end{proof}
+
+\begin{proposition}[Small minimum cuts are downsets]\label{cc:global-prop-downset}
+Suppose $G$ is connected and $\{X,Y\}$, with $Y=\overline X$, is a minimum cut with $\lambda:=\lambda(G)<\delta:=\delta(G)$. Then:
+\begin{enumerate}
+\item $G[X]$ and $G[Y]$ are connected;
+\item $|X|\ge\delta+1$ and $|Y|\ge\delta+1$;
+\item exactly one of $X,Y$ is a downset of $P$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Because $G$ is connected and $n\ge 2$, every cut has capacity at least $1$. In particular $\lambda\ge1$ and $\delta\ge 2$.
+
+\smallskip\noindent\emph{Step 1: both sides are connected.}
+Suppose $G[X]$ has components $X_1,\dots,X_k$ with $k\ge2$. There are no edges between different $X_i$, so the crossing edges of $X_i$ are exactly its edges to $Y$. Hence
+\[
+\sum_{i}\operatorname{cap}(X_i)=|E_G(X,Y)|=\lambda.
+\]
+Each $X_i$ is a cut of the connected graph $G$, so $\operatorname{cap}(X_i)\ge 1$. Then $\operatorname{cap}(X_1)\le\lambda-(k-1)<\lambda$, contradicting minimality. The same argument applies to $Y$.
+
+\smallskip\noindent\emph{Step 2: both sides are large.}
+Suppose $|X|=t$ with $1\le t\le\delta$. Each $x\in X$ has at most $t-1$ neighbours in $X$, hence at least $\delta-t+1$ neighbours in $Y$. So
+\[
+\lambda\ge t(\delta-t+1)=\delta+(t-1)(\delta-t)\ge\delta,
+\]
+a contradiction. Thus $|X|\ge\delta+1$, and likewise $|Y|\ge\delta+1$.
+
+\smallskip\noindent\emph{Step 3: a vertex without crossing edges.}
+At most $\lambda<\delta<|X|$ vertices of $X$ are incident to crossing edges. Hence some $s_0\in X$ satisfies $N(s_0)\subseteq X$. Then $s_0$ is comparable to every element of $Y$. Since $G[Y]$ is connected (Step~1), Lemma~\ref{cc:global-lem-direction} gives $s_0<Y$ or $s_0>Y$.
+
+In the second case, $s_0<Y$ holds in the dual $P^*$, which has the same incomparability graph. If we show that $X$ is a downset of $P^*$, then $X$ is an upset of $P$, so $Y$ is a downset of $P$. Hence we may assume without loss of generality that $s_0<y$ for every $y\in Y$, and we prove that $X$ is a downset of $P$.
+
+\smallskip\noindent\emph{Step 4: $X$ is a downset.}
+Suppose, for contradiction, that $w\in Y$, $v\in X$ and $w<v$.
+
+First we show that every neighbour $z\in N(w)\cap Y$ has a neighbour in $X$. Otherwise $z$ is comparable to every element of the connected set $X$ (Step~1), so $z<X$ or $z>X$ by Lemma~\ref{cc:global-lem-direction}.
+\begin{itemize}
+\item If $z<X$, then $z<s_0<w$, using $s_0<Y$.
+\item If $z>X$, then $z>v>w$.
+\end{itemize}
+In both cases $z$ is comparable to $w$, contradicting $zw\in E(G)$.
+
+For each $z\in N(w)\cap Y$ choose a crossing edge $e_z$ with $Y$-endpoint $z$. Also consider the $|N(w)\cap X|$ crossing edges at $w$ itself, whose $Y$-endpoint is $w$. All these edges are distinct, because their $Y$-endpoints are distinct, or they share the endpoint $w$ and have distinct $X$-endpoints. Therefore
+\[
+\lambda\ \ge\ |N(w)\cap Y|+|N(w)\cap X|\ =\ d(w)\ \ge\ \delta,
+\]
+a contradiction. Hence no element of $Y$ lies below an element of $X$, and $X$ is a downset.
+
+\smallskip\noindent\emph{Step 5: exactly one side is a downset.}
+Suppose both $X$ and $Y$ are downsets. A relation $x<y$ with $x\in X$, $y\in Y$ would violate that $Y$ is a downset. A relation $y<x$ would violate that $X$ is a downset. So every pair in $X\times Y$ is an edge, and
+\[
+\lambda=|X|\,|Y|\ge n-1\ge\delta,
+\]
+a contradiction.
+\end{proof}
+
+\section{Proof of Theorem~\ref{cc:global-thm-main}}\label{cc:global-sec-proof}
+
+\begin{lemma}[No ties at a local minimum of $F$]\label{cc:global-lem-notie}
+Let $2\le r\le n-2$ with $F(r)\le F(r-1)$ and $F(r)\le F(r+1)$. Then $w_{(r+1)}\ge w_{(r)}+2$.
+\end{lemma}
+
+\begin{proof}
+From the definition,
+\[
+F(r)-F(r-1)=w_{(r)}-2(r-1),\qquad F(r+1)-F(r)=w_{(r+1)}-2r.
+\]
+The hypotheses give $w_{(r)}\le 2(r-1)$ and $w_{(r+1)}\ge 2r$. Hence $w_{(r+1)}-w_{(r)}\ge 2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{cc:global-thm-main}]
+\emph{(a).} The first assertion is Corollary~\ref{cc:global-cor-prefix}. Every singleton and every $S^\sigma_r$ is a cut, so $\lambda(G)$ is at most the right-hand side of \eqref{cc:global-eq-formula}. For the reverse inequality we may assume $\lambda(G)<\delta(G)$.
+\begin{itemize}
+\item If $G$ is disconnected, then $\lambda(G)=0$. Lemma~\ref{cc:global-lem-disconnected} provides a downset $C_{\min}$ of some size $r\in[1,n-1]$ with capacity $0$. Corollary~\ref{cc:global-cor-prefix} then gives $F(r)\le 0=\lambda(G)$.
+\item If $G$ is connected, Proposition~\ref{cc:global-prop-downset} provides a minimum cut with a side $L$ that is a downset. Corollary~\ref{cc:global-cor-prefix} gives $F(|L|)\le\operatorname{cap}(L)=\lambda(G)$.
+\end{itemize}
+In both cases $\min_rF(r)\le\lambda(G)$, which proves \eqref{cc:global-eq-formula}.
+
+\smallskip
+\emph{(b).} By (a) and $\lambda(G)<\delta(G)$, the minimum in \eqref{cc:global-eq-formula} is attained by some $F(r)$, so $B\ne\emptyset$. Let $\{X,\overline X\}$ be a minimum cut. By Proposition~\ref{cc:global-prop-downset}, exactly one side, $L$, is a downset, and both sides have at least $\delta(G)+1$ elements. Hence
+\[
+\delta(G)+1\le r:=|L|\le n-\delta(G)-1.
+\]
+Corollary~\ref{cc:global-cor-prefix} gives
+\[
+\lambda(G)\le F(r)\le\operatorname{cap}(L)=\lambda(G).
+\]
+Therefore $r\in B$, which proves (i). Also, by Lemma~\ref{cc:global-lem-identity}, $\sum_{v\in L}w(v)=\sum_{i\le r}w_{(i)}$.
+
+So $L$ has the minimum possible score sum among $r$-element sets. Hence $w(x)\le w(y)$ for all $x\in L$ and $y\notin L$; otherwise exchanging $x$ and $y$ would lower the sum. Listing $L$ in nondecreasing score order, followed by $\overline L$ in nondecreasing score order, gives a score order $\sigma$ with $S^\sigma_r=L$. Hence
+\[
+\max_{x\in L}w(x)=w_{(r)},\qquad \min_{y\notin L}w(y)=w_{(r+1)}.
+\]
+
+Since $\delta(G)\ge 2$, we have $2\le r\le n-2$. Thus $r-1$ and $r+1$ lie in $[1,n-1]$, and $F(r\pm1)\ge\lambda(G)=F(r)$ because both are cut capacities by (a). Lemma~\ref{cc:global-lem-notie} gives $w_{(r+1)}\ge w_{(r)}+2$, which is (ii). Consequently:
+\begin{itemize}
+\item every $x\in L$ has $w(x)\le w_{(r)}$;
+\item every $y\notin L$ has $w(y)\ge w_{(r+1)}>w_{(r)}$.
+\end{itemize}
+That is, $L=T_r$, which is (iii).
+
+Conversely, let $r\in B$ and let $\sigma$ be any score order. By (a), $S^\sigma_r$ is a downset of capacity $F(r)=\lambda(G)$, so it is a minimum cut. By the forward direction, its unique downset side is its lower side. Since $S^\sigma_r$ itself is a downset, the lower side is $S^\sigma_r$, and the forward direction gives $S^\sigma_r=T_r$. In particular $T_r$ does not depend on $\sigma$.
+
+The map $r\mapsto\{T_r,\overline{T_r}\}$ is therefore well defined on $B$. It is surjective by the forward direction. It is injective because $|T_r|=r$. Finally, $T_r\subsetneq T_{r'}$ for $r<r'$ in $B$, since both are threshold sets of $w$ and they have different sizes.
+
+\smallskip
+\emph{(c).} By (b), each minimum cut has the form $\{T_r,\overline{T_r}\}$ with $T_r=\{v: w(v)\le w_{(r)}\}$. Two vertices of equal score are either both at most $w_{(r)}$ or both above it, so they lie on the same side.
+\end{proof}
+
+\section{Static algorithms}\label{cc:global-sec-static}
+
+\begin{theorem}[Static computation]\label{cc:global-thm-static}
+Let $P$ be a poset on $n\ge2$ elements and $G=G(P)$.
+\begin{enumerate}
+\item[\textup{(a)}] Given $p(v)$ and $q(v)$ for all $v$, one can compute $\lambda(G)$ in $O(n)$ time and $O(n)$ space. One can also compute a minimum cut, either a singleton or a score prefix, and list it in the same bounds. No adjacency information of $G$ is used.
+\item[\textup{(b)}] Suppose $P$ is given explicitly as a list of its $\bar m$ ordered comparable pairs, that is, as a transitive orientation of the complement of $G$. Then the same output is computed in $O(n+\bar m)$ time and $O(n)$ space beyond the input.
+\item[\textup{(c)}] Suppose $G$ is a permutation graph given by bijections $x,y:V\to\{1,\dots,n\}$ with
+\[
+uv\in E(G)\iff (x_u-x_v)(y_u-y_v)<0 .
+\]
+Then all scores are obtained in $O(n)$ time as $w(v)=x_v+y_v-2$. Moreover, $\lambda(G)$ and a minimum cut are computed in $O(n\log n)$ time and $O(n)$ space.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{(a).} The algorithm proceeds as follows.
+\begin{enumerate}
+\item Compute $d(v)=n-1-p(v)-q(v)$ and $w(v)=n-1+p(v)-q(v)$ for all $v$.
+\item Sort the vertices by score with a bucket sort over $\{0,\dots,2n-2\}$, which takes $O(n)$ time. This yields a score order $\sigma$.
+\item Compute $F(1),\dots,F(n-1)$ by prefix sums.
+\item Compute $\delta(G)$ and a vertex attaining it.
+\item By Theorem~\ref{cc:global-thm-main}(a), $\lambda(G)$ is the smaller of $\delta(G)$ and $\min_rF(r)$. Output the corresponding singleton or the prefix $S^\sigma_{r^*}$, where $F(r^*)$ is minimal. Both are cuts of the stated capacity by Corollary~\ref{cc:global-cor-prefix}.
+\end{enumerate}
+
+\emph{(b).} One pass over the list computes, for each $v$, $p(v)$ as the in-degree and $q(v)$ as the out-degree of $v$. This takes $O(n+\bar m)$ time and $O(n)$ space. Then apply (a).
+
+\emph{(c).} Define $u<v$ if and only if $x_u<x_v$ and $y_u<y_v$. This is a strict partial order, being the intersection of two linear orders. Two distinct elements are incomparable exactly when $(x_u-x_v)(y_u-y_v)<0$, so $G=G(P)$.
+
+Fix $v$. There are $x_v-1$ elements $u$ with $x_u<x_v$. Each satisfies either $y_u<y_v$, so $u<v$, or $y_u>y_v$, so $uv\in E$. Hence $v$ has $x_v-1-p(v)$ neighbours $u$ with $x_u<x_v$. Symmetrically, $v$ has $y_v-1-p(v)$ neighbours with $y_u<y_v$; these are exactly the neighbours with $x_u>x_v$. Adding the two counts,
+\[
+d(v)=x_v+y_v-2-2p(v),\qquad\text{hence}\qquad w(v)=d(v)+2p(v)=x_v+y_v-2.
+\]
+The scores, the score order and $F$ are therefore computed in $O(n)$ time.
+
+Only $\delta(G)$ requires the dominance counts $p(v)$. Scan the elements in increasing $x$ order, which is available directly from the ranks. Keep a Fenwick tree over $\{1,\dots,n\}$ marking the $y$-ranks seen so far. Then $p(v)$ is the number of marked ranks below $y_v$. This takes $O(n\log n)$ time and $O(n)$ space. Then $d(v)$, $\delta(G)$ and the output follow as in (a).
+\end{proof}
+
+\begin{remark}[Other implicit representations]\label{cc:global-rem-dominance}
+Theorem~\ref{cc:global-thm-main} applies to every poset. Whenever $p$ and $q$ can be obtained for all elements, the remaining work is $O(n)$ by Theorem~\ref{cc:global-thm-static}(a).
+
+For example, let $P$ be $n$ points of $\mathbb R^d$ under the strict product order. Then $p$ and $q$ are offline orthogonal dominance counts. For fixed $d$, these can be computed with range trees in $O(n\log^{d-1}n)$ time. Points with tied coordinates are allowed, provided the strict order relation is fixed by the chosen convention. Theorem~\ref{cc:global-thm-main} applies to whatever poset that convention defines.
+\end{remark}
+
+\section{Dynamic maintenance under relation edits}\label{cc:global-sec-dynamic}
+
+We fix the vertex set $V$, with $|V|=n\ge2$, and maintain a poset $P$ on $V$ under the following operations.
+\begin{itemize}
+\item $\textsc{Insert}(u,v)$. Precondition: $u\parallel v$ in $P$, and $P\cup\{(u,v)\}$ is transitive. The relation $u<v$ is added. In $G$, this deletes the edge $uv$ and specifies the orientation $u\to v$ of the new non-edge.
+\item $\textsc{Delete}(u,v)$. Precondition: $u<v$ in $P$, and $P\setminus\{(u,v)\}$ is transitive. The relation $u<v$ is removed. In $G$, this inserts the edge $uv$.
+\item $\textsc{Query}$. Return $\lambda(G(P))$.
+\end{itemize}
+An irreflexive transitive relation is a strict partial order, so the preconditions guarantee that $P$ remains a poset. The data structure does not verify the preconditions. It does not maintain transitive closures or transitive orientations, and it assumes that each update names the single ordered pair that changes.
+
+\begin{lemma}[Unit change of one entry of a sorted multiset]\label{cc:global-lem-shift}
+Let $s_1\le\dots\le s_n$ be the sorted list of a multiset $M$ of integers, and let $a\in M$.
+\begin{enumerate}
+\item Let $r=\#\{k: s_k\le a\}$. The sorted list of $(M\setminus\{a\})\cup\{a+1\}$ is obtained by replacing $s_r$ by $a+1$, and $s_r=a$.
+\item Let $r=1+\#\{k: s_k<a\}$. The sorted list of $(M\setminus\{a\})\cup\{a-1\}$ is obtained by replacing $s_r$ by $a-1$, and $s_r=a$.
+\end{enumerate}
+In both cases the two sorted lists differ only in position $r$.
+\end{lemma}
+
+\begin{proof}
+\emph{(1).} Positions $1,\dots,r$ hold exactly the entries that are at most $a$. Since $a\in M$, the largest of them is $a$, so $s_r=a$. Moreover $s_{r-1}\le a$ if $r>1$, and $s_{r+1}\ge a+1$ if $r<n$, because entries are integers. After replacing $s_r$ by $a+1$, the list is still nondecreasing, and it represents the new multiset. The sorted arrangement of a multiset is unique.
+
+\emph{(2).} Positions $1,\dots,r-1$ hold the entries smaller than $a$, so $s_{r-1}\le a-1$ if $r>1$. Since $a\in M$, $s_r=a$. Also $s_{r+1}\ge a$ if $r<n$. The same argument as in (1) applies.
+\end{proof}
+
+\begin{theorem}[Dynamic maintenance]\label{cc:global-thm-dynamic}
+There is a data structure with the following properties.
+\begin{itemize}
+\item It occupies $O(n)$ space.
+\item It is initialized in $O(n)$ time from the counts $p(v),q(v)$. With an explicit relation list as input, initialization takes $O(n+\bar m)$ time.
+\item It supports $\textsc{Insert}$ and $\textsc{Delete}$ in $O(\log n)$ worst-case time each, under the stated preconditions.
+\item It answers $\textsc{Query}$ exactly in $O(1)$ worst-case time.
+\end{itemize}
+After a query, a size $r^*$ attaining $\min_rF(r)$ and a vertex of minimum degree are available in $O(1)$ time. A minimum cut can be listed in $O(n)$ time.
+\end{theorem}
+
+\begin{proof}
+\emph{Stored data.} The structure stores the following.
+\begin{enumerate}
+\item The arrays $p,q,d,w$ indexed by vertices.
+\item A Fenwick tree $\Phi$ over the score domain $\{0,\dots,2n-2\}$, holding the multiplicity of each score value.
+\item A segment tree $\Sigma$ over leaves $r=1,\dots,n-1$, with lazy range additions. Each node stores the minimum of its leaves and a leaf attaining it. The invariant is that leaf $r$ holds $F(r)$ for the current score multiset.
+\item For each $k\in\{0,\dots,n-1\}$, a doubly linked list of the vertices of degree $k$, its length, and a pointer to the smallest nonempty $k$. This pointer equals $\delta(G)$.
+\end{enumerate}
+Initialization computes $d$ and $w$, sorts the scores by bucket sort, computes $F$, and builds $\Phi$, $\Sigma$ and the degree lists bottom-up. All of this takes $O(n)$ time.
+
+\emph{Effect of an edit.} Inserting $u<v$ increases $q(u)$ and $p(v)$ by one, and changes no other count. Therefore
+\[
+d(u),d(v)\ \text{decrease by }1,\qquad w(u)\ \text{decreases by }1,\qquad w(v)\ \text{increases by }1.
+\]
+Deleting $u<v$ reverses all four changes.
+
+\emph{Score changes.} We apply the two score changes one after the other. To change a score from $a$ to $a+1$:
+\begin{enumerate}
+\item compute $r=\#\{\text{scores}\le a\}$ with one prefix query on $\Phi$;
+\item if $r\le n-1$, add $+1$ to the leaves $r,\dots,n-1$ of $\Sigma$;
+\item update the multiplicities of $a$ and $a+1$ in $\Phi$.
+\end{enumerate}
+To change $a$ to $a-1$, use $r=1+\#\{\text{scores}<a\}$ and add $-1$ to the leaves $r,\dots,n-1$.
+
+By Lemma~\ref{cc:global-lem-shift}, the sorted list changes only at position $r$, and only by $\pm1$. Hence $\sum_{i\le j}w_{(i)}$ changes by $\pm1$ exactly for $j\ge r$. The subtracted term $j(j-1)$ is unchanged, so leaf $j$ of $\Sigma$ again holds the value of $F$ for the new multiset.
+
+$F$ is defined purely from the multiset of scores. Hence the invariant holds after the first change even though the intermediate multiset need not be the score multiset of any poset. Every intermediate score equals a score of the old poset or of the new one, so it lies in $\{0,\dots,2n-2\}$ and stays within the domain of $\Phi$. After both changes, the multiset is the score multiset of the new poset.
+
+\emph{Degree changes.} A degree change by $\pm1$ moves one vertex between adjacent lists in $O(1)$ time. The minimum pointer is updated in $O(1)$ time:
+\begin{itemize}
+\item after a decrease to value $k$, the new minimum is $\min(\delta,k)$;
+\item after an increase from $k$, the minimum changes only if $k=\delta$ and the list for $k$ became empty, in which case it becomes $k+1$; that list now contains the moved vertex.
+\end{itemize}
+
+\emph{Cost.} Each edit performs two Fenwick prefix queries, four Fenwick point updates, two lazy range additions and two degree moves. The total is $O(\log n)$ worst-case time.
+
+\emph{Queries.} By Theorem~\ref{cc:global-thm-main}(a), $\lambda(G)$ is the minimum of the degree pointer and the root minimum of $\Sigma$. Both are read in $O(1)$ time. The root also stores a leaf $r^*$ attaining $\min_rF(r)$, and the head of the minimum-degree list is a vertex of degree $\delta(G)$.
+
+\emph{Listing a minimum cut.} Suppose the prefix wins. Find the threshold $\theta=w_{(r^*)}$ by descending $\Phi$ in $O(\log n)$ time. Then scan $V$ once and output all vertices with $w<\theta$, followed by vertices with $w=\theta$, until $r^*$ vertices have been output. The result is $S^\sigma_{r^*}$ for some score order $\sigma$, so it is a minimum cut by Corollary~\ref{cc:global-cor-prefix}. The scan takes $O(n)$ time.
+\end{proof}
+
+The crossing edge set of a minimum cut can have size $\Theta(n)$ or larger. It is not produced within these bounds.
+
+\begin{corollary}[Adjacent swaps in a permutation representation]\label{cc:global-cor-swap}
+Let $G$ be a permutation graph represented by rank vectors $x,y$ as in Theorem~\ref{cc:global-thm-static}(c). Exchanging two elements that are adjacent in the $x$-order, or adjacent in the $y$-order, changes $G$ by a single edge. After $O(n\log n)$ initialization, $\lambda(G)$ is maintained in $O(\log n)$ worst-case time per such exchange, with $O(1)$ query time.
+\end{corollary}
+
+\begin{proof}
+Write $P=L_1\cap L_2$, where $L_1$ and $L_2$ are the linear orders by $x$ and by $y$. Exchanging the adjacent elements $a,b$ in $L_1$ changes the relative $L_1$-order of the pair $\{a,b\}$ only.
+\begin{itemize}
+\item If $a<b$ held in both orders, the pair becomes incomparable. This is $\textsc{Delete}(a,b)$.
+\item If $a$ preceded $b$ in $L_1$ but followed it in $L_2$, then afterwards $b<a$. This is $\textsc{Insert}(b,a)$.
+\end{itemize}
+All other pairs keep their status. The new relation is again an intersection of two linear orders, hence a poset, so the preconditions hold. The same holds for $L_2$.
+
+Initialization requires the counts, which Theorem~\ref{cc:global-thm-static}(c) computes in $O(n\log n)$ time. Updating the rank arrays costs $O(1)$ per exchange. Theorem~\ref{cc:global-thm-dynamic} completes the proof.
+\end{proof}
+
+\begin{remark}[What is not covered]\label{cc:global-rem-dynamic-scope}
+Relocating one vertex in a fixed-rank geometric representation generally changes many relations at once. The per-relation bound of Theorem~\ref{cc:global-thm-dynamic} therefore does not by itself give polylogarithmic vertex updates. The theorem also does not solve the problem of deciding whether an edit keeps the relation transitive, nor of maintaining a transitive orientation of a changing graph.
+\end{remark}
+
+\section{Single-edge sensitivity}\label{cc:global-sec-sensitivity}
+
+When $G$ is connected and $\lambda(G)<\delta(G)$, Theorem~\ref{cc:global-thm-main}(b) lists all minimum cuts as the nested sets $T_r$, $r\in B$. We use this list to decide the effect of perturbing a single edge. The perturbed graph is arbitrary: it is not required to be a cocomparability graph.
+
+\begin{theorem}[One-edge sensitivity]\label{cc:global-thm-sensitivity}
+Let $G=G(P)$ be connected with $\lambda=\lambda(G)<\delta(G)$. Fix a score order $\sigma$ and let $\rho(v)=\sigma^{-1}(v)$ be the rank of $v$. Given the scores, one can preprocess in $O(n)$ time and $O(n)$ space so that, for any distinct $u,v$ with $\rho(u)=i<j=\rho(v)$, the following hold.
+\begin{enumerate}
+\item[\textup{(a)}] If $uv\in E(G)$, then
+\[
+\lambda(G-uv)=\begin{cases}\lambda-1 & \text{if } B\cap[i,j-1]\ne\emptyset,\\ \lambda & \text{otherwise.}\end{cases}
+\]
+\item[\textup{(b)}] If $uv\notin E(G)$, let $G+uv$ denote $G$ with the edge $uv$ added. Then
+\[
+\lambda(G+uv)=\begin{cases}\lambda+1 & \text{if } B\subseteq[i,j-1],\\ \lambda & \text{otherwise.}\end{cases}
+\]
+The same formula holds for adding a parallel unit edge $uv$ when $uv\in E(G)$, with capacities counted with multiplicity.
+\end{enumerate}
+Each condition is tested in $O(1)$ time. Each query refers to the original graph $G$; queries are not composed.
+\end{theorem}
+
+\begin{proof}
+\emph{Preprocessing.} Compute $F$, $\lambda=\min_rF(r)$, the set $B$, the values $\min B$ and $\max B$, and the prefix counts $c(k)=|B\cap[1,k]|$ for $0\le k\le n-1$. Compute $\rho$ from a bucket sort. All of this takes $O(n)$ time.
+
+\emph{Which minimum cuts separate $u$ and $v$.} By Theorem~\ref{cc:global-thm-main}(b), the minimum cuts of $G$ are exactly the sets $T_r$ with $r\in B$, and $T_r=S^\sigma_r=\{\sigma(1),\dots,\sigma(r)\}$. Hence $T_r$ separates $u$ and $v$ if and only if $i\le r<j$. Consequently:
+\begin{itemize}
+\item some minimum cut separates $u,v$ if and only if $c(j-1)-c(i-1)>0$;
+\item every minimum cut separates $u,v$ if and only if $i\le\min B$ and $\max B\le j-1$.
+\end{itemize}
+Both tests take $O(1)$ time.
+
+\emph{(a).} For every cut $X$,
+\[
+\operatorname{cap}_{G-uv}(X)=\operatorname{cap}_G(X)-[X\text{ separates }u,v].
+\]
+Thus every cut of $G-uv$ has capacity at least $\lambda-1$, and some has capacity at most $\lambda$. A cut has capacity $\lambda-1$ in $G-uv$ exactly when it has capacity $\lambda$ in $G$ and separates $u$ and $v$. Such a cut is a minimum cut of $G$ that separates $u,v$, and we have characterized when one exists.
+
+\emph{(b).} For every cut $X$,
+\[
+\operatorname{cap}_{G+uv}(X)=\operatorname{cap}_G(X)+[X\text{ separates }u,v].
+\]
+Every cut has capacity at least $\lambda$. Every minimum cut of $G$ has capacity at most $\lambda+1$ in $G+uv$. Value $\lambda$ is attained exactly by the minimum cuts of $G$ that do not separate $u,v$. If every minimum cut of $G$ separates $u,v$, then every cut has integer capacity at least $\lambda+1$ in $G+uv$, and the old minimum cuts attain $\lambda+1$. The parallel-edge variant follows from the same identity.
+\end{proof}
+
+\begin{remark}\label{cc:global-rem-sensitivity-scope}
+The hypothesis $\lambda(G)<\delta(G)$ cannot simply be dropped from Theorem~\ref{cc:global-thm-sensitivity}. When $\lambda(G)=\delta(G)$, the minimum cuts include all singletons of minimum degree and may include further sets. In general these are not score prefixes, so the list $\{T_r\}_{r\in B}$ no longer describes all minimum cuts.
+\end{remark}
+
+\section{Scope and limitations}\label{cc:global-sec-scope}
+
+\par\smallskip\noindent\textbf{Unit capacities.}\quad  The cut identity (Lemma~\ref{cc:global-lem-identity}) counts pairs, and Steps~2 and~4 of Proposition~\ref{cc:global-prop-downset} compare numbers of crossing edges with degrees. All three arguments rely on unit capacities. No statement is made about cocomparability graphs with arbitrary edge weights.
+
+\par\smallskip\noindent\textbf{Global versus $s$--$t$ cuts.}\quad  Step~1 of Proposition~\ref{cc:global-prop-downset} compares a cut with the cut of one of its own components. This uses global minimality: a component of one side need not separate prescribed terminals. Local edge connectivities require a terminal-dependent adjustment. Section~\ref{cc:pair} derives the exact formula without assuming that all local cuts are ordinary prefixes.
+
+\par\smallskip\noindent\textbf{The case $\lambda=\delta$.}\quad  Formula \eqref{cc:global-eq-formula} holds unconditionally. The structural statements (b) and (c) of Theorem~\ref{cc:global-thm-main} are claimed only when $G$ is connected and $\lambda(G)<\delta(G)$. Both conditions are needed.
+\begin{itemize}
+\item Connectivity: if $G$ has at least three components, the components are totally ordered by Lemma~\ref{cc:global-lem-disconnected}. A middle component is a minimum cut of value $0$, but neither it nor its complement is a downset. So the minimum cuts are not nested in general.
+\item $\lambda<\delta$: when $\lambda(G)=\delta(G)$, singletons of minimum degree are minimum cuts and need not be score prefixes.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Input model.}\quad  Theorems~\ref{cc:global-thm-static}(b) and~\ref{cc:global-thm-dynamic} take the order relation, that is, a transitive orientation of the complement, as part of the input. Computing such an orientation from $G$ alone is a separate problem and is not addressed here.
+\section{Monotone unary cuts on incomparability graphs}
+\label{cc:unary-sec}
+
+\par\smallskip\noindent\textbf{Motivation.}\quad 
+A graph cut with vertex-product capacities and unary costs is a model of ``two-label segmentation''. In general, minimizing it requires a max-flow computation on the whole graph. Here we study the case where the graph is the incomparability graph of a poset and the normalized unary costs increase along the order. Then an optimal cut can be found by sorting one explicit score per vertex. The graph, which may have quadratically many edges, is never built.
+
+The argument has two steps.
+\begin{enumerate}
+\item A convexification step shows that some optimal set is an order ideal (downset). The fractional relaxation, projected onto the antitone cone, does not lose energy.
+\item On downsets the cut objective becomes a linear term minus a square. A tangent-line argument then shows that some score prefix is optimal.
+\end{enumerate}
+
+\subsection{Setting and main result}
+\label{cc:unary-subsec-setting}
+
+Let $P=(V,<)$ be a finite poset with $n=|V|$. Its \emph{incomparability graph} $G$ has an edge $uv$ ($u\neq v$) exactly when neither $u<v$ nor $v<u$. Each vertex $v$ carries a weight $\alpha_v>0$ and an arbitrary real unary coefficient $c_v$. The edge $uv\in E(G)$ has capacity $\alpha_u\alpha_v$. For $S\subseteq V$, the empty and full sets included, define
+\begin{equation}\label{cc:unary-eq-J}
+J(S)=\sum_{uv\in\delta_G(S)}\alpha_u\alpha_v+\sum_{v\in S}c_v .
+\end{equation}
+Write $h_v=c_v/\alpha_v$ for the \emph{normalized unary}. We also use
+\[
+M=\sum_{v}\alpha_v,\qquad
+p_v=\sum_{u<v}\alpha_u,\qquad
+q_v=\sum_{u>v}\alpha_u,\qquad
+b_v=M+p_v-q_v+h_v .
+\]
+Here $p_v$ is the predecessor mass of $v$, $q_v$ its successor mass, and $b_v$ its score. For $S\subseteq V$ put $m_S=\sum_{v\in S}\alpha_v$.
+
+A set $S$ is a \emph{downset} if $v\in S$ and $u<v$ imply $u\in S$. A vector $x\in\mathbb{R}^V$ is \emph{antitone} if $u<v$ implies $x_u\ge x_v$.
+
+\begin{theorem}[Monotone unary incomparability cut]\label{cc:unary-thm-main}
+Assume the normalized unary is order-preserving:
+\begin{equation}\label{cc:unary-eq-mono}
+u<v\ \Longrightarrow\ \frac{c_u}{\alpha_u}\le \frac{c_v}{\alpha_v}.
+\end{equation}
+Then $\min_{S\subseteq V}J(S)$ is attained at a downset. More precisely, fix any ordering $v_1,\dots,v_n$ of $V$ with $b_{v_1}\le\dots\le b_{v_n}$, and let $T_k=\{v_1,\dots,v_k\}$ for $0\le k\le n$. Then:
+\begin{enumerate}
+\item every $T_k$ is a downset, and
+\[
+J(T_k)=\sum_{v\in T_k}\alpha_v b_v-m_{T_k}^2 ;
+\]
+\item $\min_{S\subseteq V}J(S)=\min_{0\le k\le n}J(T_k)$.
+\end{enumerate}
+Given the values $p_v$ and $q_v$, an optimal set is computed with $O(n\log n)$ comparisons and arithmetic operations and $O(n)$ auxiliary space. The graph $G$ is never constructed.
+\end{theorem}
+
+For unit weights $\alpha\equiv 1$ the capacities are all $1$, $c$ is any order-preserving real vector, and $b_v=n+p_v-q_v+c_v$. In that case $J(S)=\sum_{S}b_v-|S|^2$. For each fixed cardinality $r$, the $r$ lowest scores are optimal, which gives an elementary alternative proof.
+
+\begin{corollary}[Pinned source and sink]\label{cc:unary-cor-st}
+Add two terminals $s,t$. The arcs are $s\to v$ with capacity $\sigma_v\ge 0$, $v\to t$ with capacity $\tau_v\ge0$, possibly $s\to t$, and the internal edges of $G$ with capacities $\alpha_u\alpha_v$. Let $S\subseteq V$ be the internal source side; $S=\emptyset$ and $S=V$ are allowed. The $s$–$t$ cut value equals
+\[
+J(S)+\sum_v\sigma_v+\mathrm{cap}(s,t)\qquad\text{with } c_v=\tau_v-\sigma_v .
+\]
+Hence, if $(\tau_v-\sigma_v)/\alpha_v$ is order-preserving, Theorem~\ref{cc:unary-thm-main} computes a minimum $s$–$t$ cut by score sorting. This holds in particular when $\tau/\alpha$ is order-preserving and $\sigma/\alpha$ is order-reversing, but monotonicity of the difference alone suffices.
+\end{corollary}
+
+\begin{proof}
+For $v\in S$ the arc $v\to t$ is cut. For $v\notin S$ the arc $s\to v$ is cut. Internal edges are cut exactly on $\delta_G(S)$. Therefore the cut value is
+\[
+\sum_{S}\tau_v+\sum_{V\setminus S}\sigma_v
+=\sum_S(\tau_v-\sigma_v)+\sum_V\sigma_v ,
+\]
+plus the internal cut and $\mathrm{cap}(s,t)$.
+\end{proof}
+
+\subsection{Projection intuition}
+\label{cc:unary-subsec-intuition}
+
+Relax $J$ to the convex energy on $[0,1]^V$
+\begin{equation}\label{cc:unary-eq-E}
+E(x)=\sum_{uv\in E(G)}\alpha_u\alpha_v|x_u-x_v|+\sum_v c_vx_v .
+\end{equation}
+Antitone vectors have downsets as their superlevel sets. So it suffices to move any minimizer into the antitone cone
+\[
+C=\{z\in\mathbb{R}^V:\ u<v\Rightarrow z_u\ge z_v\}
+\]
+without increasing $E$.
+
+The natural candidate is the nearest point $y$ of $C$ in the weighted norm $\|z\|_\alpha^2=\sum_v\alpha_vz_v^2$. The residual $x-y$ lies in the normal cone of $C$ at $y$. Monotonicity is used to show that a specific normalized subgradient $G$ of $E$ at $y$ satisfies the following: the direction $-G$ is feasible, that is, it stays in $C$ to first order. A normal vector and a feasible direction make an obtuse angle. This inequality, combined with convexity, is exactly the statement $E(x)\ge E(y)$.
+
+\subsection{Projection contracts the energy}
+\label{cc:unary-subsec-proj}
+
+\begin{lemma}[Projection stays in the cube]\label{cc:unary-lem-cube}
+For $x\in[0,1]^V$ let $y=\Pi_C(x)$ be the unique $\|\cdot\|_\alpha$-nearest point of $C$. Then $y\in[0,1]^V$ and $y$ is antitone. Moreover, for every $z\in C$,
+\begin{equation}\label{cc:unary-eq-VI}
+\langle x-y,z-y\rangle_\alpha\le 0 .
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+\emph{Existence and uniqueness.} The set $C$ is a nonempty closed convex cone and $\|\cdot\|_\alpha$ is a strictly convex Euclidean norm, so $y$ exists and is unique.
+
+\emph{Inequality \eqref{cc:unary-eq-VI}.} For $z\in C$ and $t\in[0,1]$ we have $y+t(z-y)\in C$. Hence
+\[
+f(t)=\|x-y-t(z-y)\|_\alpha^2
+\]
+is minimized over $[0,1]$ at $t=0$. Therefore $0\le f'(0)=-2\langle x-y,z-y\rangle_\alpha$.
+
+\emph{Cube.} Coordinatewise clipping $\kappa(z)_v=\min(1,\max(0,z_v))$ is nondecreasing in each coordinate, so $\kappa(y)\in C$. Since $x_v\in[0,1]$, we have $|\kappa(y)_v-x_v|\le|y_v-x_v|$ for every $v$. So $\kappa(y)$ is also a nearest point, and uniqueness gives $y=\kappa(y)\in[0,1]^V$.
+\end{proof}
+
+At $y\in C$ choose the subgradient of $E$ that uses $\operatorname{sign}(0)=0$ on every edge:
+\[
+g_v=\sum_{z\sim v}\alpha_v\alpha_z\operatorname{sign}(y_v-y_z)+c_v,
+\qquad
+G_v=\frac{g_v}{\alpha_v}=\sum_{z\sim v}\alpha_z\operatorname{sign}(y_v-y_z)+h_v .
+\]
+Here $z\sim v$ means $zv\in E(G)$. This $g$ is a valid subgradient of $E$ at $y$. Indeed, $(s,-s)$ with $s\in\partial|\cdot|(y_u-y_v)$ is a subgradient of $|y_u-y_v|$, the value $s=0$ is admissible at $0$, and subgradients add.
+
+\begin{lemma}[Active comparator tie inequality]\label{cc:unary-lem-tie}
+Assume \eqref{cc:unary-eq-mono} and $y\in C$. If $u<v$ and $y_u=y_v$, then $G_u\le G_v$.
+\end{lemma}
+
+\begin{proof}
+Let $t=y_u=y_v$. Since $u,v$ are comparable they are not adjacent. Split the neighbours of $u$ and $v$ into three groups.
+
+\emph{Common neighbours.} A common neighbour $z$ contributes $\alpha_z\operatorname{sign}(t-y_z)$ to both $G_u$ and $G_v$. These contributions cancel in $G_u-G_v$.
+
+\emph{Neighbours of $u$ only.} Let $z\sim u$ with $z\not\sim v$ (so $z\neq v$). Then $z$ is comparable to $v$. If $v<z$, then $u<v<z$, contradicting the incomparability of $u$ and $z$. Hence $z<v$, so $y_z\ge y_v=t$. Its contribution $\alpha_z\operatorname{sign}(t-y_z)$ to $G_u$ is therefore $\le 0$.
+
+\emph{Neighbours of $v$ only.} Symmetrically, let $z\sim v$ with $z\not\sim u$. Then $z<u$ would give $z<v$, so $u<z$ and $y_z\le y_u=t$. Its contribution to $G_v$ is $\ge0$.
+
+Combining the three groups with $h_u\le h_v$ gives $G_u-G_v\le h_u-h_v\le 0$.
+\end{proof}
+
+\begin{lemma}[Energy contraction]\label{cc:unary-lem-proj}
+Assume \eqref{cc:unary-eq-mono}. For every $x\in[0,1]^V$ and $y=\Pi_C(x)$ we have $E(y)\le E(x)$.
+\end{lemma}
+
+\begin{proof}
+\emph{Step 1: $-G$ is a feasible direction at $y$.} For $u<v$ write
+\[
+(y-\eta G)_u-(y-\eta G)_v=(y_u-y_v)-\eta(G_u-G_v).
+\]
+On tight pairs ($y_u=y_v$) this is $\ge0$ for all $\eta>0$, by Lemma~\ref{cc:unary-lem-tie}. On non-tight pairs $y_u-y_v>0$. There are finitely many such pairs, so the expression stays nonnegative for all sufficiently small $\eta>0$. Fix such an $\eta$; then $z=y-\eta G\in C$. The point $z$ may leave the cube, but $C$ is unbounded, so this is irrelevant.
+
+\emph{Step 2: obtuse angle.} Applying \eqref{cc:unary-eq-VI} to this $z$ gives $-\eta\langle x-y,G\rangle_\alpha\le 0$, that is,
+\[
+\sum_v g_v(x_v-y_v)=\langle G,x-y\rangle_\alpha\ge0 .
+\]
+
+\emph{Step 3: convexity.} By the subgradient inequality,
+\[
+E(x)\ge E(y)+\sum_v g_v(x_v-y_v)\ge E(y).
+\qedhere
+\]
+\end{proof}
+
+\subsection{Coarea: an optimal downset}
+\label{cc:unary-subsec-coarea}
+
+\begin{lemma}[Coarea]\label{cc:unary-lem-coarea}
+For $x\in[0,1]^V$ and $\theta\in[0,1]$ let $S_\theta=\{v:x_v>\theta\}$. Then
+\[
+E(x)=\int_0^1J(S_\theta)\,d\theta .
+\]
+If $x$ is antitone, every $S_\theta$ is a downset.
+\end{lemma}
+
+\begin{proof}
+\emph{Integral identity.} For $a,b\in[0,1]$,
+\[
+|a-b|=\int_0^1\bigl|\mathbf 1[a>\theta]-\mathbf 1[b>\theta]\bigr|\,d\theta,
+\qquad
+a=\int_0^1\mathbf 1[a>\theta]\,d\theta .
+\]
+Multiply by $\alpha_u\alpha_v$ and $c_v$ respectively and sum. The edge terms give the cut of $S_\theta$ and the unary terms give $\sum_{S_\theta}c_v$, so the integrand is $J(S_\theta)$. Signs of $c_v$ play no role, since each identity is exact.
+
+\emph{Downsets.} If $x$ is antitone, $v\in S_\theta$ and $u<v$, then $x_u\ge x_v>\theta$, so $u\in S_\theta$.
+\end{proof}
+
+\begin{proposition}[Optimal downset]\label{cc:unary-prop-downset}
+Under \eqref{cc:unary-eq-mono}, some downset $S^*$ (possibly $\emptyset$ or $V$) satisfies $J(S^*)=\min_{S\subseteq V}J(S)$.
+\end{proposition}
+
+\begin{proof}
+Let $S^\circ$ be a minimizer of $J$; it exists since $V$ is finite. Put $x=\mathbf 1_{S^\circ}$, so $E(x)=J(S^\circ)$. Let $y=\Pi_C(x)$. By Lemmas~\ref{cc:unary-lem-cube} and~\ref{cc:unary-lem-proj}, $y$ is antitone, lies in $[0,1]^V$, and satisfies $E(y)\le J(S^\circ)$.
+
+Apply Lemma~\ref{cc:unary-lem-coarea} to $y$:
+\[
+\int_0^1\bigl(J(S_\theta)-J(S^\circ)\bigr)\,d\theta=E(y)-J(S^\circ)\le 0 .
+\]
+The integrand is nonnegative and piecewise constant in $\theta$. Hence $J(S_\theta)=J(S^\circ)$ for almost every $\theta$. Any such $S_\theta$ is a downset by Lemma~\ref{cc:unary-lem-coarea}.
+\end{proof}
+
+\subsection{Score ordering on downsets}
+\label{cc:unary-subsec-score}
+
+\begin{lemma}[Closed form and strict score monotonicity]\label{cc:unary-lem-score}
+\begin{enumerate}
+\item For every downset $S$,
+\begin{equation}\label{cc:unary-eq-closed}
+J(S)=\sum_{v\in S}\alpha_vb_v-m_S^2 .
+\end{equation}
+\item Under \eqref{cc:unary-eq-mono}, $u<v$ implies $b_v-b_u\ge\alpha_u+\alpha_v>0$. Consequently every prefix $T_k$ of every score-sorted order is a downset.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Weighted degree.} The weighted degree of $v$ in $G$ is
+\[
+d_v=\alpha_v(M-\alpha_v-p_v-q_v),
+\]
+because the neighbours of $v$ are all vertices other than $v$, its predecessors and its successors.
+
+\emph{Internal edges.} The unordered pairs $\{u,v\}\subseteq S$ with $u\neq v$ have total weight $\tfrac12\bigl(m_S^2-\sum_S\alpha_v^2\bigr)$. Since $S$ is a downset, each comparable pair $u<v$ with $v\in S$ lies inside $S$. Counting comparable pairs by their larger element, they carry total weight $\sum_{v\in S}\alpha_vp_v$. Therefore the internal edge weight is
+\[
+w_G(S)=\tfrac12\Bigl(m_S^2-\sum_S\alpha_v^2\Bigr)-\sum_S\alpha_vp_v .
+\]
+
+\emph{Cut.} The weighted cut equals
+\[
+\sum_Sd_v-2w_G(S)=\sum_S\alpha_v(M+p_v-q_v)-m_S^2 .
+\]
+Adding $\sum_Sc_v=\sum_S\alpha_vh_v$ gives \eqref{cc:unary-eq-closed}.
+
+\emph{Score monotonicity.} If $u<v$, every predecessor of $u$ precedes $v$, and $u$ itself precedes $v$. So $p_v\ge p_u+\alpha_u$, and symmetrically $q_u\ge q_v+\alpha_v$. With $h_v\ge h_u$ this gives $b_v-b_u\ge\alpha_u+\alpha_v>0$.
+
+\emph{Prefixes.} In any nondecreasing score order, $u<v$ forces $b_u<b_v$, so $u$ is listed before $v$. Hence every prefix is a downset.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{cc:unary-thm-main}}
+\label{cc:unary-subsec-proofmain}
+
+\begin{proof}
+Part 1 is Lemma~\ref{cc:unary-lem-score}. For part 2 we show that some prefix is optimal.
+
+\emph{Tangent surrogate.} Let $S^*$ be the optimal downset from Proposition~\ref{cc:unary-prop-downset} and put $m^*=m_{S^*}$. Since $(m_S-m^*)^2\ge0$, the concave function $-m^2$ lies below its tangent at $m^*$:
+\[
+-m_S^2\le (m^*)^2-2m^*m_S ,
+\]
+with equality at $S=S^*$. Define, for arbitrary $S\subseteq V$,
+\[
+F(S)=(m^*)^2+\sum_{v\in S}\alpha_v(b_v-2m^*) .
+\]
+By \eqref{cc:unary-eq-closed}, $J(S)\le F(S)$ for every downset $S$, and $J(S^*)=F(S^*)$.
+
+\emph{The minimizing prefix.} Let $R=\{v:b_v<2m^*\}$. Since $\alpha_v>0$, $R$ minimizes $F$ over all subsets of $V$. Every vertex of $R$ has a strictly smaller score than every vertex outside $R$. So $R=T_k$ for $k=|R|$ in any score-sorted order, and in particular $R$ is a downset. Therefore
+\[
+J(R)\le F(R)\le F(S^*)=J(S^*)=\min_SJ .
+\]
+Hence $\min_kJ(T_k)\le\min_SJ$; the reverse inequality is trivial.
+
+\emph{Algorithm.} Compute $M$ in $O(n)$ and $b_v$ in $O(1)$ per vertex. Sort by $b$ in $O(n\log n)$. Then scan the prefixes, maintaining the cumulative sums $m_{T_k}$ and $\sum_{T_k}\alpha_vb_v$. Each $J(T_k)$ costs $O(1)$ by \eqref{cc:unary-eq-closed}, and the scan uses $O(n)$ space. Only the arrays $\alpha,c,p,q$ are used, never $E(G)$.
+\end{proof}
+
+\subsection{Remarks and scope}
+\label{cc:unary-subsec-remarks}
+
+\begin{remark}[Hard pins]\label{cc:unary-rem-pins}
+Let $A\subseteq V$ be a downset and $B\subseteq V\setminus A$ an upset. Assume \eqref{cc:unary-eq-mono}. Set
+\[
+W=\sum_{uv\in E(G)}\alpha_u\alpha_v+\sum_v|c_v|,\qquad K\min_v\alpha_v>W .
+\]
+Replace $c_v$ by $c_v-K\alpha_v$ on $A$ and by $c_v+K\alpha_v$ on $B$; call the new objective $J'$.
+
+\emph{The new unary is order-preserving.} The added normalized term ($-K$ on $A$, $0$ in between, $+K$ on $B$) is order-preserving because $A$ is a downset and $B$ an upset. Sums of order-preserving functions are order-preserving.
+
+\emph{Minimizers respect the pins.} For any $S$ put $S'=(S\cup A)\setminus B$. Then
+\[
+J'(S)-J'(S')=J(S)-J(S')+K\,m_{(S\cap B)\cup(A\setminus S)}>-W+W=0
+\]
+whenever $S\ne S'$. So every minimizer of $J'$ contains $A$ and avoids $B$. On such sets, $J'=J-Km_A$.
+
+\emph{Consequence.} Theorem~\ref{cc:unary-thm-main} applied to $J'$ solves $\min\{J(S):A\subseteq S,\ S\cap B=\emptyset\}$. In particular a single minimal element $s$ and a single maximal element $t$ can be pinned. For interior terminals $s,t$, forcing all of $\downarrow s$ and $\uparrow t$ is a genuinely stronger constraint and need not solve the original terminal problem.
+\end{remark}
+
+\begin{remark}[Scope]\label{cc:unary-rem-scope}
+\begin{itemize}
+\item \emph{Not a general mincut theorem.} Internal capacities must factor as $\alpha_u\alpha_v$, and the unary terms must satisfy \eqref{cc:unary-eq-mono}.
+\item \emph{Not the global cut problem.} With $c\equiv0$ the empty and full sets are trivially optimal. The nonempty proper global cut problem is not covered by this theorem.
+\item \emph{Several terminals.} Multiple pinned external terminals aggregate into the attachments $\sigma,\tau$ of Corollary~\ref{cc:unary-cor-st}. Only the order-preservation of $(\tau_v-\sigma_v)/\alpha_v$ is needed.
+\item \emph{Product orders.} For points in a fixed-dimensional product order, $p_v$ and $q_v$ are weighted orthogonal dominance sums. They can be supplied by standard dominance-query structures.
+\end{itemize}
+\end{remark}
+
+\begin{remark}[Other potentials]\label{cc:unary-rem-general}
+Lemmas~\ref{cc:unary-lem-tie} and~\ref{cc:unary-lem-proj} use only two facts:
+\begin{itemize}
+\item the chosen edge subgradient is odd and nondecreasing with value $0$ at $0$;
+\item normalized unary subgradients are order-preserving at equal arguments.
+\end{itemize}
+They therefore hold for any even convex pair potential $\varphi(y_u-y_v)$ shared by all edges, for example squared differences, together with such separable convex unary terms. In that generality, projection onto $C$ never increases the energy.
+
+The coarea step (Lemma~\ref{cc:unary-lem-coarea}) and the prefix formula \eqref{cc:unary-eq-closed}, however, are specific to absolute differences and linear unary costs.
+\end{remark}
+\section{An all-pairs edge-connectivity oracle}\label{cc:pair}
+Let $p_v,q_v$ denote the counts of strict predecessors and successors of $v$, respectively, $d_v=n-1-p_v-q_v$ its graph degree, and
+$x_v=n+p_v-q_v$ its score shifted by one. The graph is unweighted.
+\begin{theorem}\label{cc:pair-thm}
+Given the predecessor and successor counts, $O(n)$ preprocessing time and space suffice to answer any distinct-vertex minimum $s$--$t$ cut value in $O(1)$ time with a compact cut descriptor. In particular, define
+\[
+ h(z)=z^2+\sum_{v}\min(0,x_v-2z),\quad 0\le z\le n,
+ \qquad
+ g(x)=\min_{0\le z\le n}\{h(z)+|2z-x|\},
+\]
+on integer arguments. Then
+\[
+ \lambda(s,t)=\min\left(d_s,d_t,\min_{\min(x_s,x_t)\le x\le\max(x_s,x_t)}g(x)\right).
+\]
+For an implicit permutation graph the counts can be computed by two-dimensional dominance counting in $O(n\log n)$ time, without constructing its edges.
+\end{theorem}
+\begin{lemma}\label{cc:pair-ideal}
+Either $\lambda(s,t)=\min(d_s,d_t)$ or some minimum separating cut has one side a poset ideal.
+\end{lemma}
+\begin{proof}
+First suppose the graph is connected and $\lambda<\min(d_s,d_t)$. Choose a minimum cut $(S,T)$, $s\in S,t\in T$. Both induced shores are connected: moving any induced component not containing its terminal strictly improves the cut. There is an internal neighbor $s_0$ of $s$ with no edge to $T$. Otherwise charge a distinct crossing edge from each internal neighbor of $s$, in addition to crossing edges incident to $s$, obtaining $\lambda\ge d_s$. Similarly find $t_0$ with no edge to $S$.
+
+A vertex comparable with every vertex of an induced connected incomparability graph has a uniform comparison direction, by transitivity along its edges. Swap the names of the shores if necessary so that $s_0<t_0$. Then $s_0<T$ and $S<t_0$. Suppose $u\in T,v\in S$ with $u<v$. If an internal neighbor $z$ of $u$ has no crossing edge, it is comparable uniformly to $S$. Either $z<s_0<u$ or $u<v<z$, contradicting that $z$ is adjacent to $u$. Charging its internal neighbors and the crossing edges at $u$ gives $\lambda\ge d_u$. The symmetric argument yields $\lambda\ge d_v$. Thus neither terminal can occur in an inversion. The downset of $s$ lies in $S$ and the upset of $t$ lies in $T$ in the chosen orientation.
+
+Apply the monotone-unary cut result with unary cost $-K$ on the required downset, $+K$ on the forbidden upset, and zero elsewhere, where $K$ exceeds the number of graph edges. These costs are order-preserving; every optimum respects the feasible pins. The monotone-unary theorem gives an ideal cut of the same value.
+
+For disconnected graphs, distinct connected incomparability components are totally ordered (by the uniform-comparability argument). If the terminals lie in different components, an initial union of components separates at zero cost. Otherwise apply the connected case within their component and include all earlier components to extend an ideal.
+\end{proof}
+\begin{proof}[Proof of Theorem~\ref{cc:pair-thm}]
+For a subset $S$ of size $r$, let $I(S)$ count comparable pairs $u<v$ with $u\notin S,v\in S$. Counting internal comparable pairs yields
+\[
+ C(S)=\sum_{v\in S}(x_v-1)-r(r-1)-2I(S).
+\]
+Consequently the surrogate $H(S)=\sum_{v\in S}(x_v-1)-r(r-1)$ is an upper bound on the cut, with equality on an ideal. Lemma~\ref{cc:pair-ideal} implies
+\[
+ \lambda(s,t)=\min\{d_s,d_t,\min_{S\text{ separates }s,t}H(S)\}.
+\]
+We optimize this surrogate over all subsets, without explicitly enforcing the ideal condition. The identity $-r(r-1)=\min_{z=0}^n[z^2+(1-2z)r]$ permits interchange of the two finite minimizations. For fixed $z$, the unpinned minimum is $h(z)$. Assuming $x_s\le x_t$, forcing $s$ in and $t$ out adds
+\[
+ \max(0,x_s-2z)+\max(0,2z-x_t)=\operatorname{dist}(2z,[x_s,x_t]).
+\]
+This orientation is pointwise no more expensive than the reverse. Minimizing first over $z$ and then over the integer score coordinate $x$ proves the formula.
+
+All scores are integers between $1$ and $2n-1$. Counting buckets and prefix sums generate $h$ in linear time. Initialize $g(2z)=h(z)$ and other entries to infinity, then propagate minima with unit increments in both directions along the integer line. This computes the distance transform, retaining a minimizing $z$ per entry. A static linear-space, linear-preprocessing range-minimum structure gives constant-time pair values. If the degree term wins, return the corresponding singleton. Otherwise take the minimizing $z$ and select exactly the negative coefficients $x_v-2z<0$, forcing the chosen terminal in and the other out. Zero coefficients can be resolved arbitrarily. The actual cut cost is at most its surrogate, which is at most its tangent value $\lambda(s,t)$; since the cut separates the pair, equality follows. Thus the descriptor is a score threshold with at most two forced terminal exceptions.
+
+For a permutation representation with rank pair $(i,j)$, $x_v=i+j-1$; standard dominance counting supplies the degrees. No explicit graph edges need be listed.
+\end{proof}
+\begin{corollary}
+For fixed transitive orientation, an insertion or deletion of one comparability preserving transitivity can be supported in $O(\log n)$ worst-case time per update and per pair query, with $O(n)$ space.
+\end{corollary}
+\begin{proof}
+Maintain the array $h(z)$ in a lazy range-add tree storing minima of $h(z)$, $h(z)-2z$, and $h(z)+2z$, with their argmins. A score changes by one under a single comparability edit, and its contribution $\min(0,x_v-2z)$ changes by a signed unit on a suffix of integer $z$. The two changed scores and degrees therefore take $O(\log n)$ time to update. For ordered terminal scores $a,b$, evaluate the penalty-distance minimum by three range minima, on $2z<a$, $a\le2z\le b$, and $2z>b$.
+\end{proof}
+
+\section{Exact TV denoising on incomparability graphs}\label{cc:tv-sec}
+
+\par\smallskip\noindent\textbf{Motivation.}\quad 
+Total-variation denoising on a dense graph usually needs the edge list. Here the graph is the incomparability graph of a poset, and the observations are antitone. In this setting every level-set cut problem is solved by a prefix of a single fixed \emph{score order}. As a result, the whole TV problem reduces to one weighted isotonic regression along that order. Its cumulative-sum diagram has a closed form, $Y_j=X_j^2-B_j$, and this closed form is what makes a dynamic hull structure applicable. No novelty is claimed for isotonic regression, coarea, or parametric cuts taken individually. The graph-specific ingredient is the monotone-unary cut statement (Proposition~\ref{cc:tv-prop-downset}).
+
+\par\smallskip\noindent\textbf{Setting.}\quad 
+Let $P=(V,<)$ be a finite poset with $n=|V|$, and let $G$ be its incomparability graph: $uv\in E(G)$ iff $u\neq v$ and $u\parallel v$. Fix weights $\alpha_v>0$ and observations $y$ that are \emph{antitone}: $u<v\Rightarrow y_u\ge y_v$. Write
+\[
+M=\sum_v\alpha_v,\qquad p_v=\sum_{u<v}\alpha_u,\qquad q_v=\sum_{w>v}\alpha_w .
+\]
+The objective is
+\[
+E(x)=\sum_{uv\in E(G)}\alpha_u\alpha_v|x_u-x_v|+\tfrac12\sum_v\alpha_v(x_v-y_v)^2,\qquad x\in\mathbb R^V .
+\]
+For $S\subseteq V$ let $\alpha(S)=\sum_{v\in S}\alpha_v$ and $C(S)=\sum_{u\in S,\,w\notin S,\,u\parallel w}\alpha_u\alpha_w$. Define the \emph{score}
+\[
+b_v=M+p_v-q_v-y_v .
+\]
+If $u<v$, then $p_v\ge p_u+\alpha_u$, $q_u\ge q_v+\alpha_v$ and $y_u\ge y_v$, so $b_v-b_u\ge\alpha_u+\alpha_v>0$. Fix any tie-breaking among equal scores; this yields a total order $1,\dots,n$ in which $b$ is nondecreasing. Since comparable vertices have distinct scores, this order is a linear extension of $P$. Put
+\[
+X_j=\sum_{i\le j}\alpha_i,\qquad B_j=\sum_{i\le j}\alpha_i b_i .
+\]
+A \emph{prefix} is a set $P_r=\{1,\dots,r\}$ with $0\le r\le n$. Every prefix is a down-set of $P$.
+
+\begin{theorem}[Static exact solution]\label{cc:tv-thm-static}
+$E$ has a unique minimizer $x^\star$, and $x^\star$ is nonincreasing in the score order. Let $x^\star$ be listed in the score order and define
+\[
+z_i=2X_{i-1}+\alpha_i-b_i .
+\]
+Then $x^\star$ is the $\alpha$-weighted Euclidean projection of $z$ onto the cone $K=\{x_1\ge\dots\ge x_n\}$, which PAVA computes. Equivalently, $x^\star_i$ is the slope on $[X_{i-1},X_i]$ of the least concave majorant of the points $(X_j,Y_j)$, $j=0,\dots,n$, where
+\[
+Y_j=\sum_{i\le j}\alpha_i z_i=X_j^2-B_j .
+\]
+Given $p,q$, the algorithm runs in $O(n\log n)$ time and $O(n)$ space and never lists $E(G)$. Moreover,
+\[
+\min E=\tfrac12\Bigl(\sum_v\alpha_v y_v^2-\sum_v\alpha_v (x^\star_v)^2\Bigr).
+\]
+\end{theorem}
+
+\subsection{The monotone-unary cut problem}
+
+Let $c\in\mathbb R^V$ be \emph{order-preserving}: $u<v\Rightarrow c_u\le c_v$. Define
+\[
+F(S)=C(S)+\sum_{v\in S}\alpha_v c_v,\qquad s_v=M+p_v-q_v+c_v .
+\]
+As with $b$, the values $s$ strictly increase along comparabilities.
+
+\begin{lemma}[Cut formula]\label{cc:tv-lem-cutformula}
+Let $\widetilde F(S)=\sum_{v\in S}\alpha_v s_v-\alpha(S)^2$. Then $F\le\widetilde F$ on all subsets, with equality on down-sets.
+\end{lemma}
+
+\begin{proof}
+Let $X=\alpha(S)$. Write $U$ (respectively $D$) for the total weight $\sum\alpha_u\alpha_w$ over comparable pairs $u<w$ with $u\in S,\ w\notin S$ (respectively $w\in S,\ u\notin S$). Then
+\[
+C(S)=X(M-X)-U-D .
+\]
+In $\sum_{v\in S}\alpha_v(p_v-q_v)$, a comparable pair inside $S$ is counted once with each sign, so it cancels. The pairs crossing upward out of $S$ contribute $-U$ and those crossing downward contribute $+D$. Hence $\widetilde F(S)-F(S)=2D\ge0$, and $D=0$ exactly when $S$ is a down-set.
+\end{proof}
+
+\begin{lemma}[Strict prefix property]\label{cc:tv-lem-prefix}
+Every minimizer $S$ of $\widetilde F$ over all subsets of $V$ satisfies $S=\{v:s_v<2\alpha(S)\}$. In particular $S$ is a prefix of the $s$-order under every tie-breaking.
+\end{lemma}
+
+\begin{proof}
+Let $X=\alpha(S)$. For $u\in S$,
+\[
+\widetilde F(S\setminus u)-\widetilde F(S)=\alpha_u(2X-\alpha_u-s_u)\ge0 ,
+\]
+so $s_u\le 2X-\alpha_u<2X$. For $v\notin S$,
+\[
+\widetilde F(S\cup v)-\widetilde F(S)=\alpha_v(s_v-2X-\alpha_v)\ge0 ,
+\]
+so $s_v\ge 2X+\alpha_v>2X$.
+\end{proof}
+
+\begin{proposition}[Down-set minimizer; companion note \textsc{monotone-unary-incomparability-mincut}]\label{cc:tv-prop-downset}
+If $c$ is order-preserving, then $F$ attains its minimum over all subsets of $V$ at a down-set.
+\end{proposition}
+
+We use Proposition~\ref{cc:tv-prop-downset} as stated; its proof (a finite isotonic-projection argument) is the graph-specific ingredient and is given in the companion note.
+
+\begin{corollary}\label{cc:tv-cor-unary}
+If $c$ is order-preserving, then $\min_S F(S)=\min_r \widetilde F(P_r)$, the minimum taken over prefixes of any fixed tie-broken $s$-order. Every prefix attaining the right-hand side minimizes $F$.
+\end{corollary}
+
+\begin{proof}
+Let $D^\star$ be the down-set from Proposition~\ref{cc:tv-prop-downset}. Using Lemma~\ref{cc:tv-lem-cutformula} twice,
+\[
+\min F=F(D^\star)=\widetilde F(D^\star)\ge\min\widetilde F=\min_r\widetilde F(P_r)=\min_r F(P_r)\ge\min F .
+\]
+The middle equality is Lemma~\ref{cc:tv-lem-prefix}. The step $\widetilde F(P_r)=F(P_r)$ holds because prefixes are down-sets.
+\end{proof}
+
+\subsection{Coarea and nested levels}
+
+Let $L=\min_v y_v$ and $U=\max_v y_v$. Clipping every coordinate of $x$ into $[L,U]$ does not increase any $|x_u-x_v|$ and does not increase any fidelity term. Hence it suffices to minimize over $[L,U]^V$.
+
+For such $x$, put $S_t=\{v:x_v>t\}$. The coarea formula for graph TV (see \cite{Bach}) and $\tfrac12(x_v-y_v)^2=\tfrac12(L-y_v)^2+\int_L^{x_v}(t-y_v)\,dt$ give
+\begin{equation}\label{cc:tv-eq-coarea}
+E(x)=\kappa+\int_L^U F_t(S_t)\,dt,\qquad F_t(S)=C(S)+\sum_{v\in S}\alpha_v(t-y_v),
+\end{equation}
+where $\kappa=\tfrac12\sum_v\alpha_v(L-y_v)^2$ does not depend on $x$.
+
+The unary term $c_v=t-y_v$ is order-preserving because $y$ is antitone. Its score is $s_v=b_v+t$, so the score order is the same $b$-order for every $t$. By Corollary~\ref{cc:tv-cor-unary},
+\[
+\min_S F_t(S)=\min_r \phi_t(r),\qquad \phi_t(r)=B_r+tX_r-X_r^2 .
+\]
+
+\begin{lemma}[Nesting]\label{cc:tv-lem-nested}
+Let $t_1<t_2$, and let $r_k$ minimize $\phi_{t_k}$ for $k=1,2$. Then $r_2\le r_1$.
+\end{lemma}
+
+\begin{proof}
+Adding the inequalities $\phi_{t_1}(r_1)\le\phi_{t_1}(r_2)$ and $\phi_{t_2}(r_2)\le\phi_{t_2}(r_1)$ gives $(t_2-t_1)(X_{r_2}-X_{r_1})\le0$. Since every $\alpha_i>0$, the sequence $X$ is strictly increasing, so $r_2\le r_1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{cc:tv-thm-static}, existence and order]
+Let $r(t)$ be the largest minimizer of $\phi_t$. By Lemma~\ref{cc:tv-lem-nested}, $r(t)$ is nonincreasing, so it is piecewise constant with finitely many jumps. Define
+\[
+x_v=L+\bigl|\{t\in[L,U]:v\in P_{r(t)}\}\bigr| .
+\]
+Then $\{x>t\}=P_{r(t)}$ except at finitely many $t$. By \eqref{cc:tv-eq-coarea}, $E(x)=\kappa+\int_L^U\min_S F_t(S)\,dt$. This is a lower bound for $E(x')$ for every $x'\in[L,U]^V$, so $x$ is a global minimizer.
+
+The prefixes are nested, so $x$ is nonincreasing in the score order. The fidelity term is strictly convex and the TV term is convex, so the minimizer is unique; call it $x^\star$. Parametric nestedness of this kind is standard for submodular level problems \cite{Bach,Murota}. The point specific to this graph is that one order serves every level.
+\end{proof}
+
+\subsection{Reduction to one isotonic regression}
+
+\begin{lemma}[Linearized TV on the cone]\label{cc:tv-lem-linear}
+For $x\in K$,
+\[
+E(x)=\tfrac12\sum_i\alpha_i(x_i-z_i)^2+\mathrm{const}.
+\]
+\end{lemma}
+
+\begin{proof}
+The score order is a linear extension of $P$. Hence vertex $i$ has incomparable mass $X_{i-1}-p_i$ before it and $M-X_i-q_i$ after it. On $K$, every incomparable pair $i<j$ contributes $\alpha_i\alpha_j(x_i-x_j)$. Therefore
+\[
+\mathrm{TV}(x)=\sum_i\alpha_i\ell_i x_i,\qquad \ell_i=M+p_i-q_i-2X_{i-1}-\alpha_i .
+\]
+Completing the square gives $\sum_i\alpha_i\ell_ix_i+\tfrac12\sum_i\alpha_i(x_i-y_i)^2=\tfrac12\sum_i\alpha_i(x_i-(y_i-\ell_i))^2+\mathrm{const}$. Finally, $y_i-\ell_i=z_i$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{cc:tv-thm-static}, remaining claims]
+Since $x^\star\in K$, Lemma~\ref{cc:tv-lem-linear} shows that $x^\star=\Pi_K(z)$ in the $\alpha$-weighted inner product $\langle\cdot,\cdot\rangle_\alpha$. Weighted decreasing PAVA computes this projection in $O(n)$. Equivalently, the projection is given by the slopes of the least concave majorant of the cumulative-sum diagram. Telescoping $\alpha_i(2X_{i-1}+\alpha_i)=X_i^2-X_{i-1}^2$ gives $Y_j=X_j^2-B_j$.
+
+The total cost is $O(n)$ to compute $b$, $O(n\log n)$ to sort, and $O(n)$ to compute $X$, $z$ and run PAVA.
+
+For the optimal value, $K$ is a convex cone and $0,2x^\star\in K$. The projection inequality $\langle z-x^\star,w-x^\star\rangle_\alpha\le0$ for $w\in K$ therefore forces $\langle z-x^\star,x^\star\rangle_\alpha=0$. On $K$,
+\[
+E(x)=\tfrac12\sum\alpha x^2-\sum\alpha zx+\tfrac12\sum\alpha y^2 .
+\]
+Substituting $\sum\alpha zx^\star=\sum\alpha(x^\star)^2$ yields the stated value.
+\end{proof}
+
+\subsection{Dynamic maintenance}
+
+\par\smallskip\noindent\textbf{Model.}\quad 
+The parameters $n$ and $\alpha$ are fixed. Two kinds of update are allowed:
+\begin{itemize}
+\item \emph{Observation update}: change a single $y_v$, under the promise that $y$ stays antitone.
+\item \emph{Relation update}: insert or delete one supplied strict relation $u<v$, under the promise that the result is again a poset and $y$ stays antitone with respect to it.
+\end{itemize}
+An observation update changes only $b_v$. A relation update changes $p_v$ by $\pm\alpha_u$ and $q_u$ by $\pm\alpha_v$, hence only $b_v$ and $b_u$. Coordinate changes that alter many relations count as many updates. Updates of $\alpha$ are not supported.
+
+\begin{lemma}[Suffix affine maps]\label{cc:tv-lem-affine}
+Store the records $(\alpha_i,b_i)$ keyed by $(b_i,\mathrm{id})$, together with the points $(X_j,Y_j)$, $j=0,\dots,n$.
+\begin{itemize}
+\item Deleting the record $(a,b)$ at rank $k$ removes point $k$ and maps each later point by
+\[
+X'=X-a,\qquad Y'=Y-2aX'-a^2+ab .
+\]
+\item Inserting $(a,b)$ at rank $k$ duplicates point $k-1$ and maps the duplicate and all later points by
+\[
+X'=X+a,\qquad Y'=Y+2aX'-a^2-ab .
+\]
+\end{itemize}
+After either operation the points again satisfy $Y_j=X_j^2-B_j$.
+\end{lemma}
+
+\begin{proof}
+On the suffix, deletion gives $X'=X-a$ and $B'=B-ab$. Then
+\[
+Y'=(X-a)^2-B+ab=Y-2a(X'+a)+a^2+ab ,
+\]
+which is the stated formula. The insertion formula is the inverse computation.
+\end{proof}
+
+\begin{proposition}[Implicit affine bridge hull; see \cite{interval}]\label{cc:tv-prop-hull}
+There is a structure on an $X$-sorted point sequence with the following properties:
+\begin{itemize}
+\item It uses $O(n)$ space and supports point insertion, point deletion, and suffix maps $(X,Y)\mapsto(X+d,\,Y+aX+e)$ in $O(\log^2 n)$ worst-case time.
+\item It represents the upper hull through a balanced tree. Each node stores the bridge $(p,q)$ between the upper hulls of its children; its own hull is a retained prefix of the left hull, then the bridge, then a retained suffix of the right hull.
+\item Lazy affine tags compose.
+\end{itemize}
+\end{proposition}
+
+\begin{theorem}[Dynamic TV]\label{cc:tv-thm-dyn}
+Under the model above, the following bounds hold:
+\begin{itemize}
+\item Each update costs $O(\log^2n)$ worst-case time.
+\item A query for the fitted value $x^\star_v$ costs $O(\log^2n)$; it improves to $O(\log n)$ if bridge endpoints are stored in composed local coordinates.
+\item A query for $\min E$ costs $O(1)$.
+\item The space is $O(n)$.
+\end{itemize}
+\end{theorem}
+
+\begin{proof}
+\emph{Updates.} Each update is at most two record deletions followed by two insertions. By Lemma~\ref{cc:tv-lem-affine}, each of these is a point operation plus a suffix affine map. Proposition~\ref{cc:tv-prop-hull} handles each in $O(\log^2 n)$.
+
+\emph{Fitted-value queries.} By Theorem~\ref{cc:tv-thm-static}, $x^\star_v$ is the slope of the upper hull over gap $i=\mathrm{rank}(v)$, the gap between points $i-1$ and $i$. Find $i$ by order statistics in $O(\log n)$. Then descend from the root. At a node with bridge $(p,q)$:
+\begin{itemize}
+\item if $p<i\le q$, the bridge spans the gap, and its slope is the answer;
+\item if $i\le p$, descend into the left child;
+\item otherwise descend into the right child.
+\end{itemize}
+In the last two cases the relevant gap lies in a retained part of the child's hull, which the merge leaves unchanged. The tree has $O(\log n)$ height. Recovering coordinates through the composed tags costs $O(\log n)$ per step.
+
+\emph{Objective aggregate.} Augment every hull with its span $(\Delta X,\Delta Y)$ and with
+\[
+I=\sum_{\text{segments}}\frac{(\Delta Y)^2}{\Delta X}=\sum_i\alpha_i(x^\star_i)^2 .
+\]
+These aggregates are additive over consecutive segments, and dropping collinear interior vertices changes neither $I$ nor any slope. A tag $(d,a,e)$ leaves $\Delta X$ unchanged and replaces each $\Delta Y$ by $\Delta Y+a\Delta X$. Hence
+\[
+I'=I+2a\,\Delta Y+a^2\Delta X .
+\]
+A node's aggregate is the sum of three pieces: the aggregate of the retained prefix of the left hull, the bridge term, and the aggregate of the retained suffix of the right hull. A retained prefix or suffix aggregate is obtained along one root-to-leaf path in a child, using the stored full aggregates of the sides that are wholly kept. This takes $O(\log n)$. Each recomputed node therefore costs $O(\log n)$, and an update recomputes $O(\log n)$ nodes, for $O(\log^2 n)$ in total.
+
+\emph{Objective queries.} Maintain $\Sigma_y=\sum_v\alpha_vy_v^2$ in $O(1)$ per observation update; relation updates leave it unchanged. By Theorem~\ref{cc:tv-thm-static}, $\min E=\tfrac12(\Sigma_y-I_{\mathrm{root}})$, which is read in $O(1)$. This value is the full original energy, TV plus fidelity, not the shifted regression loss.
+\end{proof}
+
+\subsection{Scope extensions}
+
+\begin{theorem}[Common convex fidelity]\label{cc:tv-thm-convex}
+Let $\phi$ be differentiable and strictly convex, with $\phi':\mathbb R\to\mathbb R$ a bijection and inverse $\psi=(\phi')^{-1}$. Replace the fidelity term by $\sum_v\alpha_v[\phi(x_v)-y_vx_v]$. Let $r=\Pi_K(z)$ be the $\alpha$-weighted PAVA projection of the same vector $z$. Then the unique minimizer is $x^\star_i=\psi(r_i)$ in the score order.
+
+Consequently, the static algorithm and dynamic fitted-value queries remain valid, at the cost of one evaluation of $\psi$ per output value. No $O(1)$ objective query is claimed for general $\phi$.
+\end{theorem}
+
+\begin{proof}
+\emph{Clipping.} Clip into $[\min_v\psi(y_v),\max_v\psi(y_v)]$. Each fidelity term is convex with minimizer $\psi(y_v)$ inside this interval, so clipping does not increase it, and it does not increase TV.
+
+\emph{Score order.} The level unary is $c_v=\phi'(t)-y_v$, which is order-preserving, with score $b_v+\phi'(t)$; the order is again the $b$-order. The level objective becomes $\phi_t(r)=B_r+\phi'(t)X_r-X_r^2$. Since $\phi'$ is strictly increasing, the proof of Lemma~\ref{cc:tv-lem-nested} applies unchanged. As in the quadratic case, the minimizer lies in $K$ and minimizes
+\[
+g(x)=\sum_i\alpha_i[\phi(x_i)-z_ix_i]
+\]
+over $K$.
+
+\emph{KKT certificate.} The projection $r$ satisfies $\langle z-r,w\rangle_\alpha\le0$ for all $w\in K$. Moreover, on each maximal block where $r$ is constant, $\sum_{\text{block}}\alpha(z-r)=0$: shifting the whole block by $\pm\varepsilon$ keeps the vector in $K$. Since $\psi$ is increasing, $x=\psi(r)\in K$, and $x$ is constant on the blocks of $r$. Hence $\langle z-r,x\rangle_\alpha=0$.
+
+Now $\nabla g(x)_i=\alpha_i(\phi'(x_i)-z_i)=\alpha_i(r_i-z_i)$. For every $w\in K$,
+\[
+\langle\nabla g(x),w-x\rangle=-\langle z-r,w\rangle_\alpha+\langle z-r,x\rangle_\alpha\ge0 .
+\]
+So $x$ minimizes the convex function $g$ on $K$. Uniqueness follows from strict convexity.
+\end{proof}
+
+\par\smallskip\noindent\textbf{TV coefficient.}\quad 
+Let $\lambda>0$ multiply the TV term. Then the proofs above go through after the following replacements:
+\begin{itemize}
+\item the scores become $b_v=\lambda(M+p_v-q_v)-y_v$;
+\item the shifted target becomes $z_i=\lambda(2X_{i-1}+\alpha_i)-b_i$;
+\item the cumulative points become $Y_j=\lambda X_j^2-B_j$;
+\item in Lemma~\ref{cc:tv-lem-affine}, the terms $2aX'$ and $a^2$ are multiplied by $\lambda$.
+\end{itemize}
+A global change of $\lambda$ may reorder all scores, so it is not claimed as a fast update.
+\paragraph{AI assistance.} ChatGPT (GPT-6.2 and GPT-6.3 Astra) assisted the research and proof development; Claude Opus 5.5 helped write the exposition. The manuscript is intended for subsequent author review.
+\begin{thebibliography}{9}
+\bibitem{Backer2011} J. Backer. Separator orders in interval, cocomparability, and AT-free graphs. Discrete Applied Mathematics 159(8):717--726, 2011. \url{https://doi.org/10.1016/j.dam.2011.01.014}.
+\bibitem{Bach} F. Bach. Learning with Submodular Functions: A Convex Optimization Perspective. Foundations and Trends in Machine Learning, 2013.
+\bibitem{interval} X. Chen. Implicit Dynamic Edge Connectivity of Interval Graphs. Research manuscript, December 2026. \url{https://github.com/critno/algorithm-research-notes/tree/main/proper-interval-mincut}.
+\bibitem{Murota} K. Murota. Discrete Convex Analysis. SIAM, 2003.
+\end{thebibliography}
+\end{document}

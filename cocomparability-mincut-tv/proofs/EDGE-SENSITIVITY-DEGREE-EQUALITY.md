@@ -1,0 +1,40 @@
+
+# Exact one-edge sensitivity at the terminal-degree equality boundary
+
+Private supplement to ALL-PAIRS-EXTENSIONS-DYNAMIC-GH-SENSITIVITY.md.
+
+The earlier constant-query score sensitivity proof requires strict lambda<min(d_s,d_t). Equality cannot be handled by simply assuming all optimum-cut lattice extrema or crossed edges occur in ideal/singleton cuts. This note gives a structural substitute: exact one-edit sensitivity in nearlinear query time in an implicit permutation graph or linear explicit graph time, without a flow computation. It is not a constant-query equality-boundary oracle.
+
+## Star-saturated cuts
+Assume connected unit incomparability graph H(P), distinct s,t, and lambda=min(d_s,d_t)>0. For any equal-degree terminal p (d_p=lambda), call a shore A containing p **star-saturated at p** if:
+1. every vertex v in A other than p and not adjacent to p has no edges to V-A;
+2. every neighbor v of p in A has at most one edge to V-A.
+No restriction is imposed on p. For any such A separating s,t, its cut size is at most d_p: the direct edges from p to V-A contribute d_p-|N(p)∩A|, and each inner neighbor contributes at most one. Thus its cut is exactly lambda. In fact each inner neighbor contributes exactly one.
+
+For arbitrary additional pins (mandatory vertices in/out of A), test existence of a star-saturated cut by initializing A to all vertices except mandatory-out vertices (including the opposite terminal). Repeatedly remove any non-p vertex v outside N[p] that has >=1 neighbor outside A, or any v inside N(p) that has >=2 neighbors outside A. Do not remove p. These violations are monotone under shrinking A. Every star-saturated feasible set avoiding initial excluded vertices is contained in the current candidate at every step, since discarded vertices cannot lie in any such set. The final set is the unique maximum star-saturated candidate; feasibility iff all mandatory-in pins survived. Explicit graph implementation counts excluded neighbors while scanning outgoing incidences of each newly removed vertex: O(m+n). In a permutation graph, keep two dynamic orthogonal-reporting point sets: vertices with no reported excluded neighbor, and vertices with exactly one such neighbor and threshold 2; for each newly removed point, first enumerate incompatible points of the second set in its two incomparability quadrants and remove them, then enumerate its incompatible points of the first set, immediately remove threshold-1 vertices and move threshold-2 vertices to second. Remove queued points from working sets upon discovery, so no duplicate reports or double-hit from one seed. Each vertex is reported at most twice and each removed vertex generates two quadrant queries in each set. Standard range trees with mutable membership give O(n log^2 n) time and O(n log n) space, independently of graph density. Neighbor class N(p) determined by position test. More efficient orthogonal reporting may reduce logs.
+
+## Completeness of exceptional family
+Recall the anchor and inversion charge from ALL-PAIRS-SCORE-MINCUT-ORACLE.md. Every minimum s-t cut in a connected graph has both shores connected. If one shore lacks a noncrossing anchor, every vertex in that shore has some crossing. In particular its terminal p has every internal neighbor crossing. Summing direct crossings incident to p and one distinct crossing for each inner neighbor gives lambda>=d_p. Since lambda<=d_p, equality holds, p has degree lambda, and all the crossing edges are exactly the charged edges. This is a star-saturated cut at p.
+
+If both shores have anchors, orient them by the poset order as in the original proof, lower shore L and upper shore R. A comparable inversion u<v with u∈R,v∈L implies every inner neighbor of either inverted endpoint has a crossing (the noncrossing neighbor would be uniformly ordered to the opposite connected shore by its anchor; transitivity contradicts the neighbor adjacency). Consequently, if an inversion involves either terminal p, again lambda>=d_p with equality, and all cut edges are the direct p edges or one each from its internal neighbors. This shore is star-saturated at p.
+
+Otherwise the anchored orientation has no terminal inversion, and the stronger monotone pins (downset of lower terminal, upset of upper terminal) are feasible for this cut. The isotonic projection proof of the previous note therefore applies unchanged, without needing a strict degree bound: its sole use was to infer anchors and absence of terminal inversions. Equality of objective and projection energy implies threshold cuts with 0<theta<1 are all ideal optimum cuts; their extreme shores bracket the original cut (equal-valued blocks have their level equal to the mean of the original {0,1} values). In particular any vertex on a specified side of the original cut remains on that side in one extreme threshold cut. Also every crossing edge of the original cut crosses some ideal optimum cut, by the coarea/Bregman equality argument in the previous note. Both possible orientations are tested using the score tangents, allowing singleton optima independently. These observations suffice for the sensitivity tests below; they do not assert that every original cut itself is canonical.
+
+## Single-edge changes
+For deletion of an existing edge xy, lambda decreases (necessarily by 1) iff some original minimum cut crosses xy. If lambda<min terminal degree, use the earlier strict oracle. At equality, first test both canonical score orientations for an optimum ideal cut crossing xy and singleton cuts. If unsuccessful, for each equal-degree terminal p test star-saturation with the opposite terminal outside and (x inside,y outside) or (y inside,x outside). The structural family above and projection crossing preservation prove exactness.
+
+For insertion of an arbitrary absent edge xy, lambda increases (necessarily by 1) iff all original optimum cuts cross xy. At equality, if neither endpoint is an equal-degree terminal, a singleton terminal optimum does not cross it and lambda remains. If both terminals have degree lambda, then any insertion other than st cannot increase: at least one singleton optimum does not cross it. Edge st itself always increases. Thus the only nontrivial case is a unique equal-degree terminal p and insertion px to another nonterminal x. A cut preserving lambda exists iff x can be on p's shore in an optimum cut. Check canonical ideal extreme cuts and singleton cuts (if orientation reversed take appropriate complement); projection preserves this possible co-membership. Also test star-saturation at p with x mandatory-in. Exactness follows.
+
+Disconnected graph queries reduce to the connected component containing both terminals when they are connected (single insertion cannot change its internal mincut value unless both endpoints in that component; if one endpoint outside we can assign the entire outside component to the same side). For disconnected terminals lambda=0 and insertion increases iff its endpoints lie in their two specific components. Deletion never decreases zero.
+
+## Why simple canonical equality extension fails
+One connected n=8 example, vertices 0..7, poset comparabilities as listed:
+0<3,4,6,7; 1<3,4,5,6,7; 2<3,4,6,7; 3<4,6,7; 4<7; 5<6.
+Take s=6,t=7. Degrees (3,2,3,1,2,5,2,2). Minimum cuts (s shores, bitmasks) 64,80,127 all have size2; canonical ideals/singletons only 64,127. Edge 4--5 is crossed by 80 and by neither canonical cut. Thus deletion of this edge reduces lambda while canonical-only detection fails.
+
+Another connected example, relations:
+0<3,4,5,6,7; 1<2,4,7; 2<7; 3<4,5,6,7; 4<7; 5<6.
+For s=2,t=5, degrees (2,4,5,2,3,4,4,2), minimum value4, s shore masks95,223, canonical only223. Lattice intersection differs. This obstruction concerns possibly co-membership rather than just crossing-edge union.
+
+No polylogarithmic equality-boundary query is claimed. The star-saturation closure is monotone threshold-1/2 diffusion and may require examining many vertices. It does give a structural, exact flow-free algorithm and identifies the remaining problem for improving the oracle.
+
