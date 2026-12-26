@@ -4,7 +4,7 @@
 
 ## 本轮重点研究（2026 年 12 月 26 日）
 
-本轮新成果以五个课题为主：最小语法、动态 LZ77、带权树 k-center、CDAWG 编辑敏感度和动态区间重复结构。每个课题提供精确定理、研究背景、适用范围和完整证明；其他本轮成果收录于 [others](others/README.md)。未列为主要展示的研究方向统一迁入 others，原论文、证明与 Git 历史继续保留。
+本轮新成果以六个课题为主：最小语法、动态 LZ77、带权树 k-center、CDAWG 编辑敏感度、动态区间重复结构和确定性最坏时间的动态几何最近邻。每个课题提供精确定理、研究背景、适用范围和完整证明；其他本轮成果收录于 [others](others/README.md)。未列为主要展示的研究方向统一迁入 others，原论文、证明与 Git 历史继续保留。
 
 | 重点方向 | 摘要与完整证明 |
 | --- | --- |
@@ -13,6 +13,7 @@
 | 带权树 k-center（连续与离散线性） | [摘要与引言](weighted-tree-k-center/README.md) · [统一完整证明](weighted-tree-k-center/PROOF.md) |
 | CDAWG 单次及多次编辑敏感度 | [摘要与引言](cdawg-edit-sensitivity/README.md) · [单编辑证明](cdawg-edit-sensitivity/SINGLE-EDIT.md) · [多编辑证明](cdawg-edit-sensitivity/MULTI-EDIT.md) |
 | 动态区间重复结构：不同回文、不同平方串及最长重复子串 | [摘要与引言](dynamic-internal-repetition/README.md) · [论文 PDF](dynamic-internal-repetition/paper/main.pdf) · [完整证明](dynamic-internal-repetition/proofs/) · [全串平方与 Runs](dynamic-internal-repetition/global-runs/README.md) |
+| 完全动态二维最近邻与异色最近点对：确定性最坏多对数更新 | [摘要与引言](dynamic-nearest-neighbor/README.md) · [完整证明](dynamic-nearest-neighbor/PROOF.md) |
 
 ## 其他已有重点研究
 
