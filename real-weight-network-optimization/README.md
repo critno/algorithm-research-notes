@@ -29,6 +29,8 @@ T(N)=N\,2^{O(L^{3/4}(\log(L+2))^{1/4})}=N^{1+o(1)}.
 
 Matoya 的原始算法使用动态价格拟合、边过滤和二进制隔离，而不是逐步缩放原始输入费用。我们的主要额外机制是将连续分划放在同一组原点上，让组内误差相加、只在组间进行多层递归乘法；其次，把价格拟合推广为 \(c-Bp-\lambda t\)，新增一个全局标量通道而不逐边重写所有费用。归一化环流的最优极点与最优比率环对应，这便将平均环从单纯的匹配黑盒外推变成共同框架直接处理的优化问题。
 
+关于 SSSP 的已有近线性结果，Hair、George Z. Li、Jason Li 和 Zhang 在 [Bellman-Ford in Almost-Linear Time](https://arxiv.org/abs/2607.19346)（2026 年 7 月，定理 1.1）已经给出任意实权有向图的 Las Vegas 随机化精确近线性算法。因此这里的主要区别是确定性操作界及费用流归约中的负无穷标记，而非首次实现实权 SSSP 的精确近线性时间。
+
 ## 证明路线
 
 1. [第一阶段主证明](proofs/MAIN_PROOF.md)、[局部切割游戏](proofs/GAME_PRICE.md)、[修复](proofs/01_local/REPAIR.md)、[动态提升与保存割](proofs/DYNAMIC.md)、[受限算术](proofs/ARITHMETIC.md)、[联合进展](proofs/04_isolation/JOINT_PROGRESS.md)。
