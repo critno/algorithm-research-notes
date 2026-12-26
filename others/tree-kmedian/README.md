@@ -18,7 +18,7 @@ F(k)=\min_{|S|=k}\sum_{v\in V(T)}w_v\,d(v,S).
 
 ## 任意实边长的参数化新结果
 
-对于任意树、任意实数正边长、总整数需求 W，给定设施数 K，可在确定性 2^{O(K log(K+2))}(n+W) polylog(n+W+2) 时间精确求解；单位需求时 W=n，无树高度限制。允许 h 个任意实需求例外则多一个 2^h 因子。[完整证明](06-real-length-fpt-integer-demand.md) · [附录及边界](07-real-profile-addendum.md)。一般任意实需求的无例外 FPT 界尚未证明。
+对于任意树、任意实数正边长、总整数需求 W，给定设施数 K，可在确定性 2^{O(K log(K+2))}(n+W) polylog(n+W+2) 时间精确求解；单位需求时 W=n，无树高度限制。允许 h 个任意实需求例外则多一个 2^h 因子。[完整证明](06-real-length-fpt-integer-demand.md) · [附录及边界](07-real-profile-addendum.md)。利用 Naor–Schulman–Srinivasan 的确定性完美哈希族，还可把参数改为真正的单指数 \(2^{O(K)+h}(n+W)\operatorname{polylog}(n+W+2)\)。见[单指数补充](08-single-exponential.md)。一般任意实需求的无例外 FPT 界尚未证明。
 
 ## 证明建议阅读顺序
 1. [补参数与 Bellman 标签 DP](01-complement-label-dp.md)——局部距离见证、滑动最小、截断树背包。

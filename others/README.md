@@ -11,7 +11,9 @@
 | 树上精确 k-median 的全部基数轮廓与参数化算法 | [README](tree-kmedian/README.md) |
 | 固定基数加权抽样与稀疏 Gibbs 采样 | [README](exact-sparse-sampling/README.md) |
 | 内部前缀链查询和动态字典匹配计数 | [README](internal-prefix-dictionary-queries/README.md) |
-| 一般区间图的增量任意点对边连通度 | [README](general-interval-incremental-all-pairs/README.md) |
+| 一般区间图的增量任意点对边连通度与固定阈值在线算法 | [README](general-interval-incremental-all-pairs/README.md) |
+| 树上最大总距离选点：静态精确近线性、动态点奖励和可用性 | [README](tree-maxsum-dispersion/README.md) |
+| 小规模未知加法字典精确恢复：秩分支搜索 | [README](additive-dictionary-rank-search/README.md) |
 | 动态一维 Wasserstein 距离 | [README](dynamic-wasserstein/README.md) |
 | β-无环超图实权极小横截集 | [README](beta-acyclic-weighted-minimal-transversal/README.md) |
 | 随机稀疏 Rademacher 与二阶 chaos | [README](rademacher-masked-chaos/README.md) |
