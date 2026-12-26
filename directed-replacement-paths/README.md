@@ -1,9 +1,13 @@
-# Adaptive Algorithms for Directed Replacement Paths
+# 有向图替换路径的自适应算法
 
-[Paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex) · [Proof notes](proofs/)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [证明](proofs/)
 
-Given a directed graph with nonnegative real edge weights and a supplied simple shortest path, compute the shortest source-to-target distance after deleting each of its edges in turn. This is a basic exact fault-sensitivity problem, with classical fine-grained reductions and model-specific lower bounds. The 2018 integer minimum-weight clique hypothesis was refuted in October 2026; the manuscript cites this update.
+## 摘要
 
-An extremal shortest-attachment inversion interval at each vertex determines which failures require an internal shortest-path search. The total vertex and edge incidence of these intervals bounds the work, with additional filtering by certified upper bounds. Independent exact algorithms use pivots, local SCCs, ordered separator width, nested rank boundaries, and the number of distinct heads of positive reduced-weight arcs. These are adaptive structural guarantees, rather than a universal subquadratic result.
+给定非负实数边权的有向图及一条已知的简单最短路，依次删除这条路的每条边，求删除后的精确源汇最短路。这是基本的故障敏感性问题，已有细粒度复杂性归约及特定计算模型的下界。2018 年的整数最小权团假设在 2026 年 10 月被推翻，正文引用了这一进展。
 
-The PDF includes the mathematical proofs and primary references. The proof notes preserve the derivations of each method.
+## 方法与重要性
+
+对每个顶点，利用极端最短路附着点确定一个倒序区间，标出哪些故障需要额外的内部最短路搜索。所有这些区间涉及的点、边总数控制算法开销，并可用已认证的上界进一步筛选。另外给出基于枢轴、局部强连通分量、有序分隔宽度、嵌套排名边界及正约化权弧的不同终点数量的精确算法。这些是依赖实际图结构的自适应保证，并非一般图的统一次二次时间界。
+
+PDF 含数学证明和原始文献引用；证明目录保留各方法的完整推导。

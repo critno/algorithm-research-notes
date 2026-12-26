@@ -1,12 +1,12 @@
 # 多资源组合优化与最小范数路径
 
-**正式论文 / Manuscript：** [Near-Linear Multi-Resource Shortest Paths with an Exact Objective（PDF）](paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [论文说明](paper/README.md)
+**正式论文：** [精确目标值的近线性多资源最短路（PDF）](paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [论文说明](paper/README.md)
 
-## Abstract / 摘要
+## 摘要
 
 研究同时具有多个加性资源限制的组合优化问题，以及由资源向量或选中元素权值列表定义的范数目标。针对一般有向图，最新研究给出确定性单源全目标算法：在每个预算允许 \(1+\varepsilon\) 倍放宽时，价格不超过严格可行的原最优值，时间为 \(C^d\varepsilon^{-2d-O(1)}(m+n\log n)\operatorname{poly}(d,L)\)。另一条双准则算法取消对权值数量级的算术运算次数依赖；普通单预算 RSP 的时间为 \(\widetilde O((m+n)/\varepsilon^2)\)。此外，任意单调对称的物理边权范数取得匹配的黑盒查询精度指数。
 
-## Introduction / 引言
+## 引言
 
 经典最短路只优化一个加性代价。若同时约束耗时、价格、能耗等多个资源，最优路径需要在多个坐标间权衡；即使一个预算，Restricted Shortest Path（RSP）已是 NP-hard。传统舍入 DP 容易在资源维数、精度或数值范围上产生很大的开销。另一方面，[Chen、Li、Rabani、Zhang（ICALP 2025）](https://doi.org/10.4230/LIPIcs.ICALP.2025.50) 将一般最小范数优化与若干预算约束联系起来，使多预算算法成为处理范数问题的通用工具。
 

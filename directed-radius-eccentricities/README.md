@@ -1,17 +1,20 @@
-# Additive certificate-sensitive algorithms for directed eccentricities
+# 有向图离心率的加性证书敏感算法
 
-[Formal paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex)
 
-Compute exact radius and every out-eccentricity of a directed graph with arbitrary nonnegative real arc weights. Rather than running shortest paths from every vertex, adapt to a small collection of witnesses that certify the answers.
+## 摘要
 
-- Exact radius and lexicographically least center in near-linear graph time times the unknown lexicographic basis size.
-- All exact eccentricities in expected soft-O((b_L+b_U+1)(n+m)) time, where b_L and b_U are the sizes of smallest tight lower/upper certificates.
-- An exact minimum tight upper certificate can be recovered from the sink SCCs of the tight-edge graph in O(n+m) time after eccentricities are known.
-- Approximate certificates with factors alpha and beta give certified upper estimates within alpha² beta of true eccentricities, with the same additive dependence on approximate certificate sizes.
+给定任意非负实数弧权的有向图，求精确半径及所有顶点的出离心率。算法不从每个顶点单独跑最短路，而是利用少量能够证明答案正确的见证点。
 
-The algorithm is Las Vegas; the output is always correct. Infinite eccentricities are handled through the SCC condensation. Its key ingredient is sampled set cover plus a monotone procedure for ruling out expensive upper-certificate hubs, improving certificate dependence from a product to a sum in the stated model.
+- 精确半径及字典序最小的中心：近线性图时间乘以未知的字典序基大小。
+- 所有精确离心率：期望软 O((b_L+b_U+1)(n+m)) 时间，其中 b_L 和 b_U 分别为最小紧下界、紧上界证书的大小。
+- 已知离心率后，可以在 O(n+m) 时间内从紧边图的汇强连通分量恢复精确最小紧上界证书。
+- 对近似因子为 α 和 β 的证书，可得到不超过真实离心率 α²β 倍的可认证上界，时间仍对近似证书大小作加性依赖。
 
-The paper builds on Dragan–Ducoffe–Habib–Viennot's certificate framework (SODA 2025, revised January 2026), with citations and exact scopes. The complete mathematical proof note is included.
+算法是 Las Vegas 型，输出始终精确。无穷离心率由强连通分量缩点处理。核心是采样集合覆盖与单调排除昂贵上界证书中心的方法，在上述模型下把证书大小的乘积依赖改为加性依赖。
 
-AI-assisted research and drafting: ChatGPT GPT-6.2 Astra and Claude Opus 5.5.
+## 引言与重要性
 
+本研究建立在 Dragan、Ducoffe、Habib、Viennot 的证书框架（SODA 2025，2026 年 1 月修订）上，论文包含相关引用、精确适用范围和完整数学证明。
+
+AI 辅助研究与写作：ChatGPT GPT-6.2 Astra、Claude Opus 5.5。

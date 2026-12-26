@@ -1,13 +1,13 @@
-# All-Hop Shortest Paths in Core-Sparse Monge Graphs
+# 核心稀疏 Monge 图的所有边数限制最短路
 
-[Manuscript (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex)
 
-## Abstract
+## 摘要
 
-We study fixed-source exact-hop paths with real weights in a concave Monge forward DAG, represented by a first row, neighboring weights and kappa nonzero adjacent mixed differences. A deterministic O((N+kappa) log³ N)-time, O((N+kappa) log² N)-space build supports every destination and exact hop count, with O(log N) value and hop-range maximum queries and O(h log N) witnesses. The output mixed-difference matrix may itself be dense. We maintain persistent hop profiles and one-crossing winner envelopes instead of explicitly building the output core.
+考虑凹 Monge 前向 DAG 上的固定源点、恰好指定边数的实权路径。输入由第一行、相邻位置边权及 κ 个非零相邻混合差分表示。确定性预处理 O((N+κ) log³ N) 时间、O((N+κ) log² N) 空间，支持所有终点及任意恰好边数的最优值查询和边数区间最大值查询，时间均为 O(log N)；恢复 h 条边的方案用 O(h log N) 时间。输出矩阵的混合差分可能是稠密的，因此我们用持久化边数轮廓和单交点获胜函数的包络，避免直接构造输出核心。
 
-## Introduction and significance
+## 引言与重要性
 
-Classic Monge shortest-path algorithms are designed for a single specified hop count; the recent Chi–Lian fixed-link algorithm is near-linear for each such count. Our data structure serves all counts and destinations from one sparse input. The same argument supports streaming, monotone staircase legality, all cardinalities of nonnegative weighted interval stabbing and weighted independent sets in proper interval graphs. A nested-edge exchange criterion yields O((N+M) log² N) time for explicitly listed arcs, and a column-convex partial Monge matrix admits an exact minimum-core completion. A signed-core parameterized extension and conditional MinConv lower bounds delimit the general interval and signed stabbing settings.
+经典 Monge 最短路算法通常针对单个指定边数；Chi–Lian 近期的固定边数算法对每个指定值是近线性的。这里一次建立稀疏输入的查询结构，支持所有边数和终点。同一论证也支持流式、单调阶梯合法域、非负带权区间刺穿与真区间图加权独立集的所有基数。嵌套边交换判据给出显式弧情况下 O((N+M) log² N) 算法，列凸部分 Monge 矩阵还允许精确最小核心补全。带符号核心的参数化推广和 MinConv 条件下界划定了一般区间与带符号刺穿的边界。
 
-The paper presents complete proofs of these results. The proof note additionally contains a bounded-cross-core extension to arbitrary sources and destinations. No near-linear claim is made for unrestricted signed cores or general interval graphs.
+论文包含完整证明；证明笔记中另有适用于任意源汇点的有界交叉核心推广。不主张无约束带符号核心或一般区间图的近线性算法。

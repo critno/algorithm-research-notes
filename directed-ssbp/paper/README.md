@@ -1,9 +1,9 @@
-# Directed Single-Source Bottleneck Paths in Double-Logarithmic Time per Edge
+# 每条边双对数时间的有向单源最宽路
 
-[Read the 44-page English manuscript](main.pdf) · [LaTeX entry point](main.tex)
+[44 页英文论文](main.pdf) · [LaTeX 源码入口](main.tex)
 
-The manuscript organizes the graph algorithm, priority-chain accounting, reverse recovery, the short-seed clock sample, and the full weighted-sequence implementation into one exposition. It gives the research bound of expected O(n+m log log(n+2)) time and linear space, using O(log log(n+2)) random bits. The sharper form after merging parallel arcs is stated in the paper. The complete accelerated implementation has not yet been independently benchmarked; the earlier proof notes remain available in this directory's parent.
+论文将图算法、优先级链计费、反向恢复、短随机种子取样时钟及完整带权序列实现统一组织起来。给出期望 O(n+m log log(n+2)) 时间和线性空间的研究结果，使用 O(log log(n+2)) 个随机位。正文还陈述合并平行弧后更精细的形式。完整加速实现尚未经独立性能测试，早期证明仍保存在上一级目录。
 
-Author: Xiangle Chen, Tsinghua University. Research and manuscript preparation used ChatGPT and Claude Opus, as disclosed in the manuscript. Source and PDF are provided together.
+作者：陈翔乐（Xiangle Chen），清华大学。研究与写作使用 ChatGPT 和 Claude Opus，论文中作了相应披露。源文件与 PDF 一同提供。
 
-Rebuild with `tectonic main.tex` or an ordinary LaTeX toolchain supporting the packages listed in `main.tex`.
+使用 `tectonic main.tex` 或支持 main.tex 所列宏包的一般 LaTeX 工具链重建。

@@ -1,13 +1,13 @@
-# Minimum Mean Cycle
+# 最小平均权环
 
-[Manuscript (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex)
 
-## Abstract
+## 摘要
 
-Conditional on the exact near-linear real-weight bipartite matching result of Matoya (Hexagon 2612.06996v1), we give a Las Vegas strongly polynomial algorithm for minimum mean cycle with arbitrary real arc costs in expected O_epsilon((n+m)^(3/2+epsilon)) operations, for every fixed epsilon > 0. The result covers nonnegative polynomially bounded integer transit times with positive total transit time on every directed cycle. The external matching preprint reports a Lean development; we have not replayed it independently.
+以 Matoya（Hexagon 2612.06996v1）任意实数权二分图匹配的精确近线性时间结果为条件，给出任意实数弧代价最小平均权环的 Las Vegas 强多项式算法。对每个固定 ε>0，期望 O_ε((n+m)^(3/2+ε)) 次运算。该结论还覆盖非负且关于 n 多项式有界的整数通行时间，要求每个有向环的总通行时间为正。外部匹配预印本报告了 Lean 形式化，本研究尚未独立复现。
 
-## Introduction and significance
+## 引言与重要性
 
-The classical Karp algorithm takes O(nm) time, quadratic on sparse graphs. Our approach obtains a relative-gap certificate from matching, uses weak expander decomposition to sample low-congestion cycle witnesses, and prunes arcs with multiplicative progress. A final small feedback vertex set permits exact slope-rank localization without dependence on real weight precision.
+经典 Karp 算法时间为 O(nm)，在稀疏图上为二次时间。这里从匹配构造相对差距证书，利用弱扩张分解采样低拥塞的环见证，再以乘法进展剪去弧。最终利用小反馈顶点集做精确斜率秩定位，避开实数边权精度依赖。
 
-The [complete manuscript](paper/main.pdf) contains the main proof. The `proofs/` directory contains the intermediate expander and pruning lemmas, slope-rank proof and audit, and scoped companion extensions. The 5/3 exponent companion allows real transit times with bounded intrinsic scale ratio; the 3/2 dictionary extension requires fixed-dimensional real features and bounded integer coefficients. Arbitrary real transit times without these restrictions are not covered. No unconditional optimality claim is made.
+[完整论文](paper/main.pdf) 含主证明。proofs 目录含扩张、剪枝引理、斜率秩证明与核验及有限制的推广。5/3 指数的补充版本允许实数通行时间，但内在尺度比例有界；3/2 字典推广需要固定维实数特征及有界整数系数。不覆盖无此限制的任意实数通行时间，也不主张无条件最优性。

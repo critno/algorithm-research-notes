@@ -1,22 +1,26 @@
-# Faster Minimum-Cost Arborescences with Real Weights
+# 更快的实数权最小代价树形图
 
-**Abstract.** We study exact minimum-cost spanning arborescence in directed graphs with arbitrary real arc costs. The algorithm reduces the problem to an implicit metric over zero-cover terminals, implements metric-ball contractions on one persistent physical reversed graph, and maintains candidate offers by lazy leftist heaps. With a localized packed prefix-search engine, the resulting deterministic running time is O(n + m sqrt(log n) (log log n)^(1/4)); a simpler alternative is O(n + m sqrt(log n log log n)). The cost model uses exact real additions, subtractions, comparisons and ordinary word operations on combinatorial metadata.
+## 摘要
 
-**Introduction and significance.** Classical minimum-cost arborescence has an O(m + n log n) algorithm that also works for real weights. Recent directed shortest-path results improve that sorting barrier, and Hajiaghayi and Mittal ([Hexagon 2612.03177v1](https://hexagonmath.org/2612.03177v1)) developed a ball-contraction framework for integer weights. This manuscript adapts that framework to real costs using zero-cover metric closure, stability of already-settled physical vertices under unequal dual shifts, and lazy binary heap access. It uses the localized prefix primitives of [Duan et al.](https://doi.org/10.4230/LIPIcs.ICALP.2026.81) and [Hu and Song](https://arxiv.org/abs/2611.36521v1).
+研究任意实数弧代价的有向图上精确最小代价生成树形图。算法将问题归约到零权覆盖终端的隐式度量上，在同一持久的真实反向图中实现度量球收缩，并用惰性左偏堆维护候选代价。使用局部打包前缀搜索引擎时，确定性运行时间为 O(n + m sqrt(log n) (log log n)^(1/4))；较简单版本为 O(n + m sqrt(log n log log n))。计算模型允许精确实数加减、比较及组合元数据上的普通字操作。
 
-- [Paper (PDF)](paper/main.pdf)
-- [LaTeX source](paper/main.tex)
-- [Metric balls, shared graph, and heap accounting](METRIC-BALL-LEFTIST-PROOF.md)
-- [Localized packed-prefix engine](PACKED-PREFIX-APPENDIX.md)
+## 引言与重要性
 
-This is a minimum-cost optimization problem; the arborescence Gray-code project in the separate directed-arborescence folder concerns enumeration, not optimization. The manuscript develops the real-weight bound; the stronger exponent relies on the localized packed-prefix engine, and its full integration remains a research proof. We do not assert a linear unrestricted word-RAM algorithm.
+经典最小代价树形图已有 O(m+n log n) 算法，适用于实数权。近期有向最短路结果突破了排序障碍；Hajiaghayi 和 Mittal（[Hexagon 2612.03177v1](https://hexagonmath.org/2612.03177v1)）为整数权开发了球收缩框架。本稿利用零覆盖度量闭包、已永久确定的真实顶点在不等对偶平移下的稳定性及惰性二叉堆访问，将其推广到实数权，并使用 [Duan 等](https://doi.org/10.4230/LIPIcs.ICALP.2026.81) 和 [Hu、Song](https://arxiv.org/abs/2611.36521v1) 的局部前缀技术。
 
-## Further results and proof material (December 26, 2026)
+- [论文 PDF](paper/main.pdf)
+- [LaTeX 源码](paper/main.tex)
+- [度量球、共享图和堆计费的证明](METRIC-BALL-LEFTIST-PROOF.md)
+- [局部打包前缀引擎](PACKED-PREFIX-APPENDIX.md)
 
-- [Original real-weight ball-contraction proof](REAL-ARBORESCENCE-PROOF.md): the simpler deterministic bounds, explicit primal–dual certificates, and the original prefix accounting.
-- [Density-sensitive extension](DENSITY-IMPROVEMENT.md): a separate proof candidate specialized to the density-dependent prefix costs.
-- [Precise relation to SSSP](ARBORESCENCE-SSSP-EQUIVALENCE.md): a logarithmic-round reduction to full nonnegative SSSP, and the converse using an all-root arborescence-cost profile. This is not an equal-time equivalence with a single ordinary rooted arborescence call.
-- [Edge sensitivity and exchange cycles](ARBORESCENCE-EDGE-SENSITIVITY-EXCHANGE.md): an exact transformation of optimum-tree single-edge stability into shortest cycles in a sparse, nonnegative exchange graph, plus one-edge updates using a maintained split certificate.
-- [Bounded residual integer costs](BOUNDED-INTEGER-LINEAR.md): a separate restricted result, not general linear-time integer arborescence.
+这里研究的是最小代价优化问题；另一个 directed-arborescence 目录研究树形图 Gray Code 枚举，不是优化。本稿给出实数权时间界，更强的指数依赖局部打包引擎，其完整整合仍是研究证明；不主张一般 word-RAM 线性算法。
 
-The [paper](paper/main.pdf) and its two principal supporting notes above remain the primary reading path. The additions retain their precise assumptions and proof status. In particular, breaking the sorting factor is distinct from proving a linear bound for arbitrary word-size integers.
+## 进一步结果与证明（2026 年 12 月 26 日）
+
+- [原始实数权球收缩证明](REAL-ARBORESCENCE-PROOF.md)：较简单的确定性界、显式原始—对偶证书和原始前缀计费。
+- [密度敏感推广](DENSITY-IMPROVEMENT.md)：针对密度依赖的前缀代价的独立候选证明。
+- [与单源最短路的精确关系](ARBORESCENCE-SSSP-EQUIVALENCE.md)：经过对数轮调用归约到完整非负 SSSP，并用所有根的树形图代价向量作反向归约。这并不是一次普通固定根树形图调用与 SSSP 的等时等价。
+- [边敏感性与交换环](ARBORESCENCE-EDGE-SENSITIVITY-EXCHANGE.md)：把最优树的单边稳定性精确归约为稀疏非负交换图中的最短环，并利用维护的分割证书进行单边修改。
+- [有界整数残量代价](BOUNDED-INTEGER-LINEAR.md)：独立的受限结果，而非一般整数树形图线性时间算法。
+
+建议先读 [论文](paper/main.pdf) 和上方两篇主证明。扩展保留各自精确的模型假设与证明状态；突破排序因子不等同于证明任意字长整数上的线性界。

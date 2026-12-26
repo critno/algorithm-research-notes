@@ -1,17 +1,20 @@
-# Fully Dynamic Lyndon Factorization in Deterministic Polylogarithmic Time
+# 确定性多对数时间的完全动态 Lyndon 分解
 
-**Abstract.** Maintain a string of length at most N under arbitrary single-character insertions, deletions and substitutions. The deterministic worst-case update time is O(log³ N log* N). The longest Lyndon factor and factor count are available in O(1), selection in O(log N), and internal substring factorization in O(log³ N log* N) with subsequent output-sensitive reporting. The paper also derives canonical rotations, primitive power roots, range full-suffix minima, implicit Lyndon-tree navigation, and least periods no greater than half the substring length. A binary-alphabet cell-probe reduction gives an Ω(log N/log log N) amortized lower bound for global factor-count queries.
+## 摘要
 
-**Importance and approach.** The grouped-factor concatenation lemma is classical ([Urabe et al., CPM 2018](https://doi.org/10.4230/LIPIcs.CPM.2018.19)); [Amir et al.](https://arxiv.org/abs/1804.08731) used it in a fully dynamic square-root-time structure. Here persistent balanced lists store only relative factor lengths and exponents. A balanced character rope updates a logarithmic number of summaries, using exact dynamic LCE for comparisons. Persistent sharing is charged to current tree nodes, not a history of edits. The Lyndon-tree/Cartesian equivalence is classical and is credited separately.
+维护长度至多 N 的字符串，支持任意单字符插入、删除和替换，确定性最坏更新时间为 O(log³ N log* N)。最长 Lyndon 因子及因子数可 O(1) 查询；按秩选择 O(log N)；任意子串的内部 Lyndon 分解用 O(log³ N log* N) 时间，再按输出规模报告。论文还进一步处理规范循环移位、原根、区间完整后缀最小值、隐式 Lyndon 树导航及不超过子串长度一半的最小周期。二元字母表下，cell-probe 归约给出全局因子计数查询的 Ω(log N/log log N) 摊还下界。
 
-- [Paper PDF](paper/main.pdf)
-- [LaTeX source](paper/main.tex)
-- [Detailed research proofs and optional extensions](proof-notes/)
-- [C++ reference prototype](dynamic_lyndon_demo.cpp) (Monte Carlo hash-based implementation, not the deterministic LCE backend; see the reproduction README in proof-notes).
+## 引言与重要性
 
-The deterministic single-character theorem is the main manuscript. The block-edit and faster randomized-handle variants have distinct model and space assumptions and are recorded as companion proofs.
+分组 Lyndon 因子的合并引理是经典结果（[Urabe 等，CPM 2018](https://doi.org/10.4230/LIPIcs.CPM.2018.19)）；[Amir 等](https://arxiv.org/abs/1804.08731) 将它用于完全动态的平方根时间数据结构。这里通过持久化平衡列表，仅存储相对长度及重复次数。在平衡的字符串 Rope 上，每次修改仅更新对数个摘要，使用精确动态 LCE 做比较。持久化共享的空间按当前树节点而非修改历史计费。Lyndon 树与笛卡尔树的等价性也是经典结果，正文另行注明出处。
 
+- [论文 PDF](paper/main.pdf)
+- [LaTeX 源码](paper/main.tex)
+- [详细证明及可选扩展](proof-notes/)
+- [C++ 参考原型](dynamic_lyndon_demo.cpp)：Monte Carlo 哈希实现，不是确定性 LCE 后端；复现说明见证明目录。
 
-## Faster deterministic alternative (December 26 update)
+主论文是确定性的单字符修改定理。块修改及更快的随机化版本有不同的模型和空间假设，作为附加证明单独保留。
 
-Section 9 of the revised 32-page manuscript gives exact block edits and internal queries in deterministic log^(2+o(1)) N worst-case time, with fixed-capacity O(N polylog N) space. It uses full-string order comparisons and a deterministic dictionary. The original point-edit theorem and O(n) live LF-record bound remain intact; the faster bound has a different space guarantee. Complete supporting proofs are in the proofs directory.
+## 更快的确定性版本（12 月 26 日更新）
+
+修订后的 32 页论文第 9 节给出确定性 log^(2+o(1)) N 最坏时间的精确块修改与内部查询，固定容量下空间 O(N polylog N)。方法使用完整字符串顺序比较及确定性字典。原有单字符定理和 O(n) 活跃 LF 记录界保持不变；更快的时间界具有不同的空间保证。完整支撑证明见 proofs 目录。

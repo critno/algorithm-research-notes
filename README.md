@@ -17,3 +17,5 @@
 | 确定性实矩阵乘法检验 | [摘要与引言](matrix-product-verification/README.md) | [arXiv:2611.34814](https://arxiv.org/abs/2611.34814) |
 
 历史链接入口：[minnorm-path](minnorm-path/README.md)。
+
+- [其他研究结果](others/README.md)

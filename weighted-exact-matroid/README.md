@@ -1,12 +1,11 @@
-# Weighted Proximity and Sensitivity for Exact Matroid Optimization
+# 精确拟阵优化中的带权接近性与敏感性
 
-[Paper (PDF)](paper/main.pdf) · [LaTeX](paper/main.tex) · [Proof notes](proofs/)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [证明](proofs/)
 
-## Abstract
+## 摘要
 
-Given arbitrary real rewards and bounded integer resource labels of dimension d, an exact resource target change of L1 size Delta permits recentering an optimal basis within (1+dB)^O(d)(1+Delta) Hamming distance. An optimal vertex of the exact-constraint LP has an exact optimum within (1+dB)^O(d). This holds for arbitrary matroids, without representability. A related theorem treats separable concave resource utilities under a single local edit.
+给定任意实数收益与 d 维有界整数资源标签（界 B），若精确资源目标改变，L1 距离为 Δ，则存在新最优基，与原最优基的 Hamming 距离不超过 (1+dB)^O(d)(1+Δ)。精确约束 LP 的一个最优顶点，与某个精确最优解的距离至多 (1+dB)^O(d)。对任意拟阵成立，不要求可表示性。另一个相关定理处理单次局部修改下的可分凹资源效用。
 
-## Why this matters
+## 引言与重要性
 
-Exact bounded statistics occur in spanning trees and other matroid optimization problems. Proximity bounds let algorithms restrict their search to a small neighborhood of a relaxed or previous optimum. These results extend the unweighted feasibility proximity and sensitivity problem of Eisenbrand, Rohwedder and Węgrzycki (FOCS 2024) to arbitrary real optimization weights. A singly exponential proximity radius is not itself a singly exponential optimizer. The additional proof notes record algorithmic and kernel developments separately.
-
+生成树等拟阵优化问题常有小范围精确统计条件。接近性界令算法只需在 LP 松弛解或前一次最优解的小邻域内搜索。这里将 Eisenbrand、Rohwedder、Węgrzycki（FOCS 2024）的无权可行接近性与敏感性问题推广到任意实数优化权重。单指数的接近半径本身并不意味着单指数优化算法；附加证明单独记录算法和核化进展。

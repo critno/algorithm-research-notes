@@ -1,11 +1,11 @@
-# Score Formulas for Edge Connectivity and Total Variation on Incomparability Graphs
+# 不可比图上的边连通度与全变差的分数公式
 
-[Paper PDF](paper/main.pdf) · [LaTeX](paper/main.tex) · [Complete proof notes](proofs/)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [完整证明](proofs/)
 
-## Abstract
+## 摘要
 
-Unit incomparability graphs admit exact global and all-pairs edge-mincut formulas using only each vertex's predecessor and successor counts. Once those counts are known, linear preprocessing gives constant-time pair-cut values and compact cut descriptors. With fixed transitive orientation, individual comparability edits and pair queries take logarithmic time. The weighted monotone-unary problem reduces to score prefixes and total variation denoising reduces to a single isotonic regression.
+单位容量的不可比图，其全局最小割与任意两点间最小边割都能由每个顶点的前驱、后继数量精确表示。已知这些数量时，线性预处理即可支持常数时间点对割值查询，并给出紧凑的割描述。固定传递定向后，单次可比关系修改和点对查询均为对数时间。带权单调一元优化可归约为分数前缀，全变差去噪则可归约为一次保序回归。
 
-## Introduction
+## 引言与重要性
 
-Dense permutation or cocomparability graphs are often supplied by orders instead of explicit edges. Exact edge connectivity normally requires graph structure; here an integer score and a terminal-dependent distance transform recover the full pairwise connectivity. The proof notes also include subsequent genuine Gomory–Hu tree construction, sensitivity, fixed-rank transpositions, and permutation-graph vertex-separator extensions. The weighted edge theorem has explicit hypotheses; it does not assert the unit pair-cut identity for arbitrary weighted graphs.
+稠密的排列图或余可比图（不可比图）经常直接给出顺序而非显式边表。一般精确边连通度算法需要处理图结构，本方法只使用整数分数和依赖终端的距离变换，就可恢复任意点对的连通度。证明还包含之后得到的真正 Gomory–Hu 树构造、敏感性分析、固定秩交换与排列图点割推广。带权边定理有明确前提，不把单位容量公式直接推广到任意带权图。

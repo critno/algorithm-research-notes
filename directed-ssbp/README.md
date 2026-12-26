@@ -1,12 +1,12 @@
-# Directed Single-Source Bottleneck Paths (SSBP)
+# 有向单源最宽路（SSBP）
 
-**Formal English manuscript:** [PDF (44 pages)](paper/main.pdf) | [LaTeX source and rebuild notes](paper/README.md). Research provenance and implementation scope are documented in the paper directory.
+**正式英文论文：** [PDF（44 页）](paper/main.pdf) · [LaTeX 源码及编译说明](paper/README.md)。研究来源和实现范围见论文目录。
 
-## Abstract / 摘要
+## 摘要
 
 给定有向图、源点 \(s\) 与任意可比较容量，求每个顶点的 \(\max_{P:s\leadsto v}\min_{e\in P}w(e)\)。研究稿通过动态块合并、最大出口链和随机阈值调度，给出期望 \(O(n+m+m'\log\log(n+2))\) 时间、\(O(n+m)\) 字空间的算法；\(m'\) 为去重后的边数。其中的关键接口是带权序列的切拼与摊还计费（证明稿第 6–8 节及[完整补证](proof-support/WEIGHTED-SEQUENCE-COMPLETION.md)）。
 
-## Introduction / 引言
+## 引言
 
 最宽路是最短路的 max–min 对应问题，刻画一条路上最弱环节所能达到的最大容量。它不仅用于网络的瓶颈优化，也是研究传统优先队列、排序障碍与图结构的经典模型。[Duan–Lyu–Wu–Xie（ICALP 2018）](https://arxiv.org/abs/1808.10658) 的随机算法打破了经典 Dijkstra 式界，稀疏有向图中进一步缩小对数因子是自然的算法设计目标。这里研究的是单源到所有点、任意实数容量的精确问题，而非单个源汇对。
 

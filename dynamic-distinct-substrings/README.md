@@ -1,20 +1,23 @@
-# Dynamic counting of distinct substrings
+# 动态维护本质不同子串的数量
 
-[Formal paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex)
 
-Maintain the number of distinct nonempty substring words of a text under edits. In contrast to enumerating occurrences or storing a suffix tree, count each different word just once.
+## 摘要
 
-For a known fixed capacity N and polynomial-size integer alphabet:
+维护字符串在修改之后本质不同的非空子串数量。不同于统计出现次数或维护一棵后缀树，这里相同的子串只计一次。
 
-- Exact deterministic amortized O(log⁵ N polyloglog N) per character edit.
-- Exact deterministic amortized O(log⁶ N polyloglog N) per block copy, cut, deletion or uniform assignment in the rope variant.
-- O(1) count queries, near-linear polylogarithmic storage; compressed variants use O((g+1) polylog N) in live grammar size g or O((z+1) polylog N) in current LZ size z (assignment can require one additional logarithm).
-- Static SLP input supports the full distinct-substring length profile and normalized substring complexity; exact fixed-length counters give a fully dynamic (1+epsilon) approximation of normalized complexity.
-- A deterministic worst-case point-edit lower bound and conditional OMv lower bound for block reversal are included.
+已知固定长度上限 N，整数字母表大小为 N 的多项式时：
 
-The central idea is an intrinsic, content-defined split of each substring into a pair of contexts. The exact union of corresponding anchored rectangles, with length masks, counts words without double-counting. Local synchronizing sets, periodic classes and selective heavy-chain remapping make the changes polylogarithmic.
+- 任意单字符修改：精确确定性摊还 O(log⁵ N polyloglog N)。
+- Rope 模型的块复制、剪切、删除或区间赋值：精确确定性摊还 O(log⁶ N polyloglog N)。
+- O(1) 数量查询，近线性多对数空间；压缩版本的空间为 O((g+1) polylog N)（当前文法大小 g）或 O((z+1) polylog N)（当前 LZ 大小 z），区间赋值可能再多一个对数因子。
+- 静态 SLP 输入支持完整的按长度计数表和归一化子串复杂度；动态精确固定长度计数可给出归一化复杂度的 (1+ε) 近似。
+- 同时给出确定性最坏单点修改下界与区间翻转的条件 OMv 下界。
 
-The proof builds on Kempa–Kociumaka's deterministic dynamic strings, Charalampopoulos–Gawrychowski–Pokorski's dynamic heavy-chain pairing, and Nishimoto et al.'s compressed dynamic LCE. The full sources and proof notes are in the proofs folder.
+## 引言与方法
 
-AI-assisted mathematical research and drafting: ChatGPT GPT-6.2 Astra and Claude Opus 5.5.
+核心是按每个子串自身的内容确定切分位置，得到一对上下文。带长度限制的锚定矩形的精确并集，可做到所有不同子串恰好计数一次。利用局部同步集合、周期分类和选择性的重链重映射将变化控制在多对数规模。
 
+证明建立在 Kempa–Kociumaka 的确定性动态字符串、Charalampopoulos–Gawrychowski–Pokorski 的动态重链配对及 Nishimoto 等人的压缩动态 LCE 上。[证明目录](proofs/) 包含完整推导与出处。
+
+AI 辅助数学研究与写作：ChatGPT GPT-6.2 Astra、Claude Opus 5.5。

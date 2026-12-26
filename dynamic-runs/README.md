@@ -1,9 +1,13 @@
-# Dynamic Counting of Distinct Square Substrings and Runs
+# 动态统计本质不同的平方子串与 Runs
 
-[Paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex) · [Proof notes](proofs/)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [证明](proofs/)
 
-A square is a word of the form ww. Given a string of length at most a fixed known capacity N, support character insertion, deletion and substitution and maintain the exact number of different square words. The main deterministic bound is amortized O(log² N polyloglog N) per edit and O(1) count queries, with near-linear polylogarithmic space and initialization.
+## 摘要
 
-The principal tool is a compact local representation of all runs by arithmetic progressions of periods and affine endpoints. A canonical anchor permits duplicate-free enumeration. Distinct words require additional counting: canonical cyclic roots for higher powers, and intrinsic types and quotient coverage for primitively rooted squares. The paper also establishes dynamic positional-run and power counts and an implicit range/block representation for runs. Positional occurrences and distinct words are different quantities.
+平方串是 ww 形式的字符串。给定固定长度上限 N，支持单字符插入、删除、替换，并维护本质不同的平方子串数量。主要确定性时间界为每次修改摊还 O(log² N polyloglog N)、O(1) 计数查询，空间和初始化均为近线性多对数。
 
-The work builds on Amir et al. (ESA 2019), Kempa–Kociumaka (STOC 2022), Duyster–Kociumaka (ToCS 2026), and the static square-counting techniques of Charalampopoulos et al. (MFCS 2025). The PDF gives detailed proofs and explicit scope.
+## 引言与方法
+
+核心是以周期的等差数列及仿射端点局部紧凑表示所有 Runs。规范锚点保证不重复地枚举。对本质不同的子串还需进一步计数：高次幂利用规范循环原根，原始根平方串利用内在类型与商区间覆盖。论文也给出动态的按位置 Runs 和幂计数，以及区间、块的隐式 Runs 表示。按位置出现次数与不同子串数量是两类不同问题。
+
+研究建立在 Amir 等（ESA 2019）、Kempa–Kociumaka（STOC 2022）、Duyster–Kociumaka（ToCS 2026）及 Charalampopoulos 等（MFCS 2025）的静态平方串计数技术上。论文含详细证明和适用范围。

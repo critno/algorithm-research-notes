@@ -1,13 +1,13 @@
-# Sparse Monge Matrix Chains
+# 稀疏 Monge 矩阵链
 
-[Manuscript (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex)
 
-## Abstract
+## 摘要
 
-We study finite real Monge matrices given by their first row, first column, and nonzero adjacent mixed differences, with arbitrary rectangular dimensions. For k factors, let D be the sum of dimensions and T = 2 + k + the total number of nonzero mixed differences. A direct ordered-envelope sweep computes the whole min-plus product in O(D + T log² T) operations, with O(T log T) nonzero mixed differences. We also construct a static exact interval-product entry oracle with O(D + T^(1+o(1))) preprocessing and O(log³ T) query time, plus dynamic structures for fixed dimensions and small factor cores.
+研究由第一行、第一列、非零相邻混合差分表示的任意矩形有限实数 Monge 矩阵。设矩阵链有 k 个因子，D 为各维数之和，T=2+k+非零混合差分总数。通过有序包络扫描，在 O(D+T log² T) 次运算内得到整条链的 min-plus 乘积，其非零混合差分数为 O(T log T)。另外构造静态精确区间乘积单元素查询结构，预处理 O(D+T^(1+o(1)))，查询 O(log³ T)，并给出固定维数、小因子核心时的动态结构。
 
-## Introduction and significance
+## 引言与重要性
 
-Sparse Monge multiplication is a common component in sequence alignment, LIS, and structured dynamic programming. Repeated multiplication of a chain can accumulate large intermediate representations if analyzed by the known pairwise core bound alone. Our method stores actual persistent profiles rather than materializing intermediate density cores; simultaneous interface compression removes redundant dimensions. The interval oracle extends ordered-envelope guides to arbitrary finite real anti-Monge chains without a geometric realization. The known sharper two-factor bound of Gawrychowski, Gorbachev and Kociumaka remains distinct.
+稀疏 Monge 乘法广泛用于序列对齐、LIS 和结构化 DP。若只用现有的两因子核心界分析连续乘法，中间表示可能越来越大。这里存储真实的持久化轮廓，而不物化各个中间密度核心，同时对接口作压缩以去除冗余维度。区间查询结构将有序包络引导方法推广到无几何实现的任意有限实数 anti-Monge 链。Gawrychowski、Gorbachev、Kociumaka 已知的更强两因子界是另一结果。
 
-The paper contains all three proof components with their exact assumptions. The `proofs/` directory also includes a faster hybrid word/real-RAM guide schedule as a companion note. The main paper uses the purely algebraic logarithmic bound.
+正文含三个证明部分及精确前提；[证明目录](proofs/) 另有更快的混合 word/real-RAM 引导调度补充稿。主论文采用纯代数的对数时间界。

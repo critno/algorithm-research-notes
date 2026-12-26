@@ -1,11 +1,11 @@
-# Near-Linear Multi-Resource Shortest Paths with an Exact Objective
+# 精确目标值的近线性多资源最短路
 
-Xiangle Chen, Tsinghua University
+作者：陈翔乐（Xiangle Chen），清华大学。
 
-[Read the paper (PDF)](main.pdf) · [LaTeX source](main.tex)
+[论文 PDF](main.pdf) · [LaTeX 源码](main.tex)
 
-The manuscript presents the all-target deterministic multi-resource path algorithm with exact scalar price and relaxed resource budgets, its restricted shortest path corollary, and a deterministic PTAS for monotone symmetric-norm shortest paths. It includes the full mathematical argument, an adaptive-grid example, and the AI-assistance statement.
+论文提出共享所有终点的确定性多资源路径算法，在放宽资源预算的同时保持精确标量代价；还给出受限最短路（RSP）推论及单调对称范数最短路的确定性 PTAS。论文包含完整数学论证、自适应网格示例及 AI 辅助说明。
 
-Research results developed December 24–25, 2026; manuscript dated December 26, 2026.
+研究结果于 2026 年 12 月 24–25 日形成，论文日期为 2026 年 12 月 26 日。
 
-The source is a self-contained LaTeX document. Compile with Tectonic or XeLaTeX (rerun to resolve references). See the [project overview](../README.md) for separate results not included in this paper.
+源码为自包含 LaTeX 文档。使用 Tectonic 或 XeLaTeX 编译（需要重复编译以解析交叉引用）。未纳入此篇论文的其他结果请见 [项目概览](../README.md)。

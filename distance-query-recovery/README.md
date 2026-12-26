@@ -1,14 +1,17 @@
-# Nonadaptive recovery for scalar ERP and dynamic time warping
+# 标量 ERP 与动态时间规整的非自适应恢复
 
-[Formal paper (PDF)](paper/main.pdf) · [LaTeX source](paper/main.tex)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex)
 
-Distance-oracle recovery asks how much information a string reveals when a query reports only its distance to a chosen probe. We study exact recovery of an unknown word of length at most n over a finite scalar alphabet or a known bounded real interval.
+## 摘要
 
-- **DTW for every p ≥ 1:** exactly n nonadaptive queries of length at most n, using just two fixed outside values. Works even for arbitrary bounded real input. The n-query count is optimal for continuous real signals; for ordinary DTW and any finite scalar alphabet of size at least three, two auxiliary values are necessary (n≥6), even with adaptive queries.
-- **ERP:** all gap values outside the alphabet admit exact recovery. Binary external gaps use n+1 fixed probes; a gap in the alphabet makes exact recovery impossible.
-- A second ordinary-DTW scheme uses adjacent alphabet midpoints instead of outside values. The paper also records other step-probe and exact numerical-precision tradeoffs.
+距离询问恢复研究的是：每次只能查询未知串与自行选取的串之间的距离，能够恢复多少信息？这里考虑长度不超过 n 的未知串，其字符属于有限标量字母表或已知有界实数区间。
 
-The strongest DTW proof uses an asymmetric high-cost prefix followed by a cheaper last row, which forces the canonical alignment until the unknown length is detected. The paper builds on Hu et al., ITCS 2023 and [December 2026](https://arxiv.org/abs/2612.19393), and resolves natural extensions in Appendix G under the stated exact real query model.
+- **任意 p≥1 的 DTW：**恰好 n 次非自适应询问，每个询问串长度至多 n，只用两个固定的字母表外数值。适用于任意有界实数输入。对连续实数信号，n 次询问是最优的；普通 DTW 在大小至少为三的有限标量字母表上，当 n≥6 时，即使允许自适应询问，也需要两个辅助数值。
+- **ERP：**所有不属于字母表的间隙值都允许精确恢复。二元字母表使用外部间隙值时，只需 n+1 个固定询问；若间隙值属于字母表，则不可能精确恢复。
+- 普通 DTW 还有一种利用相邻字母中点、而非外部数值的方案。论文也记录其他阶梯询问及精度折中。
 
-Proof notes in `proofs/` include the newest asymmetric-step proof and exact DP regression tests. AI-assisted research and drafting: ChatGPT GPT-6.2 Astra and Opus 5.5.
+## 引言与方法
 
+最强的 DTW 证明利用不对称的高代价前缀和较便宜的最后一行，迫使对齐方式在发现未知串长度之前保持规范。研究基于 Hu 等人的 ITCS 2023 工作与 [2026 年 12 月论文](https://arxiv.org/abs/2612.19393)，在附录 G 的精确实数询问模型下解决自然推广。
+
+[证明目录](proofs/) 包含最新不对称阶梯构造与精确 DP 回归测试。AI 辅助研究与写作：ChatGPT GPT-6.2 Astra、Opus 5.5。

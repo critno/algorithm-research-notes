@@ -1,11 +1,15 @@
-# A Near-Linear Monge Core for Weighted Range LIS
+# 加权区间 LIS 的近线性 Monge 核心
 
-**Abstract.** Consider the matrix of maximum-weight increasing subsequence values for every contiguous interval of a sequence, with arbitrary positive real weights. After the standard backward linear extension, its Monge core (the positions with nonzero adjacent mixed differences) has O(n log n) entries. We construct the entire condensed matrix deterministically in O(n log² n) time and space in the exact real-arithmetic model.
+## 摘要
 
-**Why this matters.** Weighted range-LIS queries can access individual entries, but this alone does not bound the size of the full matrix needed in core-sparse Monge composition. Gawrychowski, Gorbachev and Kociumaka explicitly ask about its core size in Appendix B.1 of [their ESA 2025 paper](https://arxiv.org/abs/2408.04613). Korogi's [weighted range-LIS data structure](https://arxiv.org/abs/2610.20983) supplies an important single-crossing property. The November 2026 [paper by Koo and Moschetti](https://arxiv.org/abs/2611.37563v1) provides near-linear weighted query algorithms and highlights the stronger linear core-size question. The representation here stores persistent jumps rather than raw values: one envelope splice creates at most one new leaf, and monotonicity charges every mixed difference to a distinct leaf value at an absolute position.
+考虑一个序列（任意正实权）所有连续子区间的最大权递增子序列值组成的矩阵。作标准反向线性延拓后，它的 Monge 核心（非零相邻混合差分的位置）只有 O(n log n) 个元素。精确实数运算模型下，我们在确定性 O(n log² n) 时间和空间内构造整个压缩矩阵。
 
-- [Paper (PDF)](paper/main.pdf)
-- [LaTeX source](paper/main.tex)
-- [Detailed proof notes](proof-notes.md)
+## 引言与重要性
 
-The paper treats the static core-size theorem and its construction. It is separate from dynamic weighted LIS and two-dimensional query algorithms.
+加权区间 LIS 数据结构可以访问单个矩阵元素，但这本身不能限制核心稀疏 Monge 合成所需的完整矩阵大小。Gawrychowski、Gorbachev、Kociumaka 在 [ESA 2025 论文](https://arxiv.org/abs/2408.04613) 的附录 B.1 明确提出了其核心大小问题。Korogi 的[加权区间 LIS 数据结构](https://arxiv.org/abs/2610.20983) 给出重要的单交点性质。2026 年 11 月 [Koo、Moschetti 的论文](https://arxiv.org/abs/2611.37563v1) 提出近线性带权查询算法，并强调更强的线性核心大小问题。这里表示持久化跳点，而不是所有原始值；一次包络拼接至多建立一个新叶，单调性保证每个非零混合差分可计费给绝对位置上的不同叶值。
+
+- [论文 PDF](paper/main.pdf)
+- [LaTeX 源码](paper/main.tex)
+- [详细证明](proof-notes.md)
+
+主论文只讨论静态核心大小及构造，与动态加权 LIS 和二维查询算法是不同结果。

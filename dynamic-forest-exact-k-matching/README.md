@@ -1,13 +1,17 @@
-# Dynamic Matching with Fixed Cardinality in Forests
+# 动态森林上的固定基数最大权匹配
 
-[Paper (PDF)](paper/main.pdf) · [LaTeX](paper/main.tex) · [Full proof notes](proofs/) · [C++17 reference implementations](code/)
+[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [完整证明](proofs/) · [C++17 参考实现](code/)
 
-Maintain an exact maximum-weight matching of a fixed prescribed cardinality K in a dynamically updated forest. Edge links/cuts and weight changes take O(log n) worst-case time, the exact global optimum value is available in O(1), and a matching witness takes O(K log n). Upper- and lower-bound cardinality variants and unit-edge-capacity b-matchings are included.
+## 摘要
 
-The algorithm keeps an actual optimal matching and its supporting cardinality penalty. Alternating paths repair the penalized optimum after a single change, after which at most a constant number of cardinality-neighbor steps restore the target. On a fixed path, a much simpler segment tree over alternating vertex potentials and unmatched gaps gives O(n) initialization, O(log n) weight changes, and O(1) value queries. A bijection to the event path solves whole-array exact-k or at-most-k disjoint subarrays with arbitrary signed weights, including position-dependent opening/closing rewards, in the same bounds; interval output takes O(k).
+在动态森林上维护恰好含 K 条边的最大权匹配。连边、删边和边权修改均为 O(log n) 最坏时间，精确全局最优值可 O(1) 查询，恢复匹配方案用 O(K log n) 时间。也覆盖匹配大小的上下界限制及单位边容量 b-匹配。
 
-For arbitrary online target cardinalities, arbitrary scalar penalties, or fixed-K arbitrary spatial range queries, a rectangular OMv reduction gives the conditional update/query exponent tradeoff p+q≥1, already on paths and signed arrays, even for +1 weight updates. This does not apply to the fixed global target algorithm.
+## 引言与方法
 
-The two reference implementations use signed 64-bit integers under the documented intermediate bounds. The simple variant initializes in O(n log n), the linear variant in O(n). Each was tested against exhaustive small-instance comparators on 355,000 dynamic matching cases and 153,000 dynamic array cases.
+维护真实的最优匹配以及支持它的基数惩罚参数。一次修改之后先用交错路径修复带惩罚最优匹配，再做至多常数次相邻基数调整回到目标 K。在固定链上，可进一步用非常简单的线段树维护交错顶点势能及未匹配区间，做到 O(n) 初始化、O(log n) 修改及 O(1) 最优值查询。通过与事件链的一一对应，还能以相同复杂度维护全数组恰好 k 个或至多 k 个不相交子段的最大权和，允许任意正负权及依位置而异的开段、闭段收益；输出各子段用 O(k) 时间。
 
-Compile either supplied test with g++ -std=c++17 -O2 and run it from the code directory. The forest theorem uses top trees; the C++17 code implements the path version.
+若要在线支持任意目标基数、任意标量惩罚，或固定 K 但查询任意空间区间，即使图是一条链、数组带符号权值且只做 +1 修改，矩形 OMv 归约也可给出条件下界 p+q≥1（更新时间和查询时间的指数）。该下界不适用于固定全局目标的算法。
+
+两个参考实现均使用有符号 64 位整数，满足代码文档中的中间值范围。一版 O(n log n) 初始化，另一版 O(n) 初始化；均通过穷举小规模对拍，包括 355,000 个动态匹配用例与 153,000 个动态数组用例。
+
+在 code 目录下使用 g++ -std=c++17 -O2 编译并运行任一测试。一般森林定理用 Top Tree，C++17 参考代码实现的是链上版本。
