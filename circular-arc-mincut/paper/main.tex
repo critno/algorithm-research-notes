@@ -1,0 +1,2118 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\title{Implicit Dynamic Edge Connectivity of Circular-Arc Graphs}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+A supplied circular-arc model describes a potentially dense graph by its arc endpoints. For proper models, we characterize each pairwise unit edge connectivity by terminal degrees and the minimum oriented gap load along the two complementary routes. This permits deterministic $O(\log^2N)$ worst-case updates and pair queries with $O(N)$ words, without materializing graph edges. For arbitrary nested arcs we give a global cut formula accounting for double-oriented intersections; it yields polylogarithmic incremental, decremental (amortized), and offline mixed updates, and fully online mixed updates in $O(N^{3/4}\log N)$ amortized time and $O(N^{5/4})$ space. All statements concern supplied arc models and exact unit capacities.
+\end{abstract}
+\section{Introduction}
+An intersection representation can be far smaller than the graph it describes. Updating one arc may alter linearly many graph edges, and a complete family can have quadratically many edges. Our algorithms operate on endpoint order and cut loads, rather than on those edges. On a circle a cut can have two boundaries, and an intersecting pair can be oriented in both directions; separating the contribution of double-oriented pairs is essential. For the affine lower-hull sequence data structure in our proper-model algorithms, we use the bridge-tree construction in our companion paper on interval graphs~\cite{interval}. Its interface maintains a sequence of ordered points under insertion/deletion, affine range coordinate/value shifts, and minimum queries in $O(\log^2 N)$ time per constant number of edits and $O(N)$ words. That paper gives the complete bridge implementation for linear models. All remaining geometric and accounting arguments for circular models are supplied here.
+\section{Proper circular-arc models}\label{mincut:circ-sec}
+
+This section extends the implicit dynamic edge-connectivity structure for interval graphs to proper circular-arc graphs given by an explicit, changing arc model. There are two new ingredients. The first is a static structural formula for the global edge mincut, expressed through \emph{oriented gap loads} on the circular start order. The second is a reduction of the dynamic problem to a constant number of affine range edits per update. These edits are processed by the optimized implicit affine hull structure already used for proper interval models.
+
+We make no claim about pairwise connectivity, arbitrary edge insertions, or recognition. The model is supplied, and every update must preserve properness.
+
+\subsection{Model, conventions, and the common cyclic order}\label{mincut:circ-model}
+
+Fix a circle of circumference $C>0$ and a seam point, which we identify with coordinate $0$. A vertex $i$ is an arc $I_i$ with start $s_i\in[0,C)$ and length $\ell_i\in(0,C)$. Its clockwise lifted end is $e_i=s_i+\ell_i$. All arcs are closed, or all arcs are half-open of the form $[s_i,e_i)$ taken clockwise. Write $x\trianglelefteq y$ for $x\le y$ under the closed convention and for $x<y$ under the half-open convention.
+
+The model is \emph{proper}: no arc is a proper subset of another. Distinct vertices may carry identical arcs. The graph $G$ has an edge $ij$ for $i\neq j$ exactly when $I_i\cap I_j\neq\emptyset$. Let $n=N$ be the number of vertices, $\delta=\delta(G)$ the minimum degree, and $\lambda=\lambda(G)$ the global edge connectivity. For $\emptyset\neq S\subsetneq V$, let $d(S)$ denote the number of edges with exactly one end in $S$. Throughout we assume $N\ge 2$; for $N<2$ there is no nontrivial cut, and we adopt the usual convention.
+
+Sort the vertices by start, breaking ties by vertex identifier, and identify each vertex with its \emph{rank} $1,\dots,N$. For $r\in\mathbb Z$, write $r=r_0+qN$ with $r_0\in\{1,\dots,N\}$, and define the lifted quantities
+\[
+s_r=s_{r_0}+qC,\qquad e_r=e_{r_0}+qC .
+\]
+Lifted index $r$ represents vertex $r_0$.
+
+\begin{lemma}[Common cyclic order]\label{mincut:circ-order}
+The sequences $(s_r)_{r\in\mathbb Z}$ and $(e_r)_{r\in\mathbb Z}$ are both nondecreasing. Moreover, $s_i=s_j$ implies $I_i=I_j$.
+\end{lemma}
+
+\begin{proof}
+Let $1\le i<j\le N$, so $s_i\le s_j$.
+
+First suppose $s_i<s_j$ and $e_i\ge e_j$. Then $[s_j,e_j]\subseteq[s_i,e_i]$ (respectively for half-open intervals), and $\ell_j<\ell_i<C$. Projecting to the circle gives $I_j\subsetneq I_i$, which contradicts properness. Hence $e_i<e_j$ in this case.
+
+Next suppose $s_i=s_j$. Then the shorter of the two arcs is contained in the longer, so properness forces $\ell_i=\ell_j$, and hence $I_i=I_j$ and $e_i=e_j$. This shows that $e_1\le\dots\le e_N$.
+
+It remains to compare across the seam. Since $s_N<C\le s_1+C$, if $e_N>e_1+C$ then the lifted arc $[s_1+C,e_1+C]$ would lie inside $[s_N,e_N]$ with strictly smaller length. This again contradicts properness. Therefore $e_N\le e_{N+1}$, and periodicity gives the claim for all $r$.
+\end{proof}
+
+For lifted indices $r\le r'<r+N$, the \emph{order segment} $[r,r']$ is the list of vertices with lifted indices $r,r+1,\dots,r'$. These are pairwise distinct vertices.
+
+\subsection{Oriented edges and the cyclic umbrella}\label{mincut:circ-orient-sec}
+
+\begin{definition}[Orientations and spans]\label{mincut:circ-def-orient}
+Let $r\in\{1,\dots,N\}$ and $r<k\le r+N-1$. Write $r\to k$, and say that the vertex $r$ \emph{orients to} the vertex $k_0$, if $s_k\trianglelefteq e_r$. Lifted index $k$ is the unique lift of $k_0$ in the window of the next $N-1$ positions after $r$.
+
+There is one \emph{gap} $g_x$ after each rank $x\in\{1,\dots,N\}$, lying between ranks $x$ and $x+1$. The gap $g_N$ is the \emph{seam gap}. The \emph{span} of $r\to k$ is the set of gaps
+\[
+\{g_{x_0}: r\le x\le k-1\},
+\]
+which consists of $k-r\in[1,N-1]$ distinct gaps.
+\end{definition}
+
+The span is a contiguous run of consecutive gaps in the circular rank order, from the start of the tail vertex to the start of the head vertex. It is generally not the whole arc $I_r$.
+
+\begin{lemma}[Orientations represent edges]\label{mincut:circ-orient}
+For distinct vertices $i,j$, the pair $ij$ is an edge of $G$ if and only if $i\to j$ or $j\to i$. If $s_i=s_j$ and $i<j$, then $i\to j$ holds and $j\to i$ does not.
+\end{lemma}
+
+\begin{proof}
+Let $k$ be the lift of $j$ in $(i,i+N)$, so that $s_i\le s_k\le s_i+C$.
+
+The lifts of $I_j$ that can meet the lifted arc $[s_i,e_i]$ are $[s_k,e_k]$ and $[s_k-C,e_k-C]$. Indeed, $s_k+C\ge s_i+C>e_i$, and $e_k-2C<s_k-C\le s_i$, so no other lift reaches it. The two remaining lifts behave as follows.
+
+\begin{itemize}
+\item Since $s_k\ge s_i$, the lift $[s_k,e_k]$ meets $[s_i,e_i]$ exactly when $s_k\trianglelefteq e_i$, that is, exactly when $i\to j$.
+\item The lift $[s_k-C,e_k-C]$ meets $[s_i,e_i]$ exactly when $s_i+C\trianglelefteq e_k$. Since $k<i+N\le k+N-1$, the index $i+N$ is the lift of $i$ in the window after $k$, so this condition is exactly $j\to i$.
+\end{itemize}
+
+Conversely, every orientation exhibits a common point, so no spurious orientation occurs.
+
+For twins with $s_i=s_j$ and $i<j$, we have $s_j=s_i\trianglelefteq e_i$, so $i\to j$. The reverse orientation would require $s_i+C\trianglelefteq e_j<s_j+C$, which is impossible.
+\end{proof}
+
+\begin{lemma}[Cyclic umbrella]\label{mincut:circ-umbrella}
+If $r\to k$, then $a\to b$ holds for all lifted indices $r\le a<b\le k$. In particular, the order segment $[r,k]$ is a clique. Moreover, if some orientation has $g_x$ in its span, then $x\to x+1$.
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{mincut:circ-order}, we have $s_b\le s_k\trianglelefteq e_r\le e_a$, and $b-a\le N-1$, so $a\to b$. For the second claim, if $g_x$ lies in the span of $r\to k$, then both $x$ and $x+1$ (in suitable lifts) lie in $[r,k]$, and the first claim applies.
+\end{proof}
+
+A \emph{double pair} is a pair $\{i,j\}$ with both $i\to j$ and $j\to i$.
+
+\begin{lemma}[Double pairs are universal]\label{mincut:circ-double}
+If $\{i,j\}$ is a double pair, then $i$ and $j$ are both universal vertices of $G$.
+\end{lemma}
+
+\begin{proof}
+Let $k$ be the lift of $j$ after $i$. The two orientations give $s_k\trianglelefteq e_i$ and $s_i+C\trianglelefteq e_k$. Hence the lifted arcs $[s_i,e_i]$ and $[s_k,e_k]$ (respectively their half-open versions) together cover $[s_i,s_i+C]$, and therefore $I_i\cup I_j$ is the whole circle.
+
+Suppose some vertex $w$ had $I_w\cap I_i=\emptyset$. Then $I_w$ would lie in the complement of $I_i$, which is contained in $I_j$. So $I_w\subseteq I_j$. Moreover, $I_w\ne I_j$, because $I_j$ meets $I_i$ while $I_w$ does not. Thus $I_w\subsetneq I_j$, which contradicts properness. Hence $i$ is universal, and $j$ is universal by symmetry.
+\end{proof}
+
+\subsection{A counting lemma and the double-pair case}\label{mincut:circ-universal-sec}
+
+\begin{lemma}[Two outside neighbours]\label{mincut:circ-count}
+Let $\emptyset\ne T\subsetneq V$ with $|T|=m$. If every vertex of $T$ has at least two neighbours outside $T$, then $d(T)\ge\delta$.
+\end{lemma}
+
+\begin{proof}
+The hypothesis gives $d(T)\ge 2m$ directly. In addition, each $v\in T$ has at most $m-1$ neighbours inside $T$, so it is incident to at least $\delta-m+1$ edges leaving $T$. Summing over $T$ gives $d(T)\ge m(\delta-m+1)$.
+
+The function $m\mapsto m(\delta-m+1)$ is concave and equals $\delta$ at $m=1$ and at $m=\delta$. Hence it is at least $\delta$ for $1\le m\le\delta$. If $m>\delta$, then $d(T)\ge 2m>\delta$.
+\end{proof}
+
+\begin{proposition}[Two universal vertices]\label{mincut:circ-universal}
+If $G$ has two distinct universal vertices $u,v$, then $\lambda(G)=\delta(G)$. Any minimum-degree singleton is a minimum cut.
+\end{proposition}
+
+\begin{proof}
+Let $(S,T)$ be a cut. There are two cases.
+
+\begin{itemize}
+\item Suppose $u\in S$ and $v\in T$. Then $u$ sends $|T|$ edges across the cut and $v$ sends $|S|$ edges across it, with the edge $uv$ counted twice. Hence $d(S)\ge N-1\ge\delta$.
+\item Suppose $u,v\in S$. Then every vertex of $T$ is adjacent to both $u$ and $v$, so Lemma~\ref{mincut:circ-count} gives $d(S)\ge\delta$.
+\end{itemize}
+
+In both cases $d(S)\ge\delta$. Since every singleton cut $\{w\}$ has value $\deg(w)$, the bound $\delta$ is attained.
+\end{proof}
+
+By Lemma~\ref{mincut:circ-double}, whenever a double pair exists, $\lambda=\delta$. \emph{For the rest of the structural part we assume that there is no double pair.} By Lemma~\ref{mincut:circ-orient}, every edge then carries exactly one orientation, and hence exactly one span.
+
+\subsection{Oriented gap loads and the structural formula}\label{mincut:circ-formula-sec}
+
+For a gap $g$, let $\mathcal C_g$ be the set of orientations whose span contains $g$. Its size $c(g)=|\mathcal C_g|$ is the \emph{oriented load} of $g$. Define
+\[
+\mu(G)=\min_{g\neq h}\bigl(c(g)+c(h)\bigr),
+\]
+the sum of the two smallest loads taken over distinct gaps.
+
+Any two distinct gaps $g,h$ split the circular rank order into two nonempty contiguous segments. Let $S_{g,h}$ denote either one of them.
+
+\begin{lemma}[Capacity of a segment cut]\label{mincut:circ-cap}
+For distinct gaps $g,h$,
+\[
+d(S_{g,h})=|\mathcal C_g\triangle\mathcal C_h|=c(g)+c(h)-2|\mathcal C_g\cap\mathcal C_h|.
+\]
+\end{lemma}
+
+\begin{proof}
+Consider an edge and its unique orientation. Walking clockwise from the tail of the orientation to its head crosses exactly the gaps of its span, each at most once, because the span has fewer than $N$ gaps. Crossing either of $g,h$ switches between the two segments, and crossing any other gap does not. Hence the endpoints of the edge lie in different segments exactly when the span contains exactly one of $g,h$.
+\end{proof}
+
+\begin{lemma}[Connected sides]\label{mincut:circ-connected}
+If $G$ is connected and $(S,T)$ is a minimum cut, then $G[S]$ and $G[T]$ are connected.
+\end{lemma}
+
+\begin{proof}
+Suppose $G[T]$ had components $T_1,\dots,T_p$ with $p\ge2$. There are no edges between different components, so $d(T)=\sum_q d(T_q)$. Since $G$ is connected, $d(T_2)\ge1$, and therefore $d(T_1)<d(T)$. This contradicts the minimality of $(S,T)$. The same argument applies to $S$.
+\end{proof}
+
+\begin{lemma}[Minimum cuts below $\delta$ are single runs]\label{mincut:circ-run}
+Let $G$ be connected with no double pair. Let $(S,T)$ be a minimum cut with $d(S)<\delta$. Then $S$ and $T$ are contiguous segments of the circular rank order.
+\end{lemma}
+
+\begin{proof}
+Suppose $T$ consists of at least two maximal circular runs. Then $|S|\ge2$. List $S$ in circular rank order. Each pair of cyclically consecutive members $(l,r)$ of $S$ brackets an \emph{$S$-gap}, namely the (possibly empty) set of $T$-vertices strictly between them.
+
+\emph{Step 1: at most one $S$-gap lacks the orientation $l\to r$.}
+Suppose two distinct $S$-gaps lack it. These two $S$-gaps split $S$ into two nonempty parts $P_1,P_2$. Consider an edge $ab$ with $a\in P_1$, $b\in P_2$, oriented $a\to b$, say. Its order segment runs clockwise from $a$ to $b$, so it must contain the bracketing pair $(l,r)$ of one of the two $S$-gaps, with $l$ before $r$. Lemma~\ref{mincut:circ-umbrella} then yields $l\to r$, a contradiction. Hence there is no edge between $P_1$ and $P_2$. This contradicts the connectivity of $G[S]$ given by Lemma~\ref{mincut:circ-connected}.
+
+\emph{Step 2: a run bracketed by an orientation.}
+Since $T$ has at least two runs, there are at least two nonempty $S$-gaps. By Step 1, some run $R$ of $T$ is bracketed by $l,r\in S$ with $l\to r$. The order segment from $l$ to $r$ is exactly $l,R,r$. By Lemma~\ref{mincut:circ-umbrella}, $R$ is a clique and every vertex of $R$ is adjacent to $l$ and to $r$.
+
+\emph{Step 3: a charging argument.}
+Fix $v\in R$. To each $T$-neighbour $u$ of $v$, assign a cut edge incident to $u$ as follows.
+
+\begin{itemize}
+\item If $u\in R$, assign $ul$.
+\item If $u\notin R$ and the orientation is $v\to u$, then walking clockwise from $v$ one leaves $R$ through $r$ before reaching $u$. So $r$ lies strictly inside the order segment, and Lemma~\ref{mincut:circ-umbrella} makes $u$ adjacent to $r$. Assign $ur$.
+\item If $u\notin R$ and the orientation is $u\to v$, the symmetric argument places $l$ strictly inside the segment. Assign $ul$.
+\end{itemize}
+
+The assigned edges cross the cut. They are pairwise distinct, because their $T$-endpoints are distinct. None of them is incident to $v$. Adding the $\deg(v)-\deg_T(v)$ cut edges at $v$ gives
+\[
+d(S)\ge\deg(v)\ge\delta,
+\]
+a contradiction. Hence $T$ is a single run, and therefore so is $S$.
+\end{proof}
+
+\begin{theorem}[Structural mincut formula]\label{mincut:circ-formula}
+Let $N\ge2$, and suppose the proper model has no double pair. Then
+\[
+\lambda(G)=\min\{\delta(G),\mu(G)\}.
+\]
+If $\mu(G)<\delta(G)$, every pair $g\ne h$ attaining $\mu$ yields a minimum cut $S_{g,h}$, and every minimum cut is of this form with $\mathcal C_g\cap\mathcal C_h=\emptyset$. If $\mu(G)\ge\delta(G)$, a minimum-degree singleton is a minimum cut.
+\end{theorem}
+
+\begin{proof}
+\emph{Upper bound.} Singletons give $\lambda\le\delta$. By Lemma~\ref{mincut:circ-cap}, $\lambda\le d(S_{g,h})\le c(g)+c(h)$ for every pair $g\ne h$, so $\lambda\le\mu$.
+
+\emph{Disconnected case.} Suppose $G$ is disconnected. If at most one consecutive orientation $x\to x+1$ (taken cyclically) were missing, the remaining consecutive edges would form a Hamiltonian path, and $G$ would be connected. So at least two consecutive orientations are missing. By Lemma~\ref{mincut:circ-umbrella}, no span contains the corresponding gaps, so their loads are $0$. Hence $\mu=0=\lambda$.
+
+\emph{Connected case.} Now let $G$ be connected. If $\lambda=\delta$, the upper bound already gives equality. So suppose $\lambda<\delta$, and let $(S,T)$ be a minimum cut. By Lemma~\ref{mincut:circ-run}, $S=S_{g,h}$ for its two boundary gaps $g,h$.
+
+We claim that no orientation spans both $g$ and $h$. Suppose $a\to b$ does. Then $a$ and $b$ lie on the same side, and the whole opposite segment $V'$ lies strictly inside the order segment $[a,b]$. Lemma~\ref{mincut:circ-umbrella} makes every vertex of $V'$ adjacent to both $a$ and $b$. Lemma~\ref{mincut:circ-count} then gives $\lambda\ge\delta$, a contradiction.
+
+Hence $\mathcal C_g\cap\mathcal C_h=\emptyset$, and Lemma~\ref{mincut:circ-cap} gives
+\[
+\lambda=c(g)+c(h)\ge\mu .
+\]
+Together with the upper bound, this proves $\lambda=\min\{\delta,\mu\}$ in all cases.
+
+\emph{Witnesses.} If $\mu<\delta$, any minimizing pair satisfies $\lambda\le d(S_{g,h})\le c(g)+c(h)=\mu=\lambda$, so $S_{g,h}$ is a minimum cut. The remaining witness claims follow from the upper bound.
+\end{proof}
+
+We do not assert that minimum cuts of value exactly $\delta$ are contiguous.
+
+When the model has no wrap-around (for instance, a proper interval model placed on a circle longer than its span), the seam gap has load $0$. The formula then reduces to $\min\{\delta,\min_g c(g)\}$, where $g$ ranges over the non-seam gaps.
+
+\begin{example}\label{mincut:circ-example}
+Take $C=20$ with closed arcs, listed by rank:
+\[
+\begin{array}{lllll}
+1{:}\ [0,1], & 2{:}\ [0.1,1.1], & 3{:}\ [0.2,1.2], & 4{:}\ [0.3,10], \\
+5{:}\ [10,11], & 6{:}\ [10.1,11.1], & 7{:}\ [10.2,11.2], & 8{:}\ [10.3,20.05].
+\end{array}
+\]
+The lifted ends $1,1.1,1.2,10,11,11.1,11.2,20.05$ are nondecreasing, and $e_8\le e_1+C$, so the model is proper.
+
+Ranks $1$--$4$ and ranks $5$--$8$ each form a $K_4$. The only other edges are $4\to5$, since $s_5=10\le e_4$, and $8\to1$, across the seam, since $s_9=20\le e_8=20.05$. There is no double pair, and $\delta=3$.
+
+The loads of $g_1,\dots,g_8$ are $3,4,3,1,3,4,3,1$. For instance, $g_2$ is spanned by $1\to3$, $1\to4$, $2\to3$, $2\to4$, and the seam gap $g_8$ is spanned only by $8\to1$. Thus $\mu=1+1<\delta$, and Theorem~\ref{mincut:circ-formula} gives $\lambda=2$, witnessed by the segment $\{1,2,3,4\}$ between $g_8$ and $g_4$.
+\end{example}
+
+\subsection{Dynamic maintenance}\label{mincut:circ-dynamic-sec}
+
+We use the optimized implicit affine hull developed for the interval-graph structure as a black box, with the following interface.
+
+\begin{lemma}[Implicit affine hull interface]\label{mincut:circ-hull}
+There is a structure that maintains a sequence $y_1,\dots,y_N$ of reals, where $p$ denotes the current position of an entry. It supports the following operations:
+\begin{itemize}
+\item insertion of a value at a position;
+\item deletion of a position;
+\item point reads;
+\item affine range edits $y_p\mathrel{+}=\alpha p+\beta$ for all $p$ in a contiguous position range $[a,b]$;
+\item reporting a minimum value together with an argmin position over any contiguous range.
+\end{itemize}
+All operations run in deterministic worst-case $O(\log^2(N+2))$ time, and the structure uses $O(N)$ space.
+\end{lemma}
+
+An ordinary lazy range-add/min tree is not sufficient for this task. Adding $\alpha p+\beta$ to a range can change which entry of the range is minimal, and the hull of the points $(p,y_p)$ is what resolves this.
+
+We also maintain the following.
+\begin{itemize}
+\item An order-statistic balanced tree of the arcs, keyed by (start, identifier), storing the starts and ends. By Lemma~\ref{mincut:circ-order}, the ends are sorted in the same order.
+\item A lazy range-add/min tree over ranks holding the degrees.
+\item The number $D$ of double pairs.
+\item An affine hull structure holding the gap loads, where position $x$ stores the current value of $g_x$.
+\end{itemize}
+
+\emph{Load invariant.} The stored value at position $x$ is the number of orientations whose span contains $g_x$. Both orientations of a double pair are counted. When $D=0$, this value equals $c(g_x)$.
+
+\begin{lemma}[Incident ranges]\label{mincut:circ-ranges}
+Let $v$ have rank $t$ in a proper model with $N$ vertices, including $v$. List the other vertices clockwise from $v$ as $L=(t+1,\dots,t+N-1)$, using lifted indices. Then:
+\begin{itemize}
+\item the out-neighbours of $v$ (those $j$ with $v\to j$) form a prefix of $L$ of some length $q_{\rm out}$;
+\item the in-neighbours of $v$ (those $j$ with $j\to v$) form a suffix of $L$ of some length $q_{\rm in}$;
+\item exactly $q_{\rm both}=\max(0,q_{\rm out}+q_{\rm in}-(N-1))$ vertices form double pairs with $v$, and $\deg v=q_{\rm out}+q_{\rm in}-q_{\rm both}$.
+\end{itemize}
+The numbers $q_{\rm out}$ and $q_{\rm in}$ can be computed in $O(\log N)$ time.
+\end{lemma}
+
+\begin{proof}
+\emph{Prefix.} $v\to j$ means $s_j\trianglelefteq e_t$, and the starts are nondecreasing along $L$. So the out-neighbours form a prefix of $L$.
+
+\emph{Suffix.} $j\to v$ means $s_t\trianglelefteq e_{j-N}$. The lifted ends $e_{j-N}$ are nondecreasing along $L$, so the in-neighbours form a suffix of $L$.
+
+\emph{Overlap and degree.} A prefix and a suffix of a list of length $N-1$ overlap in exactly $\max(0,q_{\rm out}+q_{\rm in}-(N-1))$ entries, which are the double pairs at $v$. The degree formula then follows from Lemma~\ref{mincut:circ-orient}.
+
+\emph{Computation.} In rank terms, $L$ consists of the ranks $t+1,\dots,N$ followed by the ranks $1,\dots,t-1$ shifted by $+C$. Each of $q_{\rm out}$ and $q_{\rm in}$ is found by at most two binary searches over ordinary rank ranges in the order-statistic tree, using $\trianglelefteq$ for the comparisons.
+\end{proof}
+
+This lemma also settles ties. A same-start vertex with a larger identifier is a successor $j$ with $s_j=s_t\trianglelefteq e_t$, so it is counted in $q_{\rm out}$. A same-start vertex with a smaller identifier is a predecessor whose end equals $e_t$, so it is counted in $q_{\rm in}$. No same-start vertex is counted twice, because every other vertex appears exactly once in $L$.
+
+\begin{lemma}[Load update]\label{mincut:circ-loadupdate}
+Insert a vertex $v$ at rank $t$, so that the new vertex count is $N$. The load invariant is restored by the following two steps.
+
+\begin{enumerate}
+\item Insert at position $t$ a copy of the old value at cyclic position $t-1$, which means the old position $N-1$ if $t=1$.
+\item Add the out-ramp and the in-ramp:
+\[
+y_x\mathrel{+}=(q_{\rm out}+t)-x \quad\text{for } t\le x\le t+q_{\rm out}-1,
+\]
+\[
+y_x\mathrel{+}=x-t+q_{\rm in}+1 \quad\text{for } t-q_{\rm in}\le x\le t-1,
+\]
+where positions are taken modulo $N$.
+\end{enumerate}
+
+Each ramp range that crosses the seam is split into two ordinary ranges. On the wrapped part, positions are shifted by $\mp N$ and the intercept is adjusted accordingly. This gives at most four affine edits.
+
+Deletion of $v$ at rank $t$ subtracts the same ramps, computed before removal, and then deletes position $t$.
+\end{lemma}
+
+\begin{proof}
+\emph{Existing orientations are unchanged.} Inserting $v$ does not change the relative cyclic order of the other vertices, their window lifts, or their endpoints. So every existing orientation is preserved.
+
+\emph{Splitting a gap.} The new start subdivides exactly one old gap, namely the gap after the cyclic predecessor of $v$, into $g_{t-1}$ and $g_t$. An old order segment that passes from the predecessor to the successor of $v$ now contains $v$, so it spans both pieces. Any other old segment spans neither piece. This justifies the copy in step 1.
+
+For $t=1$, the split gap is the old seam gap. Its copy becomes $g_1$, while the old seam gap moves to position $N$ and remains the seam. For $t=N$, the copy becomes the new seam gap $g_N$.
+
+\emph{New orientations.} The orientation from $v$ to its $h$-th successor spans $g_t,\dots,g_{t+h-1}$. Therefore position $t+j$ gains one unit for each $h\in\{j+1,\dots,q_{\rm out}\}$, that is, $q_{\rm out}-j$ units. With $x=t+j$, this is the out-ramp.
+
+The orientation from the $h$-th predecessor spans $g_{t-h},\dots,g_{t-1}$. Therefore position $t-j$ gains one unit for each $h\in\{j,\dots,q_{\rm in}\}$, that is, $q_{\rm in}-j+1$ units. With $x=t-j$, this is the in-ramp.
+
+Since $q_{\rm out},q_{\rm in}\le N-1$, neither ramp wraps onto itself. By Lemma~\ref{mincut:circ-ranges}, these are all the new orientations. For a double pair, both orientations are added; their two spans partition the gaps.
+
+\emph{Deletion.} Deletion reverses these steps. After the orientations at $v$ are subtracted, each remaining span contains either both of $g_{t-1}$ and $g_t$ or neither of them, because $v$ is an interior vertex of every remaining span through it. So the two values are equal, and deleting position $t$ merges them.
+\end{proof}
+
+\begin{theorem}[Dynamic proper circular-arc mincut]\label{mincut:circ-dynamic}
+A proper circular-arc model with real coordinates, under either convention, can be maintained under arc insertions and deletions that preserve properness. Each update takes deterministic worst-case $O(\log^2(N+2))$ time, and the structure uses $O(N)$ space. At every moment it holds a cached value $\lambda(G)$ and a cached minimum-cut descriptor, both reported in $O(1)$ time. The descriptor is either a vertex or a pair of gaps whose segment is the cut.
+\end{theorem}
+
+\begin{proof}
+\emph{Insertion.} On insertion of $v$, perform the following steps.
+\begin{enumerate}
+\item Locate the rank $t$ of $v$ and insert $v$ into the order-statistic tree.
+\item Compute $q_{\rm out}$, $q_{\rm in}$, and $q_{\rm both}$ by Lemma~\ref{mincut:circ-ranges}, and add $q_{\rm both}$ to $D$.
+\item In the degree tree, insert $\deg v$ at rank $t$, and add $1$ to every rank in the union of the out-range and the in-range of $v$. This union is either the whole of $L$ or two disjoint cyclic ranges, so it splits into $O(1)$ ordinary rank intervals.
+\item Update the loads by Lemma~\ref{mincut:circ-loadupdate}.
+\end{enumerate}
+
+\emph{Deletion.} Deletion of $v$ performs the same steps in reverse. All quantities are computed while $v$ is still present, $q_{\rm both}$ is subtracted from $D$, and $v$ is removed last.
+
+\emph{Cost.} Each update uses $O(\log N)$ tree work and $O(1)$ operations of Lemma~\ref{mincut:circ-hull}.
+
+\emph{Recomputing the cache.} After each update, read $\delta$ and a minimizing vertex from the degree tree.
+\begin{itemize}
+\item If $D>0$, cache $\lambda=\delta$ with that vertex as the descriptor. This is correct by Lemma~\ref{mincut:circ-double} and Proposition~\ref{mincut:circ-universal}.
+\item Otherwise $D=0$, so every stored load equals $c(g)$. Find a global argmin $i$ of the loads. Then take the smaller of the range minima over $[1,i-1]$ and $[i+1,N]$, attained at some $i'$; this gives $\mu=y_i+y_{i'}$ in $O(\log^2 N)$ time. Cache $\lambda=\min\{\delta,\mu\}$, with descriptor $\{g_i,g_{i'}\}$ if $\mu<\delta$ and the minimum-degree vertex otherwise. This is correct by Theorem~\ref{mincut:circ-formula}.
+\end{itemize}
+
+\emph{Space and small cases.} All structures use linear space. Neither persistence nor rebuilding is needed, because every update changes the stored loads only through the local copy-and-ramp edits. The cases $N\le1$ are handled by direct bookkeeping: one vertex gives one seam gap with load $0$.
+\end{proof}
+
+\begin{remark}[Scope]\label{mincut:circ-scope}
+The theorem covers every proper circular-arc model, not only unit models, and in particular any family of unit arcs. Identical arcs are allowed as separate vertices. Arcs of length $\ge C$ are excluded by hypothesis.
+
+The orientations are bookkeeping for spans, not a directed-cut objective. Updates are edits of the supplied model. We do not handle arbitrary edge edits, recognition, or pairwise connectivity. Static recognition and representation of proper circular-arc graphs are classical and are assumed to have been done.
+\end{remark}
+
+\section{All-pairs edge connectivity of proper circular-arc graphs}\label{mincut:circ-pairsec}
+
+This section extends the global minimum-cut characterization for proper circular-arc graphs to arbitrary terminal pairs. For distinct vertices $s,t$ we prove three things:
+\begin{itemize}
+\item a closed formula for the local edge connectivity $\lambda(s,t)$, in terms of the two terminal degrees and one minimum gap load on each circular route between $s$ and $t$;
+\item an explicit minimum $s$--$t$ cut of a prescribed shape;
+\item that the dynamic structure of the global section answers arbitrary pair queries within its update budget.
+\end{itemize}
+All edge capacities are unit. We make no claim for arbitrary weighted capacities, for circular-arc models that are not proper, or for graphs given without a model. We also do not claim novelty of the characterization ahead of a dedicated literature comparison.
+
+\subsection{Setting, conventions and imported facts}\label{mincut:circ-setting}
+
+\par\smallskip\noindent\textbf{The model.}\quad 
+Let $G=(V,E)$ be a simple graph with $N=|V|\ge 2$, supplied with a proper circular-arc model. Every vertex is represented by an arc of positive length strictly smaller than the circumference, and no arc contains a different arc. Arc lengths may differ. Two further conventions are those of the global section:
+\begin{itemize}
+\item the endpoint convention (closed, or the common half-open one);
+\item the treatment of identical arcs, which are separated by lifted tie identifiers.
+\end{itemize}
+Every order-theoretic notion below refers to the resulting lifted endpoint order, never to an ad hoc geometric tie-break.
+
+\par\smallskip\noindent\textbf{Ranks, segments and gaps.}\quad 
+Number the vertices $1,\dots,N$ in the cyclic lifted order of their starting points, and identify each vertex with its rank; indices are read modulo $N$.
+\begin{itemize}
+\item For distinct $x,y$ the \emph{clockwise segment} $[x,y]$ is the sequence $x,x+1,\dots,y$, and $(x,y)$ denotes $[x,y]$ without its two ends.
+\item There are $N$ \emph{gaps}; the gap $\gamma_i$ lies between $i$ and $i+1$.
+\item The gaps of $[x,y]$ are $\gamma_x,\dots,\gamma_{y-1}$. Walking along $[x,y]$ from $x$ to $y$ passes each of them exactly once and no other gap.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Orientations.}\quad 
+For an edge $uv$ write $u\to v$ if, in the lifted sense, the starting point of $v$ lies in the arc of $u$. The edge is \emph{double} if both $u\to v$ and $v\to u$. We import from the global section:
+
+\begin{enumerate}
+\item[(F1)] Every edge has at least one orientation.
+\item[(F2)] (Cyclic umbrella.) Suppose $G$ has no double edge and $u\to v$. Then any two vertices $x,y$ of $[u,v]$ with $x$ preceding $y$ in $[u,v]$ are adjacent, and $x\to y$.
+\item[(F3)] If $uv$ is double, then the arcs of $u$ and $v$ cover the circle, and by properness $u$ and $v$ are universal.
+\end{enumerate}
+
+\par\smallskip\noindent\textbf{Gap loads.}\quad 
+Assume now that $G$ has no double edge. By (F1) every edge $e$ has a unique orientation $u\to v$; put $\operatorname{seg}(e)=[u,v]$ and say that $e$ \emph{spans} a gap $\gamma$ if $\gamma$ is a gap of $\operatorname{seg}(e)$. Define the edge set and the \emph{oriented gap load}
+\[
+C(\gamma)=\{e\in E: e\text{ spans }\gamma\},\qquad c(\gamma)=|C(\gamma)|.
+\]
+
+For distinct $s,t$, let $P(s,t)$ be the set of gaps of $[s,t]$, namely $\gamma_s,\dots,\gamma_{t-1}$, and let $P(t,s)$ be the set of gaps of $[t,s]$. These two routes partition the $N$ gaps. Put
+\[
+\operatorname{gmin}(s,t)=\min_{\gamma\in P(s,t)}c(\gamma),
+\qquad
+\operatorname{gmin}(t,s)=\min_{\gamma\in P(t,s)}c(\gamma).
+\]
+For $g=\gamma_i\in P(s,t)$ and $h=\gamma_j\in P(t,s)$, the segment $X(g,h):=[j+1,i]$ contains $s$ and not $t$, and its complement is $[i+1,j]$.
+
+Let $\delta(X)$ be the set of edges with exactly one end in $X$, let $d(v)$ be the degree of $v$, and let
+\[
+\lambda(s,t)=\min\{|\delta(X)|: s\in X,\ t\notin X\}.
+\]
+
+\begin{lemma}[Sub-segments]\label{mincut:circ-sub}
+Assume $G$ has no double edge. Let $e=uv$ with $u\to v$, and let $x,y\in[u,v]$ with $x$ preceding $y$. Then $xy\in E$, $\operatorname{seg}(xy)=[x,y]$, and every gap spanned by $xy$ is spanned by $e$.
+\end{lemma}
+\begin{proof}
+By (F2), $xy\in E$ and $x\to y$; uniqueness of orientation gives $\operatorname{seg}(xy)=[x,y]$. Since $[x,y]$ is a contiguous part of $[u,v]$, its gaps are gaps of $[u,v]$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Dynamic assumptions.}\quad  For part~(c) of the theorem we assume the following of the global section's structure.
+\begin{enumerate}
+\item[(D1)] Under vertex insertions and deletions, in deterministic worst-case $O(\log^2(N+2))$ time and $O(N)$ space, it maintains:
+\begin{itemize}
+\item the lifted order and the degrees;
+\item the number of double edges;
+\item implicitly, the loads $c(\gamma_i)$;
+\item a cached global minimum cut value.
+\end{itemize}
+\item[(D2)] The rank and degree of a given vertex are available in $O(\log(N+2))$ time.
+\item[(D3)] The loads are stored in a balanced tree over gap ranks. At every node, the minimum load in its subtree, together with a gap attaining it, is computable in $O(\log(N+2))$ time by descent in the implicit affine lower hull stored at that node.
+\end{enumerate}
+
+\subsection{Statement}\label{mincut:circ-statement}
+
+\begin{theorem}\label{mincut:circ-thm}
+Let $s\neq t$ be vertices of $G$.
+\begin{enumerate}
+\item[(a)] If $G$ has a double edge, then $\lambda(s,t)=\min\{d(s),d(t)\}$, and the singleton of a terminal of smaller degree is a minimum cut side.
+\item[(b)] If $G$ has no double edge, then
+\[
+\lambda(s,t)=\min\bigl\{d(s),\ d(t),\ \operatorname{gmin}(s,t)+\operatorname{gmin}(t,s)\bigr\}.
+\]
+Moreover a minimum cut is given as follows:
+\begin{itemize}
+\item if $\lambda(s,t)=d(s)$, then $\{s\}$ is a minimum cut side;
+\item if $\lambda(s,t)=d(t)$, then $V\setminus\{t\}$ is a minimum cut side;
+\item otherwise, for any $g\in P(s,t)$ and $h\in P(t,s)$ attaining the two route minima, $X(g,h)$ is a minimum cut side, and $C(g)\cap C(h)=\emptyset$.
+\end{itemize}
+\item[(c)] Under (D1)--(D3), the following query takes $O(\log^2(N+2))$ worst-case time: return $\lambda(s,t)$ together with a minimum cut descriptor (a singleton terminal, or a pair of gaps). No storage beyond $O(N)$ is needed, and the update bounds of (D1) are unchanged.
+\end{enumerate}
+\end{theorem}
+
+No connectivity assumption is made. Disconnected pairs are covered automatically (Remark~\ref{mincut:circ-rem}).
+
+\subsection{Two elementary tools}\label{mincut:circ-tools}
+
+The first tool lower-bounds a cut by the degree of a single vertex.
+
+\begin{lemma}[Degree injection]\label{mincut:circ-inject}
+Let $X\subseteq V$, $Y=V\setminus X$, $v\in X$ and $W\subseteq Y$. If every neighbor of $v$ in $X$ is adjacent to some vertex of $W$, then $|\delta(X)|\ge d(v)$. The same holds with the roles of $X$ and $Y$ exchanged.
+\end{lemma}
+\begin{proof}
+To each neighbor $u\in X$ of $v$, assign one edge $uw$ with $w\in W$. This edge lies in $\delta(X)$ and is not incident to $v$, since $u\neq v$ and $w\in Y$. Distinct $u$ receive distinct edges.
+
+Together with the $|\delta(X)\cap\delta(\{v\})|$ cut edges at $v$, this gives
+\[
+|\delta(X)|\ \ge\ |\{u\in X:uv\in E\}|+|\{u\in Y:uv\in E\}|\ =\ d(v).
+\qedhere
+\]
+\end{proof}
+
+The second tool computes the capacity of a cut whose two sides are complementary segments.
+
+\begin{lemma}[Two-gap cuts]\label{mincut:circ-twogap}
+Assume $G$ has no double edge. Let $g\neq h$ be gaps, and let $Z_1,Z_2$ be the two nonempty segments obtained by deleting $g$ and $h$ from the cyclic order. Then:
+\begin{enumerate}
+\item[(i)] An edge $e$ lies in $\delta(Z_1)$ if and only if $e$ spans exactly one of $g,h$. Hence
+\[
+|\delta(Z_1)|=c(g)+c(h)-2|C(g)\cap C(h)|.
+\]
+\item[(ii)] If $e$ spans both $g$ and $h$, then both ends of $e$ lie in one side $Z_a$, and the other side $Z_b$ is contained in the interior of $\operatorname{seg}(e)$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Walk along $\operatorname{seg}(e)$ from tail to head. The side changes exactly when $g$ or $h$ is passed, and each gap is passed at most once. This proves~(i).
+
+If both gaps are passed, the walk returns to its starting side $Z_a$. Between the two passages it visits consecutive vertices that start right after one deleted gap and end right before the other; these are exactly all of $Z_b$. This proves~(ii).
+\end{proof}
+
+\subsection{The double case and the upper bound}\label{mincut:circ-upper}
+
+\begin{proof}[Proof of Theorem~\ref{mincut:circ-thm}(a)]
+By (F3) there is a universal vertex $w$. Let $(X,Y)$ separate $s$ from $t$. Let $v$ be the terminal on the side not containing $w$, and let $W=\{w\}$. Every neighbor $u$ of $v$ on the side of $v$ satisfies $u\neq w$, so $u$ is adjacent to $w$. Lemma~\ref{mincut:circ-inject} gives
+\[
+|\delta(X)|\ge d(v)\ge\min\{d(s),d(t)\}.
+\]
+Conversely, the two singleton cuts have capacities $d(s)$ and $d(t)$.
+\end{proof}
+
+\begin{lemma}[Upper bound]\label{mincut:circ-ub}
+Assume $G$ has no double edge. Then $\lambda(s,t)$ is at most the right-hand side of Theorem~\ref{mincut:circ-thm}(b).
+\end{lemma}
+\begin{proof}
+The singleton cuts give $\lambda(s,t)\le d(s)$ and $\lambda(s,t)\le d(t)$.
+
+Now take $g\in P(s,t)$ and $h\in P(t,s)$, so $g\neq h$. The side $X(g,h)$ is one of the two segments of Lemma~\ref{mincut:circ-twogap}, and it separates $s$ from $t$. Hence
+\[
+\lambda(s,t)\le |\delta(X(g,h))|\le c(g)+c(h).
+\]
+Minimizing over $g$ and $h$ independently gives $\lambda(s,t)\le\operatorname{gmin}(s,t)+\operatorname{gmin}(t,s)$.
+\end{proof}
+
+For the rest of the proof of~(b), assume $G$ has no double edge and let $L=\lambda(s,t)$.
+
+If $L\ge\min\{d(s),d(t)\}$, then Lemma~\ref{mincut:circ-ub} forces $L=\min\{d(s),d(t)\}$, which equals the right-hand side, and the corresponding singleton is a minimum cut side.
+
+\emph{Hence assume from now on that $L<d(s)$ and $L<d(t)$.} Fix a minimum cut side $S^*$ with $s\in S^*$ and $t\notin S^*$, and write $T^*=V\setminus S^*$.
+
+\subsection{Seams and forbidden crossings}\label{mincut:circ-seams}
+
+Define the two seams:
+\begin{itemize}
+\item the \emph{$s$-seam} $\theta_s=\gamma_{s-1}$, the gap immediately before $s$;
+\item the \emph{$t$-seam} $\theta_t=\gamma_{t-1}$, the gap immediately before $t$.
+\end{itemize}
+These are gaps of the lifted rank order and are distinct because $s\neq t$.
+
+\begin{lemma}[Forbidden seam crossings]\label{mincut:circ-forbid}
+No edge with both ends in $T^*$ spans $\theta_s$, and no edge with both ends in $S^*$ spans $\theta_t$.
+\end{lemma}
+\begin{proof}
+\emph{Setup.} Let $e=xy$ with $x\to y$, $x,y\in T^*$, and suppose $e$ spans $\theta_s$. Since $\gamma_{s-1}$ is a gap of $[x,y]$, we have $s\in[x+1,y]$. As $y\neq s$, in fact $s\in(x,y)$.
+
+Let $R$ be the maximal run of consecutive vertices of $[x,y]$ that lie in $S^*$ and contain $s$. Since the ends $x,y$ lie in $T^*$, the vertices $l$ immediately before $R$ and $r$ immediately after $R$ (in the order of $[x,y]$) exist, lie in $[x,y]\cap T^*$, and are distinct.
+
+\emph{Each $S^*$-neighbor of $s$ sees $l$ or $r$.} Let $u\in S^*$ be a neighbor of $s$.
+\begin{itemize}
+\item If $u\in R$, then $u$ and $l$ both lie in $[x,y]$, so they are adjacent by Lemma~\ref{mincut:circ-sub}.
+\item If $u\notin R$ and $s\to u$, walk clockwise from $s$. The vertices before $r$ belong to $R$, and $u\notin R$, $u\neq r$ (as $u\in S^*$, $r\in T^*$). Hence $r\in(s,u)$, and by (F2) $u$ is adjacent to $r$.
+\item If $u\notin R$ and $u\to s$, the symmetric argument gives $l\in(u,s)$, so $u$ is adjacent to $l$.
+\end{itemize}
+
+\emph{Conclusion.} Lemma~\ref{mincut:circ-inject} with $W=\{l,r\}$ yields $L\ge d(s)$, a contradiction. The second statement follows symmetrically, with $t$, $T^*$ and $L<d(t)$.
+\end{proof}
+
+\subsection{An auxiliary objective on two halves}\label{mincut:circ-aux}
+
+\par\smallskip\noindent\textbf{The two halves.}\quad 
+Cutting the cycle at the two seams produces:
+\begin{itemize}
+\item the half $A=[s,t-1]$, ordered clockwise as $s,s+1,\dots,t-1$;
+\item the half $B=[t,s-1]$, ordered counterclockwise as $s-1,s-2,\dots,t$.
+\end{itemize}
+Write $\prec$ for the order in each half; both run "from $s$ towards $t$". Thus $s$ is $\prec$-first in $A$, $t$ is $\prec$-last in $B$, $t\notin A$, and $s\notin B$. In either half, consecutive vertices of a clockwise segment contained in the half are $\prec$-consecutive (in one direction or the other).
+
+\par\smallskip\noindent\textbf{Four kinds of edges.}\quad 
+A walk along $\operatorname{seg}(e)$ changes half exactly when it passes a seam. Accordingly every edge falls into exactly one class:
+\begin{itemize}
+\item $E_0$: edges spanning no seam. Both ends lie in one half $H$, and the vertex set of $\operatorname{seg}(e)$ is the $\prec$-interval of $H$ between the ends.
+\item $E_s$: edges spanning $\theta_s$ but not $\theta_t$. Passing $\theta_s$ clockwise leads from $s-1\in B$ to $s\in A$, so the tail is in $B$ and the head is in $A$.
+\item $E_t$: edges spanning $\theta_t$ but not $\theta_s$. The tail is in $A$ and the head is in $B$.
+\item $E_2$: edges spanning both seams.
+\end{itemize}
+For a vertex $v$ let $N_s(v)$ and $N_t(v)$ be its sets of neighbors via $E_s$-edges and via $E_t$-edges, and put
+\[
+\alpha(v)=|N_s(v)|,\qquad \beta(v)=|N_t(v)|.
+\]
+
+\par\smallskip\noindent\textbf{The objective.}\quad 
+For $X\subseteq V$ with $s\in X$ and $t\notin X$, define
+\[
+\Phi(X)=\bigl|\{xy\in E_0:\ x\prec y,\ x\in X,\ y\notin X\}\bigr|
++\sum_{v\notin X}\alpha(v)+\sum_{v\in X}\beta(v)+|E_2|.
+\]
+Each $E_0$-edge is directed forward in $\prec$ and counted when it leaves $X$. Each $E_s$-edge costs one per end outside $X$, each $E_t$-edge costs one per end inside $X$, and each $E_2$-edge costs one unconditionally. Call $X$ \emph{monotone} if $X\cap A$ and $X\cap B$ are $\prec$-prefixes of their halves.
+
+\begin{lemma}\label{mincut:circ-auxcompare}
+\begin{enumerate}
+\item[(i)] $\Phi(S^*)\le L$.
+\item[(ii)] If $X$ is monotone, then $|\delta(X)|\le\Phi(X)$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Compare contributions class by class. Let $e=uv$.
+
+\emph{$E_0$-edges.} The contribution of $e$ is at most $[e\in\delta(X)]$ for every $X$. If $X\cap H$ is a prefix, a forward edge cannot point from outside $X$ into $X$, so equality holds.
+
+\emph{$E_s$-edges.} The contribution $[u\notin X]+[v\notin X]$ is at least $[e\in\delta(X)]$ for every $X$; it exceeds it only when both ends lie outside $X$. For $X=S^*$ that case is excluded by Lemma~\ref{mincut:circ-forbid}, so equality holds.
+
+\emph{$E_t$-edges.} Symmetric: the contribution exceeds $[e\in\delta(X)]$ only when both ends lie in $X$, which Lemma~\ref{mincut:circ-forbid} excludes for $X=S^*$.
+
+\emph{$E_2$-edges.} The contribution $1$ is at least $[e\in\delta(X)]$. For $X=S^*$ the edge cannot have both ends in $T^*$ (it spans $\theta_s$) nor both ends in $S^*$ (it spans $\theta_t$), so it is cut and equality holds.
+
+Summing the classes gives (i) and (ii).
+\end{proof}
+
+The forbidden-crossing lemma is used \emph{only} in~(i). Other sets $X$ may violate it; the overestimating unary and constant terms keep (ii) valid without it.
+
+\subsection{Monotonicity and the exchange argument}\label{mincut:circ-exchange}
+
+\begin{lemma}[Monotone counts]\label{mincut:circ-mono}
+Let $H\in\{A,B\}$ and $x,y\in H$ with $x\prec y$. Then:
+\begin{enumerate}
+\item[(i)] $N_s(y)\subseteq N_s(x)$ and $N_t(x)\subseteq N_t(y)$, so $\alpha(y)\le\alpha(x)$ and $\beta(x)\le\beta(y)$.
+\item[(ii)] If $x\prec z\prec y$ and $xy\in E_0$, then $xz\in E_0$ and $zy\in E_0$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+\emph{The key step.} Let $e\in E_s\cup E_t$, let $e'$ have ends in different halves, and suppose $\operatorname{seg}(e')$ is a sub-segment of $\operatorname{seg}(e)$. Then $e'$ lies in the same class as $e$. Indeed, $e'$ spans at least one seam (its ends lie in different halves), and by Lemma~\ref{mincut:circ-sub} it spans only seams spanned by $e$. By Lemma~\ref{mincut:circ-sub} it therefore suffices, in each case below, to exhibit the new vertex inside $(\text{tail},\text{head})$ of $e$.
+
+\emph{Half $A$.}
+\begin{itemize}
+\item If $uy\in E_s$, then $\operatorname{seg}=[u,y]$ with $u\in B$, and it contains $s,s+1,\dots,y$. Hence $x\in(u,y)$, so $ux\in E_s$.
+\item If $xw\in E_t$, then $\operatorname{seg}=[x,w]$ contains $x,\dots,t-1$. Hence $y\in(x,w)$, so $yw\in E_t$.
+\end{itemize}
+
+\emph{Half $B$.}
+\begin{itemize}
+\item If $yz\in E_s$, then $\operatorname{seg}=[y,z]$ runs clockwise from $y$ through $s-1$, and $x\prec y$ means $x\in(y,s-1]$. Hence $xz\in E_s$.
+\item If $zx\in E_t$, then $\operatorname{seg}=[z,x]$ runs through $t,\dots,x$, and $x\prec y$ means $y\in[t,x)$. Hence $zy\in E_t$.
+\end{itemize}
+
+\emph{Part (ii).} The vertex set of $\operatorname{seg}(xy)$ is the $\prec$-interval from $x$ to $y$, which contains $z$. By Lemma~\ref{mincut:circ-sub}, $xz$ and $zy$ are edges whose segments lie inside $\operatorname{seg}(xy)$, so they span no seam.
+\end{proof}
+
+\begin{lemma}[Contiguous minimizer]\label{mincut:circ-contig}
+There is a monotone $X$ with $s\in X$, $t\notin X$ and $|\delta(X)|=L$. Its side is a segment containing $\theta_s$, and its complement is a segment containing $\theta_t$.
+\end{lemma}
+\begin{proof}
+\emph{Choice of $X$.} Among all minimizers of $\Phi$, choose $X$ with $|X|$ smallest. Suppose some half $H$ has $\prec$-consecutive vertices $i\prec j$ with $i\notin X$ and $j\in X$. Neither vertex is pinned:
+\begin{itemize}
+\item in $A$, the vertex $s$ is first, while $j$ has a predecessor and $i\notin X\ni s$;
+\item in $B$, the vertex $t$ is last, while $i$ has a successor and $j\in X\not\ni t$;
+\item the other terminal is not in $H$.
+\end{itemize}
+
+\emph{The counts.} Define
+\[
+A_v=|\{k\prec v: k\in X,\ kv\in E_0\}|,\qquad B_v=|\{m\succ v: m\notin X,\ vm\in E_0\}|.
+\]
+Any $k$ counted in $A_j$ satisfies $k\prec i$ (as $i\notin X$), so $ki\in E_0$ by Lemma~\ref{mincut:circ-mono}(ii). Any $m$ counted in $B_i$ satisfies $m\succ j$ (as $j\in X$), so $jm\in E_0$. Hence
+\[
+A_j\le A_i,\qquad B_i\le B_j.
+\]
+
+\emph{The two moves.} Moving $i$ into $X$ changes $\Phi$ by
+\[
+\Delta_i=B_i-A_i-\alpha(i)+\beta(i).
+\]
+Moving $j$ out of $X$ changes $\Phi$ by
+\[
+\Delta_j=A_j-B_j+\alpha(j)-\beta(j).
+\]
+The edge $ij$ (if present) contributes to neither $A$ nor $B$ and to neither change. By the two count inequalities and Lemma~\ref{mincut:circ-mono}(i),
+\[
+\Delta_i+\Delta_j=(A_j-A_i)+(B_i-B_j)+(\alpha(j)-\alpha(i))+(\beta(i)-\beta(j))\le 0.
+\]
+Both moves keep $s\in X$ and $t\notin X$. Minimality of $\Phi(X)$ gives $\Delta_i,\Delta_j\ge0$, hence $\Delta_j=0$. Then $X\setminus\{j\}$ is a minimizer with fewer vertices, a contradiction.
+
+\emph{Shape of $X$.} So $X$ is monotone. Since $s\in X\cap A$ and $t\notin X\cap B$, the set $X$ is a $\prec$-prefix of $A$ (nonempty) together with a prefix of $B$ (possibly empty). This is a single segment through $\theta_s$; its complement is a segment through $\theta_t$.
+
+\emph{Value.} Lemma~\ref{mincut:circ-auxcompare} gives
+\[
+|\delta(X)|\le\Phi(X)\le\Phi(S^*)\le L\le|\delta(X)|.
+\qedhere
+\]
+\end{proof}
+
+\subsection{Disjoint boundary loads; proof of the theorem}\label{mincut:circ-proof}
+
+\begin{lemma}\label{mincut:circ-disjoint}
+Let $X=X(g,h)$ with $g\in P(s,t)$, $h\in P(t,s)$, and suppose $|\delta(X)|<\min\{d(s),d(t)\}$. Then $C(g)\cap C(h)=\emptyset$, and therefore $|\delta(X)|=c(g)+c(h)$.
+\end{lemma}
+\begin{proof}
+Suppose $e\in C(g)\cap C(h)$. By Lemma~\ref{mincut:circ-twogap}(ii), both ends of $e$ lie in one side, and the other side $Z_b$ lies in the interior of $\operatorname{seg}(e)$. The side $Z_b$ contains a terminal $v$.
+
+By Lemma~\ref{mincut:circ-sub}, every vertex of $\operatorname{seg}(e)$, in particular every neighbor of $v$ in $Z_b$, is adjacent to the tail of $e$, which lies on the other side. Lemma~\ref{mincut:circ-inject} with $W=\{\text{tail of }e\}$ gives $|\delta(X)|\ge d(v)$, a contradiction. The capacity formula then follows from Lemma~\ref{mincut:circ-twogap}(i).
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{mincut:circ-thm}(b)]
+The case $L\ge\min\{d(s),d(t)\}$ was settled in Section~\ref{mincut:circ-upper}. Otherwise, Lemma~\ref{mincut:circ-contig} yields a segment $X\ni s$, $X\not\ni t$, with $|\delta(X)|=L$.
+
+\emph{Its boundary gaps.} Going clockwise from $s$, one leaves $X$ through some gap $g$ and must reach $t$ before leaving the complementary segment again. Hence $g\in P(s,t)$. Symmetrically, the other boundary gap $h$ lies in $P(t,s)$, and $X=X(g,h)$.
+
+\emph{The lower bound.} Lemma~\ref{mincut:circ-disjoint} gives
+\[
+L=c(g)+c(h)\ge\operatorname{gmin}(s,t)+\operatorname{gmin}(t,s).
+\]
+Together with Lemma~\ref{mincut:circ-ub}, this proves the formula.
+
+\emph{The descriptor.} When the two-gap sum is strictly smaller than both degrees, choose $g^*$ and $h^*$ attaining the route minima. Then
+\[
+|\delta(X(g^*,h^*))|\le c(g^*)+c(h^*)=\lambda(s,t),
+\]
+so $X(g^*,h^*)$ is a minimum cut side, and Lemma~\ref{mincut:circ-disjoint} shows $C(g^*)\cap C(h^*)=\emptyset$. When a degree attains the minimum, the corresponding singleton has capacity exactly $\lambda(s,t)$.
+\end{proof}
+
+\subsection{Dynamic pair queries}\label{mincut:circ-pairdynamic}
+
+\begin{proof}[Proof of Theorem~\ref{mincut:circ-thm}(c)]
+Updates are exactly those of (D1); the query reads the structure without modifying it.
+
+\emph{Double case.} Given $s$ and $t$, obtain their ranks and degrees by (D2) in $O(\log(N+2))$ time. If the maintained double-edge count is positive, return the smaller degree and its singleton; this is correct by part~(a).
+
+\emph{No-double case: route ranges.} Each route is a single cyclic range of gap ranks:
+\begin{itemize}
+\item if $s<t$, then $P(s,t)=\{\gamma_s,\dots,\gamma_{t-1}\}$ and $P(t,s)=\{\gamma_t,\dots,\gamma_N\}\cup\{\gamma_1,\dots,\gamma_{s-1}\}$;
+\item if $s>t$, exchange the roles of the two ranges.
+\end{itemize}
+Each cyclic range splits into at most two linear ranges.
+
+\emph{No-double case: range minima.} Each linear range is the disjoint union of $O(\log(N+2))$ canonical subtrees of the tree in (D3). Each subtree minimum, with an attaining gap, costs $O(\log(N+2))$. This yields $\operatorname{gmin}(s,t)$, $\operatorname{gmin}(t,s)$ and attaining gaps $g^*,h^*$ in $O(\log^2(N+2))$ time.
+
+\emph{Output.} Return the minimum $\lambda$ of $d(s)$, $d(t)$ and $\operatorname{gmin}(s,t)+\operatorname{gmin}(t,s)$, together with:
+\begin{itemize}
+\item the singleton of a terminal whose degree equals $\lambda$, if there is one;
+\item otherwise the pair $(g^*,h^*)$, with cut side the segment bounded by $g^*$ and $h^*$ that contains $s$.
+\end{itemize}
+By part~(b) the descriptor has capacity exactly $\lambda$.
+
+\emph{Cost.} No additional persistent data are created, so the space stays $O(N)$ and the update bounds of (D1) are unchanged. The cached global value remains an $O(1)$ query, as in the global section.
+\end{proof}
+
+\subsection{Remarks}\label{mincut:circ-rem}
+
+\par\smallskip\noindent\textbf{Disconnected graphs.}\quad 
+Connectivity was never used. If $s$ and $t$ lie in different components, then each of $P(s,t)$ and $P(t,s)$ contains a gap of load zero; otherwise, by the cyclic umbrella, the oriented edges between consecutive vertices along that route would form an $s$--$t$ path. The formula therefore gives $0$, as it must.
+
+\par\smallskip\noindent\textbf{Consistency with the global theorem.}\quad 
+In the no-double case, any two distinct gaps $g,h$ satisfy $g\in P(s,t)$ and $h\in P(t,s)$ for a suitable pair: take $s$ in one of the two segments they bound and $t$ in the other. Minimizing the formula over all pairs therefore gives the global minimum cut: the minimum of the minimum degree and the sum of the two smallest loads over two distinct gaps.
+
+\par\smallskip\noindent\textbf{The proper interval case.}\quad 
+If some gap has load zero (for instance, a proper interval model drawn on the circle), choose it as a reference seam. For every pair, the route through this gap has route minimum $0$, and the formula reduces to the proper interval all-pairs formula along the remaining linear route.
+
+\par\smallskip\noindent\textbf{Finite checks and scope.}\quad 
+Exhaustive checks of the no-double formula on random unit circular-arc families up to $n=9$ (all pairs), and of the global theorem on variable-length proper models up to $n=11$, found no mismatch. The proof above does not depend on these checks.
+
+The results concern supplied proper circular-arc models with unit capacities. They are stated as a characterization, not as a novelty claim.
+
+\section{Arbitrary circular-arc graphs: global minimum cut and dynamic maintenance}\label{mincut:gc-sec}
+
+The preceding section treated proper circular-arc graphs. There the start order and the finish order of the arcs agree cyclically, so every rank gap has an exact end-prefix interpretation; this gave worst-case $O(\log^2)$ fully dynamic results and all-pairs results.
+
+For arbitrary arcs, nesting destroys this agreement. We show four things:
+\begin{itemize}
+\item the global minimum cut still has a two-gap formula, corrected by the number $D$ of doubly oriented pairs;
+\item only \emph{valid} gaps, namely gaps not spanned by a containment, are needed;
+\item at valid gaps the end-prefix interpretation survives with an explicit periodic offset;
+\item consequently there is an $O(N\log N)$ static algorithm, amortized $O(\log^2 N)$ insertions, and offline mixed updates by rollback.
+\end{itemize}
+We do not claim fully online mixed updates, nor any pair-specific (all-pairs) formula, for arbitrary arcs.
+
+\subsection{Periodic ranks, orientations and containment}\label{mincut:gc-model}
+
+\par\smallskip\noindent\textbf{Arcs and the graph.}\quad 
+Let $N\ge 2$ arcs lie on the circle $\mathbb R/C\mathbb Z$. Arc $u$ has
+\begin{itemize}
+\item start $s_u\in[0,C)$,
+\item length $\ell_u\in(0,C)$,
+\item lifted end $e_u=s_u+\ell_u\in(0,2C)$.
+\end{itemize}
+Either all arcs are closed, $A_u=[s_u,e_u]$, or all are half-open, $A_u=[s_u,e_u)$, taken modulo $C$. Write $p\preceq e$ for $p\le e$ in the closed case and $p<e$ in the half-open case. All weak/strict distinctions below are expressed through $\preceq$.
+
+$G$ is the intersection graph with unit capacities. Let $\lambda$ be its global minimum cut, $\deg$ its degree function and $\delta$ its minimum degree. For $N<2$ we use the usual no-cut convention. Full-circle arcs are handled in Remark~\ref{mincut:gc-full}.
+
+\par\smallskip\noindent\textbf{Ranks and periodic copies.}\quad 
+Sort the arcs by the key $(s_u,-\ell_u,\mathrm{id}_u)$: at equal starts the longer arc comes first, and identical arcs are ordered by identifier. This assigns ranks $1,\dots,N$.
+
+For $i\in\{1,\dots,N\}$ and $k\in\mathbb Z$, rank $i+kN$ denotes a \emph{copy} of the rank-$i$ arc, with $s_{i+kN}=s_i+kC$ and $e_{i+kN}=e_i+kC$. Write $v(i)$ for the underlying vertex. Two facts follow:
+\begin{itemize}
+\item $s$ is nondecreasing on $\mathbb Z$; the ends need not be sorted.
+\item For every real $p$, the copies with $s_k\in(p-C,p]$ form $N$ consecutive ranks, one copy per vertex.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Gaps, orientations and loads.}\quad 
+The gap $\gamma_x$ lies between ranks $x$ and $x+1$, with $\gamma_x=\gamma_{x+N}$; the circle has $N$ gaps.
+
+For ranks $i<j<i+N$, orient $i\to j$ if $s_j\preceq e_i$, that is, if copy $j$ starts inside copy $i$. The \emph{route} of $i\to j$ is the set $\{\gamma_i,\dots,\gamma_{j-1}\}$, consisting of $j-i<N$ distinct gaps. Orientations are invariant under shifting both ranks by $N$.
+
+For distinct vertices $u,v$ and a copy $i$ of $u$, exactly one copy $j$ of $v$ satisfies $i<j<i+N$. Hence each ordered pair has at most one orientation.
+
+Note that $i\to i+N$ never arises. Moreover, if $j-N$ precedes $i$ with an equal start, then $s_j=s_i+C>e_i$, so this reverse equal-start orientation does not occur either.
+
+Define:
+\begin{itemize}
+\item the \emph{load} $c(\gamma)$: the number of oriented edges whose route contains $\gamma$;
+\item $D$: the number of unordered pairs oriented both ways;
+\item $\mathrm{out}(i)$, $\mathrm{in}(i)$ and $\mathrm{dbl}(i)$: the numbers of out-, in- and doubly oriented neighbours of $v(i)$.
+\end{itemize}
+
+\begin{lemma}\label{mincut:gc-orient}
+\begin{enumerate}
+\item[(a)] $uv\in E(G)$ if and only if $u\to v$ or $v\to u$.
+\item[(b)] Hence $\deg(u)=\mathrm{out}(u)+\mathrm{in}(u)-\mathrm{dbl}(u)$.
+\item[(c)] If $u,v$ are oriented both ways, the two routes partition the $N$ gaps, and $A_u\cup A_v$ is the whole circle.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) If $i\to j$, then $s_j$ lies in both arcs. Conversely, let $p$ lie in both arcs, and take the copies $i<j$ of the two vertices whose starts lie in $(p-C,p]$. Then $j-i<N$ and $s_i\le s_j\le p\preceq e_i$, so $i\to j$.
+
+(b) This is inclusion--exclusion over the two orientations.
+
+(c) Suppose $i\to j$ and $j\to i+N$. The routes $\{\gamma_i,\dots,\gamma_{j-1}\}$ and $\{\gamma_j,\dots,\gamma_{i+N-1}\}$ partition $N$ consecutive gaps. Moreover $[s_i,e_i]\cup[s_j,e_j]\supseteq[s_i,s_i+C]$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Finish order, containment inversions and valid gaps.}\quad 
+Give copy $k$ the finish key $\varphi_k=(e_k,-s_k,-\mathrm{id}_{v(k)})$, compared lexicographically. Distinct copies have distinct keys. A \emph{containment inversion} is a pair of ranks $i<j<i+N$ with $\varphi_i>\varphi_j$. A gap is \emph{valid} if no route of a containment inversion contains it.
+
+\begin{lemma}\label{mincut:gc-inv}
+For $i<j<i+N$ we have $\varphi_i>\varphi_j$ if and only if $e_j\le e_i$. In that case, $i\to j$ is an oriented edge and $A_{v(j)}\subseteq A_{v(i)}$. Every containment between distinct vertices arises in this way, identical arcs once in identifier order.
+\end{lemma}
+
+\begin{proof}
+We have $s_i\le s_j$.
+
+\emph{From $e_j\le e_i$ to an inversion.}
+\begin{itemize}
+\item If $e_j<e_i$, then $\varphi_i>\varphi_j$ directly.
+\item If $e_j=e_i$ and $s_i<s_j$, the second key coordinate decides.
+\item If $e_j=e_i$ and $s_i=s_j$, the arcs are identical. The start order then gives $\mathrm{id}_{v(i)}<\mathrm{id}_{v(j)}$, so again $\varphi_i>\varphi_j$.
+\end{itemize}
+
+\emph{From an inversion to $e_j\le e_i$.} An inversion forces $e_i\ge e_j$. Then $s_j<e_j\le e_i$ gives $i\to j$, and the lifted copy $j$ lies inside copy $i$.
+
+\emph{Every containment arises.} Let $A_v\subseteq A_u$. Take the copy $j$ of $v$ with $s_j\in[s_i,s_i+C)$, where $i$ is a copy of $u$. Since arcs are shorter than $C$, $e_j\le e_i$. The only way to get $j<i$ is an equal start with $v$ first, which forces $\ell_v\ge\ell_u$, hence identical arcs.
+\end{proof}
+
+\subsection{The two-gap formula}\label{mincut:gc-formula}
+
+Two distinct gaps $g,h$ split the cyclic rank order into two nonempty runs. The induced cut is the \emph{segment cut} of $(g,h)$.
+
+\begin{theorem}[Global minimum cut]\label{mincut:gc-thm}
+Let $c_{(1)}\le c_{(2)}$ be the two smallest of the $N$ gap loads. Then
+\[
+\lambda=\min\{\delta,\;c_{(1)}+c_{(2)}-D\}=\min\Bigl\{\delta,\ \min_{g\ne h\ \mathrm{valid}}\bigl(c(g)+c(h)-D\bigr)\Bigr\},
+\]
+where the inner minimum is $+\infty$ if fewer than two gaps are valid. Moreover:
+\begin{itemize}
+\item If $\lambda<\delta$ and $G$ is connected, every minimum cut is a segment cut whose two boundary gaps are valid.
+\item Whenever some pair $(g,h)$ attains a value $<\delta$ in either minimum, its segment cut is a minimum cut.
+\end{itemize}
+\end{theorem}
+
+The correction $D$ is necessary. For two arcs covering the circle, both gaps have load $1$ and $D=1$, while $\lambda=1<1+1$.
+
+\begin{lemma}[Upper bound]\label{mincut:gc-upper}
+For distinct gaps $g,h$, the segment cut of $(g,h)$ has value at most $c(g)+c(h)-D$.
+\end{lemma}
+
+\begin{proof}
+A route is a run of consecutive gaps from one endpoint to the other. It therefore contains exactly one of $g,h$ when the endpoints are separated, and $0$ or $2$ of them otherwise.
+
+\emph{Singly oriented edges} contribute at least their crossing indicator to $c(g)+c(h)$.
+
+\emph{Doubly oriented pairs.} By Lemma~\ref{mincut:gc-orient}(c), the two routes together contain each of $g,h$ exactly once. Such a pair contributes $2$, and $2-1\ge$ its crossing indicator.
+
+Summing over all pairs proves the bound.
+\end{proof}
+
+\begin{lemma}[Crossing restrictions]\label{mincut:gc-cross}
+Let $(S,T)$ be a cut of value $<\delta$.
+\begin{enumerate}
+\item[(a)] No arc of $S$ and arc of $T$ are nested, including identical arcs.
+\item[(b)] If $i<j<i+N$, $s_j\preceq e_i$, and $v(i),v(j)$ lie on opposite sides, then $e_j>e_i$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Suppose $A_u\subseteq A_v$ with $u\in S$ and $v\in T$. Every neighbour $z\ne v$ of $u$ meets $A_v$. So each $S$-neighbour $z$ of $u$ yields a crossing edge $zv$. These edges are distinct and are not incident to $u$, so together with the $T$-edges at $u$ the cut has at least $\deg(u)\ge\delta$ edges, a contradiction.
+
+(b) If $e_j\le e_i$, then copy $j$ lies inside copy $i$, which contradicts (a).
+\end{proof}
+
+\begin{lemma}[No straddled opposite vertex]\label{mincut:gc-straddle}
+Let $(S,T)$ be a cut of value $<\delta$, and let $i\to k$ be an oriented edge with $v(i),v(k)\in S$. Then no rank $m$ with $i<m<k$ has $v(m)\in T$. The same holds with $S$ and $T$ exchanged.
+\end{lemma}
+
+\begin{proof}
+Write $u=v(i)$ and $w=v(k)$; these are distinct since $k-i<N$. Suppose $v(m)=v\in T$ with $i<m<k$.
+
+\emph{Step 1: every $T$-copy inside the span sees both endpoints.} Let $i<x<k$ with $v(x)\in T$. Then $s_i\le s_x\le s_k\preceq e_i$, so $i\to x$. Lemma~\ref{mincut:gc-cross}(b) gives $e_x>e_i$. Hence $s_k\preceq e_i<e_x$, so $x\to k$. Thus $v(x)$ is adjacent to both $u$ and $w$.
+
+\emph{Step 2: every $T$-neighbour of $v$ sees $u$ or $w$.} Let $z\in T\setminus\{v\}$ be adjacent to $v$. If $z$ has a copy strictly between $i$ and $k$, Step~1 applies. Otherwise choose an orientation of $vz$.
+\begin{itemize}
+\item \emph{Case $m\to z'$}, with $m<z'<m+N$. Since no copy of $z$ lies in $(i,k)$ and $z\ne w$, we have $k<z'$. Indeed, if $z'\ge i+N$, then $z'-N\in(i,k)$, which is excluded.
+
+ Now $s_k\le s_{z'}\preceq e_m$ gives $m\to k$, and Lemma~\ref{mincut:gc-cross}(b) gives $e_k>e_m$. Hence $s_{z'}\preceq e_k$ and $z'-k<N$, so $k\to z'$. Thus $z$ is adjacent to $w$.
+\item \emph{Case $z'\to m$}, with $m-N<z'<m$. Here $z'<i$, and $s_{z'}\le s_i\le s_m\preceq e_{z'}$. So $z'\to i$, and $z$ is adjacent to $u$.
+\end{itemize}
+
+\emph{Step 3: counting.} Map each $T$-neighbour $z$ of $v$ to a crossing edge $zu$ or $zw$. These edges are distinct and not incident to $v$. Together with the $S$-edges at $v$, the cut has value at least $\deg(v)\ge\delta$, a contradiction.
+\end{proof}
+
+\begin{lemma}[Disconnected graphs]\label{mincut:gc-disc}
+If $G$ is disconnected, then $D=0$ and at least two valid gaps have load $0$.
+\end{lemma}
+
+\begin{proof}
+\emph{$D=0$.} A doubly oriented pair covers the circle by Lemma~\ref{mincut:gc-orient}(c). Every other arc then meets one of the two, so $G$ would be connected.
+
+\emph{Zero-load gaps.} Suppose a route $i\to j$ contained $\gamma_x$, where $v(x)$ and $v(x+1)$ lie in different components. Then $s_i\le s_x\le s_{x+1}\le s_j\preceq e_i$, so both copies meet copy $i$, a contradiction. Hence such a gap lies on no route. In particular it lies on no inversion route, so it is valid.
+
+\emph{At least two such gaps.} The cyclic rank sequence, coloured by component, uses at least two colours, so it changes colour at least twice.
+\end{proof}
+
+\begin{lemma}[Segment structure and exactness]\label{mincut:gc-exact}
+Let $G$ be connected and let $(S,T)$ be a minimum cut with $\lambda<\delta$. Then:
+\begin{enumerate}
+\item $S$ and $T$ are cyclic runs of ranks, with boundary gaps $g,h$;
+\item both $g$ and $h$ are valid;
+\item $c(g)+c(h)-D=\lambda$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Connected sides.} Both sides induce connected subgraphs. If $S=S_1\cup S_2$ with no edges between $S_1$ and $S_2$, then $S_2$ sends at least one edge to $T$, because $G$ is connected. So the cut around $S_1$ would be strictly smaller than $\lambda$.
+
+\emph{(1) Single runs.} Suppose $T$, and hence $S$, consists of $r\ge 2$ cyclic runs. Every $S$--$S$ edge has an orientation $i\to k$. By Lemma~\ref{mincut:gc-straddle}, all ranks in $[i,k]$ are $S$-copies, so the route stays inside one $S$-run. Thus distinct $S$-runs are not joined by any edge, contradicting connectivity of $G[S]$.
+
+\emph{No same-side route contains both $g$ and $h$.} Such a route would contain the whole opposite run strictly inside its span, contradicting Lemma~\ref{mincut:gc-straddle}. Since a same-side route contains an even number of boundary gaps, every same-side route contains neither.
+
+\emph{All doubly oriented pairs cross.} The two complementary routes of a double pair together contain $g$. If the pair were same-sided, one of its routes would contain a boundary gap, which was just excluded.
+
+\emph{(3) Exactness.} Each crossing singly oriented edge contributes exactly $1$ to $c(g)+c(h)$. Each double pair crosses and contributes $2$. Hence $c(g)+c(h)=\lambda+D$.
+
+\emph{(2) Validity.} Consider an inversion route containing $g$. If its endpoints lie on opposite sides, they form a nested crossing pair (Lemma~\ref{mincut:gc-inv}), excluded by Lemma~\ref{mincut:gc-cross}(a). If they lie on the same side, the route contains no boundary gap at all, a contradiction.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{mincut:gc-thm}]
+\emph{Upper bound.} Singleton cuts give $\lambda\le\delta$. Lemma~\ref{mincut:gc-upper} gives $\lambda\le c(g)+c(h)-D$ for every pair of distinct gaps, hence $\lambda$ is at most both right-hand sides. Both minima are taken over distinct gaps, and $\min_{g\ne h}c(g)+c(h)=c_{(1)}+c_{(2)}$.
+
+\emph{Lower bound when $\lambda<\delta$.}
+\begin{itemize}
+\item If $G$ is disconnected, Lemma~\ref{mincut:gc-disc} provides two valid gaps with $c(g)+c(h)-D=0=\lambda$.
+\item Otherwise, Lemma~\ref{mincut:gc-exact} provides two valid gaps with value exactly $\lambda$.
+\end{itemize}
+So both minima equal $\lambda$. If $\lambda=\delta$, both minima are at least $\lambda=\delta$, and the formula holds.
+
+\emph{Attaining pairs.} If a pair attains a value $<\delta$, that value equals $\lambda$. Its segment cut has value at most $\lambda$ by Lemma~\ref{mincut:gc-upper}, so it is a minimum cut.
+\end{proof}
+
+\begin{remark}[Full-circle arcs]\label{mincut:gc-full}
+Let $f\ge 1$ arcs be full circles. Each of them is universal. In a graph with a universal vertex $a\in S$, consider any cut $(S,T)$:
+\begin{itemize}
+\item every $y\in T$ satisfies $\deg_S(y)\ge\max\{1,\delta-|T|+1\}$;
+\item hence the cut has value at least $\min\{|T|(\delta-|T|+1),|T|\}\ge\delta$ when $|T|\le\delta$, and at least $|T|>\delta$ otherwise.
+\end{itemize}
+So $\lambda=\delta$. Here $\delta$ is the minimum of $n-1$ and the minimum non-full degree plus $f$. It therefore suffices to maintain the non-full structure together with the counter $f$. From now on all lengths are less than $C$.
+\end{remark}
+
+\subsection{Static computation}\label{mincut:gc-static-sec}
+
+Let $d_0=\#\{u: e_u\ge C\}$. For $p\in[0,C)$, let $F(p)$ be the number of copies $k$ with $e_k\in[0,C)$ and $\neg(p\preceq e_k)$.
+
+\begin{lemma}\label{mincut:gc-counts}
+For every rank $i$:
+\begin{enumerate}
+\item[(a)] $\mathrm{out}(i)=q_i$, where the out-neighbours are exactly the ranks $i+1,\dots,i+q_i$;
+\item[(b)] $\mathrm{in}(i)=d_0+(i-1)-F(s_i)$ for $1\le i\le N$;
+\item[(c)] $\mathrm{dbl}(i)=\#\{j\in(i,i+q_i]: s_i+C\preceq e_j\}$, and $D=\tfrac12\sum_i\mathrm{dbl}(i)$;
+\item[(d)] $c(\gamma_x)=\sum_{i\le x}\max\{0,\,q_i-(x-i)\}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Since $s$ is monotone, the condition $s_j\preceq e_i$ defines a prefix of $i+1,\dots,i+N-1$.
+
+(b) $\mathrm{in}(i)$ counts the ranks $a<i$ with $s_i\preceq e_a$. Ranks $a\le i-N$ have $e_a<s_a+C\le s_i$ and do not count. Among the ranks $a<i$:
+\begin{itemize}
+\item those with $e_a\ge 0$ are the $i-1$ base copies together with $d_0$ previous-period copies;
+\item those with $e_a\in[0,C)$ and $\neg(s_i\preceq e_a)$ all have $s_a<s_i$; there are exactly $F(s_i)$ of them.
+\end{itemize}
+Subtracting the second group from the first gives the formula.
+
+(c) We have $j\to i+N$ iff $s_i+C\preceq e_j$, and every doubly oriented neighbour of $v(i)$ is an out-neighbour. Each double pair is counted at both of its endpoints.
+
+(d) The route $i\to i+m$ contains $\gamma_x$ iff $i\le x<i+m$.
+\end{proof}
+
+\begin{theorem}\label{mincut:gc-static}
+Given $N$ arcs, $\lambda$ and a minimum-cut descriptor are computable in $O(N\log N)$ time and $O(N)$ space, without materializing $G$.
+\end{theorem}
+
+\begin{proof}
+\begin{enumerate}
+\item Sort the starts. Compute each $q_i$ by binary search on $s_1,\dots,s_{2N}$.
+\item Compute $F(s_i)$ by binary search in the sorted base finish values, which yields $\mathrm{in}(i)$.
+\item The values $\mathrm{dbl}(i)$ are $N$ range-threshold counts over the points $(j,e_j)$, $1\le j\le 2N$. Answer them offline by decreasing threshold with a Fenwick tree, in $O(N\log N)$ time.
+\item Each ramp of Lemma~\ref{mincut:gc-counts}(d) is an arithmetic progression on at most two ordinary index intervals modulo $N$. All loads therefore follow from two difference arrays in $O(N)$ time.
+\item Take $\delta$ and the two smallest loads, and apply Theorem~\ref{mincut:gc-thm}.
+\end{enumerate}
+No validity information is needed in the static setting.
+\end{proof}
+
+\subsection{The periodic offset identity at valid gaps}\label{mincut:gc-offset-sec}
+
+Order all copies by $\varphi$. A bounded range of lifted ends contains only finitely many copies, so this order is isomorphic to $\mathbb Z$. Let $\pi:\mathbb Z\to\mathbb Z$ index it, normalized so that the copies with $e_k\in[0,C)$ receive $1,\dots,N$. This normalization is consistent because $e$ is the primary key. Shifting a copy by $N$ ranks adds $C$ to both $e$ and $s$, so $\pi(k+N)=\pi(k)+N$.
+
+\begin{lemma}\label{mincut:gc-offset}
+If $\gamma_x$ is valid, then $\{k:k\le x\}=\{k:\pi(k)\le x+d_0\}$.
+\end{lemma}
+
+\begin{proof}
+\emph{Validity means a downset.} The set $\{k\le x\}$ is a downset of the $\varphi$-order unless some $a\le x<b$ has $\varphi_a>\varphi_b$.
+\begin{itemize}
+\item If $b\ge a+N$, then $e_b>s_b\ge s_a+C>e_a$, so this cannot happen.
+\item Otherwise $(a,b)$ is an inversion whose route contains $\gamma_x$, which contradicts validity.
+\end{itemize}
+Hence $\{k\le x\}=\{\pi\le m\}$ for some $m$.
+
+\emph{Identifying $m$.} Put
+\[
+A(x,m)=\#\{k\le x:\pi(k)>m\}-\#\{k>x:\pi(k)\le m\},
+\]
+which is finite. Moving the single element $x+1$ shows $A(x+1,m)=A(x,m)+1$. Likewise $A(x,m+1)=A(x,m)-1$. Hence $A(x,m)=x-m+A(0,0)$.
+
+Next, $A(0,0)$ counts the copies with $s_k<0\le e_k$, and copies with $s_k\ge 0>e_k$ do not exist. A copy with $s_k<0\le e_k$ exists exactly once for each arc with $e_u\ge C$. So $A(0,0)=d_0$.
+
+The downset gives $A(x,m)=0$, hence $m=x+d_0$.
+\end{proof}
+
+\begin{corollary}[Incoming counts]\label{mincut:gc-incoming}
+Let $t$ be a rank and let $\gamma_x$ be valid with $t-N\le x\le t-1$. Then the number of oriented edges $a\to t$ whose route contains $\gamma_x$ equals $\max\{0,\,x+d_0-F(s_t)\}$.
+\end{corollary}
+
+\begin{proof}
+These edges are the ranks $a\le x$ with $s_t\preceq e_a$; ranks $a\le t-N$ are automatically excluded.
+
+Copies with $\pi\le 0$ have $e<0$, and copies with $\pi>N$ have $e\ge C$. Hence $s_t\preceq e_a$ holds iff $\pi(a)>F(s_t)$.
+
+By Lemma~\ref{mincut:gc-offset}, the count is the size of the integer interval $(F(s_t),\,x+d_0]$.
+\end{proof}
+
+In a proper family there are no inversions, so every gap is valid and the identity holds everywhere; this is the mechanism of the preceding section. For arbitrary arcs, the identity can fail at invalid gaps. We therefore maintain loads only on valid gaps, which suffices by Theorem~\ref{mincut:gc-thm}.
+
+\subsection{Insertion-only maintenance}\label{mincut:gc-online-sec}
+
+\begin{theorem}\label{mincut:gc-online}
+Under insertions of arbitrary arcs (closed or half-open, arbitrary real endpoints), $\lambda$ and a descriptor can be maintained as follows:
+\begin{itemize}
+\item deterministic amortized $O(\log^2(N+2))$ time per insertion;
+\item $O(1)$ time per query, reading a cached answer;
+\item $O(N\log N)$ space.
+\end{itemize}
+\end{theorem}
+
+\par\smallskip\noindent\textbf{Effect of an insertion on gaps.}\quad 
+Insert $J$ at new rank $t$; the new universe has $N$ arcs. The old gap preceding $J$ splits into $\gamma'_{t-1}$ and $\gamma'_t$. Every other old gap corresponds to one new gap, with indices shifted by one beyond $t$.
+
+Old orientations are unchanged: for each old pair, the relevant copy and the test $s_j\preceq e_i$ are the same. An old route contains the parent gap iff the corresponding new route contains both refinements.
+
+\begin{lemma}[Validity under insertion]\label{mincut:gc-valid-ins}
+\begin{enumerate}
+\item[(a)] A new gap is valid iff its parent gap was valid and it avoids the set $I_J$ formed by the union of the routes of inversions incident to $J$.
+\item[(b)] $I_J$ is the cyclic gap interval $\gamma'_a,\dots,\gamma'_{b-1}$, where:
+ \begin{itemize}
+ \item $a$ is the earliest rank in $(t-N,t)$ with $\varphi_a>\varphi_t$ (default $a=t$);
+ \item $b$ is the latest rank in $(t,t+N)$ with $\varphi_b<\varphi_t$ (default $b=t$).
+ \end{itemize}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Old inversions persist, and their routes cover the refinements of the gaps they covered before. All new inversions involve $J$.
+
+(b) The containers of $J$ have routes ending at $t$. The arcs contained in $J$ have routes starting at $t$. Each family's routes are nested, so their union is the stated interval.
+\end{proof}
+
+Both $a$ and $b$ are found by threshold descents in a start-key tree augmented with the subtree maximum and minimum of $\varphi$. Each search splits into at most two base-rank ranges; for wrapped copies, compare against $\varphi_t$ shifted by $\pm C$ in both $e$ and $s$.
+
+\begin{lemma}[Load update]\label{mincut:gc-load-ins}
+Let $\gamma'_y$ be a valid new gap with representative $y\in[t,t+N-1]$, let $q_{\mathrm{out}}=\mathrm{out}(t)$, and let $d_0'$ and $F'$ refer to the new universe. Then
+\[
+c'(\gamma'_y)=c(\mathrm{parent})+\max\{0,\,q_{\mathrm{out}}-(y-t)\}+\max\{0,\,y-N+d_0'-F'(s_t)\}.
+\]
+\end{lemma}
+
+\begin{proof}
+The new oriented edges are exactly those incident to $J$.
+
+\emph{Outgoing.} The route $t\to t+m$ contains $\gamma'_y$ iff $m>y-t$.
+
+\emph{Incoming.} Apply Corollary~\ref{mincut:gc-incoming} in the new universe with $x=y-N\in[t-N,t-1]$. This uses only the new validity of $\gamma'_y$. For $y=t$, the formula correctly returns $0$.
+
+\emph{Old edges.} They contribute the old load of the parent gap, as noted above.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Hull structure for valid gaps.}\quad 
+Store the valid gaps as points (rank, true load) in a balanced search tree ordered by rank. Each subtree keeps its lower convex hull in the Overmars--van~Leeuwen representation, as in the preceding section, and nodes carry lazy tags
+\[
+(r,\ell)\mapsto(r+\sigma,\;\ell+\alpha r+\beta).
+\]
+Such a map is an affine bijection of the plane that preserves vertical order and the $x$-order. Hence it maps lower hulls to lower hulls, tags compose, and stored bridges remain bridges.
+
+The following operations each cost $O(\log^2 N)$ worst case: a range shift; an affine range addition; insertion of a point; split/join; deletion of a cyclic interval; and a range minimum, obtained by binary search on $O(\log N)$ hulls.
+
+An insertion performs these steps:
+\begin{enumerate}
+\item shift the ranks beyond the split;
+\item duplicate the parent point, only if it is valid;
+\item delete the points in $I_J$;
+\item add the two truncated ramps of Lemma~\ref{mincut:gc-load-ins}, each on at most two ordinary rank ranges modulo $N$.
+\end{enumerate}
+An invalid parent is not duplicated, because an old inversion route covers both refinements. No old invalid gap ever becomes valid.
+
+The answer requires the two smallest valid loads: take the global minimum point $p$, then the minimum over the ranks left and right of $p$. This is $O(\log^2 N)$ time, or $+\infty$ if fewer than two points exist.
+
+\begin{lemma}[Minimum degree]\label{mincut:gc-mindeg}
+Call an arc \emph{minimal} if it strictly contains no active arc, and keep one representative per class of identical arcs; let $M$ be the set of representatives.
+\begin{enumerate}
+\item[(a)] $\delta=\min_{u\in M}\deg(u)$.
+\item[(b)] $M$ is proper. For copies $i<j<i+N$ of distinct representatives, $e_i<e_j<e_i+C$.
+\item[(c)] When $J$ is inserted, the representatives adjacent to $J$ form one cyclic interval of $M$ around the position of $J$. If some old arc lies in $A_J$ (identity included), then $M$ is unchanged. Otherwise the representatives containing $J$ form a cyclic interval ending at the position of $J$, and $M'=(M\setminus\text{that interval})\cup\{J\}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) $A_u\subseteq A_v$ implies $N[u]\subseteq N[v]$, and every arc contains a minimal arc.
+
+(b) Distinct representatives are not nested. Suppose $e_j\le e_i$: if $s_j\preceq e_i$ this is nesting, and otherwise $e_j>s_j>e_i$. Suppose $e_j\ge e_i+C$: then copy $j$ contains copy $i+N$.
+
+(c) \emph{Adjacent representatives.} A representative is adjacent to $J$ iff its following copy starts in $J$ or its preceding copy reaches $s_t$. By monotonicity of starts and by (b), these are a prefix of the following window and a suffix of the preceding window; both meet at the position of $J$.
+
+\emph{Some old arc $W\subseteq A_J$.} Then $J$ is not a new class representative. Moreover, a representative strictly containing $J$ would strictly contain $W$, so no representative is demoted.
+
+\emph{No old arc lies in $A_J$.} Then $J$ is minimal, and every container of $J$ is strict. Containers precede $J$ in key order, since equal-start containers are longer. Each has lifted end $\ge e_t$, so by (b) they form a suffix of the preceding window. Non-minimal old arcs keep their witnesses, so they stay non-minimal.
+\end{proof}
+
+\par\smallskip\noindent\textbf{The double-pair count $D$ and the degree of $J$.}\quad 
+By Lemma~\ref{mincut:gc-counts}(c), inserting $J$ increases $D$ by
+\[
+q_{\mathrm{both}}=\#\{\text{following starts in }J\text{ with }s_t+C\preceq e_j\}.
+\]
+This is a rectangle count over the active points $(\text{start key},e)$. Split it at the seam; on the wrapped part, lower the threshold by $C$.
+
+Online, we use a weight-balanced range tree: a primary tree on start keys whose nodes hold secondary order-statistic trees on ends. Its costs are:
+\begin{itemize}
+\item a query costs $O(\log^2 N)$, and an insertion updates $O(\log N)$ secondary trees;
+\item a primary subtree of size $s$ that exceeds the balance ratio is rebuilt by bottom-up merging in $O(s\log s)$ time;
+\item it has received $\Omega(s)$ insertions since its last rebuild, which charges $O(\log N)$ per insertion per level, hence $O(\log^2 N)$ amortized;
+\item the space is $O(N\log N)$.
+\end{itemize}
+
+The degree of $J$ is $q_{\mathrm{in}}+q_{\mathrm{out}}-q_{\mathrm{both}}$, where $q_{\mathrm{in}}=d_0+(t-1)-F(s_t)$ is computed in the old universe (Lemma~\ref{mincut:gc-counts}). Here $q_{\mathrm{out}}$ comes from order statistics on starts; $J$ itself is excluded in all three counts.
+
+\begin{proof}[Proof of Theorem~\ref{mincut:gc-online}]
+\emph{Invariants.} The structure maintains:
+\begin{itemize}
+\item the start-key tree, augmented with $\varphi$-extrema and with the minimum lifted end;
+\item the sorted base finish values, $d_0$, $D$, and the range tree;
+\item the hull tree, holding exactly the valid gaps with their true loads;
+\item the sequence $M$, kept in an order-statistic tree with lazy range addition and range minimum of degrees.
+\end{itemize}
+
+\emph{Initialization.} Start from a single arc: one valid gap of load $0$, $D=0$, and $M$ consisting of that arc with degree $0$.
+
+\emph{An insertion} performs these steps:
+\begin{enumerate}
+\item compute the old-universe counts and the indices $a,b$ of Lemma~\ref{mincut:gc-valid-ins};
+\item update the hull tree as described, after inserting $J$ into the endpoint structures and updating $d_0$ and $D$;
+\item add $1$ to the degree interval of $M$ given by Lemma~\ref{mincut:gc-mindeg}(c);
+\item decide containment by a range minimum of lifted ends over the starts lying in $J$, split at the seam;
+\item if $J$ is minimal, cut out the interval of its containers as one subtree and insert $J$ with its computed degree. Large demotions are discarded without enumeration.
+\end{enumerate}
+
+\emph{Correctness and cost.} The invariants are preserved by Lemmas~\ref{mincut:gc-valid-ins}, \ref{mincut:gc-load-ins} and~\ref{mincut:gc-mindeg}. The cached value $\min\{\delta,\,c_{(1)}+c_{(2)}-D\}$, taken over valid gaps, is correct by Theorem~\ref{mincut:gc-thm}. Ties are resolved toward the singleton descriptor. Every step costs $O(\log^2 N)$, amortized only for the range tree.
+
+As an independent sanity check, not used in any proof, the identity and the ramp updates agreed with explicit loads and explicit validity on $4000$ random short insertion sequences, covering both conventions and endpoint ties.
+\end{proof}
+
+\subsection{Offline mixed updates by rollback}\label{mincut:gc-offline-sec}
+
+\begin{theorem}\label{mincut:gc-offline}
+Consider $Q$ updates (insertions and deletions of arbitrary arcs) given in advance, forming $K$ lifetimes over $U$ distinct coordinate keys. Then $\lambda$ can be reported after every update in
+\[
+O\bigl(K\log(Q+2)\log^2(U+2)+U\log(U+2)+Q\bigr)
+\]
+time, using
+\[
+O\bigl(U\log(U+2)+K\log(Q+2)+N_{\max}\log^2(U+2)\bigr)
+\]
+space, where $N_{\max}$ is the maximum number of simultaneously active arcs.
+\end{theorem}
+
+\begin{proof}
+\emph{Time decomposition.} Place each lifetime at the $O(\log Q)$ canonical nodes of a segment tree over the update times. Traverse the tree depth-first. On entering a node, insert its arcs into the inherited state; at a leaf, answer; on leaving a node, roll back. The state at a leaf is exactly the active set, and every root-to-leaf path carries each lifetime at most once.
+
+Insertion-only maintenance suffices along each path because validity, minimality and loads evolve monotonically under insertions there.
+
+\emph{Worst-case structures.} Rollback is incompatible with amortization, so all structures are made worst case:
+\begin{itemize}
+\item The range tree uses a fixed primary skeleton over all $U$ start keys. Each node carries a fixed secondary counter tree over the compressed ends that can ever occur in it, for $O(U\log U)$ metadata in total.
+\item A point insertion then changes $O(\log U)$ secondary counters on each of $O(\log U)$ primary nodes, with no rebuilding.
+\item The start, finish, hull and $M$ trees are worst-case balanced trees. Each operation writes $O(\log^2 N)$ words.
+\item The scalars $d_0$, $D$, $f$ and the cached answer are logged as well.
+\end{itemize}
+
+\emph{Rollback.} Every write is recorded on an undo stack and reverted in reverse order on exit. Rollback therefore costs no more than the forward work. It never frees memory referenced by an ancestor state, because all later allocations sit above the restored stack point.
+
+\emph{Bounds.} The total time is $O(\log^2 U)$ per placement, which gives the stated bound. The stack holds at most $N_{\max}$ placements of $O(\log^2 U)$ words each.
+\end{proof}
+
+\begin{remark}
+Theorem~\ref{mincut:gc-offline} is offline only. Deletions in an online setting can create valid gaps whose loads were never maintained, and they can expose new minimal arcs that would have to be reported. The affine ramps of Lemma~\ref{mincut:gc-load-ins} are justified only at valid gaps, where Lemma~\ref{mincut:gc-offset} holds. The global formula of Theorem~\ref{mincut:gc-thm} itself is valid for every family of arcs; only the cheap dynamic point set is restricted to valid gaps.
+\end{remark}
+
+\section{Online deletion-only global minimum cut of arbitrary circular-arc graphs}
+\label{mincut:gc-decr}
+
+This section treats online deletions for arbitrary circular-arc graphs. It reuses several ingredients from the incremental/offline circular-arc section:
+\begin{itemize}
+\item the periodic lifting and the start/finish tie keys;
+\item the overlap convention: start-before-finish is closed and counts as an overlap, while finish-before-start is half-open and does not;
+\item the structural formula for the cut value and the periodic finish-prefix identity at valid gaps;
+\item the orientation bookkeeping and the sparse valid-load structure.
+\end{itemize}
+From the deletion-only interval section it reuses the persistent separator rope. Capacities are one. Every arc has positive length smaller than the circumference $C$, and arcs may nest arbitrarily.
+
+\subsection{Setting, recalled facts, and statement}
+\label{mincut:gc-decr-setting}
+
+\par\smallskip\noindent\textbf{Ranks, keys, and lifted copies.}\quad 
+Let the current family consist of $n$ arcs. Base starts lie in $[0,C)$ and are ranked $1,\dots,n$ by the start tie key.
+
+The arc of rank $i$ has start $s_i$, length $\ell_i\in(0,C)$, and finish key $e_i=(s_i+\ell_i,\,-s_i,\,-\mathrm{id}_i)$, compared lexicographically. Its numeric coordinate lies in $(0,2C)$. For $k\in\mathbb Z$ we write
+\[
+e_i+kC=(s_i+\ell_i+kC,\,-s_i-kC,\,-\mathrm{id}_i).
+\]
+This shift preserves the key order.
+
+Lifted copies are indexed by integers: index $i+kn$ denotes the period-$k$ copy of rank $i$, and its finish key is $\varphi(i+kn)=e_i+kC$. The start order of lifted copies is the index order.
+
+\par\smallskip\noindent\textbf{Gaps and validity.}\quad 
+Gap $x\in\mathbb Z$ lies between start indices $x$ and $x+1$. Gaps are periodic modulo $n$ and are represented by $1,\dots,n$; gap $n$ is the \emph{seam gap}.
+
+A \emph{containment inversion} is a pair of indices $a<b$ with $\varphi(a)>\varphi(b)$; it \emph{spans} gaps $a,\dots,b-1$. A gap $x$ is \emph{valid} if no inversion spans it, that is, if
+\[
+\sup_{i\le x}\varphi(i)<\inf_{i>x}\varphi(i).
+\]
+Both extrema exist because $\varphi(i-n)=\varphi(i)-C$.
+
+\par\smallskip\noindent\textbf{Routes, loads, and degrees.}\quad 
+For distinct arcs $u,v$, the ordered pair $(u,v)$ is a \emph{route} if, for a copy of $u$ of index $a$, some copy of $v$ has index $b\in(a,a+n)$ and its start precedes $\varphi(a)$ under the overlap convention. The route spans gaps $a,\dots,b-1$ (modulo $n$).
+
+The \emph{load} $c(x)$ is the number of routes spanning gap $x$. We write $D$ for the number of unordered pairs that are routes in both orientations ("double pairs").
+
+Two arcs are adjacent if and only if they form a route in at least one orientation. Hence
+\[
+\deg(v)=\mathrm{out}(v)+\mathrm{in}(v)-\mathrm{both}(v),
+\]
+where $\mathrm{out}(v)$, $\mathrm{in}(v)$ and $\mathrm{both}(v)$ count routes $(v,\cdot)$, routes $(\cdot,v)$, and double pairs containing $v$.
+
+\par\smallskip\noindent\textbf{Recalled facts.}\quad 
+We use three results from the incremental section.
+\begin{itemize}
+\item \emph{Structural formula.} For $n\ge 2$,
+\[
+\lambda(G)=\min\{\delta(G),\;c_{(1)}+c_{(2)}-D\},
+\]
+where $c_{(1)}\le c_{(2)}$ are the two smallest loads at two distinct valid gaps ($+\infty$ if there are fewer than two). The minimum is attained either by a minimum-degree vertex or by the two-gap cut at the corresponding gaps.
+\item \emph{Finish-prefix identity.} Let $d_0$ be the number of base arcs whose lifted finish is $\ge C$, and number finish events periodically as in \S\ref{mincut:gc-decr-load}. If $x$ is a valid gap, then the finishes of the copies with index $\le x$ are exactly the periodic finish events of rank $\le x+d_0$.
+\item \emph{Sparse valid-load structure $\mathcal L$.} It stores points (rank, value) and supports, each in $O(\log^2 N)$ time:
+ \begin{itemize}
+ \item point insertion, deletion, and lookup by rank;
+ \item adding an affine function $\alpha+\beta r$ of the rank $r$ to all values with rank in an interval;
+ \item shifting all ranks above a threshold by $-1$, provided no collision arises;
+ \item reporting the two smallest values.
+ \end{itemize}
+\end{itemize}
+
+\begin{theorem}[Online decremental mincut, arbitrary circular arcs]
+\label{mincut:gc-decr-thm}
+Start from an $N$-arc model with unit capacities and apply an online sequence of arc deletions. A deterministic data structure maintains the exact global minimum cut value together with a descriptor (a singleton vertex or a pair of valid gaps). Its guarantees are:
+\begin{itemize}
+\item total time $O(N\log^2(N+2))$, including initialization;
+\item $O(1)$ time per cached query;
+\item $O(N\log N)$ live space, or $O(N\log^2 N)$ if transient persistent rope nodes are not reclaimed.
+\end{itemize}
+Each deletion costs $O(\log^2 N)$, plus $O(\log^2 N)$ for each newly valid gap and each newly minimal arc class it reports. Over the whole sequence there are $O(N)$ such reports.
+\end{theorem}
+
+\begin{remark}
+\label{mincut:gc-decr-scope}
+The bound is amortized; a single deletion may expose $\Theta(n)$ gaps, so we claim no worst-case polylogarithmic bound per update. We make no claim for online mixed insertions and deletions. Together with the incremental/offline section, the theorem covers both monotone online directions and offline mixed sequences for arbitrary circular arcs.
+\end{remark}
+
+\par\smallskip\noindent\textbf{Maintained structures.}\quad 
+\begin{itemize}
+\item[(S1)] An \emph{all-start tree} $T_s$ over base ranks. Each node stores the minimum and maximum finish key of its subtree. It supports, in $O(\log N)$ time, prefix and suffix extrema and queries of the form "leftmost or rightmost index in a lifted rank range whose finish key lies beyond a threshold". A lifted range is split into at most two base ranges, with keys shifted by $\pm C$.
+\item[(S2)] The persistent \emph{separator rope} $\mathcal R$ (\S\ref{mincut:gc-decr-valid-sec}).
+\item[(S3)] A \emph{finish tree} $T_f$ (\S\ref{mincut:gc-decr-load}), together with the count $d_0$.
+\item[(S4)] A static-universe two-dimensional range-count tree $Q$ on points (base start key, lifted numeric finish) with active multiplicities. It has a fixed primary segment tree over start keys and Fenwick trees over finishes at the canonical nodes. Point updates and rectangle counts take $O(\log^2 N)$, and the space is $O(N\log N)$.
+\item[(S5)] The structure $\mathcal L$, holding exactly the current valid gaps together with their loads.
+\item[(S6)] A \emph{representative tree} $\mathcal M$ (\S\ref{mincut:gc-decr-deg}). It stores one active arc per containment-minimal geometric class, in cyclic start order, with its current degree. It supports lazy range addition and a minimum query.
+\item The scalar $D$ and the cached answer.
+\end{itemize}
+
+The invariant is that, after every operation, (S5), (S6) and $D$ are exact. The structural formula then gives the answer in $O(\log N)$ time, and the answer is cached.
+
+\subsection{Periodic valid gaps from linear separators}
+\label{mincut:gc-decr-valid-sec}
+
+For an interior gap $1\le x\le n-1$, define
+\[
+P_{\max}=\max_{i\le x}e_i,\qquad P_{\min}=\min_{i\le x}e_i,\qquad S_{\max}=\max_{i>x}e_i,\qquad S_{\min}=\min_{i>x}e_i,
+\]
+where $i$ ranges over base ranks.
+
+\begin{lemma}[Periodic validity]
+\label{mincut:gc-decr-valid}
+An interior gap $x$ is valid if and only if
+\[
+\text{(i)}\ P_{\max}<S_{\min},\qquad \text{(ii)}\ P_{\max}<P_{\min}+C,\qquad \text{(iii)}\ S_{\max}-C<S_{\min}.
+\]
+The seam gap is valid if and only if $\max_i e_i<\min_i e_i+C$.
+
+Moreover, (ii) holds on a prefix of $\{1,\dots,n-1\}$ and (iii) holds on a suffix. Consequently, the valid interior gaps are exactly the linear separators (gaps satisfying (i)) whose rank lies in an interval $[\beta,\alpha]$, which may be empty. The endpoints $\alpha,\beta$ are computable in $O(\log^2 N)$ time.
+\end{lemma}
+
+\begin{proof}
+\emph{The extrema.} Since $\varphi(i-kn)=\varphi(i)-kC$, the copies with index $\le x$ have maximum finish key
+\[
+\max(P_{\max},\,S_{\max}-C).
+\]
+Here the period $-1$ copies dominate all earlier periods, and the period $-1$ copies of ranks $\le x$ are dominated by $P_{\max}$. Symmetrically, the copies with index $>x$ have minimum finish key $\min(S_{\min},\,P_{\min}+C)$.
+
+\emph{The four comparisons.} Validity is therefore equivalent to four strict comparisons. Three of them are (i)--(iii). The fourth is $S_{\max}-C<P_{\min}+C$, and it always holds: numerically $S_{\max}<2C<P_{\min}+2C$, because all base numeric finishes lie in $(0,2C)$.
+
+Comparisons (ii) and (iii) are taken on shifted tie keys. This matters when a numeric span equals $C$.
+
+\emph{The seam gap.} For the seam gap the copies with index $\le n$ have maximum finish key $\max_ie_i$, and the copies with index $>n$ have minimum finish key $\min_ie_i+C$.
+
+\emph{Monotonicity.} As $x$ increases, $P_{\max}$ does not decrease and $P_{\min}+C$ does not increase, so (ii) can only change from true to false. Likewise, as $x$ increases, $S_{\max}-C$ does not increase and $S_{\min}$ does not decrease, so (iii) can only change from false to true.
+
+\emph{Computing the endpoints.} The quantities $\alpha$ and $\beta$ are found by binary search on $x$. Each probe reads prefix or suffix extrema from $T_s$ in $O(\log N)$ time, so the search takes $O(\log^2N)$.
+\end{proof}
+
+\begin{lemma}[Separator rope]
+\label{mincut:gc-decr-rope}
+The persistent rope of the deletion-only interval section, built over base start order, has the following guarantees:
+\begin{itemize}
+\item it maintains the set of linear separators under deletion of a start in $O(\log^2N)$ time;
+\item it reports the separators in a rank interval in $O(k+\log N)$ time, where $k$ is the output size.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+This is the interval-section result, stated here for completeness.
+
+\emph{Node contents.} A node stores the list of separators that are local to its subtree. Each list entry records its rank, the prefix maximum finish key, and the suffix minimum finish key.
+
+\emph{Merging two children.} Consider a left child with maximum key $M_L$ and a right child with minimum key $m_R$. The separators of the merged subtree are obtained in three steps:
+\begin{itemize}
+\item Keep the left entries whose prefix maximum is $<m_R$. Prefix maxima increase along the list, so these entries form a prefix of the left list.
+\item Keep the right entries whose suffix minimum is $>M_L$. These entries form a suffix of the right list.
+\item Add the boundary gap if $M_L<m_R$.
+\end{itemize}
+After merging, clamp the kept left suffix minima by $m_R$, clamp the kept right prefix maxima by $M_L$, and shift the right ranks.
+
+\emph{Cost.} The metadata is monotone and the lazy clamps compose in constant size. Hence each recomputed node costs $O(\log N)$ split and concatenate time. A deletion recomputes $O(\log N)$ nodes.
+\end{proof}
+
+\begin{corollary}
+\label{mincut:gc-decr-report}
+The current valid gaps in any rank interval can be reported in $O(\log^2N+k)$ time, where $k$ is the number reported.
+\end{corollary}
+
+\begin{proof}
+Intersect the interval with $[\beta,\alpha]$ and report the separators in the intersection with $\mathcal R$. Then test the seam gap separately using $T_s$.
+\end{proof}
+
+\subsection{Loads from finish prefix sums}
+\label{mincut:gc-decr-load}
+
+\par\smallskip\noindent\textbf{The finish tree.}\quad 
+The tree $T_f$ stores the base finish events. Each event's coordinate is reduced modulo $C$, and its tie key uses the start lift that corresponds to the finish. Events are listed in event order $E_1,\dots,E_n$.
+
+Event $E_j$ carries the value $R_j$, the number of base starts that precede $E_j$ in event order. These values extend periodically by
+\[
+E_{j+n}=E_j+C,\qquad R_{j+n}=R_j+n.
+\]
+The tree supports lazy range addition, range sums, and order statistics.
+
+\par\smallskip\noindent\textbf{Deleting a start.}\quad 
+When the start of $J$ is deleted:
+\begin{itemize}
+\item subtract $1$ from $R_j$ on the suffix of base events that follow $s_J$;
+\item remove the finish event of $J$;
+\item decrement $d_0$ if and only if the lifted finish of $J$ is $\ge C$.
+\end{itemize}
+Finishes lying exactly at the seam count as $\ge C$. This rule for $d_0$ concerns event order only and is independent of the overlap convention. Each such deletion costs $O(\log N)$.
+
+\begin{lemma}[Load formula]
+\label{mincut:gc-decr-loadlemma}
+Let $x\in\{1,\dots,n\}$ be a valid gap, and let $y$ be the number of base finish events that precede the gap. Then
+\[
+c(x)=\sum_{j=y+1}^{x+d_0}R_j\;-\;x\,(x+d_0-y).
+\]
+This value is computable in $O(\log N)$ time.
+\end{lemma}
+
+\begin{proof}
+\emph{The active copies.} By the finish-prefix identity, the copies with index $\le x$ finish at events $E_1,\dots,E_{x+d_0}$. Among them, the copies whose finish lies after the gap are exactly those finishing at $E_{y+1},\dots,E_{x+d_0}$.
+
+\emph{Routes of one active copy.} Take a copy that finishes at $E_j$. Exactly $R_j$ starts precede $E_j$, and $x$ of them precede the gap. So exactly $R_j-x\ge 0$ starts lie strictly between the gap and $E_j$. Each of these starts gives a route that spans $x$.
+
+This count never includes a self-pair. The next copy of the same arc starts at $s+C$, which comes later than its finish because $\ell<C$. Two copies of one other arc cannot both lie in this window, because the window is shorter than $C$.
+
+\emph{Completeness.} Conversely, every route that spans $x$ arises from exactly one active copy in this way. Tied coordinates are resolved by event order, consistently with the overlap convention.
+
+\emph{Computation.} The number of active copies is at most $n$. Since $0\le y$ and $x+d_0\le 2n$, the index range splits into at most two ordinary base ranges, with $n$ added per index in the shifted one. Finally, $y$ is one order-statistic query in $T_f$.
+\end{proof}
+
+\subsection{Deleting an arc: valid gaps and loads}
+\label{mincut:gc-decr-delete}
+
+Let $J$ have old rank $t$ (index $t$), and let all old quantities ($n$, $d_0$, ranks) refer to the family before the deletion.
+
+\par\smallskip\noindent\textbf{Step 1: saved range.}\quad 
+Using $T_s$, compute two indices:
+\begin{itemize}
+\item the smallest index $a_0\in(t-n,t)$ with $\varphi(a_0)>\varphi(t)$, the \emph{earliest container}; if none exists, set $a_0=t$;
+\item the largest index $b_0\in(t,t+n)$ with $\varphi(b_0)<\varphi(t)$, the \emph{latest contained arc}; if none exists, set $b_0=t$.
+\end{itemize}
+Save the circular old-gap range $U=[a_0,\,b_0-1]$, interpreted modulo $n$; if $b_0-a_0\ge n$, then $U$ is all gaps.
+
+\begin{lemma}
+\label{mincut:gc-decr-saved}
+The old gaps spanned by inversions incident to $J$ are exactly the gaps of $U$. In particular, every gap of $U$ is invalid in the old family.
+\end{lemma}
+
+\begin{proof}
+\emph{No inversions outside the window.} Let $a\le t-n$. The copy $a$ starts numerically at most $s_J-C$, so it ends before $s_J<e_J$; hence $\varphi(a)<\varphi(t)$ and $(a,t)$ is not an inversion. Symmetrically, a copy with index $b\ge t+n$ has $\varphi(b)>\varphi(t)$, so $(t,b)$ is not an inversion.
+
+\emph{Inversions inside the window lie in $U$.} An inversion $(a,t)$ with $a\in(t-n,t)$ spans gaps $a,\dots,t-1$, which lie inside $[a_0,t-1]$. An inversion $(t,b)$ with $b\in(t,t+n)$ spans gaps $t,\dots,b-1$, which lie inside $[t,b_0-1]$.
+
+\emph{Every gap of $U$ is spanned.} The inversions $(a_0,t)$ and $(t,b_0)$ together span all of $U$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Step 2: subtract the routes incident to $J$ from $\mathcal L$.}\quad 
+Let $q_{\mathrm{out}}$ be the number of starts inside $J$; their indices are $t+1,\dots,t+q_{\mathrm{out}}$. Let $L$ be the smallest periodic finish rank (in the old family) whose event reaches $s_J$ under the convention.
+
+On the stored points, perform the following subtractions:
+\begin{itemize}
+\item at unwrapped gap $t+j$, for $0\le j<q_{\mathrm{out}}$, subtract $q_{\mathrm{out}}-j$;
+\item at unwrapped gap $x\in[t-n,t-1]$, subtract $\max(0,\;x+d_0-L+1)$, using the old $d_0$.
+\end{itemize}
+Each of these ramps is affine in the unwrapped index, hence affine in the base rank after a shift by $n$. Splitting at the seam and at the breakpoint $x=L-d_0-1$ gives $O(1)$ affine range updates.
+
+Finally, subtract $\mathrm{both}(J)$ from $D$; the count $\mathrm{both}(J)$ is computed in \S\ref{mincut:gc-decr-deg}.
+
+\begin{lemma}[Ramps]
+\label{mincut:gc-decr-ramps}
+For every old valid gap $x$, the amount subtracted at $x$ equals the number of routes incident to $J$ that span $x$.
+\end{lemma}
+
+\begin{proof}
+\emph{Outgoing routes.} The route from $J$ to the copy at index $t+m$ spans gaps $t,\dots,t+m-1$. Hence gap $t+j$ is spanned by the routes with $m=j+1,\dots,q_{\mathrm{out}}$, which are $q_{\mathrm{out}}-j$ in number. Since $q_{\mathrm{out}}<n$, no other gap is spanned by an outgoing route.
+
+\emph{Incoming routes.} An incoming route comes from a copy $a\in(t-n,t)$ that reaches $s_J$, and it spans gaps $a,\dots,t-1$. Copies with index $\le t-n$ do not reach $s_J$ (proof of Lemma~\ref{mincut:gc-decr-saved}). So for $x\in[t-n,t-1]$, the number of incoming routes spanning $x$ is the number of copies with index $\le x$ that reach $s_J$.
+
+Since $x$ is old valid, the finish-prefix identity says these copies finish at the ranks $\le x+d_0$. Finish order is monotone, so the ones reaching $s_J$ are exactly those of rank $\ge L$. Their number is $\max(0,x+d_0-L+1)$.
+
+Copies of $J$ itself are never counted: the copy $t-n$ finishes before $s_J$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Step 3: coalesce the two gaps around $J$.}\quad 
+Old gaps $p$ and $t$, where $p=t-1$ (or $p=n$ if $t=1$), become one new gap. Define the map $\mu$ from old gaps to new gaps by
+\[
+x\mapsto x\ (x<t),\qquad t\mapsto t-1\ (\text{or } n-1 \text{ if } t=1),\qquad x\mapsto x-1\ (x>t).
+\]
+The ranks of $\mathcal L$ are updated as follows:
+\begin{itemize}
+\item If both $p$ and $t$ are stored, delete $t$.
+\item If only $t$ is stored, delete it and insert its current value at rank $\mu(t)$.
+\item Then shift all ranks $>t$ by $-1$.
+\end{itemize}
+Duplicates are removed before the shift, so no two points ever share a rank.
+
+Then delete $J$ from $T_s$, $\mathcal R$, $T_f$ and $Q$.
+
+\begin{lemma}[Persistence and location of exposures]
+\label{mincut:gc-decr-persist}
+For a new gap $g$, let $\mu^{-1}(g)$ denote its one or two old preimages.
+\begin{enumerate}
+\item[(a)] If some preimage was valid, then $g$ is valid.
+\item[(b)] For every valid $g$ and every preimage $x$, the new load satisfies $c(g)=c_{\mathrm{old}}(x)-(\text{routes incident to }J\text{ spanning }x)$.
+\item[(c)] If $g$ is valid and no preimage was valid, then $\mu^{-1}(g)\subseteq U$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{Surviving pairs are unchanged.} Removing $J$ does not change the start order or the finish-key order of any two surviving copies. Hence the new inversions and the new routes are exactly the old ones that are not incident to $J$.
+
+\emph{Spanning is the same at both preimages.} A surviving inversion or route has no endpoint at index $t$. Therefore it spans $g$ if and only if it spans $p$, and if and only if it spans $t$.
+
+\emph{Proofs of (a)--(c).}
+\begin{itemize}
+\item (a) and (b) follow directly from the two observations above.
+\item For (c): every preimage was invalid, but no surviving inversion spans it. So each preimage was spanned only by inversions incident to $J$, and Lemma~\ref{mincut:gc-decr-saved} places it in $U$.
+\end{itemize}
+\end{proof}
+
+By Lemmas~\ref{mincut:gc-decr-ramps} and~\ref{mincut:gc-decr-persist}(a),(b), after Steps 2--3 the structure $\mathcal L$ stores exactly the new valid gaps that have a valid preimage, and their values are correct. Note that Step 2 uses the old identity only at old valid gaps, which is exactly where it holds.
+
+\par\smallskip\noindent\textbf{Step 4: report exposures.}\quad 
+The set $\mu(U)$ is a circular range of new ranks, that is, at most two ordinary intervals. Report its valid gaps by Corollary~\ref{mincut:gc-decr-report}. For each reported gap $g$ that is not already stored, compute $c(g)$ by Lemma~\ref{mincut:gc-decr-loadlemma} and insert it.
+
+Only the coalesced gap can already be stored, and one lookup detects this. Every other reported gap has a unique preimage in $U$, which was invalid by Lemma~\ref{mincut:gc-decr-saved}, so it is a genuine exposure. By Lemma~\ref{mincut:gc-decr-persist}(c), no valid gap is missed. Hence the invariant for $\mathcal L$ is restored.
+
+\begin{lemma}[Amortized exposures]
+\label{mincut:gc-decr-amort}
+Over any deletion sequence, at most $2N$ genuine exposures occur.
+\end{lemma}
+
+\begin{proof}
+\emph{Naming gaps by pairs.} Name a gap by the pair of live arcs that are consecutive in cyclic start order on either side of it. Under deletions, a consecutive pair stays consecutive for as long as both of its arcs survive.
+
+\emph{Each pair is exposed at most once.} By Lemma~\ref{mincut:gc-decr-persist}(a), once the gap of a pair is valid it stays valid for the lifetime of the pair. So each pair is exposed at most once.
+
+\emph{Counting pairs.} Initially there are $N$ pairs. Each deletion creates at most one new pair, namely the predecessor and successor of $J$. Hence at most $2N$ pairs ever exist.
+\end{proof}
+
+\subsection{Degrees, double pairs, and minimal representatives}
+\label{mincut:gc-decr-deg}
+
+\par\smallskip\noindent\textbf{Rectangle counts.}\quad 
+Every count used below is a union of at most two rectangle counts in $Q$, obtained by splitting a lifted start range at the seam and shifting the finish threshold by $C$. Each count therefore costs $O(\log^2N)$.
+\begin{itemize}
+\item $\mathrm{out}(v)$ is the number of starts inside $v$.
+\item $\mathrm{in}(v)$ is the number of copies in $(s_v-C,s_v)$ whose finish reaches $s_v$.
+\item $\mathrm{both}(v)$ is the number of starts inside $v$ whose arc reaches $s_v+C$ under the half-open rule.
+\end{itemize}
+Thus $\deg(v)$ and $\mathrm{both}(J)$ cost $O(\log^2N)$.
+
+\par\smallskip\noindent\textbf{Containment and minimal classes.}\quad 
+Containment means containment in the key order, so that if $u\supseteq w$, every neighbor of $w$ other than $u$ is a neighbor of $u$. Then $u\supseteq w$ implies $\deg(u)\ge|N(w)\setminus\{u\}|+1\ge\deg(w)$. Hence $\delta(G)$ is attained at some containment-minimal arc.
+
+Geometrically identical arcs form a class with a common degree, so it suffices to keep one representative per minimal class. Distinct minimal classes contain no one another, so the representatives form a proper circular family: their start order and lifted finish order coincide.
+
+As a consequence, the representatives adjacent to $J$ form the union of two cyclically contiguous blocks of $\mathcal M$:
+\begin{itemize}
+\item the representatives whose start lies inside $J$;
+\item the preceding representatives whose finish reaches $s_J$; this is a suffix of the predecessors of $J$, by properness.
+\end{itemize}
+These blocks are located by $O(1)$ searches. Their union splits into $O(1)$ disjoint ordinary ranges.
+
+\par\smallskip\noindent\textbf{Deletion procedure for degrees.}\quad 
+\begin{enumerate}
+\item If $J$ is a representative, remove it from $\mathcal M$.
+\item Add $-1$ once to every surviving adjacent representative, in $O(\log N)$ time.
+\item Remove $J$ from $Q$.
+\item Handle exactly one of the following cases.
+ \begin{itemize}
+ \item[(i)] \emph{$J$ is not a representative.} Then $J$ is either non-minimal or a non-representative copy of a surviving minimal class; in the latter case the representative was already decremented in step 2. No class becomes minimal. Indeed, if $J$ is non-minimal it strictly contains a surviving witness $w$, and every container of $J$ also contains $w$.
+ \item[(ii)] \emph{$J$ is a representative and an identical copy survives.} Install that copy as the new representative, with its degree computed by rectangle counts.
+ \item[(iii)] \emph{$J$ is the last copy of a minimal class.} Run the enumeration below and insert every newly minimal class, with its degree computed by rectangle counts.
+ \end{itemize}
+\end{enumerate}
+
+\par\smallskip\noindent\textbf{Enumeration in case (iii).}\quad 
+First suppose that another minimal class survives. Let $P$ and $Q'$ be the old representatives immediately before and after $J$ in cyclic order, lifted relative to $J$. If only one other class survives, $P$ and $Q'$ are two copies of the same arc. By properness,
+\[
+s_P<s_J<s_{Q'}\qquad\text{and}\qquad e_P<e_J<e_{Q'}.
+\]
+
+The \emph{candidates} are the active copies with start in $(s_P,s_J]$ and finish key $<e_{Q'}$. Scan them from right to left, starting with threshold $\tau=e_{Q'}$. Each step does the following:
+\begin{itemize}
+\item use $T_s$ to find the rightmost not-yet-scanned copy in the range whose finish key is $<\tau$;
+\item report its class;
+\item set $\tau$ to its finish key.
+\end{itemize}
+If the range crosses the seam, process its later base part first.
+
+\begin{lemma}[Exposure enumeration]
+\label{mincut:gc-decr-enum}
+In case (iii), the reported classes are exactly the classes that become minimal. Each step costs $O(\log N)$ time.
+\end{lemma}
+
+\begin{proof}
+\emph{Claim 1: every candidate $B$ strictly contains old $J$.}
+
+First, $B$ was not minimal in the old family. In the proper order of minimal lifts, the only class lying between $P$ and $Q'$ is $J$. A minimal lift $M\neq J$ with $s_M>s_P$ therefore has $s_M\ge s_{Q'}$ and hence $e_M\ge e_{Q'}$, which is impossible for a candidate.
+
+So $B$ strictly contains some old minimal lift $M$, and that lift satisfies $s_M\ge s_B>s_P$ and $e_M\le e_B<e_{Q'}$. By the argument just given, $M=J$. Since $J$ was its class's last copy, the containment $B\supsetneq J$ is strict.
+
+\emph{Claim 2: every newly minimal arc $A$ has a lift that is a candidate.}
+
+The arc $A$ was not minimal before, so it contained an old minimal class. That class must be $J$, since otherwise the class survives and $A$ stays non-minimal. Take the lift of $A$ with $s_A\le s_J$ and $e_A\ge e_J$.
+\begin{itemize}
+\item If $s_A\le s_P$, then $e_A\ge e_J>e_P$, so $A\supseteq P$, a surviving class. This contradicts the minimality of $A$.
+\item If $e_A\ge e_{Q'}$, then $A\supseteq Q'$, again a contradiction.
+\end{itemize}
+Hence the lift of $A$ is a candidate.
+
+\emph{Claim 3: arcs inside a candidate are candidates.}
+
+Let $W\subseteq B$ be an active arc inside a candidate $B$. Then $W$ has start $>s_P$ and finish $<e_{Q'}$. The argument of Claim 1 shows $W\supseteq J$, so $s_W\le s_J$ and $W$ is a candidate.
+
+\emph{Conclusion.} By Claims 1 and 3, the newly minimal classes are exactly the classes that are minimal among the candidates. All candidates contain $J$, so they behave like intervals on a line.
+
+A candidate is minimal among the candidates if and only if its finish key is strictly smaller than the finish key of every candidate that starts later. This is exactly the record-low test performed by the reverse scan. The tie rules work out as follows:
+\begin{itemize}
+\item Among equal starts, the tie order is longest first. The reverse scan therefore meets the shorter arc first, and the longer one is skipped.
+\item An equal finish with an earlier start indicates a container, which the strict threshold rejects.
+\item Identical copies are also rejected by the strict threshold, so each class is reported once.
+\end{itemize}
+\end{proof}
+
+\par\smallskip\noindent\textbf{The case where $J$ was the only minimal class.}\quad 
+Then every surviving arc contains $J$. Each survivor has a unique lift that starts in $(s_J-C,s_J]$ and contains $[s_J,e_J]$.
+
+Arcs of length less than $C$ that share a common point have circular containment equal to containment of their lifts through that point. Hence the same reverse scan applies over the whole range $(s_J-C,s_J]$, with initial threshold $\tau=+\infty$. If no arc survives, there is nothing to do.
+
+\begin{lemma}
+\label{mincut:gc-decr-repamort}
+Over the whole deletion sequence there are at most $N$ class exposures and at most $N$ representative replacements.
+\end{lemma}
+
+\begin{proof}
+A deletion cannot create a new contained witness, so a minimal class stays minimal until its last copy is deleted. Hence each class is exposed at most once. Each deletion causes at most one replacement.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{mincut:gc-decr-thm}}
+\label{mincut:gc-decr-proof}
+
+\par\smallskip\noindent\textbf{Initialization.}\quad 
+\begin{itemize}
+\item Sort the starts and finishes, and build $T_s$, $T_f$, $Q$ and $\mathcal R$ within the bounds of the cited constructions, at most $O(N\log^2 N)$.
+\item Obtain the valid gaps from $\mathcal R$ together with the bounds $\alpha,\beta$ of Lemma~\ref{mincut:gc-decr-valid} and the seam test. Load each valid gap by Lemma~\ref{mincut:gc-decr-loadlemma}.
+\item Compute minimal classes. Identical arcs are consecutive in start order, by the tie order. An arc of rank $i$ is non-minimal if and only if some copy with start index in $(g_i,i+n)$ has finish key below $e_i$, where $g_i$ is the last index of its identical block. This is $O(1)$ minimum-finish range queries in $T_s$.
+\item Compute the representatives' degrees and $D=\tfrac12\sum_v\mathrm{both}(v)$ by rectangle counts.
+\end{itemize}
+The total initialization time is $O(N\log^2N)$.
+
+\par\smallskip\noindent\textbf{Correctness.}\quad 
+By Lemmas~\ref{mincut:gc-decr-ramps}, \ref{mincut:gc-decr-persist} and \ref{mincut:gc-decr-saved}, together with Step 4, $\mathcal L$ remains exactly the set of valid gaps with their loads after each deletion. By the procedure of \S\ref{mincut:gc-decr-deg} and Lemma~\ref{mincut:gc-decr-enum}, $\mathcal M$ remains one representative per minimal class with exact degrees, and $D$ is exact.
+
+The structural formula then yields $\lambda(G)$ and a descriptor:
+\begin{itemize}
+\item the minimum of $\mathcal M$ gives the singleton;
+\item the two smallest points of $\mathcal L$ give the two gaps.
+\end{itemize}
+The answer is cached, so queries take $O(1)$. For $n\le 1$ the bookkeeping is trivial.
+
+\par\smallskip\noindent\textbf{Time.}\quad 
+The ordinary work per deletion is:
+\begin{itemize}
+\item updates to $T_s$, $T_f$, $Q$ and $\mathcal R$, and the threshold searches of Step 1: $O(\log^2N)$;
+\item $O(1)$ operations on $\mathcal L$: $O(\log^2N)$;
+\item the bounds $\alpha,\beta$ and the coalescence lookup: $O(\log^2N)$;
+\item $O(1)$ range additions on $\mathcal M$ and one failing enumeration step: $O(\log N)$.
+\end{itemize}
+
+The reported work is as follows:
+\begin{itemize}
+\item each genuine exposure costs $O(\log N)$ to report and $O(\log^2 N)$ to load and insert;
+\item each class exposure or replacement costs $O(\log N)$ to enumerate and $O(\log^2N)$ for its degree.
+\end{itemize}
+By Lemmas~\ref{mincut:gc-decr-amort} and~\ref{mincut:gc-decr-repamort} there are $O(N)$ reports in total. Hence, over at most $N$ deletions, the total time is $O(N\log^2(N+2))$.
+
+\par\smallskip\noindent\textbf{Space.}\quad 
+$T_s$, $T_f$ and $\mathcal M$ use linear space, and $Q$ uses $O(N\log N)$. The rope uses $O(N\log N)$ live space when transient nodes are reclaimed; reclamation costs are amortized against the nodes created. Without reclamation the rope uses $O(N\log^2N)$. \qed
+
+\begin{remark}
+\label{mincut:gc-decr-mixed}
+The amortization relies on monotonicity in two places:
+\begin{itemize}
+\item a valid gap of a surviving pair never becomes invalid;
+\item a minimal class is never demoted.
+\end{itemize}
+With mixed online updates, the same adjacent pair can toggle between valid and invalid repeatedly, and classes can be demoted and re-exposed. We therefore claim no polylogarithmic online mixed bound for arbitrary circular arcs. Proper circular-arc families are handled separately: they admit direct $O(\log^2 N)$ online mixed updates.
+\end{remark}
+
+\section{Fully online mixed global minimum cut for arbitrary circular-arc graphs}\label{mincut:gc-mixed-sec}
+
+This section concerns only global minimum \emph{edge} cuts with unit capacities. It uses elementary balanced trees and a block decomposition. From earlier notes it imports only two things: the lifted event conventions and the static circular cut formula, both stated in Section~\ref{mincut:gc-mixed-model}.
+
+\begin{theorem}\label{mincut:gc-mixed-thm}
+Let $N\ge 2$ bound the number of live arcs. There is a deterministic structure for a supplied circular-arc model with the following properties.
+\begin{itemize}
+\item Updates are online insertions and deletions of arcs, with arbitrary nesting, arbitrary real coordinates and lengths in $(0,C)$; full-circle arcs are optional.
+\item After every update it holds the exact global minimum cut value $\lambda$ together with a descriptor. The descriptor is either a vertex of minimum degree or two gap IDs whose segment partition is a minimum cut.
+\item Updates take amortized $O(N^{3/4}\log N)$ time, queries take $O(1)$ time, space is $O(N^{5/4})$, and initialization takes $O(N^{5/4}\log N)$ time.
+\end{itemize}
+\end{theorem}
+
+No arbitrary-pair cut formula is claimed. For proper circular-arc models the earlier $O(\log^2)$ online mixed all-pair theorem is much stronger. The arbitrary circular monotone and offline mixed polylogarithmic results are separate statements.
+
+\subsection{Model, conventions and imported facts}\label{mincut:gc-mixed-model}
+
+Fix a circumference $C>0$.
+\begin{itemize}
+\item A live arc $a$ is a pair $(s_a,\ell_a)$ with $s_a\in[0,C)$ and $0<\ell_a<C$. Coordinates are arbitrary reals and are accessed only by comparisons.
+\item Its lifted copies $a^{(t)}$, $t\in\mathbb Z$, have start event $s_a+tC$ and finish event $s_a+\ell_a+tC$.
+\item Let $n\ge2$ be the live count, $G$ the intersection graph, $\delta$ its minimum degree, and $N\ge n$ a fixed bound. If $N$ is unknown we use doubling: all structures are rebuilt when the bound changes, and the rebuild is charged to the $\Omega(N)$ intervening updates.
+\item Counts are integers of $O(\log N)$ bits.
+\end{itemize}
+
+\begin{itemize}
+\item[(A1)] \emph{Event order.} There is a total order $\prec$ on lifted endpoint events with three properties: it refines the coordinate order, it is invariant under translation by $C$, and it breaks coordinate ties by the rules of the static note. Those rules are:
+  \begin{itemize}
+  \item closed model: starts before finishes; half-open model: finishes before starts;
+  \item equal starts: longer arc first, then by ID;
+  \item equal finishes: later start first, then by reverse ID.
+  \end{itemize}
+  For distinct arcs write $a\to b$ if some start event of $b$ lies $\prec$-strictly between the start and the finish of one copy of $a$. Then $ab\in E(G)$ if and only if $a\to b$ or $b\to a$. The pair is \emph{double} if both hold, and $D$ denotes the number of double pairs.
+\item[(A2)] \emph{Static theorem.} With $c$ as defined below,
+  $\lambda=\min\{\delta,\ \min_{[x]\neq[x']}(c(x)+c(x')-D)\}$.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Gaps, indices and depth.}\quad 
+An \emph{event gap} is a position between two $\prec$-consecutive events. The \emph{seam} is the gap preceding the first event with coordinate at least $0$.
+
+Index the start events by $\mathbb Z$ in $\prec$-order, so that the base starts (coordinates in $[0,C)$) get indices $0,\dots,n-1$ and translation by $C$ adds $n$. Index finish events in the same way.
+
+For a gap $z$:
+\begin{itemize}
+\item $A(z)$ and $B(z)$ are the least start index and the least finish index following $z$;
+\item $\operatorname{dep}(z)$ is the number of copies whose start precedes $z$ and whose finish follows $z$. Since $\ell_a<C$, these copies belong to distinct arcs.
+\end{itemize}
+Crossing a start raises $A$ and the depth by one. Crossing a finish raises $B$ and lowers the depth by one. Hence
+\begin{equation}\label{mincut:gc-mixed-prefix}
+\operatorname{dep}(z)=d_0+A(z)-B(z),
+\end{equation}
+where $d_0$ is the depth at the seam.
+
+Let $R_j:=A(\cdot)$ evaluated at the gap right after finish $j$. Then $R$ is nondecreasing, $R_{j+n}=R_j+n$, and start $i\prec$ finish $j$ holds if and only if $i<R_j$.
+
+\par\smallskip\noindent\textbf{Start gaps, IDs and loads.}\quad 
+For $x\in\mathbb Z$ let $\gamma_x$ be the gap immediately before start $x$, so $A(\gamma_x)=x$. Put
+\[
+y_x:=B(\gamma_x),\qquad d_x:=\operatorname{dep}(\gamma_x)=d_0+x-y_x .
+\]
+The ID $[x]$ is the arc owning start $x$; the gaps $\gamma_x$ and $\gamma_{x+n}$ are the same circle position.
+
+If $[x]\ne[x']$ and $x<x'<x+n$, the \emph{segment partition} $(S,\bar S)$ takes $S$ to be the owners of starts $x,\dots,x'-1$. Both sides are nonempty.
+
+The \emph{load} is
+\[
+c(x):=\sum (R_j-x)\quad\text{over the finish indices $j$ of copies active at $\gamma_x$.}
+\]
+Each such finish follows start $x$, so every summand is positive.
+
+For $a\to b$, the \emph{route} is the $\prec$-interval from the start of the copy of $a$ to the start of $b$ inside that copy. Since $\ell_a<C$, the route is unique up to translation. Thus $c(x)$ counts the ordered pairs $(a,b)$ with $a\to b$ whose route contains a translate of $\gamma_x$.
+
+\begin{lemma}\label{mincut:gc-mixed-segment}
+For every $x$ we have $c(x)\ge D$. If $[x]\ne[x']$, then $c(x)+c(x')-D\ge e_G(S,\bar S)$.
+\end{lemma}
+\begin{proof}
+\emph{Routes of a double pair tile a turn.} Let $\{a,b\}$ be double, and let $b'$ be the copy of $b$ whose start lies in the copy $a'$ of $a$. The first start of $a$ after $s_{b'}$ is $s_{a'}+C$. Some copy of $b$ contains a start of $a$, so by translation $b'$ contains $s_{a'}+C$. The two routes are therefore $[s_{a'},s_{b'}]$ and $[s_{b'},s_{a'}+C]$, which tile one turn.
+
+\emph{Counting.} Every gap translate lies in exactly one of these two routes. So each double pair contributes exactly one to $c(x)$, which gives $c(x)\ge D$, and exactly two to $c(x)+c(x')$.
+
+\emph{Cut edges.} Let $ab$ be a cut edge. A route of either orientation joins starts on opposite sides. It is shorter than a turn, so it contains at most one translate of each of $\gamma_x$ and $\gamma_{x'}$, and hence exactly one of them.
+
+\emph{Summing.} A double cut edge contributes $2=1+1$ to the right-hand side $e(S,\bar S)+D$. A double non-cut pair contributes $2\ge0+1$. Every other cut edge contributes at least one. Hence $c(x)+c(x')\ge e(S,\bar S)+D$.
+\end{proof}
+
+\subsection{FIFO loads, invalid gaps and the $D$ cutoff}\label{mincut:gc-mixed-fifo}
+
+Define the hypothetical FIFO load
+\[
+h(x):=\sum_{j=y_x}^{x+d_0-1}(R_j-x),
+\]
+and the window count
+\[
+H(q,p):=\sum_{j<q}\max(0,R_j-p)=\bigl|\{(i,j): i\ge p,\ j<q,\ \text{start } i\prec\text{finish } j\}\bigr|.
+\]
+The load $h(x)$ uses only endpoint orders: it pretends that the next $d_x$ finishes after $\gamma_x$ belong to the active arcs. The gap $\gamma_x$ is \emph{valid} if the finish indices of the active copies are exactly $y_x,\dots,x+d_0-1$.
+
+\begin{lemma}\label{mincut:gc-mixed-hc}
+The following hold:
+\begin{itemize}
+\item $h(x)=H(x+d_0,x)$;
+\item $0\le h(x)\le c(x)$, with equality when $\gamma_x$ is valid;
+\item $h$ and $c$ are $n$-periodic.
+\end{itemize}
+\end{lemma}
+\begin{proof}
+\emph{First identity.} For $j<y_x$, finish $j$ precedes $\gamma_x$, so $R_j\le x$. These terms vanish in $H(x+d_0,x)$.
+
+\emph{Inequality.} The $d_x$ active copies have distinct finish indices, all at least $y_x$. By \eqref{mincut:gc-mixed-prefix}, $y_x+d_x=x+d_0$. Since $R$ is nondecreasing, any $d_x$ distinct indices $\ge y_x$ give a sum of $R_j-x$ at least as large as the indices $y_x,\dots,y_x+d_x-1$ do. Every term is positive.
+
+\emph{Equality and periodicity.} Equality at valid gaps is the definition of validity. Periodicity follows from $y_{x+n}=y_x+n$ and $R_{j+n}=R_j+n$.
+\end{proof}
+
+\begin{lemma}[invalid gaps are expensive]\label{mincut:gc-mixed-invalid}
+If $\gamma_x$ is not valid, then $h(x)\ge\delta$.
+\end{lemma}
+\begin{proof}
+\emph{Setup.} Write $y=y_x$ and $d=d_x$, and let
+\[
+P=\{(j,i): y\le j<y+d,\ i\ge x,\ \text{start } i\prec\text{finish } j\},
+\]
+so $|P|=h(x)$.
+
+The finishes $y,\dots,y+d-1$ are the next $d\le n$ finishes after $\gamma_x$. They lie within less than one turn, so they belong to distinct arcs; let $\mathcal A'$ be this set of arcs. Let $\mathcal A$ be the set of active arcs. Both sets have size $d$, and invalidity means $\mathcal A\ne\mathcal A'$. Put $\mathcal K=\mathcal A'\setminus\mathcal A\neq\emptyset$ and $\mathcal L=\mathcal A\setminus\mathcal A'$, so $|\mathcal K|=|\mathcal L|$.
+
+\emph{Self pairs.} For $k\in\mathcal K$, its selected finish $j_k$ belongs to a copy $k^\ast$ that is not active at $\gamma_x$. Hence $k^\ast$ starts after $\gamma_x$, at an index $i_k\ge x$. Thus $(j_k,i_k)\in P$, and these $|\mathcal K|$ \emph{self pairs} are distinct.
+
+\emph{Mapping the neighbors of a fixed $v\in\mathcal K$.} Let $u$ be a neighbor of $v$.
+\begin{enumerate}
+\item If some start $i_u$ of $u$ lies in $(\gamma_x,\text{finish } j_v)$, assign $(j_v,i_u)\in P$.
+\item Otherwise, let $u'$ be a copy of $u$ meeting the lifted copy $v^\ast$ (such a copy exists since $u$ and $v$ intersect).
+   \begin{itemize}
+   \item The start of $u'$ is not in $(\gamma_x, j_v)$ by the case assumption.
+   \item Therefore $u'$ must contain the start of $v^\ast$. Its start precedes $\gamma_x$ and its finish follows $i_v$, so $u'$ is active and $u\in\mathcal A$.
+   \item If $u\in\mathcal A'$, the finish $j_u$ of $u'$ is selected; assign $(j_u,i_v)\in P$.
+   \end{itemize}
+\end{enumerate}
+Each neighbor receives at most one pair, even when both orientations hold.
+
+\emph{The assigned pairs are distinct and are not self pairs.}
+\begin{itemize}
+\item Case 1 pairs have first coordinate $j_v$ and distinct second coordinates $i_u\ne i_v$.
+\item Case 2 pairs have distinct first coordinates $j_u$. These differ from $j_v$, and from every $j_k$ with $k\in\mathcal K$, because $u\in\mathcal A$ while $k\notin\mathcal A$.
+\end{itemize}
+
+\emph{Conclusion.} Only neighbors in $\mathcal L$ can remain unassigned. Therefore
+\[
+h(x)=|P|\ge \deg v-|\mathcal L|+|\mathcal K|=\deg v\ge\delta .
+\]
+\end{proof}
+
+\begin{lemma}[$D$ cutoff]\label{mincut:gc-mixed-cutoff}
+\begin{enumerate}
+\item If $\lambda<\delta$, both sides of every minimum cut have more than $\delta$ vertices.
+\item If $\lambda<\delta$, then $D\le\lambda$. Hence $D\ge\delta$ implies $\lambda=\delta$.
+\item If $G$ has a universal vertex, then $\lambda=\delta$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(1) Suppose a side $U$ has $s$ vertices with $1\le s\le\delta$. Each vertex of $U$ sends at least $\delta-s+1$ edges out of $U$, so $e(U,\bar U)\ge s(\delta-s+1)\ge\delta$.
+
+(2) Let $\{a,b\}$ be double, with routes $[s_{a'},s_{b'}]\subset a'$ and $[s_{b'},s_{a'}+C]\subset b'$ as in Lemma~\ref{mincut:gc-mixed-segment}. Every other arc $w$ has a start translate strictly inside one of these routes, so $a\to w$ or $b\to w$.
+
+Now suppose $a$ and $b$ lie on the same side of a minimum cut. By (1), the other side has more than $\delta$ vertices, each adjacent to $a$ or $b$. Then the cut has more than $\delta>\lambda$ edges, a contradiction. So every double pair is a cut edge, and $D\le\lambda$.
+
+(3) The same argument applies to the universal vertex alone.
+\end{proof}
+
+\begin{proposition}[exact formula]\label{mincut:gc-mixed-formula}
+If $D\ge\delta$, then $\lambda=\delta$.
+
+Suppose $D<\delta$, and let $\mathcal C$ be a set of IDs containing every $g$ with $h(g)<\delta$. Let $\mu(\mathcal C)$ be the minimum of $h(g)+h(g')$ over distinct $g,g'\in\mathcal C$, with $\mu=\infty$ if $|\mathcal C|<2$. Then
+\[
+\lambda=\min\{\delta,\ \mu(\mathcal C)-D\}.
+\]
+Moreover, if $\mu(\mathcal C)-D<\delta$, then any attaining pair consists of valid gaps, and its segment partition is a minimum cut.
+\end{proposition}
+\begin{proof}
+The first claim is Lemma~\ref{mincut:gc-mixed-cutoff}. Now assume $D<\delta$.
+
+\emph{Every $h$ is at least $D$.} By Lemmas~\ref{mincut:gc-mixed-hc}, \ref{mincut:gc-mixed-segment} and~\ref{mincut:gc-mixed-invalid}: at valid gaps $h=c\ge D$, and at invalid gaps $h\ge\delta>D$.
+
+\emph{The formula over all pairs.} Let $\Phi$ be the minimum of $h(g)+h(g')$ over all distinct pairs.
+\begin{itemize}
+\item Upper bound: $h\le c$ and (A2) give $\min\{\delta,\Phi-D\}\le\lambda$.
+\item Lower bound: take any pair. If both gaps are valid, Lemma~\ref{mincut:gc-mixed-segment} gives $h+h'-D=c+c'-D\ge e(S,\bar S)\ge\lambda$. If one gap is invalid, the term is at least $\delta+D-D=\delta\ge\lambda$.
+\end{itemize}
+Hence $\lambda=\min\{\delta,\Phi-D\}$.
+
+\emph{Restricting to $\mathcal C$.} If $\Phi-D<\delta$ is attained by $(g,g')$, then $h(g)<\delta+D-h(g')\le\delta$. So $g\in\mathcal C$, and likewise $g'\in\mathcal C$; thus $\mu(\mathcal C)=\Phi$. If instead $\Phi-D\ge\delta$, then $\mu(\mathcal C)\ge\Phi$ and both expressions equal $\delta$.
+
+\emph{Descriptor.} An attaining pair below $\delta$ has no invalid gap. Then $e(S,\bar S)\le c+c'-D=\lambda$, so the segment partition is a minimum cut.
+\end{proof}
+
+So valid flags are never tracked. Without $D<\delta$, two hypothetical invalid loads could undercut the true value. Ties are resolved toward the singleton.
+
+\subsection{Dynamic primitives}\label{mincut:gc-mixed-prim}
+
+\begin{lemma}\label{mincut:gc-mixed-prim-lem}
+The following can be maintained with $O(\sqrt N\log N)$ amortized time per update and $O(N)$ space:
+\begin{enumerate}
+\item rank queries and $h(x)$ evaluation in $O(\log N)$ time;
+\item reporting all gaps of depth at most $\tau$, together with $A$, $B$ and $\operatorname{dep}$, in $O((r+1)\log N)$ time for $r$ reports;
+\item $\delta$ with a vertex attaining it, and $D$.
+\end{enumerate}
+Initialization takes $O(N\log N)$ time.
+\end{lemma}
+\begin{proof}
+\emph{(1) Order-statistic trees.} Keep the base starts and base finishes in two order-statistic trees keyed by $\prec$. The finish tree stores $R_j$ (the start rank of finish $j$) with lazy suffix additions and subtree sums. Inserting or deleting a start adds $\pm1$ to $R_j$ on a suffix of finishes. A new finish obtains its $R$ from a rank query.
+
+The counter $d_0$ counts the arcs whose base finish lies beyond the next seam. For $x\in[0,n)$:
+\begin{itemize}
+\item $y_x$ is the finish rank of start $x$;
+\item $\sum_{j=y_x}^{x+d_0-1}R_j$ ranges over at most $n$ consecutive indices, so it splits into at most two base ranges, using $R_{j+n}=R_j+n$.
+\end{itemize}
+
+\emph{(2) Event tree.} A third tree stores all base events in $\prec$-order with weight $+1$ for starts and $-1$ for finishes, along with subtree sums and minimum prefix sums. Then $\operatorname{dep}=d_0+\text{prefix}$. Reporting gaps of depth at most $\tau$ prunes subtrees whose minimum exceeds $\tau$. The seam gap and the after-last gap coincide and are deduplicated.
+
+\emph{(3) Neighborhoods as rectangles.} For an arc $J$:
+\begin{itemize}
+\item $\mathrm{out}(J)=\{u: J\to u\}$ is a cyclic start-rank range, consisting of the starts strictly inside the base copy of $J$.
+\item $\mathrm{in}(J)=\{u:u\to J\}$ splits by period. Arcs with base start before $s_J$ belong to it if and only if their base finish key is $\succ s_J$. Arcs with base start after $s_J$ belong to it if and only if their base finish key is $\succ s_J+C$, the translate of their previous copy.
+\end{itemize}
+So $\mathrm{in}(J)$, $\mathrm{out}(J)$ and $\mathrm{out}\cap\mathrm{in}$ are each a union of $O(1)$ \emph{rectangles}, of the form start-rank range $\times$ finish-key threshold.
+
+\emph{Degree and $D$ updates.} On inserting $J$ (respectively deleting $J$, after removing its record):
+\begin{itemize}
+\item add $\pm1$ to the degrees of the arcs in $\mathrm{out}$ and in $\mathrm{in}$, and $\mp1$ on $\mathrm{out}\cap\mathrm{in}$, so each neighbor changes exactly once;
+\item set $\deg J=|\mathrm{out}|+|\mathrm{in}|-|\mathrm{out}\cap\mathrm{in}|$;
+\item change $D$ by $\pm|\mathrm{out}\cap\mathrm{in}|$.
+\end{itemize}
+
+\emph{Rectangle operations via blocks.} Partition the arcs by start rank into blocks of size $\Theta(\sqrt N)$. Each block stores its arcs sorted by finish key, in a segment tree supporting suffix-add and minimum.
+\begin{itemize}
+\item In a fully covered block, a rectangle is a finish-key suffix: an add or a count costs $O(\log N)$.
+\item The two partial blocks are scanned in $O(\sqrt N\log N)$.
+\item The global minimum is taken over the block minima.
+\item Blocks are split or merged when their size leaves $[\tfrac12\sqrt N,2\sqrt N]$.
+\end{itemize}
+
+\emph{Initialization.} Initial degrees and $D$ are offline rectangle counts, computed by a sweep with a Fenwick tree in $O(N\log N)$ time.
+\end{proof}
+
+\begin{remark}[full-circle arcs]\label{mincut:gc-mixed-full}
+Keep the count $f$ of full arcs outside all structures. Each full arc adds $f$ to every nonfull degree, and each full arc has degree $n-1$. If $f\ge1$, Lemma~\ref{mincut:gc-mixed-cutoff}(3) gives $\lambda=\delta$. If $f=0$, the nonfull structures give the answer.
+\end{remark}
+
+\subsection{Localization by low depth; the high-degree query}\label{mincut:gc-mixed-loc}
+
+\begin{lemma}[localization]\label{mincut:gc-mixed-local}
+Let $k\ge1$, $p=x$, $q=x+d_0$, and suppose $h(x)<k^2$. Then finish $q-k\prec$ start $p+k-1$.
+
+Let $z$ be any gap between these two events, for example the gap right after finish $q-k$, and write $A=A(z)$, $B=B(z)$. Then
+\[
+\operatorname{dep}(z)\le 2k-2,\qquad p=A+i,\quad q=B+j,
+\]
+with $i,j\in[-k+1,k-1]$ and $j-i=\operatorname{dep}(z)$. In particular
+\[
+x\in[A-k+1,\,A+k-1]\cap[B-d_0-k+1,\,B-d_0+k-1].
+\]
+\end{lemma}
+\begin{proof}
+\emph{The two events are ordered.} Suppose instead $R_{q-k}\ge p+k$. Then $R_j-p\ge k$ for all $j\in[q-k,q)$, and $H(q,p)\ge k^2$, contradicting $h(x)=H(q,p)<k^2$.
+
+\emph{Offsets.} Since $z$ lies after finish $q-k$ and before start $p+k-1$, we have $B\ge q-k+1$ and $A\le p+k-1$. Hence $j=q-B\le k-1$ and $i=p-A\ge-k+1$. By \eqref{mincut:gc-mixed-prefix}, $j-i=d_0-B+A=\operatorname{dep}(z)\ge0$. This gives $i\le k-1$, $j\ge-k+1$, and $\operatorname{dep}(z)=j-i\le2k-2$.
+\end{proof}
+
+\begin{lemma}[cluster dichotomy]\label{mincut:gc-mixed-cluster}
+Let $z_1\prec z_2$ be gaps of depth at most $\tau$, and let $e<2n$ be the number of events between them. Then $e\le2\tau$ or $e\ge2(\delta-2\tau+1)$.
+\end{lemma}
+\begin{proof}
+\emph{Case 1: no copy lies wholly between $z_1$ and $z_2$.} Each intervening start belongs to a distinct copy that is active at $z_2$. Each intervening finish belongs to a distinct copy that is active at $z_1$. So $e\le2\tau$.
+
+\emph{Case 2: $m\ge1$ copies lie wholly inside.} Two copies of one arc would span a full turn, which contains $2n$ events; so these copies belong to distinct arcs. Take such a copy $w$. Each neighbor $u$ has a copy $u'$ meeting $w$:
+\begin{itemize}
+\item either $u'$ is one of the other $m-1$ inside copies,
+\item or $u'$ starts before $z_1$, and then it is active at $z_1$,
+\item or $u'$ finishes after $z_2$, and then it is active at $z_2$.
+\end{itemize}
+Hence $\delta\le\deg w\le m-1+2\tau$. Each inside copy contributes two events, so $e\ge2m\ge2(\delta-2\tau+1)$.
+\end{proof}
+
+\begin{corollary}\label{mincut:gc-mixed-clusters}
+If $\delta\ge4\tau$, the gaps of depth at most $\tau$ in one turn split into at most $1+2n/\delta$ \emph{clusters}. Each cluster spans at most $2\tau$ events.
+\end{corollary}
+\begin{proof}
+Define clusters as maximal cyclic runs in which consecutive low gaps are separated by at most $2\tau$ events.
+
+\emph{Span of a cluster.} Suppose a cluster spans more than $2\tau$ events from its first member. Consider the first member separated from the first by more than $2\tau$ events. Its separation is at most $4\tau<2n$, because $n>\delta\ge4\tau$. Lemma~\ref{mincut:gc-mixed-cluster} then forces it to be at least $2(\delta-2\tau+1)>4\tau$, a contradiction.
+
+\emph{Number of clusters.} Breaks between consecutive clusters span at least $2(\delta-2\tau+1)\ge\delta$ events each. A turn has $2n$ events.
+\end{proof}
+
+\begin{proposition}[high-degree query]\label{mincut:gc-mixed-high}
+If $D<\delta$, then $\lambda$ and a descriptor are computable in $O((n/\sqrt\delta)\log N)$ time.
+\end{proposition}
+\begin{proof}
+\emph{Small $\delta$.} If $\delta<64$, evaluate $h$ at all $n$ IDs, which costs $O(n\log N)$.
+
+\emph{Setup.} Otherwise let $k'=\lceil\sqrt\delta\rceil$ and $\tau=2k'-2$; then $\delta\ge4\tau$. Every $g$ with $h(g)<\delta\le k'^2$ is localized at a gap of depth at most $\tau$ (Lemma~\ref{mincut:gc-mixed-local}), with $g\in[A-k'+1,A+k'-1]$.
+
+\emph{Candidates.} Enumerate the low gaps with Lemma~\ref{mincut:gc-mixed-prim-lem}(2). Within a cluster, $A$ varies by at most $2\tau$, so the union of its ranges has length $O(k')$. Reduce the ranges modulo $n$, merge them, and evaluate $h$ on the resulting set $\mathcal C$.
+
+\emph{Cost.} By Corollary~\ref{mincut:gc-mixed-clusters}, $|\mathcal C|=O((n/\delta+1)k')=O(n/\sqrt\delta)$, using $\delta<n$.
+
+\emph{Answer.} Take the two smallest values at distinct IDs and apply Proposition~\ref{mincut:gc-mixed-formula}.
+\end{proof}
+
+\subsection{Snapshot top-two tables}\label{mincut:gc-mixed-tables}
+
+\par\smallskip\noindent\textbf{Parameters and the window count.}\quad 
+Fix $k=\lceil N^{1/4}\rceil\ge2$, an epoch length $T=\lceil\sqrt N\rceil$, and the depth limit $L=2k-2$. At the start of an epoch, take a snapshot with $n_0\ge4k$ arcs; smaller cases are handled by brute force in Section~\ref{mincut:gc-mixed-low}. Snapshot quantities carry the subscript $0$.
+
+For a gap $z$, let $\sigma_i(z)$ be start $A(z)+i$ and $\varphi_j(z)$ be finish $B(z)+j$. Then
+\begin{equation}\label{mincut:gc-mixed-window}
+H(B+j,A+i)=\bigl|\{(s,f):\ \sigma_i\preceq s\prec f\prec\varphi_j\}\bigr|,
+\end{equation}
+where $s$ ranges over start events and $f$ over finish events. Let $W(z)$ be the closed $\prec$-interval from $\min(\sigma_{-k+1},\varphi_{-k+1})$ to $\max(\sigma_{k-1},\varphi_{k-1})$. Each side of $W(z)$ is less than a turn, and $W(z)$ contains both events adjacent to $z$.
+
+\par\smallskip\noindent\textbf{Tables.}\quad 
+For each base snapshot gap $z$ and each $t\in[0,L]$, let $F_z[t]$ be the two records with smallest value and distinct IDs among
+\[
+\bigl(H_0(B_0+i+t,\,A_0+i),\ [A_0+i]\bigr),\qquad i\in[-k+1,\,k-1-t].
+\]
+The value is $\infty$ where no record exists. Each record also stores its offset and the snapshot ID of its cutoff start. Since $n_0\ge 2k$, the IDs in a window are distinct.
+
+\begin{lemma}[construction]\label{mincut:gc-mixed-build}
+All tables can be built in $O(n_0k\log k+n_0\log n_0)$ time and $O(n_0k)$ space.
+\end{lemma}
+\begin{proof}
+\emph{Evaluating $H$ in $O(1)$.} Let $\psi(p)$ be the least $j$ with $R_j>p$. Let $\Pi$ be prefix sums of $R$ over the extended index range $[-2n_0,3n_0]$; this range suffices since $n_0\ge4k$. Then $H(q,p)=0$ if $q\le\psi(p)$, and otherwise
+\[
+H(q,p)=\Pi(q)-\Pi(\psi(p))-p\,(q-\psi(p)).
+\]
+The values $\psi$ are found by a two-pointer sweep.
+
+\emph{Sliding diagonals.} For a diagonal $\sigma=q-p$, the entry with depth $t$ at gap $z$ uses $\sigma=B-A+t$ and the window
+\[
+p\in\bigl[\max(A-k+1,\,B-k+1-\sigma),\ \min(A+k-1,\,B+k-1-\sigma)\bigr].
+\]
+Advancing $z$ across one event raises $A$ or $B$ by one. So both window ends move monotonically, by at most one each, and the active band $[B-A,B-A+L]$ shifts by one. Hence at most one diagonal enters per step.
+
+\emph{Maintenance.} Each active diagonal keeps a balanced multiset of $(H,\text{ID})$ over its window, from which the two smallest records are read.
+\begin{itemize}
+\item An entering diagonal is initialized in $O(k\log k)$.
+\item The $O(k)$ continuing diagonals are updated in $O(\log k)$ each.
+\end{itemize}
+This gives $O(k\log k)$ per step over $2n_0$ steps, plus $O(k^2\log k)$ initially.
+\end{proof}
+
+\begin{remark}
+If one always uses the canonical localizer from Lemma~\ref{mincut:gc-mixed-local}, namely the gap right after finish $q-k$, then $j=k-1$ is fixed. Each $F_z[t]$ then reduces to a single record, and only gaps that follow a finish need tables. The general tables above are kept because they need no canonical choice.
+\end{remark}
+
+\par\smallskip\noindent\textbf{Vector tree.}\quad 
+The leaves are the base snapshot gaps in $\prec$-order. Each leaf carries its current depth and an enabled flag. A node stores:
+\begin{itemize}
+\item $d_{\min}$, the minimum current depth over its enabled leaves;
+\item for $r\in[0,L]$, an entry $M[r]$: the top two distinct-ID records among $F_z[r+\operatorname{dep}(z)-d_{\min}]$ over its enabled leaves $z$, with indices beyond $L$ read as empty.
+\end{itemize}
+The merge rule uses the child offsets $o_c=d_{\min}(c)-d_{\min}\ge0$:
+\[
+M[r]=\mathrm{top}_2\bigl(M_{c_1}[r+o_{c_1}]\cup M_{c_2}[r+o_{c_2}]\bigr),
+\]
+where $\mathrm{top}_2$ keeps the smaller value per ID. This costs $O(k)$ per node. Adding $\Delta$ to every depth in a subtree only shifts $d_{\min}$ by a lazy tag, since all entries are relative. Disabling a range empties subtrees. The query reads $M_{\mathrm{root}}[d_{\min}]$ if $d_{\min}\le L$.
+
+Unfolding the recursion, this entry aggregates exactly $F_z[\operatorname{dep}(z)]$ over the enabled leaves. It reads $M_v[d_{\min}(v)]$ at every node, so all aggregated records are genuine; see Lemma~\ref{mincut:gc-mixed-locality}.
+
+\begin{lemma}[top-two merge]\label{mincut:gc-mixed-merge}
+Let $X_1,X_2$ be sets of IDs with a common value function, and let $\mu$ be as in Proposition~\ref{mincut:gc-mixed-formula}. Then
+\[
+\mu(X_1\cup X_2)=\mu(\mathrm{top}_2X_1\cup\mathrm{top}_2X_2).
+\]
+\end{lemma}
+\begin{proof}
+The inequality $\le$ is immediate, since the right side minimizes over a subset. For $\ge$, let $g_1,g_2$ be an optimal pair.
+
+\emph{Both in $X_1$.} Then the two smallest of $X_1$ do at least as well.
+
+\emph{$g_1\in X_1$ and $g_2\in X_2$.} Let $a$ and $b$ be the minima of $X_1$ and $X_2$.
+\begin{itemize}
+\item If $a\ne b$, the pair $(a,b)$ does at least as well.
+\item If $a=b\ne g_1$, pair $a$ with the second element of $X_1$, whose value is at most $v(g_1)$.
+\item If $a=b=g_1$, pair $b$ with the second element of $X_2$, whose value is at most $v(g_2)$.
+\end{itemize}
+\end{proof}
+
+\subsection{Exact update marking and the low-degree query}\label{mincut:gc-mixed-low}
+
+\par\smallskip\noindent\textbf{Marking rule.}\quad 
+For each endpoint event $\varepsilon$ that is inserted or deleted during the epoch (two per edit, with all their copies):
+\begin{itemize}
+\item let $I_S(\varepsilon)$ be the open $\prec$-interval between the $(k{+}1)$-th snapshot start before $\varepsilon$ and the $(k{+}1)$-th snapshot start after it;
+\item define $I_F(\varepsilon)$ in the same way using snapshot finishes;
+\item project both to the circle, splitting at the seam into at most two ranges; if a range contains at least $n_0$ events of its type, take the whole circle;
+\item disable all snapshot leaves in $I_S\cup I_F$.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Depth updates.}\quad 
+An inserted or deleted arc changes the depth by $\pm1$ on the leaves between its start and finish, which form at most two ranges.
+
+\par\smallskip\noindent\textbf{The marked region.}\quad 
+The union $\mathcal M$ of all these intervals is kept per type in a balanced interval structure, coalesced. It consists of at most $8T$ ranges.
+
+Every current gap is either an unmarked snapshot gap or lies in $\mathcal M$. Indeed, a current gap whose two neighboring events are snapshot events, adjacent in the snapshot, is a snapshot gap. Otherwise an edited event is adjacent to it, and that event's own intervals contain the gap.
+
+\begin{lemma}[exact locality]\label{mincut:gc-mixed-locality}
+Let $z$ be an unmarked snapshot gap. Throughout the epoch:
+\begin{itemize}
+\item for all $t\in[0,L]$ and all $i$ in range, $H(B+i+t,A+i)=H_0(B_0+i+t,A_0+i)$, where $A,B$ are current;
+\item start $A+i$ is the same event as snapshot start $A_0+i$, hence has the same ID.
+\end{itemize}
+Consequently, if $\operatorname{dep}(z)=t\le L$, then every record in $F_z[t]$ equals $(h(p),[p])$ with $p=A+i$.
+\end{lemma}
+\begin{proof}
+\emph{No edited event lies in $W_0(z)$.} Suppose a copy of an edited event $\varepsilon$ lies in $W_0(z)$, say after $z$. Then $\varepsilon\preceq\sigma_{k-1}$ or $\varepsilon\preceq\varphi_{k-1}$. So at most $k-1$ snapshot starts, or at most $k-1$ snapshot finishes, lie strictly between $z$ and $\varepsilon$. This places $z$ in $I_S(\varepsilon)\cup I_F(\varepsilon)$, so $z$ would be marked. The case where $\varepsilon$ lies before $z$ is symmetric.
+
+\emph{Preserved windows.} An unmarked gap has the same consecutive events and the same nearest start and finish events on both sides, in their lifted order. Fix a protected pair of offsets. Its two cutoff events retain their identity. The expression $H(q,p)$ counts finish-prefix/start-suffix pairs with the start strictly preceding the finish. Each inserted or deleted event copy preceding the protected window either is a start excluded from that suffix or is a finish earlier than every included start, contributing zero. Each edited event copy following the window either is a finish excluded from the prefix or is a start later than every included finish, contributing zero. Thus the counted pairs do not change. There are only finitely many nonzero contributing pairs despite periodic notation. Relative indices translate by the current endpoint counts, but the cutoff start ID is preserved. At actual depth $t$ the defining offset relation $j-i=t$ gives $q=p+d_0$, so the invariant yields the actual hypothetical load and its stable modular gap ID.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Affected gap ranks.}\quad  Maintain the union of marked start and finish coordinate intervals separately. Each update adds only constantly many periodic windows containing $O(k)$ snapshot endpoints of the indicated type; split a wrapping interval at the seam and coalesce. At most $O(T)$ ranges remain. Their total current indicated endpoint count is $O(Tk+T)$ because at most $T$ arcs have changed in the epoch. In a marked start-type range, let $A_{\min},A_{\max}$ be the extreme current processed start indices. All possible localized candidate ranks are in $[A_{\min}-k+1,A_{\max}+k-1]$ modulo $n$. In a finish-type range use $[B_{\min}-d_0-k+1,B_{\max}-d_0+k-1]$. Widen by a constant at endpoint boundaries. Obtain these extrema by rank queries; the total number of ranks in the expanded ranges is $O(Tk)$. Evaluate the true periodic load for each. If a range covers the entire circle, enumerate each rank once. In the tiny-instance regime, scan all current ranks directly.
+
+\par\smallskip\noindent\textbf{Exact low-degree query.}\quad  Merge the two best distinct IDs from the unaffected vector tree with the two best distinct IDs among the affected rank evaluations. We are in the regime $D<\delta\le k^2/2$. Any better-than-degree pair has both hypothetical loads less than $k^2$, and the localization argument therefore attaches each to an event gap of depth at most $2k-2$. This event gap is either unmarked, in which case its candidate is represented by the snapshot table, or in the union of marked regions, in which case its rank is enumerated. Per-node aggregation of two smallest distinct IDs loses no optimal pair, because a candidate not among the first two distinct IDs cannot reduce the minimum sum of two distinct IDs. Additional evaluated ranks are harmless: each is a genuine hypothetical load and the numerical formula is exact when $D<\delta$. Return the minimum of the degree and the resulting pair sum minus $D$. If a pair beats the degree, the invalid-load lemma ensures both gaps are valid, so its segment is an actual minimum-cut descriptor. Ties return the singleton. If $D\ge\delta$, return the degree immediately.
+
+\par\smallskip\noindent\textbf{Cost and storage.}\quad  The degree and double-pair updates cost $O(\sqrt N\log N)$ per event edit. The periodic order trees cost $O(\log N)$ per update. Each epoch of $T$ updates rebuilds the periodic tables and vector tree in $O(Nk\log N)$ time and $O(Nk)$ space. Disabling constant many ranges and adding depth shifts costs $O(k\log N)$ per update; maintaining the range union costs at most $O(T\log N)$ and the affected-rank evaluation costs $O(Tk\log N)$. The high-degree regime costs $O((N/k)\log N)$ using the depth-localization bound from the earlier subsection. With $k=\lceil N^{1/4}\rceil$ and $T=\lceil\sqrt N\rceil$, the amortized cost is
+\[
+O\bigl((Nk/T+Tk+N/k+\sqrt N)\log N\bigr)=O(N^{3/4}\log N).
+\]
+The storage is $O(Nk)=O(N^{5/4})$. The reported value and descriptor are cached, so queries take constant time. The proof uses no future updates and no explicit intersection edges. This completes Theorem~\ref{mincut:gc-mixed-thm}.
+\begin{thebibliography}{9}
+\bibitem{interval} X. Chen. \emph{Implicit Dynamic Edge Connectivity of Interval Graphs}. Research manuscript, December 2026. \url{https://github.com/critno/algorithm-research-notes/tree/main/proper-interval-mincut}.
+\bibitem{hull} M. H. Overmars and J. van Leeuwen. Maintenance of configurations in the plane. \emph{Journal of Computer and System Sciences}, 23(2):166--204, 1981.
+\end{thebibliography}
+\end{document}
