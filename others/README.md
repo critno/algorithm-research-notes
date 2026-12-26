@@ -18,4 +18,30 @@
 | 动态点对距离直方图 | [README](dynamic-pair-distance-histogram/README.md) |
 | 动态任意半径的一维点覆盖／k-center | [README](dynamic-arbitrary-radius-point-cover/README.md) |
 
+## 其他已归档的旧研究方向
+
+| 研究方向 | 摘要与证明 |
+| --- | --- |
+| 圆弧图的隐式动态边连通度 | [README](circular-arc-mincut/README.md) |
+| 不可比图上的边连通度与全变差的分数公式 | [README](cocomparability-mincut-tv/README.md) |
+| 有向图离心率的加性证书敏感算法 | [README](directed-radius-eccentricities/README.md) |
+| 有向图替换路径的自适应算法 | [README](directed-replacement-paths/README.md) |
+| 标量 ERP 与动态时间规整的非自适应恢复 | [README](distance-query-recovery/README.md) |
+| 动态区间笛卡尔树研究 | [README](dynamic-cartesian/README.md) |
+| 动态统计本质不同的平方子串与 Runs | [README](dynamic-runs/README.md) |
+| 完全动态闭线段上包络 | [README](dynamic-segments/README.md) |
+| 以距宽度二的删除距离为参数的动态加权 LIS | [README](dynamic-weighted-lis-width-two/README.md) |
+| 有向图中关于流值多项式空间的故障敏感性查询结构 | [README](flow-sensitivity/README.md) |
+| 区间图 Densest k-Subgraph 的准多项式时间精确算法 | [README](interval-graph-dks/README.md) |
+| 更快的实数权最小代价树形图 | [README](minimum-cost-arborescence/README.md) |
+| 最小平均权环 | [README](minimum-mean-cycle/README.md) |
+| 核心稀疏 Monge 图的所有边数限制最短路 | [README](monge-all-hop-paths/README.md) |
+| 稀疏 Monge 矩阵链 | [README](monge-matrix-chains/README.md) |
+| 区间图的隐式动态边连通度 | [README](proper-interval-mincut/README.md) |
+| 稀疏带权对齐：半局部核心与矩形查询 | [README](sparse-weighted-alignment/README.md) |
+| 无向生成树的严格共端点换边 | [README](undirected-strict-pivot/README.md) |
+| 双颜色支配问题的稀疏带权阶梯核心 | [README](weighted-circular-arc-clique/README.md) |
+| 精确拟阵优化中的带权接近性与敏感性 | [README](weighted-exact-matroid/README.md) |
+| 加权区间 LIS 的近线性 Monge 核心 | [README](weighted-range-lis/README.md) |
+
 [返回仓库首页](../README.md)
