@@ -20,9 +20,11 @@
 | --- | --- | --- |
 | 多资源组合优化与最小范数路径 | [摘要与引言](multi-resource-optimization/README.md) | [A 精确保价](multi-resource-optimization/PROOF-A-EXACT-PRICE.md) · [B 强多项式 RSP](multi-resource-optimization/PROOF-B-STRONG-RSP.md) · [MinNorm](multi-resource-optimization/PROOF-MINNORM.md) · [匹配修复](multi-resource-optimization/PROOF-MATCHING-REPAIR.md) |
 | 有向单源最宽路 | [摘要与引言](directed-ssbp/README.md) | [随机双 log](directed-ssbp/PROOF-RANDOMIZED.md) · [确定性偏置追赶](directed-ssbp/PROOF-DETERMINISTIC-BIASED.md) |
+| 实数权最小代价树形图 | [摘要与引言](minimum-cost-arborescence/README.md) | [论文](minimum-cost-arborescence/paper/main.pdf) · [主证明](minimum-cost-arborescence/METRIC-BALL-LEFTIST-PROOF.md) · [前缀引擎](minimum-cost-arborescence/PACKED-PREFIX-APPENDIX.md) |
 | 有向树形图 Gray Code | [摘要与引言](directed-arborescence/README.md) | [组合证明](directed-arborescence/PROOF.md) · [线性总时间](directed-arborescence/LINEAR-TOTAL-TIME-CANDIDATE.md) |
 | 带权树 k-center（连续与离散） | [摘要与引言](weighted-tree-k-center/README.md) | [连续线性候选完整证明](weighted-tree-k-center/PROOF-CONTINUOUS.md) · [离散 log* 证明](weighted-tree-k-center/PROOF-DISCRETE-LOGSTAR.md) |
 | 固定点对有向图故障可达性与剩余最小割 | [摘要与引言](fixed-pair-fault-oracles/README.md) | [统一证明](fixed-pair-fault-oracles/PROOF.md) · [中文导读](fixed-pair-fault-oracles/GUIDE-zh.md) |
+| 动态区间笛卡尔树 | [摘要与引言](dynamic-cartesian/README.md) | [主证明](dynamic-cartesian/PROOF-ONLINE.md) · [最新研究包](dynamic-cartesian/online-frontier/README.md) |
 | 完全动态闭线段上包络 | [摘要与引言](dynamic-segments/README.md) | [机制概述](dynamic-segments/OVERVIEW.md) · [主证明](dynamic-segments/proof/README.md) |
 | 动态本质不同子串数量 | [摘要与引言](dynamic-distinct-substrings/README.md) | [论文](dynamic-distinct-substrings/paper/main.pdf) · [完整证明](dynamic-distinct-substrings/proofs/) |
 | 完全动态 Lyndon 分解 | [摘要与引言](dynamic-lyndon-factorization/README.md) | [论文](dynamic-lyndon-factorization/paper/main.pdf) · [证明](dynamic-lyndon-factorization/proof-notes/) |
