@@ -34,7 +34,7 @@ Once the rank order is known, $O(N)$ time and words suffice for an oracle that a
 
 In the dynamic setting, intervals are inserted and deleted while the family stays proper. A deterministic structure with $O(N)$ words handles each update and each pair query in $O(\log^2 N)$ worst-case time. It reports the global value and a witness in $O(1)$ time and lists the edges of a reported cut in $O(\log N+\lambda)$ time. The possibly quadratic edge set is never built.
 We also obtain a global cut formula for arbitrary interval graphs with unit edge capacities, together with polylogarithmic-time implicit online insertion, amortized deletion, and offline fully dynamic algorithms. A weighted generalization to proper interval graphs handles vertex-product capacities and global minimum cuts.
-\end{abstract}
+For arbitrary (not necessarily proper) intervals, a separate deterministic structure handles fully online mixed insertion and deletion sequences in $\widetilde O(N^{3/4})$ amortized update time with $\widetilde O(N^{5/4})$ space and constant-time global value queries.\end{abstract}
 
 \section{Introduction}\label{mincut:intro}
 
@@ -1480,6 +1480,795 @@ Insertions break both facts.
 In the example of Section~\ref{mincut:decr-gaps}, alternately inserting and deleting the spanning interval $[1,10]$ hides and re-exposes $m-1$ valid gaps each time. A symmetric construction with a small interval placed inside $m$ nested containers removes and re-exposes many minimal classes.
 
 The ropes of Section~\ref{mincut:decr-ropes} still represent validity in polylogarithmic time per update under mixing. However, re-initializing the capacities and degrees of re-exposed candidates may require $\Theta(N)$ reports per update. We therefore claim no polylogarithmic bound for arbitrary online mixtures of insertions and deletions. For those sequences, the incremental and offline results of the previous section remain the applicable guarantees.
+\section{Fully online mixed updates for general intervals}\label{mincut:mixed-sec}
+
+Theorem~\ref{mincut:general-thm-structure} reduces the global minimum cut of an interval graph to two quantities: the minimum degree, and a family of prefix pair counts. Theorem~\ref{mincut:decr-thm} maintains these quantities under deletions only. This appendix handles arbitrary online interleavings of insertions and deletions of arbitrary intervals, at the cost of a polynomial update time. The method has three ingredients:
+\begin{itemize}
+\item exact rank bookkeeping;
+\item a localization of small prefix counts to gaps of low depth;
+\item per-epoch tables, evaluated along diagonals and protected by windows of marked keys.
+\end{itemize}
+
+\begin{theorem}\label{mincut:mixed-thm}
+Let $N\ge 2$ bound the number of simultaneously live intervals. Consider an interval graph with unit edge capacities, given implicitly by a family of positive-length intervals. The endpoints are arbitrary reals and the nesting is arbitrary; the intervals are either all closed or all half-open. The family is subject to an online sequence of insertions and deletions of intervals.
+
+One can deterministically maintain the exact global minimum cut value $\lambda$, together with a descriptor of a minimum cut. The descriptor is either a vertex of minimum degree, or a rank $x$ such that the $x$ intervals with the earliest left endpoints form one side of a minimum cut. The bounds are:
+\begin{itemize}
+\item amortized $O(N^{3/4}\log N)$ time per update;
+\item $O(1)$ time per value or descriptor query;
+\item $O(N^{5/4})$ space;
+\item $O(N^{5/4}+N\log N)$ preprocessing of the initial family.
+\end{itemize}
+If $N$ is unknown, standard size epochs give the same amortized bounds with $N$ replaced by the live size.
+\end{theorem}
+
+\begin{remark}\label{mincut:mixed-scope}
+Theorem~\ref{mincut:mixed-thm} does not improve the polylogarithmic online bounds for the proper subclasses. Nor does it improve the polylogarithmic monotone or offline bounds for arbitrary intervals. It concerns only the global cut under unit capacities. We make no claim for $s$--$t$ cuts between arbitrary pairs, or for arbitrary edge weights.
+\end{remark}
+
+\subsection{Event keys and the prefix-count formula}\label{mincut:mixed-keys}
+
+\par\smallskip\noindent\textbf{Event keys.}\quad  Each interval $I=[a,b]$ (or $[a,b)$) receives two keys, compared lexicographically:
+\begin{itemize}
+\item a start key $s(I)=(a,\tau_{\mathrm s},\iota(I))$;
+\item a finish key $f(I)=(b,\tau_{\mathrm f},\iota(I))$.
+\end{itemize}
+Here $\iota(I)$ is a unique identifier. For closed intervals we set $\tau_{\mathrm s}<\tau_{\mathrm f}$; for half-open intervals we set $\tau_{\mathrm f}<\tau_{\mathrm s}$.
+
+All keys are distinct, and $s(I)<f(I)$ because $a<b$. Suppose $s(I)<s(J)$. Then $a_I\le a_J$, and $I\cap J\neq\emptyset$ holds iff $a_J\le b_I$ (closed) or $a_J<b_I$ (half-open). By the choice of type order, this is exactly the condition $s(J)<f(I)$. Hence the graph is the intersection graph of the key intervals $[s(I),f(I)]$, whose endpoints are pairwise distinct.
+
+Replacing each key by its index in the sorted event sequence gives an interval family with distinct integer endpoints. This family has the same graph, the same start and finish orders, and the same counts $h$ defined below. All results of the main sections therefore apply verbatim.
+
+\par\smallskip\noindent\textbf{Notation.}\quad  Let $n$ be the current number of intervals.
+\begin{itemize}
+\item Let $s_1<\dots<s_n$ and $f_1<\dots<f_n$ be the start and finish keys. Set $s_r=f_r=-\infty$ for $r\le 0$, and $s_r=f_r=+\infty$ for $r>n$.
+\item For a key $e$, or $e=-\infty$, let $A(e)=|\{r:s_r\le e\}|$ and $B(e)=|\{r:f_r\le e\}|$.
+\item The \emph{gap} $\langle e\rangle$ is the position immediately after $e$.
+\item Its \emph{depth} is
+\[
+d(e)=A(e)-B(e)=|\{I:s(I)\le e<f(I)\}|\ge 0 .
+\]
+\item The current gaps are $\langle-\infty\rangle$ and $\langle e\rangle$ for the current keys $e$.
+\end{itemize}
+
+For $0\le x\le n$ define
+\[
+h(x)=\bigl|\{(\sigma,\varphi):\ \sigma \text{ a start key},\ \varphi \text{ a finish key},\ s_{x+1}\le\sigma<\varphi\le f_x\}\bigr| .
+\]
+Equivalently, $h(x)$ counts ordered pairs $(I,J)$, with $I=J$ allowed, such that $f(I)$ is among the first $x$ finishes, $s(J)$ is among the last $n-x$ starts, and $s(J)<f(I)$. This is the count used in Theorem~\ref{mincut:general-thm-structure}.
+
+Let $R_i=A(f_i)$ be the number of starts preceding $f_i$. Then $R_1\le\dots\le R_n$, and
+\begin{equation}\label{mincut:mixed-hR}
+h(x)=\sum_{i\le x}\max(0,R_i-x).
+\end{equation}
+
+\begin{lemma}\label{mincut:mixed-char}
+Let $n\ge 2$ and let $\delta$ be the minimum degree. Then:
+\begin{enumerate}
+\item $\lambda=\min\bigl(\delta,\min_{1\le x\le n-1}h(x)\bigr)$.
+\item $h(x)\ge\lambda$ for every $1\le x\le n-1$.
+\item If $h(x)<\delta$, the set $S_x$ of intervals owning $s_1,\dots,s_x$ equals the set owning $f_1,\dots,f_x$, and the cut $(S_x,V\setminus S_x)$ has exactly $h(x)$ edges.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Item~1 is Theorem~\ref{mincut:general-thm-structure}, applied to the reindexed family. We prove items~2 and~3 directly.
+
+Let $P$ be the set of intervals owning $f_1,\dots,f_x$, and let $Q$ be the set owning $s_{x+1},\dots,s_n$. Since $|P|+|Q|=n$, we have $P\cap Q=\emptyset$ iff $P=V\setminus Q=S_x$.
+
+\emph{Case $P\cap Q=\emptyset$.} Take $I\in P$ and $J\in Q$. Then $s(I)<s(J)$, so $I$ and $J$ intersect iff $s(J)<f(I)$. Thus the edges of the cut $(S_x,V\setminus S_x)$ correspond bijectively to the counted pairs, so $h(x)$ equals a cut value, which is at least $\lambda$.
+
+\emph{Case $K=P\cap Q\neq\emptyset$.} Let $H=V\setminus(P\cup Q)$. From $|P|+|Q|=n$ we get $|H|=|K|$. Fix $v\in K$. We exhibit distinct counted pairs:
+\begin{itemize}
+\item For each neighbour $u\in Q\setminus\{v\}$ of $v$, the pair $(v,u)$ is counted, because $s(u)<f(v)$ by adjacency.
+\item For each neighbour $u\in P\setminus Q$ of $v$, the pair $(u,v)$ is counted, because $s(v)<f(u)$.
+\item For each $w\in K$, the self-pair $(w,w)$ is counted, giving $|K|$ further pairs.
+\end{itemize}
+These pairs are pairwise distinct. The neighbours of $v$ in $H$ number at most $|H|=|K|$, so they are paid for by the self-pairs. Hence $h(x)\ge\deg(v)\ge\delta\ge\lambda$.
+
+Both cases give item~2. If $h(x)<\delta$, the second case is impossible, which gives item~3.
+\end{proof}
+
+Consequently, every value $h(x)$ that the algorithm evaluates at an actual current rank $1\le x\le n-1$ is a valid upper bound on $\lambda$. It suffices to evaluate, at every update, a set of ranks containing every $x$ with $h(x)<\delta$. The output is then the minimum of $\delta$ and the evaluated values. If this minimum equals $\delta$, we report a minimum-degree vertex; otherwise we report the minimizing rank $x$.
+
+\subsection{Dynamic primitives}\label{mincut:mixed-prim}
+
+\begin{lemma}\label{mincut:mixed-eval}
+The following can be maintained in $O(\log n)$ time per interval insertion or deletion:
+\begin{itemize}
+\item balanced trees over the start keys, the finish keys, and all event keys;
+\item for a given $x$, the value $h(x)$, computable in $O(\log n)$ time;
+\item for a given key $u$, the counts $A(u)$ and $B(u)$, computable in $O(\log n)$ time;
+\item for a given $D'$, all current gaps of depth at most $D'$ in sorted order, reportable in $O((r+1)\log n)$ time, where $r$ is the number reported.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+\emph{Evaluating $h$.} The finish tree stores $R_i$ at $f_i$, with subtree sizes, subtree sums and lazy additive tags.
+\begin{itemize}
+\item Inserting a start key $\sigma$ adds $1$ to $R_i$ for all $f_i>\sigma$, which is a suffix of the finish order.
+\item An interval is inserted start first. Its finish $\varphi$ then receives $R=A(\varphi)$, read from the start tree, and this count includes its own start.
+\item Deletion reverses these steps.
+\end{itemize}
+To evaluate $h(x)$, find the smallest $\ell\le x$ with $R_\ell>x$ by descending the tree, which is valid because $R$ is monotone. If there is none, $h(x)=0$. Otherwise \eqref{mincut:mixed-hR} gives
+\[
+h(x)=\sum_{i=\ell}^{x}R_i-x(x-\ell+1),
+\]
+which is one range sum.
+
+\emph{Counts.} $A(u)$ and $B(u)$ are rank queries in the start and finish trees.
+
+\emph{Depth reports.} The event tree stores $+1$ at starts and $-1$ at finishes. Each subtree stores its sum and its minimum prefix sum. The depth $d(e)$ is the prefix sum through $e$. A search carrying the prefix sum of everything to the left enters only subtrees whose minimum prefix is at most $D'$. Each reported gap is therefore charged $O(\log n)$.
+\end{proof}
+
+\begin{lemma}\label{mincut:mixed-degree}
+The minimum degree $\delta$ can be maintained exactly in $O(\sqrt N\log N)$ time per update, using $O(N)$ space.
+\end{lemma}
+
+\begin{proof}
+\emph{Blocks.} Let $L=\lceil\sqrt N\rceil$. Partition the current intervals, in start order, into consecutive blocks of sizes in $[L/2,2L]$; only a single remaining block may be smaller. Each block keeps its members sorted by finish key, in a structure supporting:
+\begin{itemize}
+\item range addition;
+\item point update;
+\item minimum;
+\item rebuilding in $O(L\log L)$ time.
+\end{itemize}
+The block structures together store all degrees.
+
+\emph{Insertion of $J$.} The neighbours of $J$ are the intervals $I$ with $s(I)<f(J)$ and $f(I)>s(J)$. The first condition selects a prefix of the start order. This prefix consists of whole blocks plus at most one partial block.
+\begin{itemize}
+\item In a whole block, the second condition selects a suffix of the block's finish order, which receives $+1$ in $O(\log L)$ time.
+\item In the partial block, the members are scanned and updated point by point.
+\end{itemize}
+The degree of $J$ is
+\[
+n_{\mathrm{old}}-B(s(J))-\bigl(n_{\mathrm{old}}-A(f(J))\bigr),
+\]
+computed from Lemma~\ref{mincut:mixed-eval} before $J$ is added. $J$ is then inserted into its block, and that block is rebuilt. A block of size above $2L$ is split; a block of size below $L/2$ is merged with a neighbour and split again if necessary. This touches $O(1)$ blocks, at $O(L\log L)$ each.
+
+\emph{Deletion of $J$.} First remove $J$, then apply $-1$ to its surviving neighbours, using the same description.
+
+\emph{Minimum.} $\delta$ is the minimum over the $O(N/L+1)$ block minima. In total each update costs $O((N/L+L)\log N)=O(\sqrt N\log N)$.
+\end{proof}
+
+\subsection{Localization and the high-degree case}\label{mincut:mixed-local-sec}
+
+\begin{lemma}\label{mincut:mixed-local}
+Let $k\ge 1$, $k\le x\le n-k$, and $h(x)<k^2$. Then the gap $\langle e\rangle$ with $e=f_{x-k+1}$ satisfies
+\[
+d(e)\le 2k-2,\qquad A(e)-k+1\le x\le B(e)+k-1 .
+\]
+Moreover, $|x-A(e)|\le k-1$ and $|x-B(e)|\le k-1$.
+\end{lemma}
+
+\begin{proof}
+\emph{Step 1: $f_{x-k+1}<s_{x+k}$.} Suppose instead $s_{x+k}<f_{x-k+1}$. Take any $i\in[x-k+1,x]$ and $j\in[x+1,x+k]$. Then
+\[
+s_{x+1}\le s_j\le s_{x+k}<f_{x-k+1}\le f_i\le f_x,
+\]
+so all $k^2$ pairs $(s_j,f_i)$ are counted, and $h(x)\ge k^2$, a contradiction.
+
+\emph{Step 2: counts at $e$.} By Step~1, $B(e)\ge x-k+1$ and $A(e)\le x+k-1$. Hence $d(e)\le 2k-2$ and $A(e)-k+1\le x\le B(e)+k-1$.
+
+\emph{Step 3: two-sided bounds.} Since $B(e)\le A(e)$, we also get $x\le A(e)+k-1$ and $x\ge B(e)-k+1$.
+\end{proof}
+
+\begin{lemma}\label{mincut:mixed-cluster}
+Let $D'\ge 0$ and $\delta\ge 4D'+2$. Let $\langle e\rangle$ and $\langle e'\rangle$, with $e<e'$, be gaps of depth at most $D'$. Let $t$ be the number of keys in $(e,e']$. Then either $t\le 2D'$ or $t\ge 2(\delta-2D'+1)$.
+\end{lemma}
+
+\begin{proof}
+Call an interval \emph{inside} if both of its keys lie in $(e,e']$. An interval with exactly one key in $(e,e']$ is active at one of the two gaps:
+\begin{itemize}
+\item if its start lies in $(e,e']$, its finish exceeds $e'$, so it is active at $\langle e'\rangle$;
+\item if its finish lies in $(e,e']$, its start is at most $e$, so it is active at $\langle e\rangle$.
+\end{itemize}
+
+\emph{No inside interval.} Then every key in $(e,e']$ belongs to an interval active at one of the two gaps. Each such interval contributes at most one key, so $t\le d(e)+d(e')\le 2D'$.
+
+\emph{Some inside interval.} Let $m\ge 1$ be the number of inside intervals and fix one, $I$. Consider a neighbour $J$ of $I$ that is not inside.
+\begin{itemize}
+\item If $J$ has no key in $(e,e']$, then either $f(J)\le e<s(I)$ or $s(J)>e'\ge f(I)$, both of which contradict adjacency, or else $J$ spans both gaps.
+\item Otherwise $J$ has exactly one key in $(e,e']$, so it is active at a gap by the observation above.
+\end{itemize}
+Hence
+\[
+\delta\le\deg(I)\le (m-1)+d(e)+d(e')\le m-1+2D',
+\]
+and therefore $t\ge 2m\ge 2(\delta-2D'+1)$.
+\end{proof}
+
+\begin{lemma}\label{mincut:mixed-high}
+Suppose $\delta\ge 81$ and $n\ge 2$. Then a set of $O(n/\sqrt\delta)$ ranks containing every $x$ with $h(x)<\delta$ can be produced, and all its values evaluated, in $O((n/\sqrt\delta)\log n)$ time.
+\end{lemma}
+
+\begin{proof}
+\emph{Parameters.} Let $k'=\lceil\sqrt\delta\rceil$ and $D'=2k'-2$. Then $\delta\le k'^2$, and $4D'+2\le 8\sqrt\delta+2\le\delta$ since $\sqrt\delta\ge 9$.
+
+\emph{Clusters.} Report all gaps of depth at most $D'$ in sorted order, using Lemma~\ref{mincut:mixed-eval}. Group them into maximal runs in which consecutive gaps are separated by at most $2D'$ keys. Each run spans at most $2D'$ keys. Otherwise, let $g_\ell$ be the first gap of the run whose separation from the first gap $g_1$ exceeds $2D'$. Its separation from $g_1$ is then at most $4D'<2(\delta-2D'+1)$, which contradicts Lemma~\ref{mincut:mixed-cluster} for the pair $(g_1,g_\ell)$. Hence:
+\begin{itemize}
+\item a run contains at most $2D'+1$ gaps;
+\item consecutive runs are separated by at least $2(\delta-2D'+1)\ge\delta$ keys;
+\item there are at most $2n/\delta+1$ runs.
+\end{itemize}
+
+\emph{Candidate ranks.} For each reported gap, the interval $[A(e)-k'+1,\,B(e)+k'-1]$ has nondecreasing endpoints along the sorted order. So the union of these intervals is computed by one merge pass. Within a run with gaps $e_1<\dots<e_r$,
+\[
+B(e_r)\le B(e_1)+2D'\le A(e_1)+2D' .
+\]
+So the run's union has length at most $2D'+2k'-1\le 6k'$.
+
+\emph{Total.} The total is $O((n/\delta+1)\sqrt\delta)=O(n/\sqrt\delta)$ ranks and reported gaps, because $\delta\le n-1$. Add the $2(k'-1)$ boundary ranks $x<k'$ and $x>n-k'$.
+
+\emph{Coverage.} By Lemma~\ref{mincut:mixed-local} with $k'$, every non-boundary $x$ with $h(x)<\delta\le k'^2$ lies in the union.
+
+\emph{Cost.} Each rank is evaluated in $O(\log n)$ time by Lemma~\ref{mincut:mixed-eval}.
+\end{proof}
+
+\subsection{Snapshot tables along diagonals}\label{mincut:mixed-tables}
+
+\par\smallskip\noindent\textbf{Epoch parameters.}\quad  Fix
+\[
+k=\max(9,\lceil N^{1/4}\rceil),\qquad D=2k-2,\qquad I=\{-k+1,\dots,k-1\},\qquad T=\lceil\sqrt N\rceil .
+\]
+An \emph{epoch} consists of $T$ updates. At its start we freeze a \emph{snapshot} of the current family, with $n_0\le N$ intervals. Within this subsection, $s_r$, $f_r$, $A$, $B$, $R$ and $h$ refer to the snapshot.
+
+Let $L_j=B(s_j)$ be the number of finishes preceding $s_j$. Define the prefix sums
+\[
+F(q)=\sum_{i\le q}R_i,\qquad G(p)=\sum_{j\le p}L_j .
+\]
+These are computed in $O(n_0)$ time by merging the sorted endpoint lists.
+
+For $0\le p\le n_0-1$ and $1\le q\le n_0$, let $H(q,p)$ be the number of pairs (start key $\sigma$, finish key $\varphi$) with $s_{p+1}\le\sigma<\varphi\le f_q$. Then $h(x)=H(x,x)$.
+
+\begin{lemma}\label{mincut:mixed-rect}
+If $R_q\le p$, then $H(q,p)=0$. Otherwise
+\[
+H(q,p)=F(q)+G(p)-pq .
+\]
+\end{lemma}
+
+\begin{proof}
+For each $i$, the starts preceding $f_i$ are exactly $s_1,\dots,s_{R_i}$. Hence
+\[
+H(q,p)=\sum_{i\le q}\max(0,R_i-p).
+\]
+If $R_q\le p$, every term is zero.
+
+Otherwise, write
+\[
+H(q,p)=\sum_{i\le q}(R_i-p)+\sum_{i\le q,\ R_i<p}(p-R_i).
+\]
+Because $R$ is monotone and $R_q>p$, every $i$ with $R_i<p$ satisfies $i<q$. So the second sum ranges over all $i$ with $R_i<p$. For such an $i$, the quantity $p-R_i$ counts the starts among $s_1,\dots,s_p$ that follow $f_i$. Summing over $i$ therefore counts all pairs $(f_i,s_j)$ with $j\le p$ and $f_i<s_j$, which is $\sum_{j\le p}L_j=G(p)$. The first sum equals $F(q)-pq$.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Tables.}\quad  For a snapshot gap $\langle e\rangle$, write $A=A(e)$ and $B=B(e)$. A pair $(i,j)\in I^2$ is \emph{eligible} if
+\[
+0\le A+i\le n_0-1\quad\text{and}\quad 1\le B+j\le n_0 .
+\]
+For $0\le d\le D$, define
+\[
+F_e[d]=\min\{H(B+j,A+i):(i,j)\text{ eligible},\ j-i=d\},
+\]
+with value $\infty$ if no eligible pair exists. Alongside $F_e[d]$ we store a minimizing $i$.
+
+\begin{lemma}\label{mincut:mixed-deque}
+All tables $F_e$, over the $2n_0+1$ snapshot gaps, can be computed in $O((n_0+1)k)$ time and space.
+\end{lemma}
+
+\begin{proof}
+\emph{Diagonals.} Write $p=A+i$, $q=B+j$ and $\sigma=q-p$. Then $j-i=\sigma+d_0$, where $d_0=A-B$. So at gap $e$ the entries $d=0,\dots,D$ correspond to the band of $D+1$ diagonals
+\[
+\sigma\in[-d_0,\,D-d_0].
+\]
+On diagonal $\sigma$, entry $F_e[\sigma+d_0]$ is the minimum of $H(p+\sigma,p)$ over the integer window $[\mathrm{lo},\mathrm{hi}]$, where
+\begin{align*}
+\mathrm{lo}&=\max(A-k+1,\ B-k+1-\sigma,\ 0,\ 1-\sigma),\\
+\mathrm{hi}&=\min(A+k-1,\ B+k-1-\sigma,\ n_0-1,\ n_0-\sigma).
+\end{align*}
+This window has at most $2k-1$ elements.
+
+\emph{Sweep.} Sweep the gaps in key order, keeping one monotone minimum deque per diagonal of the current band. Each cell value is computed in $O(1)$ time by Lemma~\ref{mincut:mixed-rect}. Passing to the next gap increments exactly one of $A$ and $B$. Then:
+\begin{itemize}
+\item For every continuing diagonal, each term in $\mathrm{lo}$ and $\mathrm{hi}$ is nondecreasing and grows by at most $1$. So both window ends are nondecreasing.
+\item Each continuing deque evicts stale fronts and appends the newly covered positions, popping larger tails. Each position is appended at most once per deque.
+\item $d_0$ changes by $\pm1$, so the band loses one diagonal, whose deque is discarded, and gains one, whose deque is built from its window in $O(k)$ time.
+\end{itemize}
+
+\emph{Cost.} The initial gap costs $O(k^2)=O(N^{1/2})$, which is within the stated bound since $k^2=O(N^{1/2}+1)$. Each later gap costs amortized $O(D+1)$ for the continuing deques, $O(k)$ for the new deque, and $O(D+1)$ to read the $D+1$ minima. This totals $O((n_0+1)k)$ over all gaps.
+\end{proof}
+
+\begin{lemma}\label{mincut:mixed-vtree}
+Each snapshot gap $\langle e\rangle$ carries a current depth $d'(e)$, the depth at key threshold $e$ in the current family, and an enabled flag. A structure of size $O((n_0+1)k)$, built in that time, supports the following operations in $O(k\log N)$ time:
+\begin{itemize}
+\item adding $\pm1$ to $d'$ on a contiguous range of snapshot gaps;
+\item permanently disabling a contiguous range.
+\end{itemize}
+It also maintains, at its root, the value
+\[
+\Phi=\min_{e\text{ enabled}}F_e[d'(e)],
+\]
+with $F_e[\cdot]=\infty$ outside $[0,D]$, together with a minimizing pair $(e,i)$.
+\end{lemma}
+
+\begin{proof}
+\emph{Invariant.} Use a static balanced tree over the snapshot gaps in key order. A node $v$ stores $\mu_v$, the minimum of $d'(e)$ over its enabled leaves (or $\infty$), and the vector
+\[
+M_v[r]=\min_{e\in v\text{ enabled}}F_e[r+d'(e)-\mu_v],\qquad 0\le r\le D .
+\]
+The index $r+d'(e)-\mu_v$ is never negative.
+
+\emph{Merge.} For children with values $a$ and $b$, set $m=\min(a,b)$. Then
+\[
+M_v[r]=\min\bigl(M_{\mathrm{left}}[r+a-m],\,M_{\mathrm{right}}[r+b-m]\bigr),
+\]
+where indices above $D$ give $\infty$. This is correct because the corresponding table indices then exceed $D$ as well. Each merge takes $O(k)$ time.
+
+\emph{Updates.}
+\begin{itemize}
+\item Shifting all depths of a subtree by $c$ changes $\mu_v$ and a lazy tag by $c$ and leaves $M_v$ unchanged.
+\item Disabling a subtree sets it to empty.
+\item A range operation touches $O(\log N)$ nodes fully. It also pushes tags along and re-merges $O(\log N)$ partially covered nodes.
+\end{itemize}
+
+\emph{Root value.} At the root, $r=\mu$ gives $M[\mu]=\min_e F_e[d'(e)]$ if $\mu\le D$; otherwise $\Phi=\infty$.
+
+\emph{Argmins and construction.} Entries carry their argmin pairs $(e,i)$. Bottom-up construction costs $O(k)$ per node.
+\end{proof}
+
+\subsection{Marked windows: soundness and completeness}\label{mincut:mixed-windows}
+
+Let $U$ be the set of all endpoint keys of intervals inserted or deleted since the snapshot. It includes keys of intervals that were inserted and later deleted. After $t$ updates of the epoch, $|U|\le 2t\le 2T$.
+
+\par\smallskip\noindent\textbf{Windows.}\quad  For a snapshot gap $\langle e\rangle$ with snapshot counts $A$ and $B$, define the window $W(e)=[\lambda(e),\rho(e)]$ by
+\[
+\lambda(e)=\min(s_{A-k+2},f_{B-k+1}),\qquad \rho(e)=\max(s_{A+k},f_{B+k-1}).
+\]
+Since $k\ge 2$, we have $\lambda(e)\le e<\rho(e)$.
+
+Both $\lambda$ and $\rho$ are nondecreasing in $e$. Hence $\{e:u\in W(e)\}$ is a contiguous range of gaps, located by binary search in $O(\log N)$ time.
+
+The window $W'(e')$ of a current gap is defined in the same way, with current ranks $s'_r$, $f'_r$ and current counts $A'$, $B'$. For a key $u$, let $A'(u)$ and $B'(u)$ be the numbers of current starts and finishes with key smaller than $u$.
+
+\par\smallskip\noindent\textbf{Shift.}\quad  Let $W=[\lambda,\rho]$ satisfy $W\cap U=\emptyset$. Then the current and snapshot event sequences coincide on $W$, since every discrepancy is a key in $U$. Define
+\[
+\Delta_{\mathrm s}=|\{\text{current starts}<\lambda\}|-|\{\text{snapshot starts}<\lambda\}|,
+\]
+and $\Delta_{\mathrm f}$ analogously for finishes. Then:
+\begin{itemize}
+\item every start in $W$ has current rank equal to its snapshot rank plus $\Delta_{\mathrm s}$, and similarly for finishes with $\Delta_{\mathrm f}$;
+\item at every gap $\langle e\rangle$ with $e\in W$, $A'(e)=A(e)+\Delta_{\mathrm s}$ and $B'(e)=B(e)+\Delta_{\mathrm f}$;
+\item if $\lambda=-\infty$, then $\Delta_{\mathrm s}=\Delta_{\mathrm f}=0$;
+\item if $\rho=+\infty$, the numbers of starts and of finishes after any key of $W$ are equal in the current family and in the snapshot.
+\end{itemize}
+
+\begin{lemma}[Soundness]\label{mincut:mixed-sound}
+Let $\langle e\rangle$ be a snapshot gap with $W(e)\cap U=\emptyset$. Let $(i,j)$ be eligible with $j-i=d'(e)$. Then $x:=A'(e)+i=B'(e)+j$ satisfies $1\le x\le n'-1$, where $n'$ is the current size, and
+\[
+H(B+j,A+i)=h'(x),
+\]
+where $h'$ is $h$ computed in the current family.
+\end{lemma}
+
+\begin{proof}
+\emph{The two ranks agree.} By the shift property, $d'(e)=A'-B'$ with $A'=A+\Delta_{\mathrm s}$ and $B'=B+\Delta_{\mathrm f}$. So $j-i=d'(e)$ gives $A'+i=B'+j$.
+
+\emph{The relevant keys lie in the window.} By eligibility, $s_{A+i+1}$ and $f_{B+j}$ exist. Moreover,
+\[
+s_{A+i+1}\in[s_{A-k+2},s_{A+k}]\subseteq W(e),\qquad f_{B+j}\in[f_{B-k+1},f_{B+k-1}]\subseteq W(e).
+\]
+Both are current keys, because $W(e)\cap U=\emptyset$.
+
+\emph{Their current ranks are $x+1$ and $x$.} By the shift property their current ranks are $A+i+1+\Delta_{\mathrm s}=x+1$ and $B+j+\Delta_{\mathrm f}=x$. Hence $1\le x\le n'-1$.
+
+\emph{The counts agree.} $h'(x)$ counts the pairs inside $[s'_{x+1},f'_x]=[s_{A+i+1},f_{B+j}]\subseteq W(e)$. On $W(e)$ the current and snapshot sequences agree, so this count equals $H(B+j,A+i)$.
+\end{proof}
+
+\begin{lemma}[Completeness]\label{mincut:mixed-complete}
+Let $k\le x\le n'-k$ with $h'(x)<k^2$. Then at least one of the following holds:
+\begin{enumerate}
+\item there is a snapshot gap $\langle e\rangle$ with $W(e)\cap U=\emptyset$ and $d'(e)\le D$, and an eligible pair $(i,j)$ with $j-i=d'(e)$ and $x=A'(e)+i$;
+\item some $u\in U$ satisfies $|x-A'(u)|\le 2k-1$ or $|x-B'(u)|\le 2k-1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Apply Lemma~\ref{mincut:mixed-local} in the current family. It gives a current gap $\langle e'\rangle$ with $A'=A'(e')$ and $B'=B'(e')$ such that
+\[
+A'-B'\le D,\qquad i:=x-A'\in I,\qquad j:=x-B'\in I .
+\]
+Let $W'(e')=[\lambda',\rho']$.
+
+\emph{Case 1: $W'(e')\cap U=\emptyset$.}
+
+\emph{(a) $e'$ is a snapshot key.} If $e'\neq-\infty$, the key $e'$ is either $s'_{A'}$ or $f'_{B'}$. Both lie in $[\lambda',e']$, since $\lambda'\le s'_{A'-k+2}\le s'_{A'}$ and $\lambda'\le f'_{B'-k+1}\le f'_{B'}$. So $e'\notin U$, and $e:=e'$ is a snapshot key.
+
+\emph{(b) $W(e)=W'(e')$.} Apply the shift property to $W'(e')$.
+\begin{itemize}
+\item If $s'_{A'-k+2}$ is finite, it is preceded within $[\,\cdot\,,e]$ by the same $k-2$ further starts in both families. So it is the snapshot start $s_{A-k+2}$.
+\item If $s'_{A'-k+2}=-\infty$, then $\lambda'=-\infty$, so $A=A'$ and $s_{A-k+2}=-\infty$.
+\item The same argument applies to $f_{B-k+1}$, and, using the case $\rho'=+\infty$, to $s_{A+k}$ and $f_{B+k-1}$.
+\end{itemize}
+Thus $W(e)\cap U=\emptyset$, and $d'(e)=A'-B'=j-i\le D$.
+
+\emph{(c) $(i,j)$ is eligible.} The keys $s'_{x+1}$ and $f'_x$ exist, since $1\le x\le n'-1$, and lie in $W'(e')$, since $i,j\in I$. Hence they are snapshot keys. By the shift property their snapshot ranks are $A+i+1$ and $B+j$, which shows that $(i,j)$ is eligible. This is alternative~1.
+
+\emph{Case 2: some $u\in U$ lies in $W'(e')$.} We show that $|A'(u)-A'|\le k$ or $|B'(u)-B'|\le k$.
+\begin{itemize}
+\item If $u<e'$ and $\lambda'=s'_{A'-k+2}$, then $A'(u)\in[A'-k+1,A']$.
+\item If $u<e'$ and $\lambda'=f'_{B'-k+1}$, then $B'(u)\in[B'-k,B']$.
+\item If $u>e'$ and $\rho'=s'_{A'+k}$, then $A'(u)\in[A',A'+k-1]$.
+\item If $u>e'$ and $\rho'=f'_{B'+k-1}$, then $B'(u)\in[B',B'+k-2]$.
+\item The infinite cases give $A'(u)\in[0,A']$ with $A'\le k-2$, or $B'(u)\in[0,B']$ with $B'\le k-1$; on the right side, the symmetric statements hold.
+\end{itemize}
+Combining this with $|x-A'|\le k-1$ and $|x-B'|\le k-1$ gives alternative~2.
+\end{proof}
+
+\subsection{The algorithm and proof of Theorem~\ref{mincut:mixed-thm}}\label{mincut:mixed-proof}
+
+\par\smallskip\noindent\textbf{Maintained structures.}\quad  We maintain:
+\begin{itemize}
+\item the structures of Lemmas~\ref{mincut:mixed-eval} and~\ref{mincut:mixed-degree}, continuously;
+\item for the current epoch, the snapshot tables and the tree of Lemma~\ref{mincut:mixed-vtree};
+\item the arrays $\lambda(\cdot)$ and $\rho(\cdot)$;
+\item the set $U$.
+\end{itemize}
+
+\par\smallskip\noindent\textbf{Update procedure.}\quad  An update inserting or deleting an interval with keys $a<b$ proceeds as follows.
+\begin{enumerate}
+\item Update the primitives of Lemmas~\ref{mincut:mixed-eval} and~\ref{mincut:mixed-degree}.
+\item In the snapshot tree, add $+1$ or $-1$ to $d'(e)$ on the contiguous range of snapshot gaps with $a\le e<b$. These are exactly the gaps whose depth changes.
+\item Add $a$ and $b$ to $U$, and disable the two ranges $\{e:a\in W(e)\}$ and $\{e:b\in W(e)\}$.
+\item If this is the $T$-th update of the epoch, rebuild the snapshot from the current family and reset $U=\emptyset$.
+\item Recompute and cache the answer, as described next.
+\end{enumerate}
+
+\par\smallskip\noindent\textbf{Recomputing the answer.}\quad  Let $n'\ge 2$ be the current size; the answer is conventional when $n'\le 1$. Read $\delta$, then compute a candidate minimum $m$.
+\begin{itemize}
+\item \emph{High-degree case, $\delta>k^2$.} Take $m$ from Lemma~\ref{mincut:mixed-high}, which applies since $k^2\ge 81$.
+\item \emph{Low-degree case, $\delta\le k^2$.} Let $m$ be the minimum of the following three quantities:
+\begin{enumerate}
+\item $\Phi$, whose current rank $x=A'(e)+i$ is computed from the stored pair $(e,i)$;
+\item $h'(x)$ for every $u\in U$ and every $x\in[1,n'-1]$ with $|x-A'(u)|\le 2k-1$ or $|x-B'(u)|\le 2k-1$;
+\item $h'(x)$ for the boundary ranks $x<k$ and $x>n'-k$.
+\end{enumerate}
+\end{itemize}
+Finally, cache $\min(\delta,m)$ together with the corresponding descriptor.
+
+\par\smallskip\noindent\textbf{Correctness.}\quad  Every value entering $m$ is $h'(x)$ at an actual current rank $1\le x\le n'-1$. This holds by Lemma~\ref{mincut:mixed-sound} for $\Phi$, because disabled gaps are exactly those whose window meets $U$, and it holds trivially for the directly evaluated ranks. Hence $\min(\delta,m)\ge\lambda$ by Lemma~\ref{mincut:mixed-char}.
+
+Conversely, consider any $x$ with $h'(x)<\delta$.
+\begin{itemize}
+\item In the high-degree case, $x$ is evaluated by Lemma~\ref{mincut:mixed-high}.
+\item In the low-degree case, $h'(x)<k^2$. Then $x$ is either a boundary rank or covered by Lemma~\ref{mincut:mixed-complete}. In alternative~1, the gap $e$ is enabled and $\Phi\le F_e[d'(e)]\le h'(x)$. In alternative~2, $x$ is evaluated directly.
+\end{itemize}
+Thus $\min(\delta,m)=\min(\delta,\min_x h'(x))=\lambda$ by Lemma~\ref{mincut:mixed-char}. If $m<\delta$, the minimizing rank describes a true minimum cut by Lemma~\ref{mincut:mixed-char}(3). Otherwise a minimum-degree vertex is reported, which the degree blocks provide.
+
+\par\smallskip\noindent\textbf{Running time.}\quad  After the $t$-th update of an epoch, the costs are:
+\begin{itemize}
+\item Lemma~\ref{mincut:mixed-degree}: $O(\sqrt N\log N)$;
+\item Lemma~\ref{mincut:mixed-eval}: $O(\log N)$;
+\item three range operations in Lemma~\ref{mincut:mixed-vtree}: $O(k\log N)$;
+\item the high-degree query: $O((N/\sqrt\delta)\log N)=O((N/k)\log N)$;
+\item the low-degree query: $O((|U|k+k)\log N)=O(Tk\log N)$.
+\end{itemize}
+
+A rebuild proceeds as follows:
+\begin{itemize}
+\item extract the sorted key lists in $O(n_0)$ time;
+\item compute $R$, $L$, $F$, $G$, $\lambda$ and $\rho$ in $O(n_0)$ time;
+\item compute the tables (Lemma~\ref{mincut:mixed-deque}) and build the tree (Lemma~\ref{mincut:mixed-vtree}) in $O(Nk)$ time.
+\end{itemize}
+Charged to the $T$ updates of the epoch, this is $O(Nk/T)$ per update.
+
+With $k=\Theta(N^{1/4})$ and $T=\Theta(N^{1/2})$, every term is $O(N^{3/4}\log N)$. A query returns the cached value and descriptor in $O(1)$ time.
+
+\par\smallskip\noindent\textbf{Space and preprocessing.}\quad  The tables and the tree use $O(Nk)=O(N^{5/4})$ space. All other structures use $O(N+T)$ space. Preprocessing consists of sorting, building the primitives and the initial degrees in $O(N\log N)$ time, and building the first snapshot in $O(N^{5/4})$ time.
+
+\par\smallskip\noindent\textbf{Unknown $N$.}\quad  Keep an estimate $\hat N$ of the live size $n$ with $\hat N/4\le n\le\hat N$. When $n$ leaves this range, rebuild everything with $\hat N:=2n$. The rebuild costs $O(\hat N^{5/4}+\hat N\log\hat N)$, which is amortized over the $\Omega(\hat N)$ updates since the previous rebuild. This proves Theorem~\ref{mincut:mixed-thm}. \qed
+
+We continue with the notation of the preceding parts of this section. Endpoint keys are pairwise distinct. For a configuration with $n$ live intervals, a *rank* is an integer $x$, and it is *internal* if $1\le x\le n-1$. The only facts used from earlier parts are the following.
+
+\begin{itemize}
+\item[(P1)] \emph{Characterization.} For every internal rank $x$, the number $h(x)$ is at least the global minimum cut value $\lambda$. Moreover, $\lambda=\min\{\delta,\min_x h(x)\}$, where $\delta$ is the minimum degree. Given the current finish-indexed sum tree, $h(x)$ is evaluated in $O(\log N)$ time.
+\item[(P2)] \emph{Localization} (Section~2). Suppose $\delta\le k^2$, and let $x$ be an internal rank with $h(x)<\delta$. Then either $x<k$ or $n-x<k$, or $x$ is a candidate rank of some current event gap of depth at most $D$. Here $D=O(k)$. Every candidate rank of a current gap $z$ of depth at most $D$ lies in $[A(z)-k+1,\,B(z)+k-1]$.
+\item[(P3)] \emph{Rectangles.} Let $C$ be a configuration. Write $P_C(b)$ for the set of intervals whose finish is among the first $b$ finishes of $C$, and $S_C(a)$ for the set of intervals whose start is not among the first $a$ starts. Then
+\[
+H_C(b,a)=\sum_{u\in P_C(b)}\ \sum_{v\in S_C(a)}\chi(u,v),
+\]
+where the pair weight $\chi(u,v)$ depends only on the endpoint keys of $u$ and $v$, and $\chi(u,v)=0$ unless $\mathrm{start}(v)<\mathrm{finish}(u)$.
+\item[(P4)] \emph{Tables} (Section~3). Let $z$ be an event gap with start count $A$ and finish count $B$, and let $d\in[0,D]$. The entry $F_z[d]$, together with a minimizing offset, is a function of four things only:
+  \begin{itemize}
+  \item the depth $d$;
+  \item the offsets $i,j\in I\subseteq[-k,k]$;
+  \item the interior predicates $[1\le A+i\le n-1]$ and $[1\le B+j\le n-1]$;
+  \item the rectangle values $H(B+j,A+i)$.
+  \end{itemize}
+  When $z$ has depth $d$, $F_z[d]$ equals the minimum of $h$ over the candidate ranks of $z$. The minimizer is stored as an offset, and its rank is recovered as $A+i$ or $B+j$. Set $F_z[d]=+\infty$ for $d\notin[0,D]$. All tables of a snapshot with $N$ intervals are built in $O(Nk+N\log N)$ time and $O(Nk)$ space.
+\item[(P5)] \emph{Maintenance.} The minimum degree is maintained in $O(\sqrt N\log N)$ time per update. If $\delta>k^2$, Section~2 computes $\lambda$ and a descriptor from the current endpoint structures in $O((N/k)\log N)$ time, using $k'=\lceil\sqrt\delta\,\rceil\ge k$.
+\end{itemize}
+
+\subsection{Local rank marks}\label{mincut:mixed-marks}
+
+The data structure works in *epochs* of at most $T$ logical updates. At the start of an epoch, a *snapshot* of the current configuration is frozen. Let it have $n_0$ intervals, start keys $\sigma_1<\dots<\sigma_{n_0}$, and finish keys $\varphi_1<\dots<\varphi_{n_0}$. We use the sentinels $\sigma_r=\varphi_r=-\infty$ for $r\le 0$ and $\sigma_r=\varphi_r=+\infty$ for $r>n_0$.
+
+For an arbitrary key $y$ (not necessarily an endpoint), define
+\[
+A_0(y)=|\{r:\sigma_r<y\}|,\qquad B_0(y)=|\{r:\varphi_r<y\}|.
+\]
+Let $A(y)$ and $B(y)$ denote the same counts in the current configuration. These counts are constant on every gap, and the depth of a current gap is $A-B\ge 0$.
+
+A key is *edited* if it is an endpoint of an interval inserted or deleted earlier in the current epoch. We fix $K=k+3$.
+
+\begin{definition}[Marks]\label{mincut:mixed-def-marks}
+For a key $e$, put $p_s(e)=A_0(e)$ and $p_f(e)=B_0(e)$. The *start mark* and *finish mark* of $e$ are
+\[
+M_s(e)=\{y:|A_0(y)-p_s(e)|\le K\},\qquad M_f(e)=\{y:|B_0(y)-p_f(e)|\le K\}.
+\]
+When an interval with start key $s$ and finish key $f$ is inserted or deleted, the four marks $M_s(s)$, $M_f(s)$, $M_s(f)$, $M_f(f)$ are added. Let $U_s$ be the union of all start marks of the epoch so far, and $U_f$ the union of all finish marks.
+\end{definition}
+
+Marking both coordinates of *every* edited endpoint is essential. An endpoint can be far from a gap in start ranks yet close to it in finish ranks, or the reverse; such an endpoint must not be ignored.
+
+\begin{lemma}[Shape of marks]\label{mincut:mixed-mark-shape}
+Write $p=p_s(e)$. Then:
+\begin{enumerate}
+\item $M_s(e)=(\sigma_{p-K},\sigma_{p+K+1}]$.
+\item $M_s(e)$ contains at most $2K+1$ snapshot starts.
+\item Every snapshot gap is either contained in $M_s(e)$ or disjoint from it.
+\item $M_s(e)$ is computed in $O(\log N)$ time.
+\end{enumerate}
+The same statements hold for $M_f(e)$, with finishes in place of starts.
+\end{lemma}
+
+\begin{proof}
+$A_0$ is a nondecreasing step function. Moreover, $A_0(y)\ge q$ holds iff $y>\sigma_q$, and $A_0(y)\le q$ holds iff $y\le\sigma_{q+1}$; with the sentinels these equivalences hold for every integer $q$. This gives part 1.
+
+The start $\sigma_r$ satisfies $A_0(\sigma_r)=r-1$. Hence $\sigma_r\in M_s(e)$ iff $r\in[p-K+1,p+K+1]$, which gives part 2.
+
+$A_0$ is constant on a snapshot gap, which gives part 3.
+
+For part 4, $p$ is found by binary search in the frozen array, and the two ends of the interval are then read off directly.
+\end{proof}
+
+A snapshot gap is *disabled* once it meets $U_s\cup U_f$ and *enabled* otherwise. Disabled gaps are never re-enabled within the epoch. By Lemma~\ref{mincut:mixed-mark-shape}, each new mark disables a contiguous range of snapshot gaps. A current gap is *affected* if it meets $U_s\cup U_f$.
+
+\begin{lemma}[Dichotomy]\label{mincut:mixed-dichotomy}
+Every current gap is either affected or an enabled snapshot gap. Conversely, every enabled snapshot gap is a current gap, and its closure contains no edited key.
+\end{lemma}
+
+\begin{proof}
+Let $g$ be an open key interval, either a current gap or a snapshot gap, whose closure contains an edited key $e$. There are finitely many keys, so we may choose $y\in g\setminus\{e\}$ such that no snapshot key lies strictly between $y$ and $e$. Then:
+\begin{itemize}
+\item if $y<e$, we have $A_0(y)=p_s(e)$;
+\item if $y>e$, we have $A_0(y)\in\{p_s(e),p_s(e)+1\}$.
+\end{itemize}
+In both cases $y\in M_s(e)$, so $g$ meets $U_s$.
+
+Now let $g$ be a current gap that meets no mark. By the previous paragraph, the closure of $g$ contains no edited key. Each boundary key of $g$ is current and not edited, so it is a live snapshot key, because every non-snapshot current key was inserted. Every snapshot key inside $g$ would be non-current, hence deleted, hence edited, which is impossible. So $g$ is a snapshot gap, and since it meets no mark, it is enabled.
+
+The converse uses the same two observations, applied to an enabled snapshot gap: its boundary keys are alive, and no inserted key lies inside it.
+\end{proof}
+
+Current depths are kept on the snapshot gaps. Inserting an interval $[s,f)$ adds $+1$ to the depth of every snapshot gap between $s$ and $f$, and deleting it adds $-1$. This is a contiguous leaf range, located by binary search. By Lemma~\ref{mincut:mixed-dichotomy}, the maintained value is the exact current depth for every enabled gap. Values at disabled gaps are never used.
+
+\subsection{Untouched tables remain exact}\label{mincut:mixed-exact}
+
+\begin{lemma}[Exactness of untouched rectangles]\label{mincut:mixed-exact-H}
+Let $g$ be an enabled snapshot gap, and fix $y\in g$. Write $A=A_0(y)$, $B=B_0(y)$, $A'=A(y)$, $B'=B(y)$. Then for all $|i|,|j|\le K-1=k+2$:
+\begin{enumerate}
+\item $[1\le A+i\le n_0-1]\iff[1\le A'+i\le n-1]$, and likewise $[1\le B+j\le n_0-1]\iff[1\le B'+j\le n-1]$.
+\item When these conditions hold, the $(A'+i)$-th current start is $\sigma_{A+i}$, and the $(B'+j)$-th current finish is $\varphi_{B+j}$.
+\item When these conditions hold,
+\[
+H_{\mathrm{snap}}(B+j,A+i)=H_{\mathrm{cur}}(B'+j,A'+i).
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Let $W_s=\{x:|A_0(x)-A|\le K\}=(\sigma_{A-K},\sigma_{A+K+1}]$ and $W_f=\{x:|B_0(x)-B|\le K\}=(\varphi_{B-K},\varphi_{B+K+1}]$. Both are key intervals containing $y$.
+
+*No edited key lies in $W_s\cup W_f$.* Let $e$ be an edited key. Since $g$ is enabled, $y\notin M_s(e)$, so $|A_0(e)-A|=|p_s(e)-A_0(y)|>K$, that is, $e\notin W_s$. Likewise $y\notin M_f(e)$ gives $e\notin W_f$. Consequently, every edited key smaller than $y$ precedes all of $W_s\cup W_f$, and every edited key larger than $y$ follows all of it.
+
+*Part 2.* Inside $W_s$, the current starts are exactly the snapshot starts $\sigma_r$ with $r\in[A-K+1,A+K+1]\cap[1,n_0]$. All edited starts below $y$ lie to the left of $W_s$. Hence $\Delta:=A'-A$ equals the difference between the current and snapshot start counts to the left of $W_s$. Therefore, for every such $r$, $\sigma_r$ is the $(r+\Delta)$-th current start. Since $[-(K-1),K-1]\subseteq[-K+1,K+1]$, this gives the start part of item 2; the finish part is symmetric.
+
+*Part 1, lower inequality.* Suppose $A\le K$. Then $\sigma_{A-K}=-\infty$, so $W_s$ extends to $-\infty$ and $A'=A$; the claim is trivial. Suppose instead $A>K$. Then $\sigma_{A-K+1},\dots,\sigma_A$ are current and smaller than $y$, so $A'\ge K$. For $|i|\le K-1$ this gives $A+i\ge 2$ and $A'+i\ge 1$, so both sides of the equivalence are true.
+
+*Part 1, upper inequality.* If $n_0-A\le K$, then $W_s$ extends to $+\infty$ and $n-A'=n_0-A$. Otherwise the starts $\sigma_{A+1},\dots,\sigma_{A+K+1}$ are current and larger than $y$, so $n-A'\ge K+1$ and $n_0-A\ge K+1$; both sides are true for $|i|\le K-1$. Finishes are symmetric.
+
+*Part 3.* Put $c_s=\sigma_{A+i}\in W_s$ and $c_f=\varphi_{B+j}\in W_f$. By part 2, in both configurations $S(\cdot)$ is the set of intervals with start $>c_s$, and $P(\cdot)$ is the set of intervals with finish $\le c_f$.
+
+An unedited interval has the same keys in both configurations, so its membership in $S$ and $P$ is the same, and by (P3) so are all its pair weights. It remains to show that an edited interval $w$ contributes zero in whichever configuration contains it. Let $s_w<f_w$ be its keys.
+
+\emph{Case $f_w<y$.} Then $f_w$ precedes $W_s$, so $f_w<c_s<\mathrm{start}(v)$ for every $v\in S$. Hence $\chi(w,v)=0$. Also $s_w<f_w<c_s$, so $w\notin S$.
+
+\emph{Case $f_w>y$.} Then $f_w$ follows $W_f$, so $f_w>c_f$ and $w\notin P$. Suppose $w\in S$. If $s_w<y$, then $s_w$ precedes $W_s$, so $s_w<c_s$, contradicting $w\in S$. Hence $s_w>y$, and $s_w$ follows $W_f$. Therefore $s_w>c_f\ge\mathrm{finish}(u)$ for every $u\in P$, and $\chi(u,w)=0$.
+
+These cases cover deleted snapshot intervals, inserted intervals, and pairs of two edited intervals. Hence the two rectangle sums agree term by term.
+\end{proof}
+
+\begin{corollary}\label{mincut:mixed-exact-F}
+For an enabled snapshot gap $g$, the stored table $F_g$ coincides entry by entry with the table that Section~3 would build for $g$ in the current configuration. In particular, $F_g[A'-B']$ is exactly the current minimum of $h$ over the candidate ranks of $g$. The stored offset $i$ or $j$ converts to the current rank $A'+i$ or $B'+j$.
+\end{corollary}
+
+\begin{proof}
+The offsets in $I$, together with one neighbouring rank on each side, satisfy $|i|,|j|\le k+1\le K-1$. By (P4) and Lemma~\ref{mincut:mixed-exact-H}, every ingredient of every entry is the same in both configurations. Since the minimizer is stored as an offset, and by item 2 the offset refers to the same endpoint record, the converted rank is correct.
+\end{proof}
+
+No cap, approximation or numerical separation is involved: the rectangle values agree exactly.
+
+\subsection{Lazy depth-shift vectors}\label{mincut:mixed-vector}
+
+The next structure supports three operations on the snapshot gaps $g_1<\dots<g_m$, where $m\le 2n_0+1$:
+\begin{itemize}
+\item add $\pm1$ to the depths of a contiguous range;
+\item disable a contiguous range;
+\item report $\Phi=\min\{F_g[d(g)]:g\text{ enabled}\}$ together with an argmin.
+\end{itemize}
+
+Group the leaves into blocks of $b=\lceil T/(D+1)\rceil$ consecutive gaps, and build a balanced binary tree over the blocks. Each leaf $g$ stores:
+\begin{itemize}
+\item its table $F_g$;
+\item its snapshot depth $d_0(g)$;
+\item an individual offset $\omega_g$;
+\item an enabled flag.
+\end{itemize}
+Each tree node $v$ (a block or an internal node) stores a tag $\tau_v\in\mathbb Z$, a disable flag, and an array $V_v[s]$ indexed by $s\in[-T,T]$, where each entry carries an argmin.
+
+The current depth of a leaf is $d(g)=d_0(g)+\omega_g+\sum_{v\ni g}\tau_v$. The arrays satisfy the invariant
+\begin{align*}
+V_u[s]&=\min_{g\in u\ \mathrm{enabled}}F_g\big[d_0(g)+\omega_g+s\big]&&\text{for a block }u,\\
+V_v[s]&=\min_{c\ \mathrm{child\ of}\ v}\widetilde V_c[s+\tau_c]&&\text{for an internal node }v,
+\end{align*}
+where $\widetilde V_c[t]=V_c[t]$ if $|t|\le T$ and $c$ is not disabled, and $\widetilde V_c[t]=+\infty$ otherwise. A disabled node has $V\equiv+\infty$.
+
+The operations are carried out as follows.
+\begin{itemize}
+\item A range operation decomposes the range into $O(\log N)$ canonical nodes and at most two partial blocks.
+\item At each canonical node it changes $\tau_v$ by $\pm1$, or sets the disable flag.
+\item Inside a partial block it changes the affected $\omega_g$ or enabled flags individually.
+\item It then recomputes every visited node bottom-up.
+\end{itemize}
+A block array is rebuilt in $O(T+b(D+1))=O(T)$ time by scattering each leaf's $D+1$ finite entries. An internal node is recomputed in $O(T)$ time. Each operation therefore costs $O(T\log N)$.
+
+\begin{lemma}[Vector laziness]\label{mincut:mixed-vector-lemma}
+Let $\pi_v$ denote the sum of tags on the root-to-$v$ path, including $v$ itself. Then $V_{\mathrm{root}}[\pi_{\mathrm{root}}]=\Phi$, and the stored argmin is a minimizing enabled leaf.
+\end{lemma}
+
+\begin{proof}
+*Bound on $\pi_v$.* The canonical nodes of one logical update are pairwise disjoint, so each update changes at most one tag on any root-to-leaf path, by $\pm1$. Hence $|\pi_v|\le T$ for every node $v$ at all times.
+
+*The invariant holds.* Every operation that changes a tag, an offset, a flag or an array inside the subtree of $c$ visits all ancestors of $c$ and recomputes them afterwards. Hence the invariant holds with the current data.
+
+*Induction.* We show by induction from the blocks upward that $V_v[\pi_v]=\min_{g\in v\ \mathrm{enabled}}F_g[d(g)]$ for every node $v$ that is not disabled.
+\begin{itemize}
+\item For a block $u$: we have $|\pi_u|\le T$ and $d(g)=d_0(g)+\omega_g+\pi_u$, so the claim is the block formula.
+\item For an internal node $v$: let $c$ be a child, so $\pi_c=\pi_v+\tau_c$. Since $|\pi_c|\le T$, the truncation in $\widetilde V_c$ is inactive at the index actually used. Thus $V_v[\pi_v]=\min_c V_c[\pi_c]$ over non-disabled children, and the induction hypothesis applies.
+\end{itemize}
+Entries of $V_v$ at indices that are never equal to $\pi_v$ may be truncated. They are never read with a meaning attached.
+\end{proof}
+
+Depth values outside $[0,D]$ give $+\infty$ automatically, by the convention in (P4). The block scattering never stores more than $2T+1$ entries per node.
+
+*Space and build time.* There are $O(m/b)$ nodes, each with an array of $2T+1$ entries, for a total of $O(N(D+1))=O(Nk)$ words. Building them takes the same time.
+
+\subsection{Affected ranges}\label{mincut:mixed-affected}
+
+The affected gaps are never enumerated directly; many of them may have high depth. Instead, the marks are sorted and merged separately for each type. This yields at most $2T$ disjoint start-type ranges $R=(l,r]$ and at most $2T$ finish-type ranges.
+
+For a start-type range $R$, let $A_{\min}(R)$ be the number of current starts $\le l$ and $A_{\max}(R)$ the number of current starts $\le r$. Both are computed in $O(\log N)$ time from the current order-statistic trees. The finish quantities $B_{\min}(R)$ and $B_{\max}(R)$ are defined analogously.
+
+\begin{lemma}[Covering affected candidates]\label{mincut:mixed-cover}
+Let $g$ be an affected current gap of depth at most $D$. Then every candidate rank of $g$ lies in one of the following sets:
+\begin{itemize}
+\item $X_R=[A_{\min}(R)-k+1,\,A_{\max}(R)+k-1]$, for some start-type range $R$;
+\item $Y_R=[B_{\min}(R)-k+1,\,B_{\max}(R)+k-1]$, for some finish-type range $R$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+Suppose $g$ meets a start-type range $R$ at a point $y$. Then $A(g)=A(y)\in[A_{\min}(R),A_{\max}(R)]$. Since $B(g)\le A(g)$, (P2) gives
+\[
+[A(g)-k+1,\,B(g)+k-1]\subseteq X_R.
+\]
+Suppose instead $g$ meets a finish-type range. Using $A(g)\ge B(g)$, the same argument shows that the candidates lie in some $Y_R$.
+\end{proof}
+
+\begin{lemma}[Size of affected ranges]\label{mincut:mixed-affected-size}
+After at most $T$ updates, $\sum_R|X_R|+\sum_R|Y_R|=O(Tk)$.
+\end{lemma}
+
+\begin{proof}
+The merged ranges of one type are disjoint. Hence $\sum_R(A_{\max}(R)-A_{\min}(R))$ is at most the number of current starts in $U_s$.
+
+By Lemma~\ref{mincut:mixed-mark-shape}, $U_s$ contains at most $2T(2K+1)$ snapshot starts. At most $T$ further starts were inserted. Merging before summing ensures that an inserted start is not charged once per overlapping mark.
+
+Therefore $\sum_R|X_R|\le 2T(2K+1)+T+2T(2k-1)=O(Tk)$. A range may contain arbitrarily many finishes, but this does not affect the bound for start-type ranges. Finish-type ranges are bounded symmetrically.
+\end{proof}
+
+In the low-degree case, $h$ is evaluated at every internal rank of every $X_R$ and every $Y_R$, at $O(\log N)$ cost per rank. Ranks that are not true candidates are harmless, by (P1).
+
+\subsection{Answering after an update: low and high minimum degree}\label{mincut:mixed-cases}
+
+Every update performs the following steps, independently of the degree regime:
+\begin{itemize}
+\item update the current endpoint trees;
+\item add the four marks and disable the corresponding ranges;
+\item perform the depth range shift.
+\end{itemize}
+This keeps the low-degree path available for later updates.
+
+\begin{lemma}[Low degree]\label{mincut:mixed-low}
+Suppose $\delta\le k^2$. Let $\mu$ be the minimum of the following quantities:
+\begin{itemize}
+\item $\delta$;
+\item $h(x)$ over internal $x$ with $x<k$ or $n-x<k$ (or over all internal $x$ if $n<2k$);
+\item $h(x)$ over the internal ranks of all sets $X_R$ and $Y_R$;
+\item $\Phi$.
+\end{itemize}
+Then $\mu=\lambda$.
+\end{lemma}
+
+\begin{proof}
+*$\mu\ge\lambda$.* Every listed value is either $\delta\ge\lambda$ or $h$ of an internal rank, hence $\ge\lambda$ by (P1). For $\Phi$, Lemma~\ref{mincut:mixed-vector-lemma} and Corollary~\ref{mincut:mixed-exact-F} show that it is such an $h$-value (or $+\infty$).
+
+*$\mu\le\lambda$.* If $\lambda=\delta$ this is clear. Otherwise, by (P1), $\lambda=h(x)<\delta$ for some internal $x$. By (P2), either $x$ is a boundary rank, or $x$ is a candidate of a current gap $g$ of depth at most $D$. By Lemma~\ref{mincut:mixed-dichotomy}, such a $g$ falls into one of two cases:
+\begin{itemize}
+\item $g$ is affected, and then $x$ is covered by Lemma~\ref{mincut:mixed-cover};
+\item $g$ is an enabled snapshot gap, and then $F_g[d(g)]\le h(x)$ by Corollary~\ref{mincut:mixed-exact-F}, so $\Phi\le h(x)$.
+\end{itemize}
+\end{proof}
+
+*Descriptor.* If $\mu<\delta$, the minimizing rank (converted through its stored offset when it comes from $\Phi$) describes a valid optimal cut, by (P1). Otherwise the minimum-degree singleton is reported.
+
+*Cost of the low-degree path.* Sorting and merging the marks costs $O(T\log T)$. The affected evaluations cost $O(Tk\log N)$. The boundary ranks cost $O(k\log N)$, and reading $\Phi$ costs $O(1)$.
+
+*High-degree path.* If $\delta>k^2$, the snapshot is bypassed and (P5) is applied in $O((N/k)\log N)$ time.
+
+\subsection{Parameters and bounds}\label{mincut:mixed-params}
+
+\begin{theorem}\label{mincut:mixed-main}
+Let at most $N$ intervals be live at any time, under arbitrary insertions and deletions. Deterministically, the global minimum edge cut value of the interval graph, together with a descriptor of an optimal cut, can be maintained after every update with the following bounds:
+\begin{itemize}
+\item amortized update time $O(N^{3/4}\log N)$;
+\item query time $O(1)$;
+\item space $O(N^{5/4})$.
+\end{itemize}
+\end{theorem}
+
+\begin{proof}
+Take $k=\lceil N^{1/4}\rceil$ and $T=\lceil N^{1/2}\rceil$, so that $K=k+3$.
+
+*Rebuild cost.* Every $T$ updates, the structure discards the old snapshot, its tables, its vector tree and its marks. It rebuilds them from the current sorted endpoints in $O(Nk+N\log N)$ time, by (P4) and Section~\ref{mincut:mixed-vector}. Amortized over the epoch, this is $O(Nk/T+\sqrt N\log N)=O(N^{3/4})$ per update.
+
+*Per-update cost.*
+\begin{itemize}
+\item Endpoint trees and key location: $O(\log N)$.
+\item Four marks, four range disables and one depth shift: $O(T\log N)=O(N^{1/2}\log N)$.
+\item Degree maintenance: $O(\sqrt N\log N)$.
+\item Answer, in the larger of the two regimes:
+  \begin{itemize}
+  \item low degree: $O(Tk\log N)=O(N^{3/4}\log N)$;
+  \item high degree: $O((N/k)\log N)=O(N^{3/4}\log N)$.
+  \end{itemize}
+\end{itemize}
+The answer is cached, so queries take $O(1)$ time. Correctness follows from Lemma~\ref{mincut:mixed-low} and (P5).
+
+*Space.* The tables and the vector tree occupy $O(Nk)=O(N^{5/4})$ words. The construction deques of Section~3 occupy $O(k^2)$ words. All other trees and degree blocks occupy $O(N)$ words, and the marks occupy $O(T)$ words.
+
+*Arithmetic.* All stored numbers are integer counts bounded by a polynomial in $N$. Real coordinates are only compared, to order endpoints.
+\end{proof}
+
+If $N$ is not known in advance, a size epoch is restarted whenever the live size changes by a factor of two, using hysteresis. The resulting $O(Nk+N\log N)$ rebuild is paid for by $\Omega(N)$ intervening updates, and near-empty configurations are handled directly. A fixed bound $N$ suffices for Theorem~\ref{mincut:mixed-main}. No three-dimensional convex hull, numerical approximation or external graph primitive is used.
+
+\subsection{Scope}\label{mincut:mixed-scope-final}
+
+When the intervals are known to be proper, the implicit affine-hull structure given earlier for proper interval graphs is preferable. It supports $O(\log^2N)$ worst-case updates and arbitrary pair queries. For incremental, decremental and offline update sequences in the general unit-capacity case, our companion results give polylogarithmic bounds, which are stronger in those regimes.
+
+Theorem~\ref{mincut:mixed-main} addresses fully online mixed updates. Its bound is sublinear in the number of implicit vertices, even though a single interval update can change $\Theta(N)$ explicit edges. It concerns only the *global* minimum cut value and descriptor; it does not cover online all-pairs cut queries or weighted nested intervals.
+
+We make no priority claim for this result. A literature comparison specific to dynamic vertex insertions and deletions in interval intersection graphs, under exactly this global edge-connectivity model, has not yet been carried out.
 \begin{thebibliography}{99}
 \bibitem{kim} J.-H. Kim. Fully dynamic algorithm for the vertex connectivity of interval graphs. Journal of the Korean Institute of Information and Communication Engineering, 2016. \url{https://doi.org/10.6109/jkiice.2016.20.2.415}.
 \bibitem{gencut} A. El-Hayek, M. Henzinger, D. R. Lolck, and D. W. Zheng. Fully dynamic exact minimum cut in graphs with low edge connectivity. December 2026. \url{https://arxiv.org/abs/2612.37916}.
