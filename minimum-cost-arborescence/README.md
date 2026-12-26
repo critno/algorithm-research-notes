@@ -24,3 +24,10 @@
 - [有界整数残量代价](BOUNDED-INTEGER-LINEAR.md)：独立的受限结果，而非一般整数树形图线性时间算法。
 
 建议先读 [论文](paper/main.pdf) 和上方两篇主证明。扩展保留各自精确的模型假设与证明状态；突破排序因子不等同于证明任意字长整数上的线性界。
+
+## 补充证明与整数权推进（2026-12-26）
+
+- [确定性线性的小残量整数权](WORD-RAM-SMALL-WEIGHT-LINEAR.md)：固定多对数或字长固定次幂的归一化残量，含线性并查集与打包稀疏组的证明。后续各节另讨论受限任意字长及未闭合的探索。
+- [任意字长的大权弧尾参数](ASTRA63-ARBITRARY-WORD-LINEAR-20261226.md)：按大权弧尾数量及实际搜索轨迹收费，部分输入线性；不主张任意字长无条件线性。
+- [零覆盖终端度量闭包](ZERO-COVER-ADAPTIVE.md) 与 [线性可检验最优性证书](METRIC-TREE-CERTIFICATE.md)：提供主算法的结构与对偶证书补充。
+- [层状链故障敏感性](LAMINAR-CHAIN-ARBORESCENCE-SENSITIVITY.md)、[所有根的代价](ALL-ROOT-COSTS.md) 和 [候选树证书](CANDIDATE-TREE-CERTIFICATION.md)：各自附完整结构定义及证明。
