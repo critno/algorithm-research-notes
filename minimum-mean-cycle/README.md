@@ -2,6 +2,8 @@
 
 [论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex)
 
+> 后续进展：在 Matoya 过滤器中加入一个全局整数列的确定性近线性候选证明见 [任意实数边权网络优化](../real-weight-network-optimization/README.md)。以下保留此前的 Las Vegas 算法及其独立证明。
+
 ## 摘要
 
 以 Matoya（Hexagon 2612.06996v1）任意实数权二分图匹配的精确近线性时间结果为条件，给出任意实数弧代价最小平均权环的 Las Vegas 强多项式算法。对每个固定 ε>0，期望 O_ε((n+m)^(3/2+ε)) 次运算。该结论还覆盖非负且关于 n 多项式有界的整数通行时间，要求每个有向环的总通行时间为正。外部匹配预印本报告了 Lean 形式化，本研究尚未独立复现。

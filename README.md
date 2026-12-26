@@ -22,6 +22,7 @@
 | 精确拟阵优化中的带权接近性与敏感性 | [摘要与引言](weighted-exact-matroid/README.md) | [论文](weighted-exact-matroid/paper/main.pdf) · [完整证明](weighted-exact-matroid/proofs/) |
 | 多资源组合优化与最小范数路径 | [摘要与引言](multi-resource-optimization/README.md) | [A 精确保价](multi-resource-optimization/PROOF-A-EXACT-PRICE.md) · [B 强多项式 RSP](multi-resource-optimization/PROOF-B-STRONG-RSP.md) · [MinNorm](multi-resource-optimization/PROOF-MINNORM.md) · [匹配修复](multi-resource-optimization/PROOF-MATCHING-REPAIR.md) |
 | 有向单源最宽路 | [摘要与引言](directed-ssbp/README.md) | [随机双 log](directed-ssbp/PROOF-RANDOMIZED.md) · [确定性偏置追赶](directed-ssbp/PROOF-DETERMINISTIC-BIASED.md) |
+| 任意实数边权的确定性强多项式近线性网络优化 | [摘要与引言](real-weight-network-optimization/README.md) | [匹配主证明](real-weight-network-optimization/proofs/phase2/MAIN_PROOF.md) · [SSSP/费用流](real-weight-network-optimization/proofs/FLOW_AND_SSSP.md) · [平均/比率环及附加约束](real-weight-network-optimization/proofs/phase2/SIDE_CONSTRAINT.md) |
 | 实数权最小/最大平均权环（依赖实权匹配定理） | [摘要与引言](minimum-mean-cycle/README.md) | [论文](minimum-mean-cycle/paper/main.pdf) · [完整证明](minimum-mean-cycle/proofs/) |
 | 实数权最小代价树形图 | [摘要与引言](minimum-cost-arborescence/README.md) | [论文](minimum-cost-arborescence/paper/main.pdf) · [主证明](minimum-cost-arborescence/METRIC-BALL-LEFTIST-PROOF.md) · [前缀引擎](minimum-cost-arborescence/PACKED-PREFIX-APPENDIX.md) |
 | 有向树形图 Gray Code | [摘要与引言](directed-arborescence/README.md) | [组合证明](directed-arborescence/PROOF.md) · [线性总时间](directed-arborescence/LINEAR-TOTAL-TIME-CANDIDATE.md) |
