@@ -1,0 +1,1108 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1.05in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\makeatletter
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}{1.5ex \@plus .2ex}{\normalfont\normalsize\bfseries}}
+\makeatother
+\renewcommand{\textsc}[1]{\textup{\MakeUppercase{#1}}}
+\emergencystretch=2em
+
+\newtheorem{example}[theorem]{Example}
+\newtheorem{claim}[theorem]{Claim}
+\title{Weighted Proximity and Sensitivity for Exact Matroid Optimization}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 26, 2026}
+\DeclareFontShape{OT1}{cmr}{bx}{n}{<->cmbx10}{}
+\begin{document}
+\maketitle
+\begin{abstract}
+Give each element of a matroid an arbitrary real cost and a $d$-dimensional integer resource vector of infinity norm at most $B$. We study optimal bases with a prescribed total resource vector. When the target changes by $\Delta$ in $\ell_1$ distance, every old optimal basis has a new optimal basis at Hamming distance at most $(1+dB)^{O(d)}(1+\Delta)$. Likewise, every optimal vertex of the natural linear relaxation lies within $(1+dB)^{O(d)}$ in $\ell_1$ distance of an optimal exact basis, provided the exact target is attainable. These weighted analogues of exact-matroid feasibility proximity and sensitivity use no assumption of representability. A proof based on strict coarse local prices and a sign-preserving integral normal also treats separable concave utilities of global resource sums under a single local edit. The proximity radius depends on the resource dimension and coefficient bound rather than the rank or objective magnitudes.
+\end{abstract}
+\section{Introduction}
+A spanning tree may be required to contain prescribed numbers of edges of different types, or to satisfy several overlapping integer statistics. The same question is natural for arbitrary matroid bases. Greedy optimization without these statistics is easy; prescribing exact totals changes the feasible family. A useful structural question is how far exact optimal solutions can be from an optimal continuous solution or from an optimal solution at a nearby target. In the unweighted setting Eisenbrand, Rohwedder and W\k{e}grzycki established parameter-bounded proximity and sensitivity~\cite{erw}; they also raised the optimization analogue for arbitrary weights. Here the objective may have real coefficients.
+
+Our argument records class counts, refining each resource class by membership in the starting basis. The refinement identifies Hamming distance with count distance. Aggregated basis values are M-concave, so local exchanges describe optimality after adding prices. Rather than bound the magnitudes of real prices, we use an integral normal that preserves the signs of their effect on each resource exchange. A monotone exchange path between two price-supported count optima then turns a bound on the change of resources into a bound on the number of exchanges.
+
+A second application treats soft resource preferences: finite separable concave utilities, whose marginal values can be arbitrary reals. Concavity controls the sign of the price change when a resource displacement is large. This permits a similar recentering bound after a local edit.
+
+The results are structural. In particular, singly exponential proximity does not imply singly exponential optimization time: enumeration of all class-count configurations still has a larger parameter factor.
+\section{Exact weighted matroid sensitivity and proximity}\label{sm:core}
+
+\subsection{Problem, results, and approach}\label{sm:core-intro}
+
+Let $M$ be a matroid on a finite ground set $E$. Write $r$ for its rank and $\mathcal B$ for its family of bases. Fix integers $d,B\ge 1$. Every element $e\in E$ carries a real cost $c(e)\in\mathbb R$ and an integer label vector
+\[
+W(e)\in\{-B,\dots,B\}^d .
+\]
+For $X\subseteq E$ put $c(X)=\sum_{e\in X}c(e)$ and $W(X)=\sum_{e\in X}W(e)$. For a target $\beta\in\mathbb Z^d$, the \emph{exact-label problem} is
+\begin{equation}\label{sm:core-problem}
+\mathrm{OPT}(\beta)=\max\{\,c(X): X\in\mathcal B,\ W(X)=\beta\,\}.
+\end{equation}
+We call $\beta$ \emph{attainable} if some basis $X$ satisfies $W(X)=\beta$. A basis attaining $\mathrm{OPT}(\beta)$ is an \emph{optimum at $\beta$}. Minimization is covered by replacing $c$ with $-c$.
+
+We write $\chi_X\in\{0,1\}^E$ for the incidence vector of $X$, $X\triangle Y$ for the symmetric difference, and $B(M)=\operatorname{conv}\{\chi_X:X\in\mathcal B\}$ for the base polytope. The continuous relaxation of~\eqref{sm:core-problem} is
+\begin{equation}\label{sm:core-lp-relax}
+\max\Bigl\{\,c\cdot x:\ x\in B(M),\ \textstyle\sum_{e\in E}W(e)\,x_e=\beta\,\Bigr\}.
+\end{equation}
+
+Exact-label constraints prescribe the total of each of $d$ small integer resources over a basis. Two structural questions arise naturally.
+\begin{itemize}
+\item \emph{Sensitivity.} If the target moves from $\beta$ to $\beta'$, how many elements must an optimal basis change?
+\item \emph{Proximity.} How far is an optimal exact basis from an optimal vertex of~\eqref{sm:core-lp-relax}?
+\end{itemize}
+Eisenbrand, Rohwedder and W\k{e}grzycki~\cite{erw} answered these questions for the unweighted problem. The weighted version is raised in their introduction. We answer both questions for arbitrary real costs. The bounds depend only on $d$ and $B$. They do not depend on $|E|$, on $r$, on the magnitudes of the costs, or on any representation of $M$.
+
+Throughout we use the following constants:
+\begin{equation}\label{sm:core-constants}
+\begin{aligned}
+D&:=\bigl\lceil (2B\sqrt{d+1})^{d+1}\bigr\rceil, &\qquad \alpha&:=(d+1)D,\\
+\bar T&:=2(2B+1)^d, &\qquad \bar M&:=\bar T(\bar T-1)(\alpha-1),
+\end{aligned}
+\qquad
+\Phi(\Delta):=2D\Delta+2\bar M(1+2dBD).
+\end{equation}
+
+\begin{theorem}[Optimal target sensitivity]\label{sm:core-count}
+Let $\beta,\beta'\in\mathbb Z^d$ be attainable, and let $Q$ be any optimum at $\beta$. Then there is an optimum $P$ at $\beta'$ with
+\[
+|P\triangle Q|\ \le\ \Phi(\|\beta'-\beta\|_1)\ \le\ (1+dB)^{O(d)}\bigl(1+\|\beta'-\beta\|_1\bigr),
+\]
+where the constant in $O(d)$ is absolute.
+\end{theorem}
+
+\begin{theorem}[Optimal LP-vertex proximity]\label{sm:core-lp}
+Let $\beta$ be attainable, and let $x^*$ be any optimal vertex of~\eqref{sm:core-lp-relax}. Then there is an optimum $P$ at $\beta$ with
+\[
+\|\chi_P-x^*\|_1\ \le\ 2d+\Phi(2d^2B)\ \le\ (1+dB)^{O(d)}.
+\]
+\end{theorem}
+
+The second inequality in Theorem~\ref{sm:core-count} is elementary. Since $B,d\ge1$ we have $2B\sqrt{d+1}\le 4dB<4(1+dB)$, so $D\le(4(1+dB))^{d+1}$. Also $\bar T\le 2(3(1+dB))^d$ and $\alpha\le 2(1+dB)D$. Hence $\bar M\le \bar T^2\alpha$ and $\Phi(\Delta)$ are at most $(c_0(1+dB))^{O(d)}(1+\Delta)$ for an absolute constant $c_0$. Because $1+dB\ge2$, this is $(1+dB)^{O(d)}(1+\Delta)$.
+
+\par\smallskip\noindent\textbf{What is used, and what is new.}\quad 
+The tools are classical:
+\begin{itemize}
+\item M-concavity of aggregated matroid valuations~\cite{murota};
+\item the scaling-proximity phenomenon for M-convex functions~\cite{murota,moriguchi-murota};
+\item Cramer/Hadamard bounds for small integer cone combinations, which are also used in~\cite{erw}.
+\end{itemize}
+The argument combines four ingredients.
+\begin{enumerate}
+\item A \emph{membership-refined compression}. We sort elements by label and by membership in the old optimum $Q$. Then the $\ell_1$-distance between class-count vectors equals the physical Hamming distance to $Q$ exactly. No step lifts count vectors back to bases.
+\item \emph{Strict coarse local prices.} At the old and the new count optimum there is a resource price that makes every scaled exchange strictly unprofitable.
+\item A \emph{strict} scaling-proximity lemma that needs only the exchange axiom.
+\item A \emph{monotone parametric price segment}. As the price moves from the old to the new value, the unconstrained optimum moves by unit exchanges. Each exchange strictly increases an integer potential, and the potential's total range is controlled by $\|\beta'-\beta\|_1$.
+\end{enumerate}
+Ties caused by costs of zero slope are removed in two stages. First a small perturbation fixes the choice of $p$ and $q$ consistently with the original costs. After the prices are fixed, a second small generic perturbation acts on the class counts and serves only the analysis.
+
+\subsection{Membership-refined class counts}\label{sm:core-classes}
+
+Fix $\beta,\beta'$ and $Q$ as in Theorem~\ref{sm:core-count}. Partition $E$ into nonempty classes $C_1,\dots,C_T$. Two elements share a class exactly when they have the same label and the same value of the bit $[e\in Q]$. Then
+\[
+T\le 2(2B+1)^d=\bar T .
+\]
+Let $v_i\in\{-B,\dots,B\}^d$ be the common label of $C_i$. Two classes may share a label and differ only in the bit. Let $V$ be the $d\times T$ matrix with columns $v_i$.
+
+For $X\subseteq E$, its \emph{count vector} $x\in\mathbb Z_{\ge0}^T$ is given by $x_i=|X\cap C_i|$. Then $W(X)=Vx$. Let $q$ be the count vector of $Q$, and let $e_1,\dots,e_T$ be the unit vectors of $\mathbb Z^T$. Define
+\[
+F(x)=\max\{\,c(X): X\in\mathcal B,\ |X\cap C_i|=x_i\ (i\in[T])\,\}\in\mathbb R\cup\{-\infty\},
+\]
+with $\max\emptyset=-\infty$, and set $\operatorname{dom}F=\{x:F(x)>-\infty\}$. Every $x\in\operatorname{dom}F$ satisfies $\sum_ix_i=r$. Bases with label sum $\beta$ are exactly the bases whose count vector $x$ satisfies $Vx=\beta$. Hence
+\begin{equation}\label{sm:core-fiber}
+\mathrm{OPT}(\beta)=\max\{F(x): Vx=\beta\},
+\end{equation}
+and $F(q)=c(Q)=\mathrm{OPT}(\beta)$.
+
+\begin{lemma}[Hamming identity]\label{sm:core-hamming}
+For every $X\subseteq E$ with count vector $x$, we have $\|x-q\|_1=|X\triangle Q|$.
+\end{lemma}
+
+\begin{proof}
+If $C_i\subseteq Q$, then $q_i=|C_i|$ and $|x_i-q_i|=|C_i\setminus X|=|(Q\setminus X)\cap C_i|$. If $C_i\cap Q=\emptyset$, then $q_i=0$ and $|x_i-q_i|=|(X\setminus Q)\cap C_i|$. Summing over all classes gives $|Q\setminus X|+|X\setminus Q|$.
+\end{proof}
+
+So any count vector $p$ realized by a basis $P$ gives $|P\triangle Q|=\|p-q\|_1$ exactly. The problem therefore reduces to bounding a distance between count vectors.
+
+\subsection{M-concavity and concave extensibility}\label{sm:core-mconcave}
+
+A function $h:\mathbb Z^T\to\mathbb R\cup\{-\infty\}$ with nonempty domain is \emph{M-concave} if it satisfies the following exchange property:
+\begin{equation}\label{sm:core-EX}\tag{EX}
+\begin{gathered}
+\forall\,x,y\in\operatorname{dom}h,\ \forall\, i \text{ with } x_i>y_i,\ \exists\, j \text{ with } x_j<y_j \text{ such that}\\
+h(x-e_i+e_j)+h(y+e_i-e_j)\ \ge\ h(x)+h(y).
+\end{gathered}
+\end{equation}
+In particular, both exchanged points lie in $\operatorname{dom}h$. Note that $j\neq i$ automatically.
+
+\begin{lemma}\label{sm:core-mconc}
+$F$ is M-concave. Two operations preserve~\eqref{sm:core-EX}:
+\begin{enumerate}
+\item restricting to an integral box $\{x:\ell\le x\le u\}$ that meets the domain;
+\item adding a linear function $x\mapsto \pi\cdot x$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+First consider the function $\omega$ on $\{0,1\}^E$ defined by $\omega(\chi_X)=c(X)$ for $X\in\mathcal B$ and $-\infty$ otherwise. It is M-concave. Indeed, by symmetric basis exchange, for $e\in X\setminus Y$ there is $f\in Y\setminus X$ such that $X-e+f$ and $Y+e-f$ are bases. Moreover $c(X-e+f)+c(Y+e-f)=c(X)+c(Y)$.
+
+The function $F$ is the aggregation of $\omega$ along the partition $\{C_i\}$: one maximizes over incidence vectors with prescribed group sums. Aggregation preserves M-concavity~\cite[Ch.~6]{murota}.
+
+For the box operation, take $x,y$ in the box with $x_i>y_i$, and let $j$ be given by~\eqref{sm:core-EX}. Then
+\[
+y_i\le x_i-1,\qquad x_j+1\le y_j,\qquad y_i+1\le x_i,\qquad y_j-1\ge x_j,
+\]
+so both exchanged points stay in the box. Adding a linear function adds $\pi\cdot x+\pi\cdot y$ to both sides of~\eqref{sm:core-EX}.
+\end{proof}
+
+\begin{lemma}[Concave extensibility]\label{sm:core-concext}
+Let $y^1,\dots,y^m\in\operatorname{dom}F$, and let $\mu_k\ge0$ with $\sum_k\mu_k=1$. If $\bar y=\sum_k\mu_ky^k$ is integral, then $\bar y\in\operatorname{dom}F$ and $F(\bar y)\ge\sum_k\mu_kF(y^k)$.
+\end{lemma}
+
+\begin{proof}
+For $y\in\mathbb R^T$ let
+\[
+\varphi(y)=\max\{c\cdot z: z\in B(M),\ z(C_i)=y_i\ (i\in[T])\}
+\]
+(and $-\infty$ if infeasible). This optimal-value function is concave. To see this, take optimal solutions $z^k$ for $y^k$; then $\sum_k\mu_kz^k$ is feasible for $\bar y$.
+
+Now let $y$ be integral. The set $\{z\in[0,1]^E: z(C_i)=y_i\ \forall i\}$ is either empty or the base polytope of a partition matroid. By Edmonds' matroid intersection theorem, its intersection with $B(M)$ is an integral polytope. Its vertices are the bases with count vector $y$. Hence $\varphi(y)=F(y)$ for every integral $y$.
+
+Combining, $F(\bar y)=\varphi(\bar y)\ge\sum_k\mu_k\varphi(y^k)=\sum_k\mu_kF(y^k)>-\infty$.
+\end{proof}
+
+Linear functions are affine on convex combinations. Hence Lemma~\ref{sm:core-concext} also holds for $F$ restricted to a box and plus any linear function.
+
+\subsection{A tie-breaking perturbation}\label{sm:core-tiebreak}
+
+By~\eqref{sm:core-fiber}, choose $p$ as follows: among all maximizers of $F$ on the fiber $\{Vx=\beta'\}$, take one minimizing $\|p-q\|_1$. Let $P$ be any basis with count vector $p$ and $c(P)=F(p)$. Then $P$ is an optimum at $\beta'$, and $|P\triangle Q|=\|p-q\|_1$ by Lemma~\ref{sm:core-hamming}. It remains to bound $\|p-q\|_1$.
+
+Let $C=\{x\in\mathbb Z^T:\min(p_k,q_k)\le x_k\le\max(p_k,q_k)\ \forall k\}$ be the integral box with opposite corners $p$ and $q$. Put $s_k=\operatorname{sign}(p_k-q_k)\in\{-1,0,1\}$ and $\lambda(x)=\sum_ks_k(x_k-q_k)$. This function is linear, and $\lambda(x)=\|x-q\|_1$ for $x\in C$.
+
+Let $\gamma>0$ be the smallest positive value of $|F(x)-F(y)|$ over $x,y\in C\cap\operatorname{dom}F$; if there is none, put $\gamma=1$. Fix $0<\eta<\gamma/(\|p-q\|_1+1)$. Define
+\[
+f(x)=F(x)-\eta\lambda(x)\quad(x\in C),\qquad f(x)=-\infty\quad(x\notin C).
+\]
+By Lemma~\ref{sm:core-mconc}, $f$ is M-concave, and Lemma~\ref{sm:core-concext} applies to $f$. The choice of $\eta$ guarantees that $F(x)<F(y)$ implies $f(x)<f(y)$ for $x,y\in C\cap\operatorname{dom}F$.
+
+\begin{lemma}\label{sm:core-tie}
+The function $f$ has the following two properties.
+\begin{enumerate}
+\item[(P1)] No $x\in C\cap\operatorname{dom}F$ with $Vx=\beta'$ satisfies both $f(x)\ge f(p)$ and $\lambda(x)<\lambda(p)$.
+\item[(P2)] $q$ is the unique maximizer of $f$ on $\{x\in C: Vx=\beta\}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(P1). Suppose $f(x)\ge f(p)$. Then $F(x)\ge F(p)$; otherwise $f(x)<f(p)$. Also $F(x)\le F(p)$ by the optimality of $p$, so $F(x)=F(p)$. By the choice of $p$, this forces $\lambda(x)=\|x-q\|_1\ge\|p-q\|_1=\lambda(p)$.
+
+(P2). Let $x\neq q$ lie in $C$ with $Vx=\beta$. Then $F(x)\le F(q)$. If the inequality is strict, then $f(x)<f(q)$. If $F(x)=F(q)$, then $f(x)=F(q)-\eta\|x-q\|_1<F(q)=f(q)$.
+\end{proof}
+
+This perturbation only breaks ties for the proof. It selects no optimum other than $p$ and $q$.
+
+\subsection{Strict coarse local prices}\label{sm:core-prices}
+
+\begin{lemma}[Strict alternative]\label{sm:core-alt}
+Let $A\in\mathbb R^{m\times d}$ and $b\in\mathbb R^m$. If the system $A\theta<b$ has no solution, then there exists $\lambda\in\mathbb R^m_{\ge0}$ with $\lambda\neq0$, $A^{\mathrm T}\lambda=0$ and $b\cdot\lambda\le0$.
+\end{lemma}
+
+\begin{proof}
+Consider the linear program $\max\{\varepsilon: A\theta+\varepsilon\mathbf 1\le b\}$. It is feasible, since $\varepsilon$ can be taken very negative. By hypothesis its value is at most $0$, so it is bounded. Its LP dual,
+\[
+\min\{b\cdot\lambda:\ A^{\mathrm T}\lambda=0,\ \mathbf 1\cdot\lambda=1,\ \lambda\ge0\},
+\]
+therefore has an optimal solution, and its value is at most $0$.
+\end{proof}
+
+For $x\in\{p,q\}$, call an ordered pair $(i,j)$ with $i\ne j$ an \emph{$\alpha$-move at $x$} if $x+\alpha(e_j-e_i)\in C\cap\operatorname{dom}F$. Such a move shifts $\alpha$ elements from class $i$ to class $j$. Its change of label is $\alpha\delta_{ij}$, where $\delta_{ij}:=v_j-v_i\in\{-2B,\dots,2B\}^d$. Its gain is
+\[
+g_{ij}(x):=f(x+\alpha(e_j-e_i))-f(x).
+\]
+
+\begin{lemma}[Strict coarse prices]\label{sm:core-price}
+For each $x\in\{p,q\}$ there is $\theta_x\in\mathbb R^d$ such that
+\begin{equation}\label{sm:core-strict}
+g_{ij}(x)+\alpha\,\theta_x\cdot\delta_{ij}<0\qquad\text{for every $\alpha$-move $(i,j)$ at $x$.}
+\end{equation}
+\end{lemma}
+
+Concretely,~\eqref{sm:core-strict} says the following. Suppose each unit of the $d$ resources is charged at the price $\theta_x$. Then every shift of $\alpha$ elements between two classes is strictly unprofitable at $x$. Equivalently, $x$ is a strict $\alpha$-local maximizer of $f(y)+\theta_x\cdot Vy$.
+
+\begin{proof}
+If there are no $\alpha$-moves, any $\theta_x$ works. Otherwise, index the moves by $\ell=1,\dots,L$, and write $a_\ell=e_j-e_i$, $\delta_\ell=Va_\ell$ and $g_\ell=g_{ij}(x)$.
+
+Suppose~\eqref{sm:core-strict} were infeasible. Lemma~\ref{sm:core-alt}, applied with rows $\alpha\delta_\ell$ and right-hand sides $-g_\ell$, gives $\lambda\ge0$ with $\lambda\neq0$, $\sum_\ell\lambda_\ell\delta_\ell=0$ and $\sum_\ell\lambda_\ell g_\ell\ge0$.
+
+\begin{claim}\label{sm:core-smallcoef}
+There are integers $z_\ell\ge0$ with the following properties:
+\begin{itemize}
+\item the support $S=\{\ell:z_\ell>0\}$ has size $s$ with $1\le s\le d+1$;
+\item $z_\ell\le D$ for all $\ell$;
+\item $\sum_\ell z_\ell\delta_\ell=0$ and $\sum_\ell z_\ell g_\ell\ge0$.
+\end{itemize}
+\end{claim}
+
+\begin{proof}[Proof of Claim~\ref{sm:core-smallcoef}]
+The polytope $\Lambda=\{\lambda\ge0:\sum_\ell\lambda_\ell=1,\ \sum_\ell\lambda_\ell\delta_\ell=0\}$ is nonempty and bounded. Hence $\lambda\mapsto\sum_\ell\lambda_\ell g_\ell$ attains its maximum, which is at least $0$, at a vertex $\lambda^*$.
+
+At a vertex, the columns $(\delta_\ell,1)\in\mathbb Z^{d+1}$ for $\ell\in S=\operatorname{supp}\lambda^*$ are linearly independent. So $s=|S|\le d+1$. Choose $s$ linearly independent rows of this $(d+1)\times s$ system. They form a nonsingular integer matrix $A'$ with entries in $[-2B,2B]$, and the corresponding right-hand side $b'$ has entries in $\{0,1\}$.
+
+By Cramer's rule, $\lambda^*_\ell=\det A'_\ell/\det A'$, where $A'_\ell$ is $A'$ with column $\ell$ replaced by $b'$. Set $z_\ell=|\det A'|\,\lambda^*_\ell=\operatorname{sign}(\det A')\det A'_\ell\in\mathbb Z$. Every column of $A'_\ell$ has Euclidean norm at most $2B\sqrt s$. By Hadamard's inequality,
+\[
+z_\ell\le(2B\sqrt{d+1})^{d+1}\le D.
+\]
+Multiplying the properties of $\lambda^*$ by $|\det A'|\ge1$ gives the remaining claims.
+\end{proof}
+
+For each $\ell\in S$, consider the shortened move
+\[
+y^\ell:=x+s z_\ell a_\ell .
+\]
+Since $sz_\ell\le(d+1)D=\alpha$, the point $y^\ell$ is an integral point on the segment from $x$ to $x+\alpha a_\ell$. Concretely, $y^\ell=(1-\mu)x+\mu(x+\alpha a_\ell)$ with $\mu=sz_\ell/\alpha\in(0,1]$. Lemma~\ref{sm:core-concext} applied to $f$ gives $y^\ell\in C\cap\operatorname{dom}F$ and
+\[
+f(y^\ell)\ge f(x)+\tfrac{sz_\ell}{\alpha}\,g_\ell .
+\]
+The average of these $s$ points is integral:
+\[
+\hat x:=\tfrac1s\sum_{\ell\in S}y^\ell=x+w,\qquad w:=\sum_\ell z_\ell a_\ell .
+\]
+Applying Lemma~\ref{sm:core-concext} once more,
+\[
+f(\hat x)\ \ge\ \tfrac1s\sum_{\ell\in S}f(y^\ell)\ \ge\ f(x)+\tfrac1\alpha\sum_\ell z_\ell g_\ell\ \ge\ f(x).
+\]
+Moreover $\hat x\in C$ and $V\hat x=Vx+\sum_\ell z_\ell\delta_\ell=Vx$.
+
+Since $x$ is a corner of $C$, every $\alpha$-move at $x$ points towards the opposite corner. For $x=q$, a move $e_j-e_i$ keeps $q+\alpha(e_j-e_i)$ in $C$ only if $p_j>q_j$ and $p_i<q_i$. For $x=p$, the inequalities are reversed.
+
+Consequently, every $a_\ell$ has its $+1$ entry in a coordinate of one fixed sign of $p-q$ and its $-1$ entry in a coordinate of the opposite sign. Hence $w$ has no cancellation, and $\|w\|_1=2\sum_\ell z_\ell>0$. It follows that
+\begin{itemize}
+\item for $x=q$: $\lambda(\hat x)=\|w\|_1>0$;
+\item for $x=p$: $\lambda(\hat x)=\lambda(p)-\|w\|_1<\lambda(p)$.
+\end{itemize}
+
+For $x=q$, the point $\hat x\ne q$ lies in the fiber $V\hat x=\beta$ and has $f(\hat x)\ge f(q)$, which contradicts (P2). For $x=p$, the point $\hat x$ lies in the fiber $V\hat x=\beta'$, has $f(\hat x)\ge f(p)$ and is strictly closer to $q$, which contradicts (P1).
+\end{proof}
+
+\subsection{Strict scaling proximity}\label{sm:core-proxsec}
+
+The next lemma is a strict variant of the scaling-proximity theorem for M-convex functions; compare~\cite{murota} and Theorem~2.1 of~\cite{moriguchi-murota}. Its proof uses only~\eqref{sm:core-EX}.
+
+\begin{lemma}[Strict $\alpha$-local proximity]\label{sm:core-prox}
+Let $h:\mathbb Z^T\to\mathbb R\cup\{-\infty\}$ be M-concave with finite nonempty domain, and let $\alpha\ge1$ be an integer. Suppose $x\in\operatorname{dom}h$ satisfies
+\[
+h(x+\alpha(e_j-e_i))<h(x)\quad\text{for all } i\ne j \text{ with } x+\alpha(e_j-e_i)\in\operatorname{dom}h.
+\]
+Then every maximizer $y$ of $h$ satisfies $\|x-y\|_\infty\le(T-1)(\alpha-1)$.
+\end{lemma}
+
+\begin{proof}
+We first derive two consequences of~\eqref{sm:core-EX}. Call moves $e_j-e_i$ and $e_k-e_i$ \emph{co-sourced} (common source $i$), and moves $e_i-e_j$ and $e_i-e_k$ \emph{co-targeted}. Here $i\notin\{j,k\}$, and $j=k$ is allowed.
+
+\smallskip\noindent\emph{(a) Two-move inequality.} Let $a,b$ be co-sourced or co-targeted, and suppose $z,\,z+a+b\in\operatorname{dom}h$. Then $z+a,\,z+b\in\operatorname{dom}h$ and
+\begin{equation}\label{sm:core-twomove}
+h(z)+h(z+a+b)\le h(z+a)+h(z+b).
+\end{equation}
+
+In the co-sourced case, apply~\eqref{sm:core-EX} to $(z,z+a+b)$ at coordinate $i$; note $z_i>z_i-2$. The partner coordinate $m$ satisfies $z_m<(z+a+b)_m$, so $m\in\{j,k\}$. In either case the two exchanged points are $z+a$ and $z+b$.
+
+In the co-targeted case, apply~\eqref{sm:core-EX} to $(z+a+b,z)$ at coordinate $i$. The same conclusion follows.
+
+\smallskip\noindent\emph{(b) Deleting moves.} Let $a_1,\dots,a_K$ be pairwise co-sourced, or pairwise co-targeted, with common coordinate $i$. Suppose $x$ and $w=x+\sum_{m\in S}a_m$ lie in $\operatorname{dom}h$. We claim that $w-a_{m_0}\in\operatorname{dom}h$ for every $m_0\in S$.
+
+In the co-sourced case, let $j$ be the target of $a_{m_0}$. Then $w_j>x_j$, and $i$ is the only coordinate where $w<x$. Applying~\eqref{sm:core-EX} to $(w,x)$ at $j$ shows that $w-e_j+e_i=w-a_{m_0}$ lies in $\operatorname{dom}h$.
+
+In the co-targeted case, let $j$ be the source of $a_{m_0}$. Then $x_j>w_j$, and $i$ is the only coordinate where $x<w$. Applying~\eqref{sm:core-EX} to $(x,w)$ at $j$ shows that $w+e_j-e_i=w-a_{m_0}$ lies in $\operatorname{dom}h$.
+
+Iterating, $x+\sum_{m\in S'}a_m\in\operatorname{dom}h$ for every $S'\subseteq S$.
+
+\smallskip
+Now suppose, for contradiction, that $x_i-y_i>(T-1)(\alpha-1)$ for some $i$. Put $K=(T-1)(\alpha-1)+1$ and $z^0=x$. For $k=0,\dots,K-1$ we have $z^k_i=x_i-k>y_i$. Apply~\eqref{sm:core-EX} to $(z^k,y)$ at $i$. It yields $j_k\neq i$ such that
+\[
+h(z^k-e_i+e_{j_k})+h(y+e_i-e_{j_k})\ge h(z^k)+h(y).
+\]
+Since $y$ is a global maximizer, $h(y+e_i-e_{j_k})\le h(y)$. Hence $z^{k+1}:=z^k+a_k$, with $a_k:=e_{j_k}-e_i$, satisfies $h(z^{k+1})\ge h(z^k)$.
+
+The targets $j_k$ take at most $T-1$ values, and $K>(T-1)(\alpha-1)$. By pigeonhole, some $j$ occurs at indices $k_1<\dots<k_\alpha$; let $R$ be this set of indices.
+
+For $S\subseteq\{0,\dots,K-1\}$ put $z(S)=x+\sum_{k\in S}a_k$. By (b), applied to $z^K$, every $z(S)$ lies in $\operatorname{dom}h$. For $k\notin S$ define the marginal
+\[
+\Delta(S,k)=h(z(S\cup\{k\}))-h(z(S)).
+\]
+Inequality~\eqref{sm:core-twomove}, with $z=z(S)$, $a=a_{k'}$ and $b=a_k$, gives $\Delta(S\cup\{k'\},k)\le\Delta(S,k)$. Hence $\Delta(S',k)\le\Delta(S,k)$ whenever $S\subseteq S'\not\ni k$. In words, removing earlier, unretained steps never decreases the marginal value of a retained step.
+
+Therefore
+\[
+h(x+\alpha(e_j-e_i))-h(x)=\sum_{t=1}^{\alpha}\Delta(\{k_1,\dots,k_{t-1}\},k_t)\ \ge\ \sum_{t=1}^\alpha\Delta(\{0,\dots,k_t-1\},k_t)\ \ge\ 0 .
+\]
+The last sum is nonnegative because each term equals $h(z^{k_t+1})-h(z^{k_t})\ge0$. Since $x+\alpha(e_j-e_i)=z(R)\in\operatorname{dom}h$, this contradicts the strict $\alpha$-local optimality of $x$.
+
+The case $y_i-x_i>(T-1)(\alpha-1)$ is symmetric. Apply~\eqref{sm:core-EX} to $(y,z^k)$ at $i$; this produces co-targeted steps $z^{k+1}=z^k+e_i-e_{j_k}$ with $h(z^{k+1})\ge h(z^k)$. Then (a) and (b) in their co-targeted forms give the same contradiction.
+\end{proof}
+
+\subsection{A monotone path along the price segment}\label{sm:core-segment}
+
+Fix $\theta_p,\theta_q$ from Lemma~\ref{sm:core-price}, and put $r=\theta_p-\theta_q$. Different classes may share a label, so perturbing the resource prices cannot separate all moves. Instead we perturb the class counts.
+
+Choose $\tau\in\mathbb R^T$ with $\|\tau\|$ so small that the finitely many strict inequalities~\eqref{sm:core-strict} remain strict when every $g_{ij}(x)$ is replaced by $g_{ij}(x)+\alpha\tau\cdot(e_j-e_i)$. In addition, require that the values
+\begin{equation}\label{sm:core-intercepts}
+f(x)+\tau\cdot x+\theta_q\cdot Vx,\qquad x\in C\cap\operatorname{dom}F,
+\end{equation}
+are pairwise distinct. Such $\tau$ exists. For each pair $x\neq x'$, the bad set of $\tau$ is an affine hyperplane in $\mathbb R^T$, because $x-x'\neq0$. Finitely many hyperplanes cannot cover a neighbourhood of $0$.
+
+The perturbation $\tau$ is applied only after $p$, $q$, $\theta_p$ and $\theta_q$ are fixed. We never use that $p$ or $q$ remain exact-fiber optima after it is applied; only~\eqref{sm:core-strict} is carried over.
+
+For $t\in[0,1]$ define
+\[
+h_t(x)=f(x)+\tau\cdot x+(\theta_q+t r)\cdot Vx .
+\]
+Each $h_t$ is M-concave with domain $C\cap\operatorname{dom}F$ by Lemma~\ref{sm:core-mconc}. By the choice of $\tau$:
+\begin{itemize}
+\item $q$ is a strict $\alpha$-local maximizer of $h_0$;
+\item $p$ is a strict $\alpha$-local maximizer of $h_1$;
+\item $h_0$ has a unique maximizer, which we call $q_0$.
+\end{itemize}
+Let $p_0$ be any maximizer of $h_1$. Note $\|y\|_1\le T\|y\|_\infty$, and recall $M_0:=T(T-1)(\alpha-1)\le\bar M$. Lemma~\ref{sm:core-prox} gives
+\begin{equation}\label{sm:core-near}
+\|p-p_0\|_1\le M_0,\qquad \|q-q_0\|_1\le M_0 .
+\end{equation}
+
+Write $\sigma(x)=r\cdot Vx$. For each fixed $x$, the value $h_t(x)=h_0(x)+t\sigma(x)$ is an affine function of $t$ with slope $\sigma(x)$. Let $S_t$ denote the set of maximizers of $h_t$.
+
+\begin{lemma}[Monotone exchanges inside an optimal set]\label{sm:core-mono}
+Fix $t\in[0,1]$. Then $\sigma$ is injective on $S_t$. Moreover, let $y\in S_t$ maximize $\sigma$ over $S_t$, and let $x\in S_t$. Then there is a sequence $x=w^0,w^1,\dots,w^m=y$ in $S_t$, with $m=\|x-y\|_1/2$, such that each step $w^{k+1}-w^k=e_j-e_i$ satisfies $\sigma(w^{k+1})>\sigma(w^k)$, that is, $r\cdot(v_j-v_i)>0$.
+
+The same statement holds with "maximize" replaced by "minimize" and both inequalities reversed.
+\end{lemma}
+
+\begin{proof}
+Suppose $x\neq x'$ in $S_t$ had $\sigma(x)=\sigma(x')$. Since also $h_t(x)=h_t(x')$, it would follow that $h_0(x)=h_0(x')$, contradicting~\eqref{sm:core-intercepts}.
+
+For the path, let $x\neq y$, and choose $i$ with $x_i>y_i$. Then~\eqref{sm:core-EX} gives $j$ such that $h_t(x')+h_t(y')\ge h_t(x)+h_t(y)$, where $x'=x-e_i+e_j$ and $y'=y+e_i-e_j$. Both $x'$ and $y'$ lie in $\operatorname{dom}h_t$. Since $h_t(x)=h_t(y)=\max h_t$, both $x'$ and $y'$ lie in $S_t$.
+
+Linearity gives $\sigma(x')+\sigma(y')=\sigma(x)+\sigma(y)$. Because $y'\neq y$ and $y$ is the unique $\sigma$-maximizer in $S_t$, we have $\sigma(y')<\sigma(y)$, hence $\sigma(x')>\sigma(x)$. Finally $\|x'-y\|_1=\|x-y\|_1-2$, so iterating reaches $y$ after $m$ steps.
+
+The statement for minimizers is symmetric.
+\end{proof}
+
+\begin{lemma}[Monotone path]\label{sm:core-path}
+There is a sequence $q_0=w^0,w^1,\dots,w^N=p_0$ in $C\cap\operatorname{dom}F$ with the following property: each step has the form $w^{k+1}-w^k=e_{j_k}-e_{i_k}$ with $r\cdot(v_{j_k}-v_{i_k})>0$.
+\end{lemma}
+
+\begin{proof}
+Let $\mathcal K=\{t\in[0,1]:|S_t|\ge2\}$. If $x\neq x'$ are both in $S_t$, then $\sigma(x)\neq\sigma(x')$ by Lemma~\ref{sm:core-mono}. So $t$ is the unique crossing time of the two lines $h_\cdot(x)$ and $h_\cdot(x')$. Hence $\mathcal K$ is finite, and $0\notin\mathcal K$. Write $\mathcal K\cap(0,1)=\{t_1<\dots<t_m\}$, and set $t_0=0$, $t_{m+1}=1$.
+
+For each $x$, the set $A_x=\{t:h_t(x)=\max_yh_t(y)\}$ is closed. On each open interval $(t_k,t_{k+1})$ the sets $A_x$ are pairwise disjoint, and they cover the interval. By connectedness, a single optimizer $x^{(k)}$ is the maximizer throughout the interval. Moreover $x^{(0)}=q_0$, by closedness of $A_{x^{(0)}}$ and uniqueness at $t=0$.
+
+At $t_k$ with $1\le k\le m$, both $x^{(k-1)}$ and $x^{(k)}$ lie in $S_{t_k}$. Let $y\in S_{t_k}$ with $y\neq x^{(k-1)}$. For $t<t_k$ close to $t_k$ we have $h_t(x^{(k-1)})>h_t(y)$, while $h_{t_k}(x^{(k-1)})=h_{t_k}(y)$. Hence $\sigma(y)>\sigma(x^{(k-1)})$. Thus $x^{(k-1)}$ minimizes $\sigma$ on $S_{t_k}$, and by the symmetric argument $x^{(k)}$ maximizes it. Lemma~\ref{sm:core-mono} then connects $x^{(k-1)}$ to $x^{(k)}$ inside $S_{t_k}$ by $\sigma$-increasing unit exchanges.
+
+At $t=1$, both $x^{(m)}$ and $p_0$ lie in $S_1$, and $x^{(m)}$ minimizes $\sigma$ on $S_1$ by the same argument. Lemma~\ref{sm:core-mono}, minimizing version, gives a $\sigma$-decreasing path from $p_0$ to $x^{(m)}$. Reversing it gives a $\sigma$-increasing path from $x^{(m)}$ to $p_0$, which is empty if $S_1=\{p_0\}$.
+
+Concatenating these paths gives the claim. This construction also covers the degenerate cases $\mathcal K=\emptyset$ and $1\in\mathcal K$.
+\end{proof}
+
+\subsection{An integral normal and the proof of Theorem~\ref{sm:core-count}}\label{sm:core-proofmain}
+
+The real vector $r$ may be arbitrarily large or badly scaled. We replace it by a small integer vector that keeps every step of the path strictly increasing.
+
+\begin{lemma}[Integral normal]\label{sm:core-normal}
+Let $\Delta_+\subseteq\{-2B,\dots,2B\}^d$ be finite, and suppose some $r\in\mathbb R^d$ has $r\cdot\delta>0$ for all $\delta\in\Delta_+$. Then there is $u\in\mathbb Z^d$ with $\|u\|_\infty\le D$ and $u\cdot\delta\ge1$ for all $\delta\in\Delta_+$.
+\end{lemma}
+
+\begin{proof}
+If $\Delta_+=\emptyset$, take $u=0$. Otherwise consider the linear program
+\[
+\min\ t\quad\text{subject to}\quad \delta\cdot u\ge1\ (\delta\in\Delta_+),\qquad -t\le u_k\le t\ (k\in[d]).
+\]
+It is feasible: rescale $r$ by the minimum of $r\cdot\delta$ over $\Delta_+$. It is bounded below by $0$. It contains no line, since a direction $(du,dt)$ of a line would need $dt\ge|du_k|$ and $-dt\ge|du_k|$ for all $k$.
+
+Hence an optimal vertex $(u^*,t^*)$ exists. It is determined by $d+1$ linearly independent tight constraints $A(u,t)=b$. Here $A$ is a nonsingular integer matrix with entries in $[-2B,2B]$, and $b\in\{0,1\}^{d+1}$.
+
+By Cramer's rule $u^*_k=\det A_k/\det A$. Put $u=|\det A|\,u^*$; its entries $\pm\det A_k$ are integers. By Hadamard's inequality $|\det A_k|\le(2B\sqrt{d+1})^{d+1}\le D$. Finally, $u\cdot\delta=|\det A|\,(u^*\cdot\delta)\ge1$ for all $\delta\in\Delta_+$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{sm:core-count}]
+Let $\Delta_+=\{v_j-v_i:\ r\cdot(v_j-v_i)>0\}$, and let $u$ be given by Lemma~\ref{sm:core-normal}. The potential $x\mapsto u\cdot Vx$ is integer valued. By Lemma~\ref{sm:core-path}, it increases by at least $1$ along each of the $N$ steps from $q_0$ to $p_0$. Therefore
+\[
+N\le u\cdot V(p_0-q_0)=u\cdot\bigl(V(p_0-p)+(\beta'-\beta)+V(q-q_0)\bigr).
+\]
+Every column of $V$ satisfies $\|v_i\|_1\le dB$, so $\|Vy\|_1\le dB\|y\|_1$. Together with~\eqref{sm:core-near} and $\|u\|_\infty\le D$ this gives
+\[
+N\le D\bigl(\|\beta'-\beta\|_1+2dBM_0\bigr).
+\]
+Each unit exchange changes the $\ell_1$-norm by at most $2$, so $\|p_0-q_0\|_1\le2N$. By Lemma~\ref{sm:core-hamming}, the triangle inequality and~\eqref{sm:core-near},
+\[
+|P\triangle Q|=\|p-q\|_1\le\|p-p_0\|_1+\|p_0-q_0\|_1+\|q_0-q\|_1\le 2D\|\beta'-\beta\|_1+2M_0(1+2dBD).
+\]
+Since $M_0\le\bar M$, the right-hand side is at most $\Phi(\|\beta'-\beta\|_1)$. Finally, $P$ is an optimum at $\beta'$ by Section~\ref{sm:core-tiebreak}.
+\end{proof}
+
+\begin{remark}[The case $d=1$]\label{sm:core-done}
+For $d=1$ the constants improve as follows.
+\begin{itemize}
+\item \emph{Smaller scaling step.} In Claim~\ref{sm:core-smallcoef}, a vertex of $\Lambda$ has support of size $1$ (a move with $\delta_\ell=0$, and we take $z_\ell=1$) or of size $2$ (moves with $\delta_1>0>\delta_2$, and we take $z=(|\delta_2|,\delta_1)$). So $z_\ell\le 2B$ and $sz_\ell\le 4B$. The whole argument therefore runs with $\alpha=4B$.
+\item \emph{Unit normal.} In Lemma~\ref{sm:core-normal} one can take $u=\operatorname{sign}(r)\in\{-1,0,1\}$, since nonzero integers $\delta$ with $r\delta>0$ satisfy $u\delta=|\delta|\ge1$.
+\end{itemize}
+With $T\le 4B+2$ and $M_0=T(T-1)(4B-1)$, the proof gives
+\[
+|P\triangle Q|\le 2|\beta'-\beta|+2(1+2B)M_0=O(B^4+|\beta'-\beta|).
+\]
+\end{remark}
+
+\subsection{LP vertices: proof of Theorem~\ref{sm:core-lp}}\label{sm:core-lpsec}
+
+We use two standard facts about matroid base polytopes.
+\begin{enumerate}
+\item[(F1)] Every face of $B(M)$ is the base polytope $B(N)$ of a matroid $N$ on $E$. This $N$ is a direct sum of minors of $M$.
+\item[(F2)] For a matroid $N$ on $E$ with $\kappa$ connected components (loops and coloops count as components), $\dim B(N)=|E|-\kappa$.
+\end{enumerate}
+
+\begin{proof}[Proof of Theorem~\ref{sm:core-lp}]
+Let $\mathcal W$ denote the $d\times E$ matrix with columns $W(e)$, and let $H$ be the minimal face of $B(M)$ containing $x^*$. The proof has five steps.
+
+\smallskip\noindent\emph{Step 1: $\dim H\le d$.} Suppose $\dim H>d$. Then the direction space of $\operatorname{aff}H$ contains a nonzero vector $y$ with $\mathcal Wy=0$. Since $x^*$ lies in the relative interior of $H$, both points $x^*\pm\varepsilon y$ are feasible for~\eqref{sm:core-lp-relax} when $\varepsilon>0$ is small. This contradicts that $x^*$ is a vertex.
+
+\smallskip\noindent\emph{Step 2: a nearby basis $Q$.} Write $H=B(N)$ as in (F1). Elements that are loops or coloops of $N$ have a constant coordinate on $H$. The remaining elements lie in components $K$ of size at least $2$, so
+\[
+\dim H=\sum_K(|K|-1)\ge\tfrac12\sum_K|K|
+\]
+by (F2). Hence at most $2d$ coordinates vary on $H$. For every vertex $\chi_Q$ of $H$, $Q$ is a basis of $M$ and
+\[
+\|\chi_Q-x^*\|_1\le 2d .
+\]
+A sharper bound $d$ is available~\cite{erw}, but it is not needed here.
+
+\smallskip\noindent\emph{Step 3: a price making $Q$ optimal.} By LP duality there is $\theta\in\mathbb R^d$ such that $x^*$ maximizes $c'\cdot x$ over $B(M)$, where $c'(e):=c(e)-\theta\cdot W(e)$. To see this, take an optimal dual solution $(y,\theta)$ of~\eqref{sm:core-lp-relax}, where $B(M)=\{x:Ax\le b\}$ and the dual constraints read $A^{\mathrm T}y+\mathcal W^{\mathrm T}\theta=c$ with $y\ge0$. Then $c'\cdot x=y\cdot Ax\le y\cdot b$ on $B(M)$, with equality at $x^*$ by complementary slackness.
+
+The maximizers of $c'$ over $B(M)$ form a face containing $x^*$, so this face contains $H$. Hence $Q$ maximizes $c'(X)$ over all bases. In particular, $Q$ is an optimum, for the cost $c'$, at its own target $\beta_Q:=W(Q)$.
+
+\smallskip\noindent\emph{Step 4: the target moves little.} We have
+\[
+\|\beta_Q-\beta\|_1=\|\mathcal W(\chi_Q-x^*)\|_1\le dB\|\chi_Q-x^*\|_1\le 2d^2B .
+\]
+
+\smallskip\noindent\emph{Step 5: apply Theorem~\ref{sm:core-count}.} Apply it with cost $c'$, old target $\beta_Q$, old optimum $Q$, and the attainable new target $\beta$. It yields a $c'$-optimum $P$ at $\beta$ with $|P\triangle Q|\le\Phi(2d^2B)$. On the fiber $W(X)=\beta$ we have $c'(X)=c(X)-\theta\cdot\beta$, so $P$ is also an optimum at $\beta$ for $c$. Finally,
+\[
+\|\chi_P-x^*\|_1\le|P\triangle Q|+\|\chi_Q-x^*\|_1\le\Phi(2d^2B)+2d .
+\]
+\end{proof}
+
+\subsection{Single-element edits}\label{sm:core-edits}
+
+Write $\Phi_{d+1}$ for the function $\Phi$ of~\eqref{sm:core-constants} computed with $d+1$ in place of $d$. Note that $\Phi_{d+1}(2dB+1)\le(1+dB)^{O(d)}$.
+
+\begin{corollary}[Recentering after an edit]\label{sm:core-edit}
+Let $Q$ be an optimum at $\beta$ for $(M,c,W)$, and fix $e_0\in E$. Consider a new instance of one of the following kinds:
+\begin{enumerate}
+\item costs $\tilde c$ and labels $\tilde W$, with $\tilde W(e_0)\in\{-B,\dots,B\}^d$, that agree with $c$ and $W$ off $e_0$;
+\item the original data with the bases restricted to those avoiding $e_0$ (deletion);
+\item the original data with the bases restricted to those containing $e_0$ (contraction).
+\end{enumerate}
+If $\beta$ is attainable in the new instance, then the new instance has an optimum $P$ at $\beta$ with $|P\triangle Q|\le\Phi_{d+1}(2dB+1)$.
+\end{corollary}
+
+\begin{proof}
+For kinds 2 and 3 take $\tilde c=c$ and $\tilde W=W$. Append the binary row $[e=e_0]$ to the labels:
+\[
+\hat W(e)=(\tilde W(e),[e=e_0])\in\{-B,\dots,B\}^{d+1},
+\]
+which is valid since $B\ge1$. Let $b=[e_0\in Q]$ and $\Delta W=\tilde W(e_0)-W(e_0)$.
+
+The fiber $\{X\in\mathcal B:\hat W(X)=(\beta+b\Delta W,\,b)\}$ equals $\{X\in\mathcal B:W(X)=\beta,\ [e_0\in X]=b\}$. On this fiber, $\tilde c(X)=c(X)+b(\tilde c(e_0)-c(e_0))$. Hence $Q$ is a $\tilde c$-optimum of this fiber.
+
+Let $P^*$ be any optimum of the new instance at $\beta$, and set $b'=[e_0\in P^*]$. For kinds 2 and 3, $b'$ is forced to be $0$ or $1$ respectively. Apply Theorem~\ref{sm:core-count} with dimension $d+1$, cost $\tilde c$, labels $\hat W$, and the attainable new target $(\beta,b')$. The target shift is at most $\|\Delta W\|_1+1\le 2dB+1$.
+
+The resulting basis $P$ satisfies $\tilde W(P)=\beta$ and $[e_0\in P]=b'$, so it respects the restriction. It also satisfies $\tilde c(P)\ge\tilde c(P^*)$, so $P$ is an optimum of the new instance.
+\end{proof}
+
+\subsection{Remarks}\label{sm:core-remarks}
+
+\begin{remark}[Valuated matroids]
+The proof of Theorem~\ref{sm:core-count} uses additivity of $c$ in exactly two places:
+\begin{itemize}
+\item M-concavity of $F$ (Lemma~\ref{sm:core-mconc});
+\item concave extensibility (Lemma~\ref{sm:core-concext}).
+\end{itemize}
+Both hold when $c(X)$ is replaced by the valuation of an arbitrary valuated matroid. Aggregation preserves M-concavity, and M-concave functions are concave-extensible~\cite{murota}. Hence Theorem~\ref{sm:core-count} extends to valuated matroids with the same bound. Theorem~\ref{sm:core-lp} uses the linear relaxation and is stated only for additive costs.
+\end{remark}
+
+\begin{remark}[What the proof avoids]
+The Hamming identity (Lemma~\ref{sm:core-hamming}) makes count distance equal to physical distance. Therefore neither a lemma lifting count vectors to nearby bases nor a shortest-transfer argument in a type graph is needed.
+
+No representation of $M$ over a field is assumed. The costs are arbitrary reals, and the bounds never depend on their magnitudes.
+\end{remark}
+
+\begin{remark}[Scope]
+Theorems~\ref{sm:core-count} and~\ref{sm:core-lp} are structural. Together with weighted matroid intersection, they restrict the search to count vectors near a known solution. However, the number of count vectors over $T\le2(2B+1)^d$ classes is not singly exponential in $d$. Straightforward enumeration costs $\exp\bigl((2B+1)^d\operatorname{poly}(d,\log B)\bigr)$ in addition to polynomially many oracle calls. We make no claim of a singly exponential algorithm for the whole problem. Lower bounds on the scale $B^d$ of the proximity function are also not addressed in this section.
+\end{remark}
+
+\section{Separable concave utilities under a single local edit}\label{sm:soft}
+
+Theorem~\ref{sm:core-count} bounds how far an optimal basis must move after a local change. Its proof combines two devices: strict coarse prices and parametric exchange. In this section we apply the same devices to a richer objective: a real linear reward plus a \emph{separable concave} utility of the global resource sums.
+
+The only structure assumed of the utilities is discrete concavity. Their values and marginals are arbitrary reals, and no bound on their magnitude is imposed. The conclusion is a recentering bound that is singly exponential in~$d$. It strengthens an earlier argument for soft objectives that relied on finitely many normal directions.
+
+A concave utility has no single price. Its slope depends on the current resource value, and since the marginals are arbitrary reals, nothing bounds the slopes, or the difference between old and new slopes, in terms of $d$ and~$B$. Three ideas overcome this.
+\begin{enumerate}
+\item \emph{Price-box Farkas alternative} (Section~\ref{sm:soft-price}). In a window of resource values whose width depends only on $d$ and $B$, all slopes of the utilities lie in a box of prices. Either some price in this box makes every coarse exchange strictly unprofitable, or a nonnegative integer combination of few coarse exchanges, with small coefficients, is weakly profitable for the true concave objective. The second case contradicts the choice of the endpoints. Only the \emph{location} of the box enters the argument, never its size.
+\item \emph{Zero slopes} (Section~\ref{sm:soft-segment}). The two endpoint prices may coincide in some directions, so the parametric objective can be flat along some exchanges. We break ties by a generic perturbation of the \emph{objective}, not of the prices. Perturbing the prices would destroy the sign information used in the third step.
+\item \emph{Opposite large displacements} (Section~\ref{sm:soft-displacement}). The difference between old and new prices may be arbitrarily large. Concavity, however, fixes its sign on every resource coordinate where the two endpoints are far apart: the sign opposes the displacement. Such coordinates can therefore only decrease the quantity that counts exchange steps.
+\end{enumerate}
+
+\subsection{Model and statement}\label{sm:soft-model}
+
+Let $M$ be a matroid on a finite ground set $E$ with family of bases $\mathcal B$. Fix integers $d\ge 1$ and $B\ge 0$, and put $B'=\max\{B,1\}$.
+
+Each element $e\in E$ carries:
+\begin{itemize}
+\item a real reward $c(e)$;
+\item an integer label $W(e)\in\{-B,\dots,B\}^d$.
+\end{itemize}
+For $X\subseteq E$ write $c(X)=\sum_{e\in X}c(e)$ and $W_j(X)=\sum_{e\in X}W_j(e)$.
+
+For each $j\in\{1,\dots,d\}$ let $I_j=\{a_j,a_j+1,\dots,b_j\}$ be an integer interval containing $W_j(X)$ for every $X\in\mathcal B$. For a label edit, $I_j$ must contain these values under both the old and the new labels. Let $\psi_j\colon I_j\to\mathbb R$ be discretely concave, that is, its unit marginals
+\[
+\mu_j(h)=\psi_j(h)-\psi_j(h-1)\qquad(a_j<h\le b_j)
+\]
+are nonincreasing in~$h$. The objective of a basis $X$ is
+\begin{equation}\label{sm:soft-eq-objective}
+\Phi(X)=c(X)+\sum_{j=1}^d\psi_j\bigl(W_j(X)\bigr).
+\end{equation}
+
+We compare an \emph{old} and a \emph{new} instance that differ by exactly one of the following edits.
+\begin{enumerate}
+\item[(E1)] \emph{Reward edit.} For one element $e$, $c_{\mathrm{new}}(e)=c_{\mathrm{old}}(e)+\Delta c$ with $\Delta c\in\mathbb R$ arbitrary. All other data are unchanged.
+\item[(E2)] \emph{Availability edit.} One element $e$ has an old status and a new status in $\{\mathrm{in},\mathrm{out},\mathrm{free}\}$. Write $\mathcal B_{\mathrm{in}}=\{X\in\mathcal B:e\in X\}$, $\mathcal B_{\mathrm{out}}=\{X\in\mathcal B:e\notin X\}$ and $\mathcal B_{\mathrm{free}}=\mathcal B$. Both the old and the new family are required to be nonempty. Optimality is taken over the family of the respective status. The matroid, and hence the basis size, is unchanged.
+\item[(E3)] \emph{Label edit.} For one element $e$, $W_{\mathrm{new}}(e)=W_{\mathrm{old}}(e)+\Delta W$ with $W_{\mathrm{new}}(e)\in\{-B,\dots,B\}^d$. Hence $\|\Delta W\|_\infty\le 2B$.
+\item[(E4)] \emph{Marginal edit.} For one index $j^*$ and one $h^*\in(a_{j^*},b_{j^*}]$, the marginal $\mu_{j^*}(h^*)$ is replaced by an arbitrary real number. All other marginals of all utilities are unchanged, and the old and new marginal sequences of $\psi_{j^*}$ are both nonincreasing. Equivalently, $\psi_{j^*}(h)$ changes by one common amount for all $h\ge h^*$ and is unchanged for $h<h^*$. Additive constants of the utilities do not affect optimality, so they are irrelevant.
+\end{enumerate}
+
+Define the constants
+\begin{align}
+D'&=d+1, & T^{\max}&=(2B+1)^d+1, \notag\\
+D_0&=\bigl\lceil (2B'\sqrt{D'+1})^{D'+1}\bigr\rceil, & \alpha&=(D'+1)D_0, \label{sm:soft-eq-constants}\\
+M_0^{\max}&=T^{\max}(T^{\max}-1)(\alpha-1), & H&=4B'\alpha+2B'+4, \notag
+\end{align}
+and
+\begin{equation}\label{sm:soft-eq-Lambda}
+\Lambda=(T^{\max}+1)\Bigl(2M_0^{\max}+2D_0\bigl(dH+1+2D'B'M_0^{\max}\bigr)\Bigr).
+\end{equation}
+Note that $2B'=\max\{1,2B'\}$ because $B'\ge1$.
+
+\begin{theorem}[One-edit sensitivity for soft separable concave utilities]\label{sm:soft-thm}
+In the model above, let the old and new instances differ by one edit of type (E1)--(E4). Let $Q$ be \emph{any} optimal basis of the old instance. Then the new instance has an optimal basis $P$ with
+\[
+|P\triangle Q|\le\Lambda.
+\]
+Moreover, $\Lambda\le(1+dB')^{O(d)}$ with an absolute constant in the exponent. The bound does not depend on $|E|$, the rank of $M$, the rewards, or the utilities. No representation of $M$ is used.
+\end{theorem}
+
+\begin{proof}[Proof of the estimate $\Lambda\le(1+dB')^{O(d)}$]
+Put $\beta=1+dB'\ge2$.
+\begin{itemize}
+\item For $d\ge1$ we have $\sqrt{d+2}\le 2d$. Hence $2B'\sqrt{D'+1}\le 4dB'<4\beta\le\beta^3$, and so $D_0\le\beta^{3(d+2)}+1\le\beta^{3d+7}$.
+\item Since $d+2\le\beta^2$, we get $\alpha\le\beta^{3d+9}$.
+\item Since $3B'\le(1+B')^2\le\beta^2$, we get $T^{\max}\le\beta^{2d}+1\le\beta^{2d+1}$.
+\item Finally $H\le 10B'\alpha\le\beta^4\alpha$ and $M_0^{\max}\le (T^{\max})^2\alpha$.
+\end{itemize}
+Expression~\eqref{sm:soft-eq-Lambda} is a sum of boundedly many products of boundedly many of these quantities and of $d,D',B'\le\beta^2$. Hence $\Lambda\le\beta^{cd}$ for an absolute constant~$c$.
+\end{proof}
+
+The remainder of the section proves the bound $|P\triangle Q|\le\Lambda$. Sections~\ref{sm:soft-types}--\ref{sm:soft-displacement} work with type-count vectors, and Section~\ref{sm:soft-proof} lifts the result back to bases.
+
+\subsection{Common type space and endpoint objectives}\label{sm:soft-types}
+
+\par\smallskip\noindent\textbf{Types.}\quad  We partition $E$ into types so that one count vector describes the relevant data under both endpoints.
+\begin{itemize}
+\item For (E4), two elements have the same type exactly when their labels $W$ coincide.
+\item For (E1)--(E3), we first partition by the \emph{old} labels and then split off the edited element $e$ as a singleton type.
+\end{itemize}
+To each type $i$ we attach the common label $v_i$:
+\begin{itemize}
+\item for (E1)--(E3), $v_i=(w_i,b_i)\in\mathbb Z^{d}\times\{0,1\}$, where $w_i$ is the old label of the type and $b_i=1$ exactly for the singleton type of~$e$;
+\item for (E4), $v_i=w_i$.
+\end{itemize}
+The labels $v_i$ are pairwise distinct. Let $T$ be the number of types, so $T\le T^{\max}$. Let $V\in\mathbb Z^{m\times T}$ be the matrix with columns~$v_i$, where $m=d+1$ for (E1)--(E3) and $m=d$ for (E4); thus $m\le D'$. Every entry of $V$ has absolute value at most $B'$, and every difference $v_j-v_i$ has entries in $[-2B',2B']$.
+
+For $X\subseteq E$ let $\chi(X)\in\mathbb Z_{\ge0}^T$ count the elements of $X$ of each type. Define
+\[
+F(x)=\max\{c_{\mathrm{old}}(X):X\in\mathcal B,\ \chi(X)=x\},
+\]
+with $F(x)=-\infty$ if no basis has counts~$x$. Here $c_{\mathrm{old}}=c$ except in (E1).
+
+\par\smallskip\noindent\textbf{Facts used.}\quad  We use the following standard properties of an M-concave function $g\colon\mathbb Z^T\to\mathbb R\cup\{-\infty\}$, that is, a function satisfying the exchange axiom
+\begin{quote}
+for all $x,y\in\operatorname{dom}g$ and every $i$ with $x_i>y_i$, there is $j$ with $x_j<y_j$ and $g(x)+g(y)\le g(x-e_i+e_j)+g(y+e_i-e_j)$.
+\end{quote}
+\begin{itemize}
+\item[(M1)] $g$ plus a linear function is M-concave.
+\item[(M2)] The restriction of $g$ to an integral box is M-concave whenever its domain stays nonempty.
+\item[(M3)] The set of maximizers of $g$ is M-convex. A linear function restricted to an M-convex set is M-concave.
+\item[(M4)] $\operatorname{dom}g$ is M-convex and equals $\mathbb Z^T\cap\operatorname{conv}(\operatorname{dom}g)$. Moreover, $g$ agrees on $\operatorname{dom}g$ with a concave function $\bar g$ on $\operatorname{conv}(\operatorname{dom}g)$.
+\end{itemize}
+
+\begin{lemma}[Facts from the proof of Theorem~\ref{sm:core-count}]\label{sm:soft-facts}
+The following hold.
+\begin{enumerate}
+\item[(a)] \emph{Aggregation and integral fibres.} $F$ is M-concave, and $\operatorname{dom}F=\{\chi(X):X\in\mathcal B\}$.
+\item[(b)] \emph{Strict $\alpha$-local proximity.} Let $h$ be M-concave with $\operatorname{dom}h$ contained in an integral box of $\mathbb Z^T$. Let $x\in\operatorname{dom}h$ and let $\alpha\ge1$ be an integer. Suppose that $h(x+\alpha(e_j-e_i))<h(x)$ for all $i\ne j$ with $x+\alpha(e_j-e_i)\in\operatorname{dom}h$. Then every maximizer $y$ of $h$ satisfies $\|y-x\|_1\le T(T-1)(\alpha-1)$.
+\item[(c)] \emph{Adjacent-count one-transfer.} Let $Y\in\mathcal B$ with $c_{\mathrm{old}}(Y)=F(\chi(Y))$, and let $y'=\chi(Y)-e_i+e_j\in\operatorname{dom}F$. Then there is $Y'\in\mathcal B$ with $\chi(Y')=y'$, $c_{\mathrm{old}}(Y')=F(y')$ and $|Y\triangle Y'|\le 2(T+1)$.
+\end{enumerate}
+\end{lemma}
+
+These statements are established in the proof of Theorem~\ref{sm:core-count}, and we use them without change. Put $M_0=T(T-1)(\alpha-1)\le M_0^{\max}$.
+
+\par\smallskip\noindent\textbf{Availability as a penalty.}\quad  Let $\Phi'(X)=c(X)+\sum_j\psi_j(W_j(X))$ be the objective without the availability condition. Since $\mathcal B$ is finite, we can choose a real number
+\[
+L>\max_{X\in\mathcal B}\Phi'(X)-\min_{X\in\mathcal B}\Phi'(X).
+\]
+For a status $\sigma$ put $\lambda_{\mathrm{in}}=L$, $\lambda_{\mathrm{out}}=-L$ and $\lambda_{\mathrm{free}}=0$.
+
+\begin{lemma}\label{sm:soft-penalty}
+If $\mathcal B_\sigma\ne\emptyset$, then the maximizers of $X\mapsto\Phi'(X)+\lambda_\sigma\,[e\in X]$ over $\mathcal B$ are exactly the maximizers of $\Phi'$ over~$\mathcal B_\sigma$.
+\end{lemma}
+
+\begin{proof}
+For $\sigma=\mathrm{free}$ there is nothing to prove. Let $\sigma=\mathrm{in}$, and take $X\in\mathcal B_{\mathrm{in}}$ and $Y\in\mathcal B\setminus\mathcal B_{\mathrm{in}}$. By the choice of $L$,
+\[
+\Phi'(X)+L>\Phi'(Y)=\Phi'(Y)+\lambda_{\mathrm{in}}[e\in Y].
+\]
+So every maximizer lies in $\mathcal B_{\mathrm{in}}$. On $\mathcal B_{\mathrm{in}}$ the penalized objective is $\Phi'+L$, which has the same maximizers as $\Phi'$. The case $\sigma=\mathrm{out}$ is symmetric.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Endpoint objectives.}\quad  For each endpoint $\varepsilon\in\{\mathrm{old},\mathrm{new}\}$ we define a matrix $U_\varepsilon\in\mathbb Z^{m\times T}$ and a separable function $\Psi_\varepsilon\colon\mathbb Z^m\to\mathbb R$.
+\begin{itemize}
+\item (E1), (E2): $U_{\mathrm{old}}=U_{\mathrm{new}}=V$ and
+\[
+\Psi_\varepsilon(y)=\sum_{j\le d}\psi_j(y_j)+\lambda_\varepsilon\,y_{d+1}.
+\]
+For (E1), $\lambda_{\mathrm{old}}=0$ and $\lambda_{\mathrm{new}}=\Delta c$. For (E2), $\lambda_\varepsilon$ is the penalty $\lambda_\sigma$ of the status at endpoint~$\varepsilon$.
+\item (E3): $U_{\mathrm{old}}=V$ and $U_{\mathrm{new}}=AV$ with
+\[
+A=\begin{pmatrix}I_d&\Delta W\\0&1\end{pmatrix}.
+\]
+Both endpoints use $\Psi_\varepsilon(y)=\sum_{j\le d}\psi_j(y_j)+0\cdot y_{d+1}$.
+\item (E4): $U_{\mathrm{old}}=U_{\mathrm{new}}=V$ and $\Psi_\varepsilon(y)=\sum_{j\le d}\psi_{j,\varepsilon}(y_j)$, where $\psi_{j,\varepsilon}=\psi_j$ for $j\ne j^*$.
+\end{itemize}
+In every case each column of $U_\varepsilon$ has entries of absolute value at most $B'$. Indeed, in (E3) the column of the singleton type under $U_{\mathrm{new}}$ is $(W_{\mathrm{new}}(e),1)$, and the other columns are unchanged.
+
+The regular part of $U_\varepsilon\chi(X)$ is the vector of resource sums $W(X)$ at endpoint $\varepsilon$. The bit coordinate is $[e\in X]$. Consequently, by Lemma~\ref{sm:soft-penalty}, the (penalized) objective of $X\in\mathcal B$ at endpoint $\varepsilon$ is
+\[
+c_{\mathrm{old}}(X)+\Psi_\varepsilon\bigl(U_\varepsilon\chi(X)\bigr).
+\]
+It depends on $X$ only through $c_{\mathrm{old}}(X)$ and $\chi(X)$. Defining
+\begin{equation}\label{sm:soft-eq-endpoint}
+\Phi_\varepsilon(x)=F(x)+\Psi_\varepsilon(U_\varepsilon x)\qquad(x\in\operatorname{dom}F),
+\end{equation}
+we obtain two facts.
+\begin{itemize}
+\item The optimal value at endpoint $\varepsilon$ is $\max\Phi_\varepsilon$.
+\item A basis $X$ is optimal at $\varepsilon$ if and only if $\chi(X)$ maximizes $\Phi_\varepsilon$ and $c_{\mathrm{old}}(X)=F(\chi(X))$.
+\end{itemize}
+For $x\in\operatorname{dom}F$, each regular coordinate of $U_\varepsilon x$ is a resource sum of a basis, so it lies in~$I_j$.
+
+\par\smallskip\noindent\textbf{Endpoints, box and first perturbation.}\quad  Let $q=\chi(Q)$. By the above, $q$ maximizes $\Phi_{\mathrm{old}}$ and $c_{\mathrm{old}}(Q)=F(q)$. Among all maximizers of $\Phi_{\mathrm{new}}$, choose $p$ with $\|p-q\|_1$ minimal. Let
+\[
+C=\{x\in\mathbb Z^T:\min(q_i,p_i)\le x_i\le\max(q_i,p_i)\ \text{for all } i\}
+\]
+be the coordinate box spanned by $q$ and $p$, and put $\mathcal D=C\cap\operatorname{dom}F$. By (M2) and (M4), $\mathcal D$ is M-convex and contains $p$ and~$q$.
+
+On $C$ we have $\|x-q\|_1=\sum_i\operatorname{sgn}(p_i-q_i)(x_i-q_i)$, which is a linear function of~$x$. Fix $\eta>0$ so small that, for both $\varepsilon\in\{\mathrm{old},\mathrm{new}\}$ and all $x,y\in\mathcal D$,
+\[
+\Phi_\varepsilon(x)>\Phi_\varepsilon(y)\quad\Longrightarrow\quad\Phi_\varepsilon(x)-\eta\|x-q\|_1>\Phi_\varepsilon(y)-\eta\|y-q\|_1 .
+\]
+This is possible because $\mathcal D$ is finite. Define
+\[
+f(x)=F(x)-\eta\|x-q\|_1\qquad(x\in\mathcal D),
+\]
+and put $\Phi^\eta_\varepsilon=f+\Psi_\varepsilon\circ U_\varepsilon$ on~$\mathcal D$. By (M1), (M2) and (M4), $f$ is M-concave on $\mathcal D$ and agrees there with a concave function $\bar f$ on $\operatorname{conv}\mathcal D$.
+
+\begin{lemma}\label{sm:soft-endpoints}
+The endpoints have the following properties.
+\begin{enumerate}
+\item[(i)] $q$ is the \emph{unique} maximizer of $\Phi^\eta_{\mathrm{old}}$ on~$\mathcal D$.
+\item[(ii)] $p$ maximizes $\Phi^\eta_{\mathrm{new}}$ on $\mathcal D$. Moreover, every $y\in\mathcal D$ with $\Phi^\eta_{\mathrm{new}}(y)\ge\Phi^\eta_{\mathrm{new}}(p)$ satisfies $\|y-q\|_1\ge\|p-q\|_1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) Let $y\in\mathcal D\setminus\{q\}$. If $\Phi_{\mathrm{old}}(y)<\Phi_{\mathrm{old}}(q)$, the choice of $\eta$ preserves the strict inequality. If $\Phi_{\mathrm{old}}(y)=\Phi_{\mathrm{old}}(q)$, the penalty $\eta\|y-q\|_1>0$ makes $y$ strictly worse.
+
+(ii) Suppose $\Phi^\eta_{\mathrm{new}}(y)\ge\Phi^\eta_{\mathrm{new}}(p)$. Then $\Phi_{\mathrm{new}}(y)<\Phi_{\mathrm{new}}(p)$ is impossible by the choice of $\eta$. Hence $y$ maximizes $\Phi_{\mathrm{new}}$, and by the choice of $p$ we get $\|y-q\|_1\ge\|p-q\|_1$. Every $y$ with $\Phi_{\mathrm{new}}(y)<\Phi_{\mathrm{new}}(p)$ satisfies $\Phi^\eta_{\mathrm{new}}(y)<\Phi^\eta_{\mathrm{new}}(p)$. Every other $y$ maximizes $\Phi_{\mathrm{new}}$ and therefore satisfies $\|y-q\|_1\ge\|p-q\|_1$, so it is not better than $p$ after the perturbation. Hence $p$ maximizes $\Phi^\eta_{\mathrm{new}}$.
+\end{proof}
+
+\subsection{Strict coarse prices from a slope box}\label{sm:soft-price}
+
+Fix an endpoint $x\in\{q,p\}$. Let $\varepsilon$ be its instance ($\mathrm{old}$ for $q$, $\mathrm{new}$ for $p$), and write $U=U_\varepsilon$, $\Psi=\Psi_\varepsilon$, $s=Ux$ and $R=2B'\alpha$.
+
+\par\smallskip\noindent\textbf{Slope box.}\quad  For a regular coordinate $j\le d$ let
+\[
+J_j=\{h\in\mathbb Z:\ a_j<h\le b_j,\ s_j-R<h\le s_j+R\}
+\]
+be the indices of unit marginals of $\psi_{j,\varepsilon}$ whose unit segment $[h-1,h]$ lies inside both $I_j$ and the window $[s_j-R,s_j+R]$.
+\begin{itemize}
+\item If $J_j\ne\emptyset$, put $l_j=\min_{h\in J_j}\mu_{j,\varepsilon}(h)$ and $u_j=\max_{h\in J_j}\mu_{j,\varepsilon}(h)$.
+\item If $J_j=\emptyset$, then $I_j=\{s_j\}$, and we put $l_j=u_j=0$.
+\end{itemize}
+For the bit coordinate (cases (E1)--(E3)) put $l_{d+1}=u_{d+1}=\lambda_\varepsilon$. The \emph{slope box} is $K=\prod_{j=1}^m[l_j,u_j]$. It is compact and nonempty. Its size is arbitrary, because the marginals are arbitrary reals.
+
+\begin{lemma}[Window inequality]\label{sm:soft-window}
+Let $y\in\mathbb Z^m$ satisfy $y_j\in I_j$ for all regular $j$ and $\|y-s\|_\infty\le R$. Then
+\begin{equation}\label{sm:soft-eq-A}
+\Psi(y)-\Psi(s)\ \ge\ \min_{\theta\in K}\theta\cdot(y-s).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Both sides are sums over coordinates, and the minimum over a product box is attained coordinatewise. It therefore suffices to show
+\[
+\psi_{j,\varepsilon}(y_j)-\psi_{j,\varepsilon}(s_j)\ge\min\{l_jz,\,u_jz\}\qquad\text{for } z=y_j-s_j.
+\]
+\begin{itemize}
+\item If $z>0$, the left side is $\sum_{h=s_j+1}^{y_j}\mu_{j,\varepsilon}(h)$. All indices in this sum lie in $J_j$, so the sum is at least $zl_j$.
+\item If $z<0$, the left side is $-\sum_{h=y_j+1}^{s_j}\mu_{j,\varepsilon}(h)$. All indices lie in $J_j$, so it is at least $-|z|u_j=zu_j$.
+\item If $z=0$, both sides vanish.
+\end{itemize}
+This also covers the case $J_j=\emptyset$, since then $I_j=\{s_j\}$ forces $z=0$. For the bit coordinate the utility is linear with slope $\lambda_\varepsilon$, and equality holds.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Coarse moves.}\quad  Let $d_1,\dots,d_L$ list the vectors $e_j-e_i$ ($i\ne j$) with $x+\alpha d_l\in\mathcal D$. These are the feasible \emph{$\alpha$-moves}: each trades $\alpha$ units of type $i$ for $\alpha$ units of type~$j$. For each move put
+\[
+g_l=f(x+\alpha d_l)-f(x),\qquad a_l=Ud_l .
+\]
+Thus $g_l$ is the change in perturbed type value, and $a_l$ is the change in resource vector per unit of the trade. Every entry of $a_l$ lies in $[-2B',2B']$.
+
+Because $x$ is a corner of $C$ and $C$ is the box towards the opposite endpoint $x'$, every feasible $\alpha$-move is \emph{sign-conformal} towards $x'$. Precisely, if $d_l=e_j-e_i$, then $x'_j>x_j$ and $x'_i<x_i$.
+
+\begin{lemma}[Price-box Farkas alternative]\label{sm:soft-farkas}
+There exists $\theta_x\in K$ such that
+\begin{equation}\label{sm:soft-eq-B}
+g_l+\alpha\,\theta_x\cdot a_l<0\qquad\text{for all } l=1,\dots,L.
+\end{equation}
+\end{lemma}
+
+In words: at some price vector inside the slope box, every coarse exchange from $x$ inside the box $C$ strictly loses value.
+
+\begin{proof}
+If $L=0$, any $\theta\in K$ works. Assume $L\ge1$ and suppose that~\eqref{sm:soft-eq-B} fails for every $\theta\in K$. Then
+\[
+\min_{\theta\in K}\ \max_{\lambda\in\Delta}\ \sum_l\lambda_l\bigl(g_l+\alpha\theta\cdot a_l\bigr)\ \ge 0,
+\]
+where $\Delta$ is the probability simplex in $\mathbb R^L$. The function is bilinear, and $K$ and $\Delta$ are compact and convex. By the minimax theorem there is $\lambda^\circ\in\Delta$ with $G(\lambda^\circ)\ge0$, where
+\[
+G(\lambda)=\sum_l\lambda_lg_l+\alpha\min_{\theta\in K}\theta\cdot S(\lambda),\qquad S(\lambda)=\sum_l\lambda_la_l .
+\]
+This is the second alternative of a Farkas-type dichotomy: a convex combination of coarse moves that is weakly profitable against every price in the box. We now show that it can be realized by a small integer combination, and that this combination contradicts Lemma~\ref{sm:soft-endpoints}.
+
+\begin{claim}\label{sm:soft-claim-vertex}
+There are a set $\Sigma\subseteq\{1,\dots,L\}$ with $k=|\Sigma|\le m+1\le D'+1$ and positive integers $h_l$ ($l\in\Sigma$) such that
+\begin{equation}\label{sm:soft-eq-hbounds}
+\sum_{l\in\Sigma}h_l\le D_0
+\qquad\text{and}\qquad
+\sum_{l\in\Sigma}h_lg_l+\alpha\min_{\theta\in K}\theta\cdot\sum_{l\in\Sigma}h_la_l\ \ge0 .
+\end{equation}
+\end{claim}
+
+\begin{proof}[Proof of Claim~\ref{sm:soft-claim-vertex}]
+Choose a sign vector $\omega\in\{+1,-1\}^m$ with $\omega_jS_j(\lambda^\circ)\ge0$ for all $j$; at a zero coordinate either sign may be taken. Consider the polytope
+\[
+P_\omega=\{\lambda\in\Delta:\ \omega_jS_j(\lambda)\ge0\ \text{for all } j\},
+\]
+which contains $\lambda^\circ$. On $P_\omega$ the minimizing price in each coordinate is fixed: it is $l_j$ where $S_j\ge0$ and $u_j$ where $S_j\le0$. Hence
+\[
+G(\lambda)=\sum_l\lambda_lg_l+\alpha\sum_jc_jS_j(\lambda)
+\]
+on $P_\omega$, with $c_j=l_j$ if $\omega_j=+1$ and $c_j=u_j$ if $\omega_j=-1$. In particular, $G$ is linear on $P_\omega$. A linear function on a polytope attains its maximum at a vertex. So there is a vertex $\hat\lambda$ of $P_\omega$ with $G(\hat\lambda)\ge G(\lambda^\circ)\ge0$.
+
+Let $\Sigma=\{l:\hat\lambda_l>0\}$ and $k=|\Sigma|$. At a vertex, the tight constraints have rank $L$. The constraints $\lambda_l=0$ account for at most $L-k$ of them. Hence the remaining tight constraints, restricted to the coordinates in $\Sigma$, have rank $k$. These remaining constraints are the equation $\sum_l\lambda_l=1$ and the tight sign constraints $S_j(\lambda)=0$, of which there are at most $m$. Therefore $k\le m+1$.
+
+Select a nonsingular $k\times k$ subsystem $A_\Sigma\lambda_\Sigma=\rho$ of these constraints. It must contain the equation $\sum\lambda_l=1$: otherwise $\rho=0$, which would force $\hat\lambda_\Sigma=0$. Each row of $A_\Sigma$ is either the all-ones row or a row with entries $a_{l,j}\in[-2B',2B']$, and $\rho\in\{0,1\}^k$. By Cramer's rule,
+\[
+\hat\lambda_l=\frac{\det A_\Sigma^{(l)}}{\det A_\Sigma}.
+\]
+Every row of $A_\Sigma$ and of $A_\Sigma^{(l)}$ has Euclidean norm at most $2B'\sqrt{k}$, so by Hadamard's inequality
+\[
+|\det A_\Sigma|,\ |\det A_\Sigma^{(l)}|\ \le\ (2B'\sqrt{k})^k\ \le\ D_0 .
+\]
+Put $h_l=|\det A_\Sigma|\,\hat\lambda_l=|\det A_\Sigma^{(l)}|$. These are positive integers, each at most $D_0$, and
+\[
+\sum_{l\in\Sigma}h_l=|\det A_\Sigma|\le D_0 .
+\]
+Since $G$ is positively homogeneous of degree one, $G(h)=|\det A_\Sigma|\,G(\hat\lambda)\ge0$, which is~\eqref{sm:soft-eq-hbounds}.
+\end{proof}
+
+We now build an integral point from the coarse moves in $\Sigma$. For each $l\in\Sigma$ we have $kh_l\le(D'+1)D_0=\alpha$. Hence $y_l=x+kh_ld_l$ lies on the segment from $x$ to $x+\alpha d_l$, both of whose endpoints are in $\mathcal D$. By (M4), $y_l\in\mathcal D$. By concavity of $\bar f$ along this segment,
+\[
+f(y_l)\ge f(x)+\frac{kh_l}{\alpha}\,g_l .
+\]
+The average of the points $y_l$ is
+\[
+\hat x=\frac1k\sum_{l\in\Sigma}y_l=x+\sum_{l\in\Sigma}h_ld_l,
+\]
+which is integral and lies in $\operatorname{conv}\mathcal D$. By (M4), $\hat x\in\mathcal D$. By concavity of $\bar f$,
+\begin{equation}\label{sm:soft-eq-fhat}
+f(\hat x)-f(x)\ \ge\ \frac1k\sum_{l\in\Sigma}\frac{kh_l}{\alpha}g_l\ =\ \sum_{l\in\Sigma}\frac{h_lg_l}{\alpha}.
+\end{equation}
+
+The resource increment is $z=U\hat x-s=\sum_{l\in\Sigma}h_la_l$. It satisfies $\|z\|_\infty\le 2B'D_0\le R$. Moreover, $U\hat x$ has regular coordinates in $I_j$, because $\hat x\in\operatorname{dom}F$. Dividing~\eqref{sm:soft-eq-hbounds} by $\alpha$ and applying Lemma~\ref{sm:soft-window}, we get
+\[
+\Psi(U\hat x)-\Psi(Ux)\ \ge\ \min_{\theta\in K}\theta\cdot z\ \ge\ -\sum_{l\in\Sigma}\frac{h_lg_l}{\alpha}.
+\]
+Adding~\eqref{sm:soft-eq-fhat} gives $\Phi^\eta_\varepsilon(\hat x)\ge\Phi^\eta_\varepsilon(x)$.
+
+Finally we locate $\hat x$. Each $d_l$ is sign-conformal towards the opposite endpoint $x'$, and $\sum_lh_l\le D_0<\alpha$. Hence no coordinate overshoots, so $\hat x\in C$ and
+\[
+\|\hat x-x'\|_1=\|x-x'\|_1-2\sum_{l\in\Sigma}h_l<\|x-x'\|_1 .
+\]
+In particular $\hat x\ne x$.
+\begin{itemize}
+\item For $x=q$ this contradicts Lemma~\ref{sm:soft-endpoints}(i).
+\item For $x=p$, the point $\hat x$ is at least as good as $p$ for $\Phi^\eta_{\mathrm{new}}$ and strictly closer to $q$, contradicting Lemma~\ref{sm:soft-endpoints}(ii).
+\end{itemize}
+Hence~\eqref{sm:soft-eq-B} holds for some $\theta_x\in K$.
+\end{proof}
+
+Define the type-price vector $\pi_x=U^{\mathrm T}\theta_x\in\mathbb R^T$. Since $\theta_x\cdot a_l=\pi_x\cdot d_l$, condition~\eqref{sm:soft-eq-B} says that the linearized function $f+\pi_x\cdot(\,\cdot\,)$ strictly decreases along every feasible $\alpha$-move from~$x$.
+
+\begin{corollary}[Strict coarse proximity]\label{sm:soft-local}
+Let $\tau\in\mathbb R^T$ satisfy $g_l+\alpha\tau\cdot d_l+\alpha\pi_x\cdot d_l<0$ for all feasible $\alpha$-moves $d_l$ from $x$. Then every maximizer of $f+\tau\cdot(\,\cdot\,)+\pi_x\cdot(\,\cdot\,)$ over $\mathcal D$ lies within $\ell_1$-distance $M_0$ of~$x$.
+\end{corollary}
+
+\begin{proof}
+By (M1), the function is M-concave with domain $\mathcal D\subseteq C$. By hypothesis, its value strictly decreases along every feasible $\alpha$-move from $x$. Apply Lemma~\ref{sm:soft-facts}(b).
+\end{proof}
+
+\subsection{A price segment that tolerates zero slopes}\label{sm:soft-segment}
+
+Write $\theta_q$ and $\theta_p$ for the prices given by Lemma~\ref{sm:soft-farkas} at the two endpoints, and $\pi_q=U_{\mathrm{old}}^{\mathrm T}\theta_q$, $\pi_p=U_{\mathrm{new}}^{\mathrm T}\theta_p$.
+
+\begin{lemma}[Prices are linear in the common labels]\label{sm:soft-linear}
+There is $r\in\mathbb R^m$ with $\pi_p-\pi_q=V^{\mathrm T}r$. Its regular components are $r_j=\theta_{p,j}-\theta_{q,j}$ for $j\le d$. In cases (E1)--(E3) its bit component is
+\[
+r_{d+1}=\Delta W\cdot(\theta_{p,1},\dots,\theta_{p,d})+\lambda_{\mathrm{new}}-\lambda_{\mathrm{old}},
+\]
+with $\Delta W=0$ outside (E3) and $\lambda_{\mathrm{new}}=\lambda_{\mathrm{old}}=0$ in (E3).
+\end{lemma}
+
+\begin{proof}
+We have $U_{\mathrm{old}}=V$ and $U_{\mathrm{new}}=AV$, with $A=I$ except in (E3). Hence
+\[
+\pi_p-\pi_q=V^{\mathrm T}(A^{\mathrm T}\theta_p-\theta_q).
+\]
+The block form of $A$ gives the components stated. The bit components of $\theta_p$ and $\theta_q$ are $\lambda_{\mathrm{new}}$ and $\lambda_{\mathrm{old}}$, because the bit coordinate of each slope box is a single point.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Why the prices are not perturbed.}\quad  The slope boxes can be degenerate. The bit coordinate is always a single point, and a utility that is affine on a window gives a single point too. Consequently $r$ may vanish in some coordinates, and many exchanges $e_j-e_i$ may have zero slope $r\cdot V(e_j-e_i)$. One could try to move $\theta_p,\theta_q$ slightly to make all slopes nonzero. However, Section~\ref{sm:soft-displacement} needs the \emph{weak} inequalities between $\theta_{p,j}$ and $\theta_{q,j}$ that follow from membership in the boxes, and a perturbation can turn $r_j=0$ into a value of the wrong sign. We therefore keep the prices fixed and perturb the objective instead.
+
+\par\smallskip\noindent\textbf{Generic tie-breaking.}\quad  The strict systems~\eqref{sm:soft-eq-B} at $q$ and at $p$ consist of finitely many strict inequalities. Choose $\tau\in\mathbb R^T$ so small that they remain strict after adding $\alpha\tau\cdot d_l$ to the left-hand sides. Since $\mathcal D$ is finite, we may in addition choose $\tau$ outside the finitely many hyperplanes
+\[
+\{\tau:\tau\cdot(x-y)=b(y)-b(x)\}\quad(x\ne y\in\mathcal D),
+\]
+where $b(x)=f(x)+\pi_q\cdot x$. With such a $\tau$ the \emph{intercepts}
+\[
+\beta(x)=f(x)+\tau\cdot x+\pi_q\cdot x\qquad(x\in\mathcal D)
+\]
+are pairwise distinct. After this perturbation, $q$ and $p$ need not maximize anything. From now on only the strict coarse inequalities, and hence Corollary~\ref{sm:soft-local}, are used.
+
+For $t\in[0,1]$ define
+\[
+\varphi_t(x)=\beta(x)+t\,\sigma(x),\qquad \sigma(x)=r\cdot Vx .
+\]
+Then $\varphi_0=f+\tau\cdot(\,\cdot\,)+\pi_q\cdot(\,\cdot\,)$ and $\varphi_1=f+\tau\cdot(\,\cdot\,)+\pi_p\cdot(\,\cdot\,)$. Each $x\in\mathcal D$ contributes an affine line in $t$, with intercept $\beta(x)$ and slope $\sigma(x)$. Let $S_t$ be the set of maximizers of $\varphi_t$ over $\mathcal D$. By (M1) and (M3), $S_t$ is M-convex.
+
+\begin{lemma}[Parametric path with strictly increasing slopes]\label{sm:soft-path}
+The following hold.
+\begin{enumerate}
+\item[(i)] For each $t$, the slopes $\sigma(x)$, $x\in S_t$, are pairwise distinct. Moreover, $S_0=\{q_0\}$ is a singleton.
+\item[(ii)] Let $p_0$ be the element of $S_1$ with the largest slope. There is a sequence $q_0=x^0,x^1,\dots,x^N=p_0$ in $\mathcal D$ with $x^{k+1}=x^k-e_{i_k}+e_{j_k}$ and $\sigma(x^{k+1})>\sigma(x^k)$ for every~$k$.
+\item[(iii)] $\|q_0-q\|_1\le M_0$ and $\|p_0-p\|_1\le M_0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) Let $x\ne y$ be in $S_t$ with $\sigma(x)=\sigma(y)$. Then $\varphi_t(x)=\varphi_t(y)$ forces $\beta(x)=\beta(y)$, which is excluded. In other words, a zero-slope exchange between two optimal points would require two equal intercepts. At $t=0$ the values $\varphi_0=\beta$ are pairwise distinct, so $S_0$ is a singleton.
+
+(ii) First consider a single $t$. Let $x^-$ and $x^+$ be the elements of $S_t$ with the smallest and largest slope. By (M3), the function $\sigma$ restricted to $S_t$ is M-concave. By (i) its maximizer $x^+$ is unique. Take $x\in S_t\setminus\{x^+\}$ and an index $i$ with $x_i>x^+_i$. The exchange axiom gives $j$ with $x_j<x^+_j$ such that both $x-e_i+e_j$ and $x^++e_i-e_j$ lie in $S_t$ and
+\[
+\sigma(x)+\sigma(x^+)\le\sigma(x-e_i+e_j)+\sigma(x^++e_i-e_j).
+\]
+Since $x^++e_i-e_j\ne x^+$, we have $\sigma(x^++e_i-e_j)<\sigma(x^+)$. Hence $\sigma(x-e_i+e_j)>\sigma(x)$. In addition, $\|(x-e_i+e_j)-x^+\|_1=\|x-x^+\|_1-2$. Iterating from $x^-$ yields a unit-exchange path inside $S_t$ from $x^-$ to $x^+$ along which $\sigma$ strictly increases.
+
+Next we connect different values of $t$.
+\begin{itemize}
+\item \emph{Monotonicity.} If $t<t'$, $y\in S_t$ and $y'\in S_{t'}$, then adding $\varphi_t(y)\ge\varphi_t(y')$ and $\varphi_{t'}(y')\ge\varphi_{t'}(y)$ gives $(t'-t)(\sigma(y')-\sigma(y))\ge0$, that is, $\sigma(y')\ge\sigma(y)$.
+\item \emph{Finitely many breakpoints.} Two distinct lines meet at most once, so $|S_t|\ge2$ for only finitely many $t$. Let $0=t_0<t_1<\dots<t_n=1$ consist of these values together with $0$ and~$1$.
+\item \emph{Constancy between breakpoints.} On each open interval $(t_k,t_{k+1})$, every $S_t$ is a singleton. A unique strict maximizer among finitely many lines stays the maximizer nearby, so $S_t=\{y_k\}$ is constant on the interval. By continuity, $y_k\in S_{t_k}\cap S_{t_{k+1}}$. By monotonicity and (i), $y_k$ is the largest-slope element of $S_{t_k}$ and the smallest-slope element of $S_{t_{k+1}}$.
+\end{itemize}
+Concatenating the paths inside $S_{t_0},S_{t_1},\dots,S_{t_n}$ gives the required sequence. It starts at the unique element $q_0$ of $S_0$ and ends at the largest-slope element $p_0$ of~$S_1$.
+
+(iii) By the choice of $\tau$, the hypothesis of Corollary~\ref{sm:soft-local} holds at $q$ for the function $\varphi_0$ and at $p$ for the function $\varphi_1$. Since $q_0$ maximizes $\varphi_0$ and $p_0$ maximizes $\varphi_1$, the corollary gives both bounds.
+\end{proof}
+
+\par\smallskip\noindent\textbf{Integer sign compression.}\quad  Steps of the path have positive slope $r\cdot(v_j-v_i)$, but $r$ may be huge, so we replace it by a small integer vector with the same sign pattern. Let
+\[
+\mathcal W=\{v_j-v_i:\ i\ne j\}\cup\{e_1,\dots,e_m\}\subseteq\mathbb Z^m .
+\]
+This set contains all type-difference vectors and all coordinate unit vectors of the label space.
+
+\begin{lemma}[Bounded normal]\label{sm:soft-compress}
+There is $u\in\mathbb Z^m$ with $\|u\|_\infty\le D_0$ and $\operatorname{sgn}(u\cdot w)=\operatorname{sgn}(r\cdot w)$ for every $w\in\mathcal W$, where $\operatorname{sgn}0=0$.
+\end{lemma}
+
+\begin{proof}
+Consider the polyhedron $\mathcal P\subseteq\mathbb R^m$ defined by the following constraints, one for each $w\in\mathcal W$:
+\[
+u\cdot w=0\ \text{ if } r\cdot w=0,\qquad
+u\cdot w\ge1\ \text{ if } r\cdot w>0,\qquad
+u\cdot w\le-1\ \text{ if } r\cdot w<0 .
+\]
+A large positive multiple of $r$ lies in $\mathcal P$, so $\mathcal P$ is nonempty. The constraint rows include all unit vectors, so $\mathcal P$ contains no line and therefore has a vertex $\hat u$.
+
+The vertex $\hat u$ is the unique solution of a nonsingular $m\times m$ system $A\hat u=\rho$ whose rows lie in $\mathcal W$ and whose right-hand side satisfies $\rho\in\{0,\pm1\}^m$. Every entry of a row is in $[-2B',2B']$. By Cramer's rule and Hadamard's inequality, $|\det A^{(k)}|\le(2B'\sqrt m)^m\le D_0$ for each $k$. The vector $u=|\det A|\,\hat u$ has the integer entries $\pm\det A^{(k)}$, so $\|u\|_\infty\le D_0$.
+
+Multiplying by $|\det A|\ge1$ preserves the equalities and the sign of each strict constraint, and keeps the strict constraints at absolute value at least~$1$. Hence $u$ has the required sign pattern. If $r=0$, the construction gives $u=0$.
+\end{proof}
+
+\begin{corollary}[Counting exchange steps]\label{sm:soft-steps}
+The number $N$ of steps in Lemma~\ref{sm:soft-path}(ii) satisfies
+\begin{equation}\label{sm:soft-eq-C}
+N\ \le\ u\cdot V(p_0-q_0)\ \le\ u\cdot V(p-q)+2D_0D'B'M_0 .
+\end{equation}
+\end{corollary}
+
+\begin{proof}
+Step $k$ changes $Vx$ by $v_{j_k}-v_{i_k}\in\mathcal W$, and $r\cdot(v_{j_k}-v_{i_k})=\sigma(x^{k+1})-\sigma(x^k)>0$. By Lemma~\ref{sm:soft-compress}, $u\cdot(v_{j_k}-v_{i_k})$ is then a positive integer, hence at least~$1$. Summing over the steps (the sum telescopes) gives $N\le u\cdot V(p_0-q_0)$.
+
+For the second inequality, note that every $y\in\mathbb Z^T$ satisfies
+\[
+|u\cdot Vy|\le\|u\|_\infty\|Vy\|_1\le D_0\sum_i\|v_i\|_1|y_i|\le D_0D'B'\|y\|_1 .
+\]
+Apply this to $y=p_0-p$ and $y=q-q_0$, and use Lemma~\ref{sm:soft-path}(iii).
+\end{proof}
+
+When $r=0$ we have $u=0$, so $N=0$ and $q_0=p_0$. This is consistent with $\varphi_t$ being independent of~$t$.
+
+\subsection{Large displacements have the harmless sign}\label{sm:soft-displacement}
+
+For each regular coordinate $j\le d$ let
+\[
+\delta_j=(V(p-q))_j=(W_{\mathrm{old}}p)_j-(W_{\mathrm{old}}q)_j
+\]
+be the displacement of the $j$th old resource sum. The price differences $r_j$ may be arbitrarily large. The next lemma shows that, for large $|\delta_j|$, their sign is nevertheless controlled.
+
+\begin{lemma}[Sign of price differences]\label{sm:soft-sign}
+For every regular coordinate $j$:
+\[
+\delta_j>H\ \Longrightarrow\ r_j\le0,
+\qquad
+\delta_j<-H\ \Longrightarrow\ r_j\ge0 .
+\]
+\end{lemma}
+
+\begin{proof}
+By symmetry it suffices to treat $\delta_j>H$. Write $s^q=U_{\mathrm{old}}q$ and $s^p=U_{\mathrm{new}}p$ for the two window centres. Let $J^q_j,[l^q_j,u^q_j]$ and $J^p_j,[l^p_j,u^p_j]$ be the windows and slope intervals of Section~\ref{sm:soft-price} at $q$ and at~$p$. Then
+\[
+J^q_j\subseteq(s^q_j-R,\,s^q_j+R],\qquad J^p_j\subseteq(s^p_j-R,\,s^p_j+R].
+\]
+
+\emph{The windows are separated.} Outside (E3), $s^p_j-s^q_j=\delta_j$. In (E3),
+\[
+s^p_j=(W_{\mathrm{old}}p)_j+\Delta W_j\,p_e,
+\]
+where $p_e\in\{0,1\}$ is the count of the singleton type. Hence $s^p_j-s^q_j\ge\delta_j-2B$. In all cases
+\[
+s^p_j-s^q_j>H-2B'=2R+4 .
+\]
+Therefore every index in $J^q_j$ is smaller than every index in $J^p_j$. Moreover, at least four integers $h'$ satisfy $s^q_j+R<h'\le s^p_j-R$. Each of them lies in $(s^q_j,s^p_j]\subseteq(a_j,b_j]$ and is therefore a valid marginal index.
+
+Both windows are nonempty: since $s^q_j<s^p_j$ both lie in $I_j$, we have $s^q_j+1\in J^q_j$ and $s^p_j\in J^p_j$. Recall also that $\theta_{q,j}\in[l^q_j,u^q_j]$ and $\theta_{p,j}\in[l^p_j,u^p_j]$.
+
+\emph{Unchanged utility: (E1)--(E3), and (E4) with $j\ne j^*$.} Here a single nonincreasing marginal sequence $\mu_j$ governs both windows. Take $h\in J^p_j$ and $g\in J^q_j$; then $h>g$, so $\mu_j(h)\le\mu_j(g)$. Hence
+\[
+\theta_{p,j}\le u^p_j\le l^q_j\le\theta_{q,j}.
+\]
+
+\emph{Edited utility: (E4) with $j=j^*$.} Among the integers between the windows, choose $h'\ne h^*$. Then $\mu_{j,\mathrm{new}}(h')=\mu_{j,\mathrm{old}}(h')$. For $h\in J^p_j$ and $g\in J^q_j$ we have $g<h'<h$. Using that the new sequence is nonincreasing, then that $h'$ is unedited, then that the old sequence is nonincreasing, we get
+\[
+\mu_{j,\mathrm{new}}(h)\le\mu_{j,\mathrm{new}}(h')=\mu_{j,\mathrm{old}}(h')\le\mu_{j,\mathrm{old}}(g).
+\]
+Hence again $\theta_{p,j}\le u^p_j\le l^q_j\le\theta_{q,j}$.
+
+In both cases $r_j=\theta_{p,j}-\theta_{q,j}\le0$ by Lemma~\ref{sm:soft-linear}.
+\end{proof}
+
+The constant $H=2R+2B'+4$ is chosen to accommodate three effects: two windows of radius $R$, a label shift of at most $2B$ at the new centre, and a margin of several integers that guarantees an unedited marginal between the windows.
+
+\begin{corollary}\label{sm:soft-displacement-bound}
+\[
+u\cdot V(p-q)\le D_0(dH+1).
+\]
+\end{corollary}
+
+\begin{proof}
+Write $u\cdot V(p-q)=\sum_{j\le d}u_j\delta_j+u_{d+1}(p_e-q_e)$, where the last term is present only in (E1)--(E3).
+
+Since $e_j\in\mathcal W$, Lemma~\ref{sm:soft-compress} gives $\operatorname{sgn}u_j=\operatorname{sgn}r_j$. Consider the regular coordinates.
+\begin{itemize}
+\item If $|\delta_j|>H$, then Lemma~\ref{sm:soft-sign} gives $u_j\delta_j\le0$.
+\item If $|\delta_j|\le H$, then $|u_j\delta_j|\le D_0H$.
+\end{itemize}
+The bit displacement satisfies $|p_e-q_e|\le1$, so the bit term is at most $D_0$. This holds even though the real bit price difference $r_{d+1}$ may be arbitrarily large, for instance $\Delta c$ or $\pm2L$: only its compressed integer version $u_{d+1}$, with $|u_{d+1}|\le D_0$, enters.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{sm:soft-thm}}\label{sm:soft-proof}
+
+\par\smallskip\noindent\textbf{Distance between count vectors.}\quad  Combining Corollaries~\ref{sm:soft-steps} and~\ref{sm:soft-displacement-bound} gives
+\[
+N\le D_0\bigl(dH+1+2D'B'M_0\bigr).
+\]
+Each step of the path in Lemma~\ref{sm:soft-path}(ii) has $\ell_1$-length $2$, so $\|p_0-q_0\|_1\le 2N$. By Lemma~\ref{sm:soft-path}(iii),
+\begin{equation}\label{sm:soft-eq-count-distance}
+\|p-q\|_1\ \le\ \|p-p_0\|_1+\|p_0-q_0\|_1+\|q_0-q\|_1
+\ \le\ 2M_0+2D_0\bigl(dH+1+2D'B'M_0\bigr).
+\end{equation}
+
+\par\smallskip\noindent\textbf{Lifting to bases.}\quad  The set $\operatorname{dom}F$ is M-convex. Repeated use of its exchange property therefore gives a sequence
+\[
+q=y^0,y^1,\dots,y^{\|p-q\|_1/2}=p
+\]
+in $\operatorname{dom}F$ in which consecutive vectors differ by a unit exchange $-e_i+e_j$.
+
+Recall that $c_{\mathrm{old}}(Q)=F(q)$. This holds because the old objective depends on a basis only through its counts and $c_{\mathrm{old}}$; a basis with counts $q$ and larger $c_{\mathrm{old}}$ would be strictly better than $Q$. Apply Lemma~\ref{sm:soft-facts}(c) along the sequence, starting from $Y^0=Q$. This produces bases $Y^k$ with $\chi(Y^k)=y^k$, $c_{\mathrm{old}}(Y^k)=F(y^k)$, and $|Y^k\triangle Y^{k+1}|\le 2(T+1)$.
+
+Let $P$ be the last basis of this sequence. Then $\chi(P)=p$ and $c_{\mathrm{old}}(P)=F(p)$. By Section~\ref{sm:soft-types}, the new (penalized) objective of $P$ equals $\Phi_{\mathrm{new}}(p)=\max\Phi_{\mathrm{new}}$. Hence $P$ is optimal for the new instance. In case (E2), Lemma~\ref{sm:soft-penalty} shows that $P$ respects the new availability status. Moreover,
+\[
+|P\triangle Q|\ \le\ 2(T+1)\cdot\frac{\|p-q\|_1}{2}\ =\ (T+1)\|p-q\|_1 .
+\]
+
+\par\smallskip\noindent\textbf{Conclusion.}\quad  By~\eqref{sm:soft-eq-count-distance}, together with $T\le T^{\max}$, $M_0\le M_0^{\max}$ and the monotonicity of all expressions involved, we obtain $|P\triangle Q|\le\Lambda$. This completes the proof of Theorem~\ref{sm:soft-thm}. \qed
+
+\subsection{Scope}\label{sm:soft-scope}
+
+\begin{remark}\label{sm:soft-remark-scope}
+We record what the argument covers and what it does not.
+\begin{enumerate}
+\item \emph{What the argument does not use.} Rewards and utility values are arbitrary reals. No bound on objective magnitudes or marginals is imposed, no finiteness of normal directions is assumed, and no matroid representation is used. The size of the slope boxes never enters the bound. Only three things do:
+ \begin{itemize}
+ \item the window radius $R$, which depends on $d$ and $B$;
+ \item the integer compression of Lemma~\ref{sm:soft-compress};
+ \item the concavity sign of Lemma~\ref{sm:soft-sign}.
+ \end{itemize}
+\item \emph{Utilities and edits not covered.} The utilities are finite (soft). Hard constraints on resource sums are not covered here; they belong to the separate target-sensitivity analysis. Edit (E4) changes \emph{one} unit marginal. Replacing an entire utility, or changing the slope of a utility by an arbitrary affine term, is not of this form, and Lemma~\ref{sm:soft-sign} uses the single-index structure in an essential way: it needs an unedited marginal between the two windows.
+\item \emph{Edits that are not small.} Edit (E3) may move a label anywhere inside $\{-B,\dots,B\}^d$. Edits (E1) and (E2) may change a reward by an arbitrary real amount, or force or forbid an element whenever the resulting family of bases is nonempty.
+\item \emph{Consequences.} In bounded-width graphic-matroid applications, Theorem~\ref{sm:soft-thm} gives a singly exponential recentering bound for the soft global utility and edit model above. It does not by itself give a singly exponential running time for exact weighted matroid optimization with arbitrary global constraints.
+\end{enumerate}
+\end{remark}
+\begin{thebibliography}{9}
+\bibitem{erw} F. Eisenbrand, L. Rohwedder, and K. W\k{e}grzycki. Sensitivity, Proximity and FPT Algorithms for Exact Matroid Problems. \emph{65th IEEE Symposium on Foundations of Computer Science}, 2024. \url{https://arxiv.org/abs/2404.03747}.
+\bibitem{murota} K. Murota. \emph{Discrete Convex Analysis}. SIAM, 2003.
+\bibitem{moriguchi-murota} S. Moriguchi and K. Murota. A proximity theorem for M-convex functions. University of Tokyo technical report METR 2002-15, 2002.
+\end{thebibliography}
+\end{document}
