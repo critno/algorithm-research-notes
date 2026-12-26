@@ -12,12 +12,13 @@
 | 动态 LZ77：最坏 Õ(n^(2/3)) 更新、压缩空间 | [摘要与引言](dynamic-lz77/README.md) · [最新完整证明](dynamic-lz77/proofs-worst-case/START_HERE.md) · [旧版虚树算法](dynamic-lz77/SAMPLED-LPF-TREE.md) |
 | 带权树 k-center（连续与离散线性） | [摘要与引言](weighted-tree-k-center/README.md) · [统一完整证明](weighted-tree-k-center/PROOF.md) |
 | CDAWG 单次及多次编辑敏感度 | [摘要与引言](cdawg-edit-sensitivity/README.md) · [单编辑证明](cdawg-edit-sensitivity/SINGLE-EDIT.md) · [多编辑证明](cdawg-edit-sensitivity/MULTI-EDIT.md) |
-| 动态区间重复结构：不同回文、不同平方串及最长重复子串 | [摘要与引言](dynamic-internal-repetition/README.md) · [论文 PDF](dynamic-internal-repetition/paper/main.pdf) · [完整证明](dynamic-internal-repetition/proofs/) |
+| 动态区间重复结构：不同回文、不同平方串及最长重复子串 | [摘要与引言](dynamic-internal-repetition/README.md) · [论文 PDF](dynamic-internal-repetition/paper/main.pdf) · [完整证明](dynamic-internal-repetition/proofs/) · [全串平方与 Runs](dynamic-internal-repetition/global-runs/README.md) |
 
 ## 其他已有重点研究
 
 | 方向 | 首页 | 主证明 |
 | --- | --- | --- |
+| 精确拟阵优化中的带权接近性与敏感性 | [摘要与引言](weighted-exact-matroid/README.md) | [论文](weighted-exact-matroid/paper/main.pdf) · [完整证明](weighted-exact-matroid/proofs/) |
 | 多资源组合优化与最小范数路径 | [摘要与引言](multi-resource-optimization/README.md) | [A 精确保价](multi-resource-optimization/PROOF-A-EXACT-PRICE.md) · [B 强多项式 RSP](multi-resource-optimization/PROOF-B-STRONG-RSP.md) · [MinNorm](multi-resource-optimization/PROOF-MINNORM.md) · [匹配修复](multi-resource-optimization/PROOF-MATCHING-REPAIR.md) |
 | 有向单源最宽路 | [摘要与引言](directed-ssbp/README.md) | [随机双 log](directed-ssbp/PROOF-RANDOMIZED.md) · [确定性偏置追赶](directed-ssbp/PROOF-DETERMINISTIC-BIASED.md) |
 | 实数权最小/最大平均权环（依赖实权匹配定理） | [摘要与引言](minimum-mean-cycle/README.md) | [论文](minimum-mean-cycle/paper/main.pdf) · [完整证明](minimum-mean-cycle/proofs/) |

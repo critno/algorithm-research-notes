@@ -11,3 +11,7 @@
 - [论文 PDF](paper/main.pdf)
 - [LaTeX 源码](paper/main.tex)
 - [完整证明](proof-notes.md)
+
+## 一般弦图 DKS：团划分缺口参数化精确算法
+
+给定任意团划分，将所有跨团边数与最优团内边数上界相加，记为 U，实际最优为 C，缺口 D=U−C。对任意弦图、不要求叶度或宽度受限，可在确定性 2^{O(D)} poly(n) 时间求精确最优 k 点集。核心是跨团边连通分量与团划分的关联图为森林，配合随机分离的确定性 universal family 和树形背包。还支持统一团内边权、有正权下界的跨团边及一元收益，精确参数定义与证明见[完整弦图 DKS 证明](CHORDAL-DKS-CLIQUE-DEFICIENCY-FPT.md)。一般弦图的 DKS 为 NP-hard；该参数化结论不等于一般多项式算法。
