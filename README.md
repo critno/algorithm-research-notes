@@ -8,6 +8,7 @@
 | 有向单源最宽路 | [摘要与引言](directed-ssbp/README.md) | [随机双 log](directed-ssbp/PROOF-RANDOMIZED.md) · [确定性偏置追赶](directed-ssbp/PROOF-DETERMINISTIC-BIASED.md) |
 | 动态区间笛卡尔树 | [摘要与引言](dynamic-cartesian/README.md) | [固定槽位在线版](dynamic-cartesian/PROOF-ONLINE.md) · [完全动态版](dynamic-cartesian/PROOF.md) |
 | 有向树形图 Gray Code | [摘要与引言](directed-arborescence/README.md) | [组合证明](directed-arborescence/PROOF.md) · [线性总时间](directed-arborescence/LINEAR-TOTAL-TIME-CANDIDATE.md) |
+| 实数权最小代价树形图 | [摘要与引言](minimum-cost-arborescence/README.md) | [论文](minimum-cost-arborescence/paper/main.pdf) · [主证明](minimum-cost-arborescence/METRIC-BALL-LEFTIST-PROOF.md) · [加速引擎](minimum-cost-arborescence/PACKED-PREFIX-APPENDIX.md) |
 | 无向生成树严格共端点换边 | [摘要与构造概述](undirected-strict-pivot/README.md) | [完整证明](undirected-strict-pivot/PROOF.md) · [复验](undirected-strict-pivot/reproduction/README.md) |
 | 完全动态闭线段上包络 | [摘要与引言](dynamic-segments/README.md) | [单对数证明及技术依赖](dynamic-segments/proof/README.md) |
 | 确定性线性时间素数枚举 | [摘要与引言](prime-enumeration/README.md) | [arXiv:2612.05929](https://arxiv.org/abs/2612.05929) |
