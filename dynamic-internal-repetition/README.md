@@ -1,6 +1,6 @@
 # 动态字符串的区间重复结构查询
 
-[论文 PDF](paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [实际完整证明](proofs/)
+[论文 PDF](paper/main.pdf) · [直接下载 PDF](https://raw.githubusercontent.com/critno/algorithm-research-notes/main/dynamic-internal-repetition/paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [实际完整证明](proofs/)
 
 ## 摘要
 

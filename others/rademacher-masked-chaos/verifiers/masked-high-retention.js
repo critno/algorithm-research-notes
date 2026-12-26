@@ -1,0 +1,21 @@
+const S=1n<<50n, floor=(a,b)=>a>=0n?a/b:-((-a+b-1n)/b),ceil=(a,b)=>-floor(-a,b),I=x=>[x,x],Q=(a,b=1n)=>[floor(a*S,b),ceil(a*S,b)],add=(a,b)=>[a[0]+b[0],a[1]+b[1]],sub=(a,b)=>[a[0]-b[1],a[1]-b[0]],mul=(a,b)=>{let z=[a[0]*b[0],a[0]*b[1],a[1]*b[0],a[1]*b[1]].sort((x,y)=>x<y?-1:x>y?1:0);return[floor(z[0],S),ceil(z[3],S)]},div=(a,b)=>{if(b[0]<=0n)throw Error('denom');let z=[floor(a[0]*S,b[0]),floor(a[0]*S,b[1]),floor(a[1]*S,b[0]),floor(a[1]*S,b[1])],w=[ceil(a[0]*S,b[0]),ceil(a[0]*S,b[1]),ceil(a[1]*S,b[0]),ceil(a[1]*S,b[1])];return[z.reduce((a,b)=>a<b?a:b),w.reduce((a,b)=>a>b?a:b)]};
+function isqrt(x){if(x<0n)throw Error('negative sqrt');if(x<2n)return x;let z=1n<<BigInt(Math.ceil(x.toString(2).length/2));for(;;){let y=(z+x/z)/2n;if(y>=z)return z;z=y}}
+const sqrt=a=>{if(a[0]<0n)throw Error('sqrt bound');let l=isqrt(a[0]*S),u=isqrt(a[1]*S);return[l,u*u==a[1]*S?u:u+1n]},min=(a,b)=>[a[0]<b[0]?a[0]:b[0],a[1]<b[1]?a[1]:b[1]],max=(a,b)=>[a[0]>b[0]?a[0]:b[0],a[1]>b[1]?a[1]:b[1]],zero=Q(0n),one=Q(1n),two=Q(2n),three=Q(3n),four=Q(4n),half=Q(1n,2n),quarter=Q(1n,4n),sixteenth=Q(1n,16n),piU=Q(22n,7n),piL=Q(314159n,100000n);
+function pow(a,k){let z=one;while(k>0n){if(k&1n)z=mul(z,a);k>>=1n;if(k)a=mul(a,a)}return z}
+function Hlo(t,P,Qp){let a=I(t),p=I(P),g=sqrt(div(mul(two,p),piU));if(t===0n)return g[0];let c=sub(sub(one,div(one,mul(four,p))),sqrt(max(zero,sub(one,div(one,mul(two,p))))));let d=add(sub(one,mul(quarter,a)),mul(sixteenth,mul(a,a)));let B=sub(sub(one,div(a,mul(mul(four,p),add(two,a)))),div(mul(mul(three,c),mul(a,a)),mul(add(two,a),add(two,mul(three,a)))));let pos=mul(div(g,sqrt(d)),B);
+let r=max(zero,sub(mul(two,I(Qp)),one)),z=sqrt(sqrt(r));let w=add(div(four,a),two),k=w[0]/S,u=sub(w,I(k*S));let neg;if(k>1000n)neg=pow(z,1000n);else{let ul=I(u[0]);neg=mul(pow(z,k),add(sub(one,ul),mul(ul,z)))}return sub(pos,div(mul(a,neg),mul(two,sqrt(piL))))[0]}
+function C(p){let a=I(p);return min(a,div(mul(a,sub(two,a)),sqrt(two)))}
+
+function K(p){let a=I(p);return sub(a,mul(half,mul(a,a)))}
+let stack=[[Q(4n,5n)[0],Q(19n,20n)[1],0n,Q(11n,20n)[1],0n,Q(11n,20n)[1]]],n=0,leaves=0,bad=null;
+while(stack.length){let [P,R,X,Z,Y,W]=stack.pop();n++;if(Y>Z||5n*(X+Y)>=4n*S||20n*X>=11n*S)continue;W=[W,Z,Q(4n,5n)[1]-X].reduce((a,b)=>a<b?a:b);Z=[Z,Q(4n,5n)[1]-Y].reduce((a,b)=>a<b?a:b);if(Y>W||X>Z)continue;
+let c=I(C(P)[0]),k=I(K(P)[0]),target=K(R)[1],p=I(P),q=I(S-R),pr=[P,R],xr=[X,Z],yr=[Y,W],a=sqrt(I(X)),b=sqrt(I(Y)),a0=sqrt(I(Z)),T=[(S-Z-W)>Q(1n,5n)[0]?S-Z-W:Q(1n,5n)[0],S-X-Y],ym=min(one,div(yr,T)),G=mul(sqrt(I(T[0])),max(c,I(Hlo(ym[1],P,R)))),Rt=max(mul(k,I(T[0])),mul(G,G)),D=max(zero,sub(a0,b)),bb=add(a,mul(half,max(zero,sub(G,D))));
+let na=max(a,G),nb=max(b,G);
+let pair=add(add(mul(mul(p,p),mul(bb,bb)),mul(mul(p,q),add(mul(na,na),mul(nb,nb)))),mul(mul(q,q),Rt));
+let tail=sub(one,xr),V=mul(pr,tail),sig=sqrt(V),ym1=min(one,div(yr,tail)),G1=mul(sqrt(I(tail[0])),max(c,I(Hlo(ym1[1],P,R)))),Rt1=max(mul(k,I(tail[0])),mul(G1,G1)),r2=div(xr,V),r=sqrt(r2),d4=sub(three,div(one,pr)),k6=add(sub(Q(30n),div(Q(15n),pr)),div(one,mul(pr,pr))),dd=zero;
+for(let L of [4n,5n,6n,7n,8n,9n,10n,12n,15n,20n,30n,40n]){let LL=Q(L),slope=sub(mul(d4,sub(sub(Q(15n),LL),r2)),mul(k6,ym1));let E=add(sub(add(mul(sub(three,r2),LL),mul(three,r2)),Q(15n)),min(zero,mul(slope,ym1)));let gain=div(E,mul(mul(LL,LL),add(mul(Q(93n,500n),sqrt(LL)),mul(quarter,r))));dd=max(dd,I(gain[0]))}
+let b1=max(add(a,mul(I(sig[0]),dd)),G1),oneB=add(mul(p,mul(b1,b1)),mul(q,Rt1));
+let hx=Hlo(Z,P,R),hy=Hlo(W,P,R),z=I(hx>=hy?X:Z),fm=add(mul(z,I(hx-hy)),I(hy)),mean0=mul(fm,fm),c0=Q(170821n,540000n),c1=Q(247621n,289800n),c2=Q(-439n,2898n),c3=Q(50n,4347n),baseU=add(add(c0,c1),add(mul(three,c2),mul(Q(15n),c3))),slopeU=add(sub(zero,mul(d4,add(c2,mul(Q(15n),c3)))),mul(mul(c3,k6),ym1)),U=min(one,add(baseU,max(zero,mul(slopeU,ym1)))),du=max(zero,sub(add(a,mul(I(sig[0]),dd)),mul(sig,U))),mean=add(mean0,mul(mul(p,q),mul(I(du[0]),I(du[0]))));
+if([pair[0],oneB[0],mean[0]].some(v=>v>=target)){leaves++;continue}
+let dims=[R-P,Z-X,W-Y],i=dims.reduce((k,v,j)=>v>dims[k]?j:k,0);if(dims[i]<S/1000000n){bad=[P,R,X,Z,Y,W,pair[0],oneB[0],mean[0],target].map(x=>Number(x)/Number(S));break}let a1=[P,R,X,Z,Y,W],a2=a1.slice(),j=i*2,mid=(a1[j]+a1[j+1])/2n;a1[j+1]=mid;a2[j]=mid;stack.push(a1,a2)}
+console.log({n,leaves,bad});
