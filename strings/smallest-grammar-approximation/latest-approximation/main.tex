@@ -6,9 +6,9 @@ For a string of length \(n\), let \(g\) be the minimum ordinary
 straight-line grammar size and let
 \(R=1+\lceil\log_2(n/g)\rceil\). We give a deterministic linear-time
 algorithm achieving size \(O(gR/\log(2+R))\).
-This revision uses a single raw gap-length cutoff and a forward-only
+The algorithm uses a single raw gap-length cutoff and a forward-only
 prefix/suffix trie cut, together with one cumulative local test.
-All rules in the output are ordinary concatenations.
+All rules in the output are ordinary concatenations. We also relate grammar approximation to the approximation of simultaneous addition sequences in the unary polynomial-time model.
 \end{abstract}
 \section{Introduction}
 The smallest grammar problem asks for an acyclic straight-line
