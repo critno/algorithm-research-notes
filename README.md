@@ -19,7 +19,7 @@ AI 辅助算法研究。按研究主题组织：每个方向首先给出问题�
 | 结果 | 最新主界 |
 | --- | --- |
 | [统一动态字符串结构](strings/dynamic-classical-strings/README.md) | 双侧上下文与隐式自动机统计：确定性摊还 \(O(\log^5N\,\mathrm{polyloglog}\,N)\) 单字符修改，块操作多一重对数；全局统计 \(O(1)\)。 |
-| [最小文法 SGP](strings/smallest-grammar-approximation/README.md) | 确定性 \(O(n)\) 时间 \(O(R/\log(2+R))\) 近似，另有 \(O^*(1.5975^n)\) 时间、线性字空间精确算法。 |
+| [最小文法 SGP](strings/smallest-grammar-approximation/README.md) | 确定性 \(O(n)\) 时间 \(O(R/\log(2+R))\) 近似。 |
 | [任意实费用的精确网络优化](real-weight-network-optimization/real-cost-flow/README.md) | 确定性子指数额外因子从 \(3/4\) 降到 \(2/3\)；费用、容量、供需三者同时任意实数的一般图问题仍未闭合。 |
 | [平面任意实数费用流](real-weight-network-optimization/planar-flow/README.md) | 最新确定性强多项式完整研究稿 \(N^{11/7+o(1)}\)，尚待独立审读。 |
 | [四维动态精确最大内积](geometry/4d-mips/README.md) | 确定性、最坏查询及摊还更新 \(O(N^{1/3-\epsilon})\)，推出三维欧氏最近邻改进；显式常数证明见专题。 |

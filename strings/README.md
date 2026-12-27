@@ -5,7 +5,7 @@
 | 主题 | 最新主要结果与证明 |
 | --- | --- |
 | [动态经典字符串统一结构](dynamic-classical-strings/README.md) | AC、SAM、CDAWG、Lyndon、不同子串与重复串按共同的上下文、顺序及周期引擎整理；隐式自动机统计单字符确定性摊还 \(O(\log^5N\,\mathrm{polyloglog}\,N)\)，块操作多一重对数。各结构的精确适用范围见专题。 |
-| [最小文法（SGP）](smallest-grammar-approximation/README.md) | 确定性线性时间 \(O(R/\log(2+R))\) 近似（\(R=1+\lceil\log_2(n/g)\rceil\)）；任意字母表精确 \(O^*(1.5975^n)\) 时间、线性字空间。 |
+| [最小文法（SGP）](smallest-grammar-approximation/README.md) | 确定性线性时间 \(O(R/\log(2+R))\) 近似（\(R=1+\lceil\log_2(n/g)\rceil\)）。 |
 | [动态 LZ77](dynamic-lz77/README.md) | 确定性最坏 \(\widetilde O(n^{2/3})\) 单字符更新、多对数查询、\(\widetilde O(z+1)\) 字空间。 |
 | [Suffixient set](suffixient-sets/README.md) | 编辑、旋转和块移动的紧平方根加性敏感性；确定性最坏软平方根动态更新。 |
 | [BBWT](bbwt/README.md) | 所有旋转的 run 数确定性 \(\widetilde O(n+d^{4/3})\)，另有三元可达性新特例。 |

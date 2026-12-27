@@ -2,7 +2,7 @@
 
 给定长度为 \(n\) 的字符串，寻找恰好生成该字符串的最小直线文法（SLP）。大小是所有产生式右侧的符号数之和，包含起始规则。这个 NP-hard 的问题研究的是字符串最简的无损描述方式，也是压缩算法和压缩文本数据结构的基础。
 
-## 最新结果一：确定性线性时间次对数近似
+## 最新结果：确定性线性时间次对数近似
 
 设最优文法大小为 \(g\)，令 \(R=1+\lceil\log_2(n/g)\rceil\)。对多项式大小整数表，word RAM 上有确定性 \(O(n)\) 时间、\(O(n)\) 空间算法，输出一种大小为
 \[
@@ -16,13 +16,6 @@ O\!\left(g\frac{R}{\log(2+R)}\right)
 - **[最新英文论文 PDF（含双向规约附录）](latest-approximation/main.pdf)**；[LaTeX 正文](latest-approximation/sgp_raw_cut_body.tex)、[规约附录](latest-approximation/addition_chain_transfer.tex)、[可编译入口](latest-approximation/main.tex)。本次修订含参数和证明的进一步简化。
 - [先前线性时间稿 PDF（旧版已审读排版）](previous-approximation-paper/SGP-deterministic-linear-sublogarithmic.pdf)；[对应源码入口](previous-approximation-paper/main.tex)；[对应完整证明](previous-approximation-paper/FINAL-ONE-TEST-MAIN.md)。这个版本已得到同样的主定理，但使用较复杂的指数阈值和字典，不是最新修订。
 - [更早的次对数近似证明](PROOF.md)、[中文导读](CHINESE-GUIDE.md)、[历史首页](PREVIOUS-README.md)、[质量冻结中间过程](intermediate/MASS-FREEZE.md)。这些原有成果随目录保留。
-
-## 最新结果二：精确指数时间算法
-
-对一般字母表与任意嵌套的普通 SLP，给出确定性 \(O^*(1.5975^n)\) 时间、\(O(n)\) 个机器字空间的精确算法，输出最优文法。该结果不依赖字母表为常数，也不需要指数空间。核心是对中等长度词条的代表批量选取，并对后续分支成本加权计数。
-
-- **[中文完整论文 PDF](exact-algorithm/SGP-15975.pdf)**、[LaTeX 源稿](exact-algorithm/SGP-15975.tex)。
-- [数值证书、独立短串验证模型及复验说明](exact-algorithm/README.md)。已记录 84,684 项局部不等式检查和 7,167 项短串对照；有限验证并非正式证明。
 
 ## 与多目标加法链的双向关系
 
