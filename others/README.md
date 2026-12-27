@@ -50,4 +50,6 @@
 | 随机稀疏 Rademacher 与二阶 chaos | [README](rademacher-masked-chaos/README.md) |
 | 多目标加法链：局部估计紧界与平方和松弛的间隙 | [完整证明](multi-target-addition-chain/README.md) |
 
+| 最小 suffixient set：紧加性编辑敏感性与动态维护 | [完整证明](suffixient-sets/README.md) |
+
 [返回仓库首页](../README.md)
