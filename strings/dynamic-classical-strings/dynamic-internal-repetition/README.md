@@ -2,6 +2,10 @@
 
 [论文 PDF](paper/main.pdf) · [直接下载 PDF](https://raw.githubusercontent.com/critno/algorithm-research-notes/main/strings/dynamic-classical-strings/dynamic-internal-repetition/paper/main.pdf) · [LaTeX 源码](paper/main.tex) · [实际完整证明](proofs/)
 
+## 新增：最长不重叠重复子串
+
+[完整证明与中文导读](nonoverlap/README.md)。加上两次出现不相交的限制，全局仍可确定性摊还多对数更新、常数查询；任意内部区间精确平衡复杂度为软 O(N^(1/3))，普通 OMv 条件下匹配，近似查询及更新可做到多对数乘精度倒数。
+
 ## 摘要
 
 维护一个已知容量 N 的动态字符串，支持任意单字符插入、删除、替换。查询任意区间内不同非空回文串的数量、不同平方串（UU）的数量，或者出现至少两次的最长子串长度（允许重叠）。我们给出确定性摊还 Õ(N^{1/3}) 时间的修改与查询算法，预处理与空间 Õ(N)，还可返回最长重复子串的见证。基于普通 OMv 猜想，在多项式大小字符集和多项式预处理模型下，指数 1/3 在同时修改和查询的意义上匹配条件下界。

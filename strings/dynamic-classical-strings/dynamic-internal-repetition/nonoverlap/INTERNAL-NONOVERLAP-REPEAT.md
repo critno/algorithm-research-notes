@@ -1,0 +1,80 @@
+# Internal dynamic longest nonoverlapping repeat: exact cube-root and polylog approximation
+
+## Theorem
+
+Maintain one text S of length at most N over polynomial-size integer alphabet under arbitrary single-character insertions, deletions, substitutions. Query interval [l,r) asks for two equal disjoint continuous substrings ENTIRELY inside this interval and their maximum length.
+
+1. Exact deterministic amortized update/query soft-O(N^(1/3)), near-linear polylogarithmic records, words and preprocessing, with witness. Under the standard OMv conjecture, simultaneous O(N^(1/3-epsilon)) update/query for any fixed epsilon>0 and polynomial preprocessing is impossible, even with single-character substitutions (polynomial alphabet; binary lower bound not claimed).
+2. A deterministic (1+epsilon)-approximation of maximum LENGTH (returning an actual disjoint witness) with epsilon^-1 polylog N amortized updates/queries and epsilon^-1 N polylog N preprocessing/space.
+
+This is separate from the GLOBAL exact polylog theorem in GLOBAL-NONOVERLAP-REPEAT-POLYLOG.md. The following proof adapts the prior project's ordinary internal longest-repeat data structure, DYNAMIC-INTERNAL-LONGEST-REPEAT.md, including boundary clipping, range pair grouping and OMv gadget. It explicitly adds physical-distance compatibility; ordinary repeat proofs cannot simply be quoted without that modification.
+
+## 1. Shared canonical descriptor interface and clipping
+
+Use companion global proof Sections 1--3: intrinsic A/B/C dyadic band ell, actual-position local density D0, near/far threshold T=4ell, and exact near-pair and same-run scores. Cap C leading run length by 10ell, which preserves feasibility for every length in the band, even after restricting runs to query interval. This cap is crucial to keep an interior long run's record valid without consulting its end beyond the query.
+
+For requested U=[l,r), define safe interior I of physical anchors/run starts at distance >=12ell from BOTH endpoints (empty if too short). An A/B full descriptor anchored in I has all relevant capped context inside U, and its canonical first-anchor/break and mask remain unchanged under substring restriction; the prior boundary-clipping lemma proves this. A C full run starting in I retains its first min(R,10ell) chars inside U; if clipped on the right, its relevant cap unchanged, if clipped on the left it cannot have start in I. In both cases all candidate occurrences used by near/far/same-run formulas fit U and the query-maximal C run category remains correct. Section 3.3 cap proof applies to any pair of query-maximal runs, so no missing words from this truncation.
+
+Enumerate the O(polylog) original A/B/C raw descriptors of this scale whose actual start/anchor is in U outside I. Temporarily remove them. Then regenerate and insert all clipped descriptors of the substring U with start/anchor outside I, using actual physical coordinates (never artificial positions). The prior internal-repeat boundary algorithm (Section 1, based on boundary-clipping in internal distinct substrings) obtains these from O(ell) boundary windows, including a C run originally starting before l but clipped to start l. Constant-factor larger 12ell windows still have only polylog A/B descriptors and O(1) long high-exponent runs, via local synchronizer/grid probe enumeration. Both interval ends and empty I handled by union of windows, deduplicated. Keep original records with anchor/start outside U: any candidate they supply is excluded by the subsequent positional range restriction. In particular a temporary clipped run with new start inside U and its underlying original full run outside U cannot form a false pair INSIDE the range query. Temporary records use independent IDs, stable actual char-cut/start handles, no physical text edits. Then query [l,r) on current records, undo temporary insertions/deletions, restoring originals.
+
+The set of records selected by [l,r) is exactly the clipped query descriptor family for this band, with C cap as above. Actual physical rank and selection coordinate coincide. This avoids the prior ordinary-repeat proof's option of mapping temporary records to artificial query positions, which would break nonoverlap distance.
+
+For all position range indexes (1D and 2D), keys are stable physical order tokens with record IDs for ties. Relative token order never changes under insert/deletion of other tokens, so orthogonal range structures requiring ordered keys are valid; comparison uses current rank in polylog. Rank gaps for near/far tests nevertheless use current numeric positions exactly as in global proof.
+
+## 2. Fixed-L decision in polylog
+
+Prepare a separate structure for every maintained test length L (or a shared implementation with per-length updates). For its band ell use:
+
+(a) Explicit near pair score >=L, and C same-run score >=L, stored in a dynamic 2D orthogonal range-max index keyed by (min actual anchor,start position pair, max actual anchor,start position pair); same-run in 1D. A witness of valid band length >=L implies a valid exact length L by truncation without changing starts (possibly changing A/B class on truncation, which does not affect the decision). These near pair entries are maintained by companion global proof Section 6; rank changes only for O(polylog^2) relevant pairs per band. Recompute near score with exact clipped descriptor when needed.
+
+(b) Far A/B pair for exact-L word: in a fixed heavy-chain group, rectangle (u,v) with lower x0,y0 supplies cells with x in integer interval [max(x0,L-v), min(u,L-y0)]. Two records share a word iff intervals overlap. C far pair for exact L: each run has cyclic interval of phases for which earliest phase start + L fits, split into <=2 pieces of ordinary integer intervals, group by exact necklace. Overlap is word equality, and distance >=T guarantees nonoverlap using earliest phase occurrences. C within-run dealt with (a). Short length words group by exact key directly.
+
+Use the prior overlap-list reduction: decompose each coordinate interval into O(log N) disjoint canonical nodes of a binary interval tree on integer universe. For each group and node v, store C_v list of records whose cover uses v, and D_v list of records whose cover contains a strict descendant (dedup each D membership). Two intervals overlap iff some canonical cover nodes equal or comparable. Thus it suffices to find two C_v records OR opposite types in sorted C_v union D_v, with actual position gap >=T. Each descriptor has polylog memberships. Its distinct canonical cover nodes form an antichain, but far gap excludes same coordinate/record regardless.
+
+### Far range witness lemma: only short index-distance pairs matter
+
+Consider one sorted positional list of records, either all compatible (C_v) or typed C/D where opposite types compatible. Every spatial window of length T contains at most D=log^{O(1)} N records, by actual descriptor density plus polylog memberships. A requested position interval induces a contiguous sublist (with ties consistently ordered by record IDs).
+
+If a compatible far pair exists in the sublist, then one exists whose list index difference <=2D+1. Proof: orient earlier source and later target, with given compatible types (or arbitrary same type for the all-compatible list). Fix a feasible later target t. Among source records <=t-T choose latest s. Now choose earliest target t' >=s+T; we know t'<=t. Both are still inside the sublist. Every intermediate source record u must satisfy t'-u<T, otherwise t-u>=T contradicts latest source. Every intermediate target v must satisfy v-s<T by earliest target. In all-compatible case regard each member as eligible in both roles; same assertion applies. Thus all intermediate records lie in the union of the two length-T windows, at most 2D. This gives a stored near-in-LIST-index but far-in-PHYSICAL-position witness. Both type orientations considered.
+
+For each list retain all compatible pairs at list index distance <=2D+1 and physical distance >=T, with witness identities and common canonical node/phase. Each list insertion/deletion changes only O(D^2) pair events among the O(D) neighboring predecessors/successors. Maintain them as points (min physical position,max physical position) in a global dynamic 2D range emptiness index. One actual char insert/delete can change far legality of a surviving candidate only in the same local rank windows of companion global proof. Enumerate pairs there, intersect their list memberships, check index distance and insert/delete their far pair events as needed. If membership changes, ordinary list updates already handle. No query-dependent artificial positions.
+
+Query exact-L far feasibility by orthogonal emptiness with minPos>=l,maxPos<r. Its witness can pick any compatible x/phase from the common canonical node (or strict descendant) and reconstruct proper starts. By lemma all possible contained far pairs found. Near/same-run index query from (a) completes exact-L decision. Boundary clipping from Section 1 is temporarily applied only to this tested length's descriptor universe, at polynomial-log cost. After answer restore records.
+
+All times polylog per record at fixed L, and deterministic query polylog including boundary manipulation. At scale ell, total records and space soft-O(N/ell+1), since descriptor count is the existing local scale-sparse theorem and all pair/membership expansions polynomial-log. Heavy-path rebases and historical exact string handles inherit prior amortized maintenance.
+
+## 3. Exact large-band maximum in range
+
+For long bands, use additive compatible biclique grouping of global proof Section 4. For each group, restrict both sides to actual-position interval before maximizing; score clips and lower mask as before. Need far condition T.
+
+Adapt the prior ordinary internal-repeat range-max structure with light/heavy groups. Choose threshold b per band; maintain both sides as balanced trees keyed by (physical position, ID), augmented top D+1 records by weight in each subtree. Range top D+1 combines O(log N) subtrees with ordered top lists, polynomial-log cost. In a HEAVY group, apply the top-candidate lemma of companion proof Section 5 to these restricted lists: forbidden near neighbors remain <=D after restriction, so enumeration of at most (D+1)^2 pairs gives the exact best far pair inside the query interval. No cross-group quadratic edges.
+
+A LIGHT group has at most 2b total memberships: store all geometrically compatible cross pairs whose current physical distance>=T as point (minPos,maxPos) with additive score (clipped by group mask and lower bound), witness IDs. One membership insertion/deletion processes O(b) opposite records. A physical rank edit only changes legality of surviving cross pairs that straddle edited cut and are near before/after; enumerate local raw pairs and shared group memberships as in global proof, test status, update their O(polylog) light pair events. Heavy group queries compute rank eligibility directly, no event update required. Use a global 2D range MAX index for light groups.
+
+Hysteresis: light becomes heavy above 2b; heavy becomes light below b; conversion inserts/deletes O(b^2) pair points, paid by Omega(b) changes since previous conversion, as in prior group structure. Initial conversion costs charged to preprocessing. Near/same-run score points separate, with local rank update accounting from global proof. Thus with M=soft-O(N/ell+1) memberships:
+- amortized per-band edit soft-O(b), including raw local changes and HLD rebase;
+- query soft-O(1+M/b+b) including the O(polylog) temporary boundary descriptor updates;
+- preprocessing/space soft-O(Mb).
+Set b=ceil(sqrt(N/ell+1)) (capacity bound ignoring polylogs). Then per-band update/query soft-O(sqrt(N/ell+1)), space soft-O((N/ell+1)^(3/2)). Negative weights and tie witnesses allowed. Every stored candidate is genuine and nonoverlapping; all possible optimal pairs found by exact near or far maximum.
+
+## 4. Assemble exact and approximation algorithms
+
+Let h≈N^(1/3) be dyadic. For each integer L<h maintain independent fixed-L decision structures of Section 2. Across a band ell<h, there are <=ell structures, each total soft-O(N/ell+1) records, so soft-O(N) per band and near-linear overall preprocessing/space. Each actual text edit updates every small-L structure in soft-O(h) total time. For a query, binary search largest feasible L<h using monotonicity of true exact nonoverlap existence (prefix truncation); only queried L's structure runs temporary clipping, hence polylog query for small range. Near score>=L may provide longer witness, truncate to L.
+
+For dyadic ell>=h, maintain Section 3 exact maximum. Sum update/query soft-O(sqrt(N/h))=soft-O(N^(1/3)); total space and setup sum soft-O((N/h)^(3/2))=soft-O(N). Return best small or large band score. All structures deterministic, position and content identities exact. Cost of reporting actual letters is not counted: output two starts and length. Epoch accounting includes temporary-boundary and group rebase events per query, as in prior dynamic internal proofs.
+
+For (1+epsilon) approximation, maintain only O(epsilon^-1 log N) geometric integer test lengths (include all sufficiently small integers before multiplicative progression), whose consecutive ratio <=1+epsilon. Every true feasible length yields all smaller lengths feasible. Binary search test lengths, report the largest feasible tested length with genuine disjoint witness. Value at least OPT/(1+epsilon), no false positive. Updates and query boundary work epsilon^-1 polylog (binary search query may reduce this factor); space at most epsilon^-1 N polylog. No numerical approximation in each predicate.
+
+## 5. Exact internal conditional lower bound (prior gadget survives unchanged)
+
+The prior internal ordinary longest-repeat OMv reduction (DYNAMIC-INTERNAL-LONGEST-REPEAT.md Section 6) already has DISJOINT witnesses. Brief self-contained version:
+
+Given m-by-m Boolean M, column j gets private distinct symbols a_{j,1},...,a_{j,2m+1} (all distinct across columns too), and one extra private d_j. Put mask A_j=a_{j,1}...a_{j,2m+1} at text end. Row i gets for each M_ij=1 one row gadget prefix of A_j of length W_i=2m-i+1; concatenate rows increasing i, then masks. Unique separator letters between all gadgets, masks and row boundaries, disjoint other symbols. A repeated word cannot cross a separator, since it would contain a globally unique char at a fixed offset. All letters within any gadget/mask are pairwise distinct; within all masks no nonempty word appears twice.
+
+On online vector v, substitute position m+1 of mask j to d_j iff v_j=0, else restore a_{j,m+1}, at most m point changes. Query suffix from row-i beginning through masks. Every later row gadget shorter than W_i. Distinct current row gadgets use disjoint column alphabets. Thus any repeated word of length >=W_i must occur as entire row-i gadget and again in its associated mask, which happens iff M_ij=1 and v_j=1 (length W_i includes modified mask position). Those two occurrences are in separate gadgets/masks, hence disjoint. Therefore exactly the same threshold characterizes longest NONOVERLAPPING repeat. All negative ordinary-repeat instances remain negative under nonoverlap.
+
+Text length O(m^3), alphabet polynomial m; m vectors require O(m^2) operations. Any truly subcube-root simultaneous time would contradict the standard OMv polynomial-preprocessing theorem (HKNS STOC 2015, https://arxiv.org/abs/1511.06773). No claim about binary alphabet or approximate queries. This is an INTERNAL suffix query lower bound, not global.
+
+## Scope
+
+The general exact internal exponent and approximation bound match the ordinary repeat structures, but require the new physical far-list lemma, local distance-change accounting, modular periodic nonoverlap test and genuine-position boundary manipulation. The GLOBAL theorem is stronger polylog because it never has to range-restrict groups. The OMv lower bound is conditional and only for simultaneous truly subcube-root internal times.

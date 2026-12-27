@@ -1,0 +1,9 @@
+{
+  periodicPrefixChecks: 56348,
+  perRunChecks: 22816,
+  bandChecks: 28174,
+  periodicReferences: 28174,
+  partialRunIncidences: 15190
+}
+{ thresholdEndpointChecks: 150000 }
+{ substringOrderChecks: 3000, oldCoordinateFilterChecks: 1749413 }
