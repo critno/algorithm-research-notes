@@ -1,12 +1,12 @@
 # 算法研究稿与复验材料
 
-AI 辅助算法研究。主页只列核心里程碑；各专题提供问题、最强定理、完整证明与复验材料。日期为北京时间，记录实质进展而非仓库上传时间。
+AI 辅助算法研究。主页只列核心里程碑；各专题提供问题、最强定理、完整证明与复验材料。日期为北京时间，记录实质进展而非仓库上传时间。复杂度中的对数按通常的渐近约定截断为至少 1。
 
 ## 核心研究进展
 
 ### 2026 年 12 月 27 日
 
-- **[最小文法 SGP](strings/smallest-grammar-approximation/README.md)**：确定性线性时间的 \(O(R/\log(2+R))\) 近似；另有与多目标加法链的双向近似关系。详见[论文](strings/smallest-grammar-approximation/latest-approximation/main.pdf)。
+- **[最小文法 SGP](strings/smallest-grammar-approximation/README.md)**：确定性线性时间的 \(O(R/\log R)\) 近似；另有与多目标加法链的双向近似关系。详见[论文](strings/smallest-grammar-approximation/latest-approximation/main.pdf)。
 - **[四维动态精确最大内积](geometry/4d-mips/README.md)**：任意实数输入，最坏查询及摊还更新 \(O(N^{1/3-\epsilon})\)，推出三维欧氏最近邻改进；显式指数的量化稿待独立核验。
 - **[平面实数费用流](real-weight-network-optimization/planar-flow/README.md)**：任意实费用、容量和供需，确定性强多项式 \(N^{11/7+o(1)}\) 完整研究稿；一般图的全实数次二次界仍未闭合。
 
@@ -21,7 +21,7 @@ AI 辅助算法研究。主页只列核心里程碑；各专题提供问题、�
 ### 12 月 25 日
 
 - **[多资源路径与 MinNorm](multi-resource-optimization/README.md)**：确定性精确保价、各资源预算允许 \(1+\varepsilon\) 放宽，图规模近线性、资源维度单指数；并推出 MinNorm 近似方案。另给出强多项式双准则 RSP。
-- **[有向单源最宽路 SSBP](graphs/directed-ssbp/README.md)**：完成带权序列计费的主要证明，随机期望 \(O(n+m\log\log(n+2))\)。
+- **[有向单源最宽路 SSBP](graphs/directed-ssbp/README.md)**：完成带权序列计费的主要证明，随机期望 \(O(n+m\log\log n)\)。
 
 ### 12 月 24 日
 

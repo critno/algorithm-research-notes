@@ -7,7 +7,7 @@
 - **SGP 算法 → 多目标加法链算法（经典方向）**：将每个目标数编码为连续的 a 段，用 b 分隔；任何文法二元化后，每个需要的游程长度可由连接处的前缀/后缀加法恢复。这一思想来自 Charikar 等（2005，定理 2），固定字母表含意也见 Casel 等（2021，§6.2）。本稿包含一个直接的二元字母表论证。
 - **多目标加法链算法 → 一般 SGP 算法（较早的研究稿）**：假设一元多项式时间加法链算法的近似比为非降函数 \(\rho(\ell)\)，其中 \(\ell=1+\lceil\log_2\max F\rceil\)。以可枚举压缩历史分组，并对观察到的幂指数作整商分组，得到的条件近似比为
   \[
-  O\bigl(\rho(2R+1)+\sqrt R\log(2+R)\bigr).
+  O\bigl(\rho(2R+1)+\sqrt R\log R\bigr).
   \]
   该规约的完整旧候选证明是本文档组的主结果。它不假定已经存在更强的算术搜索算法，不是线性时间规约，也不是最新线性 SGP 算法的必要组成部分。
 
@@ -15,7 +15,7 @@
 
 1. [双向规约主证明（含二元游程编码）](proofs/30_MAIN.md)。
 2. [幂指数取商、进位与总算术最优代价](proofs/36_POWER_TRANSFER.md)。
-3. [共享端点列表的 LP 编译](proofs/38_MASTER_LP.md) 与 [共享幂表改进](proofs/40_TABLES.md)，得到最终的额外 \(\sqrt R\log(2+R)\) 损失。
+3. [共享端点列表的 LP 编译](proofs/38_MASTER_LP.md) 与 [共享幂表改进](proofs/40_TABLES.md)，得到最终的额外 \(\sqrt R\log R\) 损失。
 4. 辅助引理：[不冻结的比较模拟及确定化](proofs/31_ENDNAMES.md)、[摊还编译](proofs/34_AMORT.md)、[游程模型中的相关计数](proofs/33_RLSLP.md)、[早期供料计数 W1](03_POWERS.md)、[早期比较模拟 S2](02_SIMULATION.md)。
 5. [文献、经典方向归属和条件性推论](REFERENCES_AND_TRANSFER.md)。
 
