@@ -1,0 +1,190 @@
+\appendix
+\section{Relation to simultaneous addition sequences}
+\label{sec:addition-transfer}
+
+This section records a separate, polynomial-time approximation
+transfer. It is not needed by the linear-time algorithm above and
+does not assert a linear-time reduction. The classical direction,
+from a grammar algorithm to an addition-sequence algorithm, is due
+to Charikar et al.~\cite[Theorem~2]{Charikar2005}; the fixed-alphabet
+implication is also discussed by Casel et al.~\cite[Section~6.2]{Casel2021}.
+We give the binary encoding argument and outline a converse transfer
+from an earlier batch-recompression research proof. Its full
+technical details are provided as supplementary proofs
+(\texttt{related-reductions/proofs/}).
+
+Let \(F\) be a finite set of positive integers. A simultaneous
+addition sequence starts from the free unit~1 and makes a handle for
+each target using additions of previously available positive integers.
+Let \(A(F)\) be its minimum sum of addition arities; output pointers
+are free and target~1 costs nothing. A binary sequence and this
+arbitrary-arity convention differ by at most a constant factor.
+For nonempty \(F\), put
+\[
+    \ell(F)=1+\lceil\log_2\max F\rceil .
+\]
+All polynomial-time claims in this section use the \emph{unary}
+input length \(\sum_{f\in F} f\), not the binary description length.
+
+\begin{proposition}[The classical direction]
+\label{prop:sgp-to-addition}
+An ordinary grammar approximation algorithm of nondecreasing ratio
+\(f(R)\), even restricted to binary strings, gives a simultaneous
+addition-sequence approximation of ratio
+\(O(f(\ell(F)+O(1)))\) in unary polynomial time.
+\end{proposition}
+\begin{proof}
+Remove target~1 and write the distinct other targets as
+\(x_1,\ldots,x_m\); the empty case requires no additions. Form
+\[
+                  T_F=\prod_{i=1}^{m}a^{x_i}b .
+\]
+Given an addition sequence, its arithmetic handles become grammar
+handles for the corresponding powers of \(a\), and the start rule
+costs \(2m\). Since \(m\le A(F)\), the optimum grammar cost
+\(g_F\) satisfies \(g_F\le A(F)+2m=O(A(F))\).
+
+Conversely, binarize any ordinary SLP generating \(T_F\). For every
+binary concatenation \(UV\), compute the sum of the length of the
+final \(a\)-run of \(U\) and the length of the initial \(a\)-run of
+\(V\), omitting zero summands. Also store whether each operand is
+entirely \(a\)'s; this makes its concatenation's initial and final
+run lengths available from the old handles and the new sum.
+Every maximal run of length at least two crosses a boundary of the
+lowest binary parse vertex containing it. Its length is just the sum
+computed at that vertex. Hence one addition per binary production
+suffices to recover every target. The recovered sequence has ordinary
+arity cost at most a constant times the input grammar's size.
+In particular \(A(F)=O(g_F)\), \(m=O(g_F)\), and
+\(1+\lceil\log_2(|T_F|/g_F)\rceil\le\ell(F)+O(1)\).
+The claimed ratio follows. The explicit encoding and all
+computations take polynomial time in the unary input length.
+\end{proof}
+
+\begin{proposition}[Converse transfer, earlier research proof]
+\label{prop:addition-to-sgp}
+Suppose simultaneous addition sequences admit a unary
+polynomial-time approximation algorithm with nondecreasing ratio
+\(\rho(\ell)\ge1\). The earlier batch-recompression construction
+gives a polynomial-time ordinary SLP approximation of size
+\[
+        O\left(g\left[\rho(2R+1)
+                      +\sqrt R\log(2+R)\right]\right).
+\]
+A deterministic or expected approximation guarantee transfers in
+the corresponding model. The proposition is conditional on the
+addition-sequence algorithm; it does not solve the stronger
+arithmetic approximation problem.
+\end{proposition}
+
+Here is the proof structure and the key quantitative ingredients;
+the supplementary files give the complete earlier candidate proof.
+Unlike the synchronizing parser above, this construction uses batches
+of \(t=\max(2,\lfloor\sqrt R\rfloor)\) ordinary run-and-pair
+recompression rounds. The value \(R\) is unknown, so it tries all
+integer guesses \(r\le1+\lceil\log_2 n\rceil\) and retains the least
+expensive grammar. The analysis fixes the correct guess \(r=R\).
+Write \(b=\lceil16r/t\rceil\), \(d=2t\),
+\(K=d^2\), and \(D=(r+1)^4\).
+No optimal grammar needs to be constructed.
+
+\paragraph{Comparison simulation and non-arithmetic costs.}
+Binarize a fixed optimum and pass whole end runs, or single
+incompatible endpoint letters before pair replacement, from each
+nonstart rule into every reference. Remaining slots are never crossed
+by an actual contraction. Owners whose two original slots survive a
+batch keep a protected central gap; slot losses and exposed margins
+are exceptional. Across all batches let \(M,G\) count distinct end
+names and explicit batch-start positions, \(S\) the explicit
+positions before run passes, and \(J,U\) exceptional owner-batches
+and their batch-start explicit volume. The averaging argument of
+the supplementary \texttt{31\_ENDNAMES.md} and
+\texttt{34\_AMORT.md} gives, with bars denoting expectations
+or arithmetic means over a constructible ensemble,
+\[
+ \overline{M+G}=O(gb),\qquad \overline S=O(gR),
+ \qquad \overline J=O(g),\qquad
+ \overline U=O(g\sqrt b).
+\]
+For the compiler, let \(m,e\) be the number of end roots and the
+protected-gap volume in one batch; write \(E_q\) for distinct mixed
+run-supply sources of that batch. The source charging argument gives
+\(\sum_qE_q=O(g)\). The monotone-profile linear program buys
+shared lists of supplied units, interval covers and required base
+gates. Shared small-power tables remove a logarithmic cost per run
+atom. Its batch cost, excluding the large-power interface, is
+\[
+ O\bigl(\log(2+d)(m+e+U+dJ)+dE_q\bigr),
+\]
+using the per-batch versions of \(U,J\).
+These are the compiler lemmas of \texttt{38\_MASTER\_LP.md}
+and \texttt{40\_TABLES.md}, equation (40.4).
+Summing at the correct guess bounds the mean of all such costs
+by \(O(g\sqrt R\log(2+R))\).
+
+\paragraph{Exponent groups and their circuit costs.}
+For every visible distinct large run request \((i,a,k)\), where
+\(i\) is its operation step, \(a\) its base token and \(k\ge K\)
+its exponent, group by \((i,a)\). There are \(N\) requests and
+\(B\) nonempty groups. Very small requests \(k<D\) and the tail
+\(k>2^{2r}\) use ordinary powering. For the rest, let \(F_j\)
+contain the positive quotients \(\lfloor k/D\rfloor\) and
+their positive predecessors, as needed for access to the last
+\(d\) copies of a requested run. The exponent-coarsening and
+source-charging lemmas (\texttt{36\_POWER\_TRANSFER.md},
+\texttt{40\_TABLES.md}) establish
+\[
+\begin{aligned}
+    \sum_j\sum_{x\in F_j}x &\le 4n/D,
+        &\ell(F_j)&\le2r+1,\\
+    \sum_j A(F_j)&=O(g+S/D),
+        &N&=O(g\sqrt K+S/\sqrt K),\\
+    B&=O(g+S/K).
+\end{aligned}
+\]
+In particular, the second line controls the total \emph{optimal
+addition-circuit cost}, not just the number of targets.
+The hidden proof propagates rounded exposed end-run lengths through
+the comparison DAG; rounding a sum of at most four supplied lengths
+and a local length requires only a bounded carry. Unchanged supplies
+are reused, purely explicit supplies are charged to disjoint old
+positions, and only \(O(g)\) mixed or exceptional sources require
+a separate charge. A small offset needs at most a rounded supply
+and its successor. The circuit handles themselves need not be
+known to the actual algorithm: it submits the observable quotient
+sets to the arithmetic algorithm.
+
+Realize the unit in a group's returned circuit by \(a^D\).
+A table of the powers with exponents \(j w^i\) for
+\(1\le j\le w=\lceil\sqrt{r+1}\rceil\) and \(0\le i<8\)
+handles each residue below \(D\) with at most eight references,
+since \(w^8\ge D\). To obtain a shifted request \(a^{k-d}\)
+use its quotient or predecessor and its residue; no subtraction
+is performed in the grammar.
+Writing \(C_j\) for the returned arithmetic circuit costs, the
+total large-power interface cost is
+\[
+       O(g+B\sqrt R+N)+\sum_j C_j .
+\]
+This is equation (40.6) of the supplementary table proof. With
+\(K=\Theta(R)\) and \(\overline S=O(gR)\), the non-oracle term has
+mean \(O(g\sqrt R)\). The sum of optimum group costs has mean
+\(O(g)\), so the oracle term has mean
+\(O(g\rho(2R+1))\).
+The final visible start has mean size \(O(g)\). Taking the
+least-size history yields Proposition~\ref{prop:addition-to-sgp};
+the ensemble and all its explicit unary requests are polynomial
+in the original input length. If the oracle is randomized,
+take its conditional expectation at a fixed history before
+averaging over histories.
+
+Combining Propositions~\ref{prop:sgp-to-addition}
+and~\ref{prop:addition-to-sgp}, an improvement to
+\(o(R/\log(2+R))\) for ordinary SGP and an improvement to
+\(o(\ell/\log(2+\ell))\) for the unary simultaneous addition
+problem transfer to each other in the stated polynomial-time
+models. Indeed \(\sqrt R\log(2+R)=o(R/\log(2+R))\).
+The usual grouped-digit power construction already gives the
+arithmetic \(O(\ell/\log(2+\ell))\) approximation
+\cite{Yao1976}. No stronger general arithmetic approximation
+is asserted here.

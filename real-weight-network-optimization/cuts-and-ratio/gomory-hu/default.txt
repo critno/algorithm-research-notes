@@ -1,0 +1,31 @@
+== check_pivot.py ==
+seed 20261227 random 40
+small {'D_larger_than_C': 193, 'D_smaller_than_U': 410, 'balanced_pivots': 20926, 'enumerated_graphs': 729, 'pivots_with_ineligible_targets': 31, 'sampled_graphs': 40, 'targeted_17_graphs': 2, 'terminal_sets': 8258, 'zero_threshold': 719}
+path {'D_strict': 1, 'halves_with_cheap': 2, 'halves_with_uncovered_outside': 2, 'p_above': 3, 'p_below': 12, 'p_equal': 19, 'p_infinite': 3, 'paths': 7, 'survivors_total': 17730}
+PASS: finite pivot checks only
+== check_height.py ==
+seed 123461 random 200 {'connected_graphs': 4034, 'max_height': 5, 'passes': 33492, 'target_checks': 54942, 'multi_bucket_batches': 1944}
+analytic family: r 5 n 61 m 79 H >= 4 sum(p) >= 20
+analytic family: r 20 n 241 m 319 H >= 19 sum(p) >= 400
+analytic family: r 100 n 1201 m 1599 H >= 99 sum(p) >= 10000
+analytic family: r 500 n 6001 m 7999 H >= 499 sum(p) >= 250000
+PASS
+== check_sweep.py ==
+seed 7120206 cases 4416 random 320
+events sum(h-1) light_scans sum(d) sum(p) max(d) 12149 15334 37212 9196 1404 6
+cyclic-frontier r=5 6 10 40 35 60 9
+analytic only: r 16 N 113 guaranteed proxy-pair records at least 256
+analytic only: r 64 N 449 guaranteed proxy-pair records at least 4096
+analytic only: r 256 N 1793 guaranteed proxy-pair records at least 65536
+analytic only: r 1024 N 7169 guaranteed proxy-pair records at least 1048576
+PASS
+== check_cells.py ==
+seed 243 random 48 {'partitions': 19427, 'glued': 3080, 'oriented_edge_checks': 18500, 'strict_gain_over_row_test': 364}
+PASS
+== check_separation.py ==
+r 5 n 66 minimum forced size via zero rows 65 verified flow-cell bound 2
+r 12 n 150 minimum forced size via zero rows 149 verified flow-cell bound 2
+r 40 n 486 minimum forced size via zero rows 485 verified flow-cell bound 2
+r 100 n 1206 minimum forced size via zero rows 1205 verified flow-cell bound 2
+PASS
+All finite checks passed.

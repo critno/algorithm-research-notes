@@ -1,0 +1,607 @@
+\section{Algorithm and parameters}
+\label{sec:algorithm}
+
+We work on a word RAM with word size \(\Theta(\log n)\) and a ranked integer alphabet. All grammar rules in our construction are ordinary concatenations. A power is a convenient description of an intermediate request; it is not an extra operation in the output grammar.
+
+Let \(g\) be the minimum SLP size, measured by the total number of right-hand-side symbols, and let \(z\) be the size of the overlapping LZ77 factorization. Write
+\[
+ r=1+\left\lceil\log_2(n/z)\right\rceil,\qquad
+ R=1+\left\lceil\log_2(n/g)\right\rceil .
+\]
+The classical size comparisons \(z\le g=O(z(1+\log(n/z)))\) imply \(r=\Theta(R)\) for large \(r\) \cite{Charikar2005,Rytter2003}. We compute \(z\) in linear time using standard suffix-array/longest-previous-factor preprocessing. Neither \(g\) nor an optimal grammar is used by the algorithm.
+
+For sufficiently large absolute constants \(\tau_0,C_B,C_b\), and a small constant \(c>0\), say \(c=1/10\), with \(c<1/5\), define
+\[
+ \tau=\max\{\tau_0,\lfloor(2+r)^c\rfloor\},\quad
+ B=\lceil C_B\tau\rceil,\quad
+ b=\left\lceil\frac{C_b r}{\log_2(2+r)}\right\rceil .
+\]
+We will use
+\begin{equation}\label{eq:parameters}
+ B=\Theta(\tau),\qquad B^4=O(b),\qquad B^4\tau=O(b).
+\end{equation}
+These relations hold for sufficiently large \(r\); a fixed bounded range of \(r\) will be handled directly at constant scale.
+
+A \emph{macro stage} replaces the current word of token names by a shorter word of names. It has only three operations.
+\begin{enumerate}
+ \item Rank the length-\(\tau\) factors. Select a periodicity-aware synchronizing set by a weighted greedy priority rule.
+ \item Parse each gap between consecutive selected positions into either a short word or a canonical primitive power with at most two short fringes.
+ \item Compile distinct short-word requests by a forward-only prefix/suffix trie cut, and compile primitive powers by sorted exponent differences and a shared doubling table.
+\end{enumerate}
+We first use this very same parser at the constant scale \(\tau_0\), with uniform anchor weights, for \(L_0=O(\log(2+r))\) stages. This reduces the visible input by a sufficiently large polynomial in \(r\). We then run a polynomial number of actual candidate histories of the larger-scale macro parser, for \(b\) stages. Each history executes exactly one parse per stage. A deterministic cumulative selector chooses its priority order; the selector uses one local cost statistic and a global length statistic. We return the smallest resulting ordinary grammar.
+
+For clarity, the operations of the algorithm are summarized below. The auxiliary maps represent possible comparison-grammar endpoints, not actual rules of an optimal grammar.
+\begin{enumerate}
+ \item Compute \(z,r\) and initialize \(W=T\) and its grammar.
+ \item Repeat \(L_0\) constant-scale stages (stop if \(|W|\le z\) or \(|W|\) is tiny). Choose priorities with uniform anchor weights, parse gaps, compile short requests literally and powers by adjacent gaps.
+ \item Initialize \(M=\operatorname{poly}(r)\) identical candidate histories and endpoint maps.
+ \item For \(b\) main stages:
+ \begin{enumerate}
+  \item Refine the old endpoint-template partition and inherit cumulative products.
+  \item For each history, form the weighted anchor score from these products, choose priorities greedily, and choose the analytical trim \(D\).
+  \item Parse gaps, compile short words by the forward-only trie cut and powers by adjacent gaps, and update the visible word, endpoint maps and products.
+ \end{enumerate}
+ \item Append literal residual starts and return the least-size actual grammar.
+\end{enumerate}
+The uniformity of the comparison trims is important, but the offset \(D\) has no effect on the visible parse. It is chosen solely to update possible hidden endpoint trajectories. All actual grammar rules expand exactly to the old token substrings they replace. The rest of the paper bounds their total size and the time needed to choose them.
+
+\section{Anchors and exact weighted priority selection}
+\label{sec:anchors}
+
+We use the synchronizing-set construction of Kempa and Kociumaka \cite{KK19}. The following description records the precise ingredients used in our proof. All word intervals are half-open, and positions are numbered starting at zero.
+
+Let the current word be \(W\), of length \(m\). If \(m<2\tau\), use no real anchor and parse its single gap. Otherwise let \(a_j\) denote the exact equality class of \(W[j,j+\tau)\). Call a gram \emph{periodic} if its least period is at most \(\tau/3\); let \(Q\) be the set of these starts. Call a nonperiodic gram a \emph{boundary gram} if either its length-\(\tau-1\) prefix or its length-\(\tau-1\) suffix has least period at most \(\tau/3\). Let \(C\) be the boundary starts. Both predicates depend only on gram content.
+
+Exclude the periodic classes \(Q\) from priority comparisons. Give all boundary classes \(C\) priority over every remaining ordinary class, and fix any strict order of boundary classes, for example by exact rank. The order of ordinary classes is to be chosen. For a legal start \(0\le i\le m-2\tau\), make \(i\) an anchor if the minimum eligible class in the window of gram starts \([i,i+\tau]\) occurs at an eligible endpoint \(i\) or \(i+\tau\). If the window has no eligible class, it gives no anchor. Equal grams use the same priority.
+
+\begin{lemma}[Synchronizing density and local mean]\label{lem:anchor}
+The rule above depends only on \(W[i,i+2\tau)\), and for any strict ordinary-class order it satisfies the following density equivalence on legal intervals:
+\[
+ [a,a+\tau)\text{ contains no anchor}
+ \quad\Longleftrightarrow\quad
+ \operatorname{per}(W[a,a+3\tau-1))\le \tau/3.
+\]
+If ordinary classes are uniformly permuted, then for every fixed interval \(I\) of anchor starts,
+\begin{equation}\label{eq:anchormean}
+ \mathbb E A(I)\le C_0'(|I|/\tau+1),
+\end{equation}
+where \(A(I)\) is its anchor count and \(C_0'\) is absolute.
+\end{lemma}
+
+\begin{proof}
+The consistency and density equivalence are Construction 8.1 and Lemma 8.2 of \cite{KK19}. Their Lemma 8.8 proof also gives at most two boundary starts in every interval of length \(\lceil\tau/3\rceil\). If an anchor window meets \(C\), the anchor can be selected only when one of its endpoints belongs to \(C\). Such anchors therefore contribute \(O(|I|/\tau+1)\) in any interval, irrespective of the priority order.
+
+A window not meeting \(C\) is either entirely periodic or entirely nonperiodic (Fact 8.7 of \cite{KK19}). The former selects no anchor. In the latter, equal grams cannot occur at spacing at most \(\tau/3\), since otherwise their overlap gives a forbidden small period (Fact 8.3). Thus the window contains \(\Omega(\tau)\) distinct ordinary classes. Under a uniform permutation its first class is uniform among them, and at most two of these classes occur at endpoints. The selection probability is \(O(1/\tau)\). Summing proves \eqref{eq:anchormean}.
+\end{proof}
+
+The local mean bound is stronger than a global bound on the number of anchors. It is what will keep comparison-grammar boundaries inexpensive. We next show that choosing priorities for a weighted sum of anchor counts requires no random bits or seed enumeration.
+
+\begin{lemma}[Exact weighted priority choice]\label{lem:greedy}
+Given rational weights \(w_i\) on the anchor indicators \(A_i\), one can choose an ordinary-class order with
+\[
+ \sum_i w_i A_i\le \mathbb E_{\rm unif}\sum_i w_i A_i
+\]
+using \(O(m\tau)\) incidence updates, each involving a constant number of arithmetic operations.
+\end{lemma}
+
+\begin{proof}
+All windows meeting \(C\), or entirely in \(Q\), are already fixed. In each remaining window \(i\), let \(S_i\) be its distinct ordinary classes and \(E_i\subseteq S_i\) the one or two endpoint classes. As long as none of \(S_i\) has been ordered, its conditional expected indicator is \(|E_i|/|S_i|\). Once its first class is placed, its indicator is resolved forever.
+
+Maintain, for each remaining class \(a\), the score
+\[
+ \Delta(a)=\sum_{\substack{i\text{ unresolved}\\a\in S_i}}
+ w_i\left(\mathbf 1[a\in E_i]-\frac{|E_i|}{|S_i|}\right).
+\]
+Placing \(a\) next changes the conditional expected weighted sum by \(\Delta(a)\). Since the scores sum to zero, there is a class with \(\Delta(a)\le0\). Place it, resolve its incident unresolved windows, and withdraw each resolved window's contribution from every class of its \(S_i\). The conditional expectation never increases.
+
+Every window is resolved once and has \(O(\tau)\) distinct-class incidences. Initial scores and withdrawals therefore take \(O(m\tau)\) arithmetic updates; a list of remaining nonpositive scores is maintained by sign changes. Distinct classes within a window are de-duplicated. This gives the desired strict order.
+\end{proof}
+
+All comparison probabilities are explicitly known: fixed zeros or ones, or \(|E_i|/|S_i|\). Their prefix sums compute exact interval expectations. For variable \(\tau\) we may afford bounded-length scans and dense integer ranks taking \(m\operatorname{poly}(r)\) time after burn-in. For constant \(\tau_0\), exact gram ranks, periodicity predicates, and the incidence lists take \(O(m)\) time.
+
+\section{Parsing gaps into short words and powers}
+\label{sec:gaps}
+
+Add sentinels \(0,m\) to the anchors. Consider a gap \(G=[a,d)\) between successive positions. A gap of length at most \(C_G\tau\), for a sufficiently large absolute \(C_G\), becomes one ordinary token.
+
+For a longer gap, apply Lemma~\ref{lem:anchor} to the anchor-free windows starting at \(a+1,\ldots,d-3\tau\). Each corresponding length-\(3\tau-1\) factor has least period at most \(\tau/3\). Consecutive factors overlap in at least \(3\tau-2\) positions. The Fine--Wilf periodicity lemma implies that these least periods agree: their overlap has both periods and hence their greatest common divisor, and a long enough overlap contains a complete primitive period block. The smaller divisor would contradict primitivity. Thus the safe core
+\[
+ W[a+1,d-2\tau)
+\]
+has one primitive period \(p\le\tau/3\). This conservative choice also works at the sentinels, including a word with no real anchors.
+
+Let \(\beta\) be the lexicographically least cyclic rotation of a primitive length-\(p\) root in that core. Rotate to the first occurrence of this phase, and take the maximal aligned power \(\beta^k\) wholly inside the core. The adjustments at either end of the core have length less than \(p\). Consequently the two remaining fringes of \(G\) have length \(O(\tau)\).
+
+Choose \(C_G\) sufficiently large that every long gap has aligned core length \(kp\ge C_P\tau\), for a fixed large \(C_P\) specified in Section~\ref{sec:periodic}; its fringes have total length \(O(\tau)\). Emit its nonempty fringes and special name \((\text{stage},\beta,k)\). Thus the sole visible threshold is the gap length \(C_G\tau\), and \(B=C_B\tau\) bounds every short request. Each selected power has \(k\ge2\). This name stands for the ordinary-SLP expansion \(\beta^k\), constructed later. This parsing is determined by the exact gap word, and each gap emits at most three nonempty tokens. Ordinary names are interned by their exact words; power names by the displayed tuple. A name for a new power is fresh even if its grammar handle can reuse another handle.
+
+This proves the global length bound
+\begin{equation}\label{eq:visiblelength}
+ m'\le 3(1+A_{\rm all}),\qquad
+ \mathbb E m'\le O(m/\tau+1).
+\end{equation}
+All special bases \(\beta\) have length at most \(\tau/3\) and are short requests; the base request is indexed by the special name, using the first copy of \(\beta\) in its selected occurrence. The remaining ordinary requests also have length at most \(B\). The long-power compiler will use only ordinary concatenation rules.
+
+\section{Hidden comparison intervals and one cost statistic}
+\label{sec:intervals}
+
+Fix an optimum grammar and binarize its rules into \(O(g)\) variables and \(O(g)\) references. Remove unused variables and inline terminal and singleton alias children so that a nonstart variable has at most two child slots, each flush with the corresponding extreme of its word, and at most a constant number of explicit literals. A missing slot leaves an explicit exterior. This skeleton is used only for analysis.
+
+At the beginning of the main phase, after the constant-scale burn-in of Section~\ref{sec:runtime}, we have a residual grammar of \(O(g)\) variables and slots, with explicit count at most \(H_0=O(\log(2+r))\) per owner. Dead variables and singleton aliases may be normalized at this boundary. We use its fixed slots to describe all main-phase stages.
+
+\subsection{Uniform trims}
+
+Choose a common analytical integer \(D\in[\tau,2\tau]\). If a nonstart owner's old word occupies \([l,u)\), retain the interval from the first real anchor at least \(l+D\) to the last real anchor at most \(u-2\tau-D\). Retain nothing if either endpoint is missing or they are in the wrong order. The start retains the entire word.
+
+The contexts inspected by these searches lie inside the old owner. Equal occurrences of the same owner therefore retain equal words and identical token names. The two endpoint maps are monotone independently; retained children lie inside the retained parent, and no macro token crosses a retained endpoint because each is a gap boundary. A flush extreme child shares its corresponding endpoint search with its parent whenever both survive. A surviving nonstart interval strictly shortens in the number of old tokens (its left end moves by at least \(\tau\)); a dead interval never returns. These facts give a residual grammar with only the original live slots and a collection of explicit tokens.
+
+A removed child end consists of \(O(\tau)\) raw old positions adjoining its cutoff, and at most one extra anchor-free stretch. Such a stretch has at most three new tokens, regardless of its raw length. If a child dies, there is at most one real anchor between the two cutoffs; outside them are the two \(O(\tau)\) endpoint bands. In particular a long gap meeting a surviving child's removed margin in length \(\gg\tau\) is unique there and covers the margin except \(O(\tau)\) positions. A dead slot meets only \(O(1)\) long gaps.
+
+\subsection{A fixed inner-band estimate}
+
+Let \(s_X\) be the old explicit-token count of owner \(X\), whose new count is \(s'_X\). For a nonstart owner with original interval \([a,b)\) and slots \([a,d)\), \([e,b)\), the current endpoints are
+\[
+ [L(a),U(b)),\quad [L(a),U(d)),\quad [L(e),U(b)),
+\]
+where \(L,U\) are compositions of the lower and upper endpoint maps. A slot may be absent. The old explicit positions constitute the clipped central interval; the untrimmed start may have up to three explicit pieces.
+
+We need an upper estimate specified by the \emph{old} endpoints only. Consider the old left live slot \([l,d')\). The parent's new left endpoint equals the child's candidate left endpoint. Let \(u'\) be the candidate last anchor at most \(d'-2\tau-D\), with zero cap if absent. If the child survives, only its right removed margin can enter the new explicit word of the parent, within \([u',d')\). If the child dies, its candidate left endpoint is at least \(u'\), and any part the parent keeps also lies in \([u',d')\). Apart from \(u'\) itself, anchors of this contribution are in the fixed band \([d'-4\tau,d')\); this band does not use the far coordinate \(l\). Reflecting the argument, only the fixed band \([e',e'+2\tau)\) is needed for the right child \([e',r')\). Clip bands to legal anchor starts. Start is handled by both endpoint bands of each child.
+
+A constant number of additional gaps intersect band or explicit-piece boundaries. Since each gap gives at most three tokens, for a sufficiently large absolute constant \(C_W\) we obtain the deterministic upper surrogate
+\begin{equation}\label{eq:W}
+ s'_X\le W_X:= C_W+3\left(A(\text{old explicit pieces})+
+           \sum A(\text{fixed bands})\right).
+\end{equation}
+For a dead owner set \(W_X=0\). The same applies to a live nonstart with no slots and \(s_X\le4\tau\), which must die under the two cutoffs. The bands are determined before the choice of anchors or \(D\).
+
+Uniform ordinary priorities give
+\begin{equation}\label{eq:drift}
+ \mathbb E W_X\le C_1s_X/\tau+C_2
+\end{equation}
+by Lemma~\ref{lem:anchor}. Independently of the selection, every new explicit token meeting an old explicit position can be charged to a distinct such position, and the remaining tokens come from the \(O(\tau)\) bands or \(O(1)\) extra gaps. Therefore
+\begin{equation}\label{eq:upcap}
+ s'_X\le s_X+C_3\tau .
+\end{equation}
+After \(b\) stages, every explicit count is bounded by \(H=H_0+O(b\tau)\).
+
+\subsection{Combining the rare costs into one potential}
+
+For a nonstart owner let \(I=1\) if it is live, has one slot, and has positive explicit exterior, and let \(Z=1\) if it is live with zero slots. Put \(\ell=\mathbf 1[I=1\text{ or }Z=1]\) and
+\[
+ U_X=\ell s_X+C I ,
+\]
+for an absolute integer constant \(C\) chosen below. Set \(U_X=0\) for the start or a dead owner. A one-slot owner with zero exterior is flush on both sides of its child, and cannot regain positive exterior while the same child survives. Consequently a state can enter positive \(U_X\) from zero only at a slot-loss stage. There are at most two such losses per owner.
+For a positive-unary owner with \(s_X\le J\), where \(J\) is a fixed constant, let \(F_X(D)\) count the anchors between its two parent and child search cutoffs on the nonflush side. For a left exterior \([l,l+s_X)\) use \([l+D,l+s_X+D)\); for a right exterior \([u-s_X,u)\) use \((u-s_X-2\tau-D,u-2\tau-D]\). Otherwise put \(F_X(D)=0\). If the short positive-unary state persists, the two searches differ, so its failure indicator is at most \(F_X(D)\). Under a uniformly selected common \(D\), each anchor lies in at most \(s_X\) of the \(\tau+1\) shifted intervals. Applying \eqref{eq:anchormean} to their union of length at most \(\tau+J+O(1)\) gives
+\[
+ \mathbb E F_X(D)=O(J/\tau)
+\]
+on these short states. Define
+\[
+ Y_{\rm low,X}=\ell W_X+C\big(\mathbf 1[I=1,\ s_X>J]+F_X(D)\big).
+\]
+When \(\ell=1\), this bounds the new \(U_X\): its new explicit count is at most \(W_X\), and the extra \(C\) charge requires unary persistence. When \(\ell=0\), the surrogate is zero and any new positive \(U_X\) is a slot-loss entry \(E_X\), at most \(s'_X+C\). Thus \(U'_X\le Y_{\rm low,X}+E_X\) with \(E_X=0\) except entries.
+
+Choose \(C\ge24C_2\), \(J\ge24(C+C_2)\), then \(\tau_0\) sufficiently large so that \(C_1/\tau\le1/24\), the short-state failure mean is at most \(1/24\), and \(C_2\le s_X/24\) for \(s_X>4\tau\). For long unary states,
+\(\mathbb E Y_{\rm low,X}\le s_X/24+C_2+C\le s_X/12\);
+for short unary states it is at most
+\(s_X/24+C_2+C/24\le s_X/24+C/12\).
+A zero-slot state either dies deterministically or obeys the same first drift. Therefore
+\[
+ \mathbb E Y_{\rm low,X}\le U_X/12 .
+\]
+All expectations are under the comparison law of uniform ordinary priorities and independent uniform trim \(D\).
+
+Set \(\Lambda=B^2\). The one local potential and its upper test are
+\[
+ V_X=s_X+\Lambda U_X,\qquad Y_X=W_X+\Lambda Y_{\rm low,X}.
+\]
+They satisfy
+\begin{equation}\label{eq:potentialdrift}
+ V'_X\le Y_X+\Lambda E_X,\qquad
+ \mathbb E Y_X\le V_X/12+C_2.
+\end{equation}
+For every old state, \(0\le Y_X\le Q_*=O(\Lambda H)\) with an integer upper bound \(Q_*\). The test is an affine linear combination of anchor indicators with nonnegative coefficients, for each fixed \(D\). Its intervals are known from old-state data alone; averaging the last cutoff term over \(\tau+1\) shifts preserves that property. We will control this one test cumulatively, not its individual terms or its second moment.
+
+For later use we also record a pathwise rare-event estimate.
+
+\begin{lemma}[Maximum versus accumulated size]\label{lem:maxarea}
+Let \(A_X=\sum_{q=0}^b s_{q,X}\) and \(M_X=\max_{0\le q\le b}s_{q,X}\) along any actual history. Then
+\[
+ M_X=O\bigl(H_0+\tau+\sqrt{\tau A_X}\bigr).
+\]
+\end{lemma}
+\begin{proof}
+Use \eqref{eq:upcap}. If the maximum is not \(O(H_0+\tau)\), there must be \(\Omega(M_X/\tau)\) stages preceding its first occurrence, because the sequence starts at most \(H_0\). The most recent \(\lfloor M_X/(2C_3\tau)\rfloor\) such stages each have size at least \(M_X/2\). Hence \(A_X=\Omega(M_X^2/\tau)\).
+\end{proof}
+
+\section{Compiling short requests}
+\label{sec:dictionary}
+
+The visible algorithm sees a finite list of short requests, one for each distinct ordinary name and one primitive base request for each distinct power name. Every request has length at most \(B\), and its selected occurrence lies in one actual macro token. We need a bound on the number of \emph{ordinary RHS symbols}, not merely the number of requests.
+
+\begin{lemma}[Forward-only dictionary cut]\label{lem:dictionary}
+For \(m_q\) short requests of lengths \(L_i\le B\), choose parent-closed prefix and suffix trie node sets \(A,D\) (empty roots free). If \(p_i,q_i\) are the longest selected prefix and suffix lengths, there is a deterministic \(O(m_q B^2)\)-time 3-approximation for
+\[
+ F(A,D)=2(|A|+|D|)+\sum_i\max(0,L_i-p_i-q_i).
+\]
+\end{lemma}
+\begin{proof}
+Make a source \(s\), sink \(t\), a vertex for each nonempty trie node. Add \(s\to q\) of capacity 2 for each suffix node \(q\), infinite parent-to-child suffix edges, \(p\to t\) of capacity 2 for every prefix node \(p\), and infinite child-to-parent prefix edges. For every request position \(j\) add a unit cross edge from its suffix node of depth \(L_i-j+1\) to its prefix node of depth \(j\); keep parallel edges. Put selected prefix nodes on the source side and selected suffix nodes on the sink side. Infinite edges impose precisely parent closure, and unit crossing edges count uncovered positions. Thus finite cut cost equals \(F\).
+
+Initialize remaining capacity 2 at every nonempty node. Scan cross edges once. For \(q\to p\), if both endpoints have an ancestor (possibly themselves) with positive remaining capacity in their respective tries, decrement those two capacities and mark the cross edge saturated. Each marked edge sends a feasible unit of forward flow through the suffix ancestor, cross edge, and prefix ancestor. If \(T\) units are sent, \(T\le\min F\).
+
+Take reachability from \(s\) using only non-saturated forward edges, ignoring reverse edges. The sink is unreachable: otherwise some unsaturated cross edge still has positive-capacity ancestors at both ends, which were positive at its scan time and would have saturated it. The reachable cut crosses only saturated finite edges. Its source-side, sink-side, and cross-edge capacity sums are each at most \(T\), since each unit path uses exactly one edge of each family. Hence \(F\le3T\le3\min F\). Direct ancestor searches take \(O(B)\) per position; reachability is computed by a downward suffix-trie scan and upward prefix-trie scan from unsaturated reachable cross edges.
+\end{proof}
+
+Compile the selected nodes parent-before-child, using one ordinary append/prepend rule per node, and use the longest selected prefix and suffix in every request. If they overlap, shorten one by parent closure. The actual cost is at most \(F+2m_q\).
+
+\begin{lemma}[Short-word cost]\label{lem:shortcost}
+In the comparison grammar expand every old slot of length at most \(B\), retaining its definition for analysis. Let \(a_q\) count displayed literal positions and \(h_q\) count those outside their owner's new kept interval. The above compiler costs \(O(m_q+a_q+B^2h_q)\) RHS symbols.
+\end{lemma}
+\begin{proof}
+For the analysis, call a displayed literal position \emph{retained} if it lies in the final kept interval of its owner, and \emph{popped} otherwise. Let \(\mathcal A_-\) contain all nonempty words of length at most \(B\) ending at a popped displayed position of an owner; define \(\mathcal A_+\) by starting at such a position. Then \(|\mathcal A_-|+|\mathcal A_+|\le2Bh_q\).
+
+A suffix of length at most \(B\) of a displayed owner, whose last position is popped, belongs to \(\mathcal A_-\). Indeed, if its last position is in a long child, the entire suffix fits inside that child, and the endpoint is popped there as well by containment of the child's retained interval in the owner's retained interval. Descend along that child until reaching a displayed literal endpoint; the acyclic grammar ensures termination. The prefix version is symmetric.
+
+Now follow the selected occurrence of a request \(Q\) down any displayed slot containing it wholly, until reaching an owner \(X\) at which none does. A request cannot contain a whole long child, because its length is at most \(B\). Moreover \(Q\) is a subinterval of a single actual macro token, so it cannot cross an endpoint of any new retained interval. In particular, it is either entirely retained or entirely popped in \(X\), and every intersected long child at this stopping owner contributes a proper prefix or suffix all of whose positions are popped in that child. Indeed \(Q\) meets something outside that child, so if it contained a retained child position it would cross the retained endpoint.
+
+Split \(Q=P E S\) as follows. If it is retained in \(X\), then the encountered displayed literals form a contiguous retained center \(E\), possibly empty. The at most two remaining pieces are a child suffix in \(\mathcal A_-\) and a child prefix in \(\mathcal A_+\). If it is popped in \(X\), take \(E\) empty. Put its left-child suffix, if any, together with the subsequent displayed literal fragment in \(P\), anchored at the last such literal (or inherited through the child if the fragment is empty). A right prefix uses its popped starting anchor for \(S\). When only a right child is met, the literal fragment can instead be joined with that prefix and anchored at the first literal. A wholly literal request is anchored at either popped endpoint. There are at most two long children and no whole-long-child crossing, so this exhausts the cases.
+
+Hence \(P\) and \(S\) are respectively empty or in \(\mathcal A_-\) and \(\mathcal A_+\), and every position charged literally by \(E\) is retained. Any retained displayed position is charged at most once: in every occurrence of its owner the final token containing that relative coordinate has the same name, by uniform retention, and only one request is indexed by that name. This remains true of a primitive base request, because it uses a subinterval of its indexing power token. The total center charge is at most \(a_q\).
+
+As a comparison dictionary, select every used \(P\) and its prefix ancestors, and every used \(S\) and its suffix ancestors. Each of at most \(2Bh_q\) distinct anchored words adds at most \(B\) nodes, all in the actual request tries. The uncovered center contribution is at most \(a_q\). Thus \(\min F=O(h_qB^2+a_q)\), and Lemma~\ref{lem:dictionary} gives the claim. \end{proof}
+
+We state the population charge that this lemma will require. Put \(S=\sum_{q,X}s_{q,X}\) along one history. A slot strictly shortens while alive. Therefore the sum of the lengths at which it is substituted (length at most \(B\)) is at most \(B(B+1)/2\), so
+\[
+ \sum_q a_q=O(S+gB^2).
+\]
+The same substitutions create at most \(O(gB^2)\) possible popped anchors. Apart from them, the start never pops; an owner with both original slots still surviving at the end of this stage keeps all its old central explicit positions. All other popped explicit positions are from old low states, at most \(U_X\) each, or from a two-slot owner in a slot-loss stage, at most \(M_X\), and at most twice per owner. Hence, pathwise,
+\begin{equation}\label{eq:popped}
+ \sum_q h_q=O\left(gB^2+\sum_{q,X}U_{q,X}+\sum_X M_X\right).
+\end{equation}
+We will prove that the mean, over actual histories, of \(\sum V_X\) and of \(\Lambda\sum M_X\) is \(O(gb)\). In view of \(\Lambda=B^2\) and \eqref{eq:parameters}, this suffices for total ordinary short-word cost \(O(gb)\).
+Here we also use that every distinct new end name occurs explicitly in some owner: if it lies inside a retained reference, descend, until encountering an explicit occurrence. Thus \(\sum_q m_q\le\sum_{q,X}s'_{q,X}\).
+These observations do not assume anything about the power exponents.
+
+\section{Charging long periodic gaps}
+\label{sec:periodic}
+
+We now prove a pathwise bound for the ordinary compiler of all special names. This is the technically substantive distinction between an ordinary SLP and a run-length grammar: \(\beta^k\) must be realized by ordinary RHS-symbol cost, potentially for very large \(k\). The proof applies to any choices of anchor order and common trim offset, including the constant-scale burn-in.
+
+At every stage choose, for each distinct special power name, its earliest explicit creator in a fixed children-before-parents order of the residual grammar. Select an occurrence in a fixed actual representative occurrence of that owner. The raw intervals of all selected powers within a representative are disjoint. Let \(S=\sum_{q,X}s_{q,X}\) denote the old explicit-token sum over the considered stages, as above. All bounds in this section are pathwise in one history.
+
+\subsection{Long margins and their sources}
+
+\begin{lemma}[Common margin witness]\label{lem:margin}
+Fix a surviving old slot \(Y\) and a side. Let \(m_Y\) be its removed margin length, uniform over occurrences. If a selected power of primitive period \(p\le\tau/3\) meets this margin in length \(\ell\ge C_L\tau\), for a sufficiently large absolute \(C_L\), then
+\begin{equation}\label{eq:margin}
+ 0\le m_Y-\ell\le C_M\tau.
+\end{equation}
+All such long intersections have the same canonical primitive root \(\beta\) and share a positive integer baseline
+\[
+ b_Y=\left\lfloor\frac{m_Y-C_M\tau}{p}\right\rfloor ,
+ \qquad b_Yp\le\ell .
+\]
+\end{lemma}
+
+\begin{proof}
+For a left margin, anchors before the first anchor following the trim cutoff can occur only within the first \(D=O(\tau)\) positions. A gap with a long intersection cannot terminate in that small band, so it ends at the kept-start anchor, and begins before the old start or within the band. The power differs from its gap by \(O(\tau)\) fringes. The right margin is symmetric. This proves \eqref{eq:margin}, using the fact that a power outside the kept interval cannot cross its retained anchor boundary.
+
+Choose \(C_L>4C_M+10\). Every such intersection covers one common interior of the margin of length at least \(2\tau\), after omitting \(C_M\tau\) from either side. Two primitive periodic words of periods at most \(\tau/3\) overlapping on such a long factor have the same primitive cyclic root, by Fine--Wilf. The common canonical rotation \(\beta\) and period \(p\) therefore determine the claimed uniform baseline.
+\end{proof}
+
+We trace a margin to its source through the old owner graph. For a left margin use the owner's first live child (if any), and for a right margin its last live child. If the exterior on that side is empty and the child survives, the old and new corresponding endpoints coincide, so the margin length, long interior, and baseline are unchanged. Descend through such flush references. Stop in one of the following cases:
+\begin{itemize}
+\item the extreme slot disappears this stage;
+\item a positive old exterior is swallowed and the owner and its surviving extreme child now have equal kept endpoints;
+\item there is no live child, so the margin is wholly explicit;
+\item a positive exterior persists and the owner's and child's kept endpoints differ.
+\end{itemize}
+The first two are \emph{exceptional source events}. Each original slot disappears at most once, and a positive exterior that becomes flush cannot grow again while that extreme slot survives. There are at most two changes of extreme slot per owner. Thus exceptional source events total \(O(g)\).
+
+In the last case, a left owner kept-start preceding the child's kept-start is an anchor strictly before the child's lower cutoff. Hence the removed margin uses at most \(D=O(\tau)\) old child positions beyond the exterior. A right margin uses at most \(2\tau+D=O(\tau)\) such positions. In either nonexceptional case the source margin is of length at most its old explicit exterior plus \(O(\tau)\).
+
+Choose \(C_S\) sufficiently large. A nonexceptional baseline of raw length \(b_Yp\ge C_S\tau\) is at most twice its source explicit exterior by the preceding bound. Source identity (owner, side, stage) determines the base and baseline uniquely; unchanged flush chains give the same indexed witness group. Thus the sum of distinct used nonexceptional raw baselines at least \(C_S\tau\) is \(O(S)\), and their number is \(O(S/\tau)\); exceptional groups number \(O(g)\). No bound on small raw baselines is needed. Choose \(C_L\) larger than twice the raw offset error below, and \(C_P\) larger than \(4C_{\rm long}\), \(C_L+C_S\), and \(2C_S\).
+\subsection{Three classes of selected powers}
+
+Every selected special power \(\beta^k\), \(kp\ge C_P\tau\), falls into one of the following three classes.
+
+\paragraph{Class 1: exceptional powers.}
+If it meets any old slot that disappears in this stage, charge that loss. A dead slot meets only \(O(1)\) long gaps, so these powers total \(O(g)\).
+
+Also treat a selected power meeting two surviving old slots in long intersections as exceptional. It contains the entire central gap; its fresh name occurs in the new explicit word of the owner. No strict descendant contains that name in its kept new word, because any such descendant occurrence would have an earlier explicit creator. Nor can a later retained descendant acquire it in its token histories: parent material never enters a child. Meanwhile some token carrying the fresh name in its history remains in the owner's central gap as long as both slots survive.
+
+A second two-long-intersection event at that owner would contain this marked old token. Its current primitive root has length at most \(\tau/3\), and a long intersection with a surviving slot contains a full root copy. It would therefore contain the same marked old token name in a descendant word, a contradiction. There is at most one such event per owner. Class 1 has \(O(g)\) powers in total.
+
+\paragraph{Class 2: no long surviving-slot intersection.}
+All nonexceptional powers lying in the new explicit owner word meet only removed slot margins. If none of these intersections is long, then its raw length \(kp\) is at most the old explicit count inside it plus \(O(\tau)\). As \(kp\ge C_P\tau\), at least \(kp/2\) explicit positions lie in this selected interval. The selected intervals at each representative are disjoint. Thus Class 2 raw lengths sum to \(O(S)\), and their number is \(O(S/\tau)\).
+
+\paragraph{Class 3: one long surviving-slot intersection.}
+Every other selected power has exactly one long margin association, hence a baseline \(b_Y\) of Lemma~\ref{lem:margin}. Write
+\[
+ k=b_Y+\delta,\qquad
+ 0\le\delta p\le d_{\rm exp}+C'\tau,                            \tag{*}
+\]
+where \(d_{\rm exp}\) is the old explicit count inside the selected power. To see this, use \(b_Yp\le\ell\le kp\), \eqref{eq:margin}, the floor in the baseline definition, and the \(O(\tau)\) length of the other (short) slot intersection, all in raw-token units. The sum of \(d_{\rm exp}\) over selected powers is at most \(S\).
+For large raw offsets \(\delta p\ge C_L\tau\), the inequality gives \(\delta p\le2d_{\rm exp}\), hence total raw offsets \(O(S)\) and \(O(S/\tau)\) requests. A small raw offset \(\delta p<C_L\tau\) implies \(b_Yp\ge(C_P-C_L)\tau\ge C_S\tau\), so it belongs to one of \(O(g+S/\tau)\) large-raw-baseline or exceptional groups. A nonexceptional baseline \(b_Yp<C_S\tau\) necessarily has \(\delta p\ge \max(C_L,C_S)\tau\) and \(\delta\ge b_Y\).
+Over all stages, the selected exponents satisfy \(\sum k=O(n)\): an actual power of exponent \(k\) replaces at least \(k\) old positions by one name, saving at least \(k-1\) visible tokens. Charge one occurrence per distinct power and telescope the total contraction. Exceptional baseline groups can each be assigned to their first distinct request, so their baselines also sum to \(O(n)\).
+
+\section{Shared doubling tables from local contexts}
+\label{sec:tables}
+
+\begin{lemma}[Table charge]\label{lem:table}
+For each stage and canonical primitive base \(\beta\) with special requests, put \(M_\beta=\max k\). The shared doubling tables have total ordinary RHS-symbol cost
+\[
+ O\left(g\log(2+\tau)+S\frac{\log(2+\tau)}{\tau}\right).
+\]
+\end{lemma}
+
+\begin{proof}
+Fix the selected occurrence of \(\beta^{M_\beta}\). Decompose its raw old interval in the residual derivation grammar as follows. Descend through any child wholly containing the interval; at the first split follow at most two partial-child paths. Along these paths take fully covered child slots and explicit positions. Stop a partial fragment when its covered length is below \(2\tau\), charging it as \(O(\tau)\) raw positions; at most two such terminal fragments occur. Each path is acyclic.
+
+A fully covered variable of length at least \(2\tau\) is a long pure \(\beta\)-factor. Its word determines a unique primitive cyclic root, because it is a long factor of \(\beta^\infty\) with \(p\le\tau/3\), by Fine--Wilf. All its occurrences retain the same word, and this entire occurrence lies inside one macro gap. It must disappear in this stage, since no two interior anchors can retain a nonempty word. The same is true of every wholly covered slot. Include recursively the long pure descendants, terminating on short fully covered slots (length below \(2\tau\)).
+
+We use a local context to charge old symbols across \emph{different} bases. For a counted explicit old position \(x\) in a covered fragment \(J\) of length at least \(2\tau\), at least one of its length-\(\tau\) contexts, starting or ending at \(x\), fits wholly inside \(J\). That context determines \(\beta\) uniquely, since its period is at most \(\tau/3\), and a smaller primitive period would contradict the primitive root on a sufficiently long overlap. At the same time the context is determined by the fixed triple (owner type, old relative position, orientation), independently of its occurrence. The position can therefore be charged to at most two different bases in a stage. For a short nonempty fully covered slot, use the same argument at its first raw position \emph{in the parent fragment}. Charge \(O(\tau)\) to that incidence; it disappears and is counted for at most two bases. This argument works for internal fragments as well as endpoints, and within long pure variables by taking their whole old word as the fragment.
+
+Let \(A_\beta\) collect these distinct explicit positions and the \(O(\tau)\) charges of the corresponding short slots, \(d_\beta\) the long pure variable types, and \(e_\beta\) all old reference incidences pointing to them. We have, over bases and stages,
+\[
+ \sum_\beta A_\beta=O(S+g\tau),\qquad
+ \sum_\beta d_\beta=O(g),\qquad
+ \sum_\beta e_\beta=O(g).
+\]
+The last two follow from disappearance and unique primitive root. Expanding a long pure value in the child-before-parent order, at most two references per rule give length at most \(A_\beta\,2^{d_\beta}\). The initial descent and remaining partial paths have no repeated types individually, so the selected interval uses only \(O(e_\beta)\) fully covered long slots, \(O(A_\beta)\) other positions, and \(O(\tau)\) terminal-fragment positions. Thus
+\begin{equation}\label{eq:long-table}
+ M_\beta|\beta|\le C(A_\beta+\tau)(1+e_\beta)2^{d_\beta}.
+\end{equation}
+A doubling table costs \(O(\log M_\beta)\). There are \(O(g+S/\tau)\) table groups: choose one request per group; Class 1 contributes \(O(g)\), Class 2 and large raw offsets \(O(S/\tau)\), and small raw offsets map to distinct large-baseline witness groups. In \eqref{eq:long-table}, for \(A_\beta<\tau\) charge \(O(\log(2+\tau))\) to its group; otherwise \(\log(A_\beta+\tau)=O(A_\beta\log(2+\tau)/\tau)\). Summing logs with the previous charges gives the claimed bound.
+\end{proof}
+
+\section{Ordinary power rules from adjacent exponent differences}
+\label{sec:powers}
+
+For a fixed stage and base, sort its distinct required exponents
+\(0=k_0<k_1<\cdots<k_s\), and let \(d_i=k_i-k_{i-1}>0\).
+Build the doubling table up to \(k_s\). Construct \(\beta^{d_i}\)
+and concatenate to the previously obtained power (use just the gap
+handle for \(i=1\)). The following grouped-digit construction gives the
+desired gap cost.
+
+Write a positive integer \(d\) in radix \(2^h\), where \(L\) is its
+binary length and \(h=\max(1,\lfloor\log_2 L/2\rfloor)\).
+Bucket its nonzero radix digits by their value \(v\). For each bucket
+concatenate the doubling-table powers \(\beta^{2^{hj}}\) over positions
+\(j\) in that bucket, then raise their product to \(v\) by ordinary
+binary powering. Concatenate all bucket products. All factors are
+powers of the same base, so regrouping is exact. Its cost is
+\[
+ O\left(L/h+2^h(h+1)\right) = O(\phi(d)),\qquad
+ \phi(x)=1+\frac{\log(1+x)}{\log(2+\log(1+x))}.
+\]
+The actual compiler always does this for the adjacent gaps; it needs no
+witness partition or expensive choice of a direct versus incremental
+rule.
+
+\begin{lemma}[Power cost]\label{lem:powers}
+Across the considered stages, the total ordinary RHS-symbol cost of the power compiler (beyond base requests) is
+\begin{equation}\label{eq:power-cost}
+ O\left(g\left(1+\frac{R}{\log(2+R)}\right)+S+g\tau\right).
+\end{equation}
+\end{lemma}
+\begin{proof}
+Apply the three classes of Section~\ref{sec:periodic}. The actual gap for each requested exponent \(k\) is at most \(k\). Class 1 has \(O(g)\) exponents summing to \(O(n)\), and by concavity of \(\log(1+x)\), their log sum is \(O(gR)\). Split at logarithm \(\sqrt R\); the small terms have total \(O(g\sqrt R)\), and each big term's denominator is \(\Omega(\log(2+R))\). Their \(\phi\)-cost is therefore \(O(g(1+R/\log(2+R)))\). Class 2 raw lengths sum to \(O(S)\), hence their exponent costs do also.
+
+For Class 3, analyze each witness group \((\text{stage},\beta,b_Y)\) separately, ordering its own exponents \(b_Y+\delta_j\) by offset. Different groups may interleave in the real sorted list. The first gap is at most \(b_Y+\delta_1\), with cost \(O(\phi(b_Y)+1+\log(1+\delta_1))\). Later actual predecessor gaps are at most \(\delta_j-\delta_{j-1}\), because the actual predecessor is no earlier than the preceding request of the witness group. Thus there is no interleaving error.
+
+Exceptional baselines have \(O(g)\) groups and sum \(O(n)\), so their first costs have the Class 1 bound. Nonexceptional baselines \(b_Yp\ge C_S\tau\) sum in raw units to \(O(S)\), hence their first costs do also. Smaller nonexceptional baselines satisfy \(\delta\ge b_Y\) and are absorbed into the first large offset.
+Large raw offsets sum to \(O(S)\), paying their cost \(O(\delta)\le O(\delta p)\). Small raw offsets are an initial sublist in each witness group; their successive actual gaps telescope to at most \(C_L\tau/p\), plus one first-offset charge \(O(1+\log(1+\delta))=O(\tau)\). There are \(O(g+S/\tau)\) such groups, hence their cost \(O(g\tau+S)\). Adding Lemma~\ref{lem:table} gives \eqref{eq:power-cost}.
+\end{proof}
+
+For later time bounds, the gaps of each group sum to its maximum requested exponent and the maxima summed over groups are at most the sum of selected exponents. The whole ordinary power compiler can spend \(O(d)\) time on a gap of length \(d\) and still take \(O(n)\) time over a complete actual history (or the residual input length after burn-in). No expanded power is ever materialized.
+
+\section{Cumulative deterministic selection}
+\label{sec:selector}
+
+We now choose actual priorities and trims so that the aggregate bounds needed in Sections~\ref{sec:dictionary}--\ref{sec:powers} hold. The only local test is \(Y_X\) of Section~\ref{sec:intervals}. The global statistic is the length upper bound \(3(1+A_{\rm all})\). In particular, we do not select based on hypothetical final endpoint maps or enumerate candidate priority orders.
+
+\subsection{A finite set of endpoint templates}
+
+Let \(n'\) be the visible length at the beginning of the main phase. Every nonstart owner of the normalized comparison grammar can be represented by an initial central gap \([d,e)\) of length at most \(H_0\), two original outer endpoints \(a\le d\le e\le u\), and tags for initially missing slots. The original parent and slots are \([a,u),[a,d),[e,u)\). An initially missing left slot has \(a=d\); an initially missing right slot has \(e=u\). A present slot is nonempty. There are \(O(n'(H_0+1))\) possible central gaps. The actual optimum is unknown, so the algorithm considers all such template coordinates grouped as follows.
+
+For each actual history and stage, the current maps \(L,U\) send any initial lower/upper endpoint separately to the chosen kept boundary in the current token word, capping missing lower/upper endpoints at word end/start. They are monotone, and empty pairs never become nonempty. Passing from one stage to the next can increase the width \(L(x)-U(x)\) of a cut by only \(O(\tau)\) in \emph{new token indices}: the shifts move over \(O(\tau)\) raw positions, and any additional anchorless gap produces at most three tokens. The same argument for the two ends of the central gap gives
+\[
+ 0\le L(e)-U(d)\le H_0+O(b\tau)=O(H).
+\]
+Thus for a fixed central gap a left outer endpoint is either \emph{far}, meaning \(L(a)<U(d)\) (its original slot is still live), or its exact current value lies in the short interval \([U(d),L(e)]\). The right endpoint has the symmetric classification. Ordered initial endpoint coordinates and monotonicity exclude all other cases. The far coordinate is irrelevant to the explicit count, which is given by the central interval clipped by the two endpoint classes. The slot tags decide which children are still live. Crucially, the inner-band estimate of Section~\ref{sec:intervals} also makes the entire surrogate \(Y_X\) constant on each such class: the old explicit interval, fixed inner bands, low-state tags, and the short-unary cutoff interval are specified by the current classes, not the far ends.
+
+Within one history there are \(O(H)\) breakpoint classes per side, because \(L,U\) are monotone. We construct their inverse breakpoint arrays once per history and stage by scanning the maps. This allows extraction of the \(O(H)\) relevant threshold preimages for each central gap without scanning the whole word for each gap.
+
+The start is a separate concrete template type. Its initial exterior margins and central gap are all of length at most \(H_0\). Enumerate two-slot possibilities by the central gap (length at most \(H_0\)) and the prefix and suffix lengths (also at most \(H_0\)), in \(O(n'(H_0+1)^3)\) candidates. For one slot only its two exterior lengths are needed, and for zero slots the single candidate suffices. Its current word is the entire visible word and its child coordinates follow \(L,U\), so its fixed bands on both child ends are known.
+
+The algorithm maintains a common partition from the accumulated overlay of all old-state class breakpoints of the actual histories used so far. At a new stage refine the old partition by the current maps of its \(M\) histories. Each central gap has at most \(O(MbH)\) breakpoints per side over the entire run. Taking their Cartesian product and the constant number of slot tags gives at most
+\begin{equation}\label{eq:templatecount}
+ P=n'\operatorname{poly}(r)
+\end{equation}
+template classes at any stage. Breakpoints are only from \emph{actual} current/past maps. No priority or trim candidates are used in grouping. Each old class is divided into at most \((O(MH)+1)^2=\operatorname{poly}(r)\) new subclasses per refinement.
+
+We will later bound the total error for actual optimum owners by counting exceptional classes. Choose one occurrence of every normalized comparison owner in the initial residual derivation tree. For a two-slot owner use the cut at its first slot's end; for a one-slot owner use the cut adjoining its explicit exterior; for a zero-slot nonstart use an internal literal cut. Singleton aliases have been removed. These are distinct interior cuts across the chosen occurrences: disjoint occurrences have disjoint interior cuts, and a descendant lies in a single operand interval whereas its ancestor's cut is at an operand boundary. For each original slot-tag type, the key \([d,e)\) fixes this cut (for zero slots, choose the first internal literal cut). Hence a template class corresponds to at most a constant number of actual chosen owners, and the start is separate. This injection is with respect to the initial coordinates and remains valid after every refinement.
+
+\subsection{One persistent product}
+
+For fixed initial template \(j\), history \(i\), and stage \(q\), write \(Y_{qij}\) for its actual surrogate and \(\mu_{qij}\) for the exact comparison expectation given the current old state. Use the same test bound \(Q_*=O(\Lambda H)\) for all of these. Put
+\[
+ F_{qij}=1+\frac{Y_{qij}-\mu_{qij}}{2Q_*},\qquad
+ P_j=\prod_{\substack{q\text{ completed}\\i=1,\ldots,M}}F_{qij}.
+\]
+Each factor is positive, at least \(1/2\), and has conditional expectation one. All factors previously computed for a template are kept across stages. The product is constant on each accumulated class, since all previous class distinctions are retained. On refining one class we copy its old product into each new subclass. The total sum of products can thus increase at refinement by at most \(\operatorname{poly}(r)\). There is no summation over the full set of all possible outer-endpoint tuples.
+
+At a stage after refinement put \(P_{\rm sum}=\sum_j P_j>0\). In fact there is no need to keep one precise product for every possible tuple, only the constant value per listed class. Add to this sum the global next-length surrogate mean, with coefficient
+\[
+ \lambda=\frac{P_{\rm sum}}{\eta\,\overline m},
+\]
+where \(\overline m\ge1\) is the current mean visible length and \(\eta=1/\tau^2\) (or any sufficiently small inverse-polynomial rational). The word is nonempty; a tiny word with no anchors simply becomes one ordinary gap. Initially the sum of the local products has comparison expectation \(P_{\rm sum}\), since new stage factors are averaged independently across histories.
+
+Fix the histories sequentially. With earlier histories fixed and later ones still averaged, the conditional score for this history is an affine nonnegative weighted sum of its \(Y_X\) and the global anchor count: each previous product and each other fixed factor is a positive coefficient. In particular we can compute this score using only the listed classes, not the hidden grammar. For each class, \(\mu_{qij}\) is obtained from prefix sums of the exact anchor probabilities of Section~\ref{sec:anchors} (averaging the one short-unary cutoff term over \(D\)). Average the \emph{new score} over \(D\). It is now a constant plus \(\sum_i w_i A_i\). Aggregate the fixed-band and explicit-piece contributions, and at most \(\tau+1\) shifted cutoff contributions per test, by weighted difference arrays on the visible coordinates. Lemma~\ref{lem:greedy} chooses an ordinary-class order whose weighted score is no more than the comparison expectation. Fix this order and choose the best of the \(\tau+1\) values of \(D\) for the actual weighted score. Execute this one macro parse, update its maps, and its factors. This does not increase conditional expectation. Continue with the next history.
+
+After fixing all histories, write \(P'_{\rm sum}\) for the new sum of products and \(\overline Y_{\rm len}\) for the mean global length surrogate. The conditional-expectation argument gives
+\[
+ P'_{\rm sum}+\lambda\overline Y_{\rm len}
+ \le P_{\rm sum}+\lambda\mathbb E_{\rm comp}Y_{\rm len}.
+\]
+Since both left terms are nonnegative,
+\begin{equation}\label{eq:selectorlength}
+ \overline m'\le \overline Y_{\rm len}
+ \le \mathbb E_{\rm comp}Y_{\rm len}+\eta\overline m
+ = O(\overline m/\tau+1).
+\end{equation}
+The sum of products grows in this stage by at most \(1+O(1/\eta)=\operatorname{poly}(r)\), using \(\overline m\ge1\). The \(b=O(r/\log(2+r))\) stages, including their refinements, therefore give the bound
+\begin{equation}\label{eq:sumprod}
+ \sum_j P_j\ \le\ n'\operatorname{poly}(r)\,2^{C_5r}
+\end{equation}
+after the final stage, for a fixed absolute \(C_5\) (for sufficiently large \(r\)). The elementary polynomial refinement inflation is the reason that one may keep cumulative products, rather than resetting them at every stage.
+
+\subsection{Cumulative deviation bound}
+
+For \(0\le Y,\mu\le Q_*\), put \(x=Y/(2Q_*)\) and \(u=\mu/(2Q_*)\). Both lie in \([0,1/2]\). Then
+\[
+ \log(1+x-u)
+ =\log(1-u)+\log\left(1+\frac{x}{1-u}\right)
+ \ge -2u+\frac23x
+ =\frac{Y-3\mu}{3Q_*}.
+\]
+Changing the absolute constant if using base-two logarithms has no consequence. A class violating
+\begin{equation}\label{eq:cumulative}
+ \sum_{q=0}^{b-1}\overline Y_{qj}
+ \le 3\sum_{q=0}^{b-1}\overline\mu_{qj}+b
+\end{equation}
+therefore has final product at least \(\exp(Mb/(3Q_*))\), where bars average over the actual histories.
+
+Choose
+\[
+ M=\left\lceil C_6 rQ_*/b\right\rceil=O(r\Lambda\tau)
+\]
+for sufficiently large fixed \(C_6\). Since \(n'/z\le2^r\), the product threshold and \eqref{eq:sumprod} imply at most \(z/\operatorname{poly}(r)\) violating classes, with as large a fixed polynomial slack as needed. The refinement bound's logarithm involves \(\log M=O(\log r)+\log C_6\), so choosing a large fixed \(C_6\) and, if necessary, a larger bounded-\(r\) cutoff is sufficient. The actual comparison owners are covered by these classes with the interior-cut injection above. Each owner has cumulative surrogate at most \(bQ_*\); all violating classes thus cause total additive error \(O(g)\). The additive \(b\) in \eqref{eq:cumulative} for the other owners sums to \(O(gb)\).
+
+Consequently, summing over all stages and actual comparison owners, averaged across the actual histories, gives
+\begin{equation}\label{eq:alltest}
+ \sum_{q,X}\overline Y_{q,X}
+ \le3\sum_{q,X}\overline\mu_{q,X}+O(gb).
+\end{equation}
+This is an aggregate deviation bound for the complete run, not a per-stage concentration assertion. It is exactly what our amortized size proof needs.
+
+All arithmetic in this selector is exact. Gram-window probabilities have common denominator dividing \((\tau+1)!\); trimming averages add a factor \(\tau+1\). Every \(F_{qij}\) hence has a denominator on the same fixed grid, dividing \(2Q_*(\tau+1)!(\tau+1)\). At any fixed stage/history prefix all products can be represented with a common denominator that is a power of this grid. Their bit lengths are polynomial in \(r\) over the \(Mb\) factors. Summing the listed terms adds only \(O(\log n)\) bits, and the one global coefficient has the same polynomial word complexity. In particular, no denominator product over distinct class-specific expected values is necessary. On a \(\Theta(\log n)\)-bit word RAM each exact arithmetic update takes \(\operatorname{poly}(r)\) operations.
+
+\section{Total grammar size}
+\label{sec:size}
+
+We now use the tests to bound the actual average grammar size. All sums in this section over owners and stages are averaged over the actual histories. Let
+\[
+ \mathcal V=\sum_{q=0}^{b}\sum_X\overline V_{q,X},\qquad
+ \mathcal S=\sum_{q=0}^{b}\sum_X\overline s_{q,X}.
+\]
+In particular, \(\mathcal S\le\mathcal V\). Lemma~\ref{lem:maxarea} and Cauchy--Schwarz over the \(O(g)\) owners and actual histories give
+\begin{equation}\label{eq:maxsum}
+ \sum_X\overline M_X
+ \le O\bigl(g(H_0+\tau)+\sqrt{g\tau\mathcal S}\bigr).
+\end{equation}
+This estimate uses the pathwise upward cap, not an assumed square-moment bound.
+
+By \eqref{eq:potentialdrift}, \eqref{eq:alltest}, and the initial values \(O(g\Lambda(H_0+1))\), we have
+\[
+ \mathcal V\le \tfrac14\mathcal V
+      +O(gb+g\Lambda(H_0+1))+\Lambda\sum_{q,X}\overline E_{q,X}.
+\]
+Every positive entry is a slot loss, at most twice per owner, with entry at most \(M_X+C\). By \eqref{eq:maxsum},
+\[
+ \Lambda\sum_{q,X}\overline E_{q,X}
+ \le O\bigl(g\Lambda(H_0+\tau+C)
+           +\Lambda\sqrt{g\tau\mathcal V}\bigr).
+\]
+The last square-root term, including its absolute constant, is at most
+\(\tfrac14\mathcal V+O(g\Lambda^2\tau)\) by the elementary inequality
+\(2xy\le x^2+y^2\) with rescaled \(x,y\).
+Recall from \eqref{eq:parameters} that \(\Lambda=B^2\),
+\(\Lambda^2\tau=O(b)\), and
+\(\Lambda(H_0+\tau+C)=O(b)\) when \(H_0=O(\log(2+r))\).
+Absorbing the two quarter-size terms gives
+\begin{equation}\label{eq:Vbound}
+ \mathcal V=O(gb).
+\end{equation}
+This simultaneously proves \(\mathcal S=O(gb)\) and
+\(\Lambda\sum_{q,X}\overline U_{q,X}=O(gb)\).
+Using \eqref{eq:maxsum} again also gives
+\(\Lambda\sum_X\overline M_X=O(gb)\).
+The large dictionary penalty was built directly into \(V_X\), which is why only a single local test was needed.
+
+Now apply the short-word estimate of Lemma~\ref{lem:shortcost}.
+Its request and displayed-position sums are \(O(gb)\) in mean.
+Equation~\eqref{eq:popped}, multiplied by \(\Lambda\), is \(O(gb+gB^4)=O(gb)\) by \eqref{eq:Vbound}. Thus ordinary short-word compilation costs \(O(gb)\) in mean. For the long powers, Lemma~\ref{lem:powers} with mean \(S=O(gb)\) and \(\tau=O(b)\) gives \(O(g(1+R/\log(2+R))+gb+g\tau)=O(gb)\). All emitted rules are ordinary concatenations.
+
+Finally, the geometric contraction \eqref{eq:selectorlength} over \(b\) stages leaves mean visible length \(O(g)\): its initial length is at most \(n\), the ratio \(r\) measures \(\log(n/z)\), and \(C_b\) can be chosen so that \((C/\tau)^b n=O(z)\), while the additive constant remains bounded. The literal residual starts thus add \(O(g)\) mean size. Returning the smallest actual grammar gives an ordinary SLP of size \(O(gb)\), beyond burn-in. This establishes the claimed main-phase approximation without requiring a single-history bound.
+
+\section{Fixed-scale burn-in and running time}
+\label{sec:runtime}
+
+The burn-in uses the same parser as the main phase, at the constant scale \(\tau=\tau_0\), with \(B=\lceil C_B\tau_0\rceil\) also constant. Give all legal anchors weight one. Lemma~\ref{lem:greedy} yields at most the uniform comparison total, so \eqref{eq:visiblelength} gives \(m'\le C m/\tau_0+C'\). Choose \(\tau_0\) sufficiently large for this to be at most \(m/2\) above a fixed tiny threshold. At or below that threshold, or when \(m\le z\), a literal residual start suffices.
+
+Use the original binarized comparison grammar (constant explicit count per variable) and analytical \(D=\tau_0\) throughout this phase. For \(L\) such stages, the pathwise cap \eqref{eq:upcap} gives \(S=O(g(L+1)^2)\), counting both old and new explicit sizes over the stages. Since \(B\) is constant, simply spell each distinct ordinary word and base request literally. Its total cost is \(O(g(L+1)^2)\), because every distinct new name has an explicit occurrence in some residual representative. All periodic source, shared-table, and exponent-gap arguments of Sections~\ref{sec:periodic}--\ref{sec:powers} are pathwise and hold unchanged with this fixed sufficiently large scale. In particular the ordinary power cost is
+\[
+ O\left(g\left(1+\frac R{\log(2+R)}\right)+S\right)
+ =O\left(g\frac R{\log(2+R)}+g(L+1)^2\right).
+\]
+This handles arbitrarily huge input powers; no hidden exponential literal expansion is made.
+
+For large \(r\), take \(L=L_0=\lceil D_{\rm burn}\log_2(2+r)\rceil\)
+with a large fixed \(D_{\rm burn}\). The burn-in total size is
+\(O(gR/\log(2+R)+g\log^2(2+r))=O(gR/\log(2+R))\).
+If it does not finish early, the residual word has length
+\(n'\le n/(2+r)^{D_{\rm burn}}\). Its comparison grammar has
+at most the original \(O(g)\) live variables/slots and
+\(H_0=O(\log(2+r))\) explicit size per owner. Normalize dead
+variables, inline singleton literal children (at most two per
+owner), and bypass aliases whose words are a sole flush child.
+These are analysis-only operations, preserving the size cap
+and extreme flush properties. In particular the new initial
+residual derivation tree meets all the assumptions of
+Section~\ref{sec:intervals}. If \(r\) is in a fixed bounded
+range, instead use this same constant-scale parser for \(O(r)\)
+stages until at most \(z\) visible positions or tiny. Its
+pathwise size bound \(O(gr^2+gR/\log(2+R))=O(g)\) proves the
+required bounded-\(r\) result without a separate approximation
+algorithm.
+
+The constant-scale actual work is \(O(m)\) per stage: exact
+fixed-length tuple ranks by constant-pass radix sorting of current
+dense ranks; short period and cyclic-rotation tests by constant-length
+scans; greedy-window lists of constant size and fixed-denominator
+scores of \(O(\log n)\) bits. Long gaps need only their short
+period root and endpoints to find the canonical aligned power; even
+checking their whole core is linear with fixed period bound. Ordinary
+short words have constant length. Sort power requests by dense
+base rank and exponent \(\le m\), and use the construction time of
+Section~\ref{sec:powers}. The geometric shrink yields \(O(n)\)
+total burn-in work.
+
+In the main phase, \(\tau,B,b,M\), all template dimensions, and the
+number of histories are polynomial in \(r\). Exact gram ranks and
+periodicity predicates can be found by bounded-length tuple ranking
+and scans; interval-score arithmetic, greedy incidence updates,
+and ordinary word/gap naming take \(m\operatorname{poly}(r)\)
+time. The forward-cut dictionary takes polynomial-in-\(B\) work; its tries inspect only the selected request
+words, whose total raw lengths are at most the current visible
+length (up to a fixed constant). There is no sorting factor
+\(\log n\): keys are dense local ranks and bounded-length tuples.
+Power construction costs \(O(\sum k)\), at most \(O(n')\) over
+all postburn stages of one actual history, by contraction.
+The cumulative template lists, endpoint maps, refinement,
+and exact score arithmetic consume \(n'\operatorname{poly}(r)\)
+time altogether. All polynomial factors have a fixed degree
+independent of the burn-in constant \(D_{\rm burn}\), which only
+changes the absolute constant in \(H_0=O(\log(2+r))\).
+Take \(D_{\rm burn}\) larger than that degree. Then all postburn
+work is \(O(n)\). Exact initial overlapping LZ77 count is linear
+on the ranked word RAM via standard suffix-array and LPF
+constructions \cite{KSB2006,CrochemoreIlie2008}.
+
+Combining Section~\ref{sec:size} with burn-in proves
+Theorem~\ref{thm:main}. Every output rule is an ordinary
+SLP concatenation, and the returned grammar always reconstructs
+the exact input string.

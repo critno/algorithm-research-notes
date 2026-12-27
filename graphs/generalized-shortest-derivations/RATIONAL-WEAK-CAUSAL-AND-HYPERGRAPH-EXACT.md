@@ -1,0 +1,27 @@
+﻿# Exact strongest arithmetic-count version for explicit rational piecewise-linear rules
+
+**Corollary of the weak-causal approximation theorem.** Assume its weak monotonicity, nonnegative labels, weak causality and subhomogeneity. In addition, each rule is supplied as a constant-size expression using nonnegative rational constants, min, max, addition and multiplication by a nonnegative rational constant, with all inputs explicitly represented as rational numerator/denominator pairs. Fixed source labels are explicit nonnegative rational numbers.
+
+Then the exact simultaneous shortest finite derivation labels and a compact optimum witness DAG are computable deterministically in
+
+    O((n+m) log^{2/3}(n+2))
+
+rational arithmetic operations/comparisons, with polynomially bounded intermediate bit lengths. Thus this is a strongly polynomial arithmetic-count algorithm for this rational-input class, even though the real-input theorem above was only approximate. It includes min-max-plus rules with arbitrary nonnegative rational transition costs. This is NOT a same-time ordinary word-RAM result: intermediate rationals can have many words. It does NOT extend to an opaque arbitrary-real oracle whose denominators are not supplied.
+
+Proof. Let D>=1 be the product of all denominators in the input, including source labels and coefficients. Compute D with O(n+m) multiplications; its bit length is at most the total input length. Let c0 be an absolute bound on the number of scalar-multiplication/addition gates per rule (enlarge it if needed for expression depth). A value of a derivation of depth ell has denominator dividing D^{1+c0 ell}: prove this by induction, using that sums of numbers with denominators dividing a common power of D have denominator dividing that power, min/max select an argument, and each multiplication by a supplied scalar introduces at most one additional factor D. Constants divide D. Consequently every original finite optimum d(v) (depth <=n by branch repetition removal) lies on the rational lattice delta Z, where delta=D^{-(1+c0 n)}.
+
+The original witness recovered from the strict perturbed optimal rule DAG, after evaluating original rules and restoring the zero-valued proof DAG, also has derivation depth <=n in original rules. In fact every chosen perturbed rule points to nodes strictly lower in key; zero-original vertices point only to earlier zero-original vertices in the Horn proof. Substituting zero tails cannot create a cycle. Identity-copy nodes do not count as original rules. Therefore every recovered actual label p(v) lies on the *same* lattice delta Z.
+
+Get a crude finite upper bound M on all finite original optima without solving the problem: let H>=2 bound every source label and rational constant/coefficient in the input. For an expression with c0 gates on arguments of magnitude at most X>=1, a bound on the result is K X for K=(2H)^{c0+1}, simply because addition at most doubles the largest operand, min/max do not increase it, and scalar multiplication at most multiplies by H. Thus M=H K^n bounds all depth-at-most-n original derivations. Both delta and M are computable by repeated squaring in O(log(n+2)) arithmetic operations after input scan, and have polynomial bit lengths.
+
+Run the weak-causal approximation with epsilon=min(1/2,delta/(2M)). Its actual recovered witness values satisfy
+
+    d(v) <= p(v) <= (1+epsilon) d(v) <= d(v)+delta/2.
+
+Both endpoints d(v), p(v) lie on delta Z. Hence p(v)=d(v) exactly for every finite vertex. Infinity and zero were already exact. No floor, exact gap knowledge or denominator reconstruction of an approximate answer is needed.
+
+For the arithmetic complexity, epsilon and eta=epsilon/(2rn) are explicit rationals of polynomial bit length. Let Q be D times the denominator of eta (and include any other fixed rational constants introduced in the evaluator). Throughout the strict BMSSP algorithm every finite estimate is obtained by a sequence of rule evaluations (or identity-copy operations) from known sources. Each ordinary expression uses a bounded number of rational-scalar multiplications; the perturbation adds one more such multiplication and boundedly many additions. Thus, after T rule evaluations, denominators divide Q^{O(T+1)}, by the same common-power induction. Values have magnitude at most K'^{O(T+1)} H, for a fixed-in-this-instance rational/integer K' of polynomial bit length obtained by enlarging K to bound the perturbed expression too. The strict algorithm uses T=poly(n,m) evaluations, so reduced or common-power representations have polynomial bit length. All comparisons and queue keys are exact rational comparisons; no giant integer of exponential bit length or unit-cost packing trick is used. This proves the usual strongly polynomial arithmetic-count qualification, not a polylog bit-overhead guarantee.
+
+For the simpler max-plus case F(x)=max_i(x_i+c_i), after multiplying all labels/costs by D the optimum and actual witnesses are integral, M can be taken as max source+n max c, and epsilon=min(1/2,1/(2M)); denominator powers and recovery simplify correspondingly.
+
+**Scope caution.** The exact recovery uses a lattice guaranteed to contain both the optimum and the actual finite witness, not a statement that perturbed values themselves lie on the original lattice. A black-box evaluator that is merely rational-valued, involves argument-dependent divisions, or is given by arbitrary real constants is not covered by this polynomial-bit-length proof.

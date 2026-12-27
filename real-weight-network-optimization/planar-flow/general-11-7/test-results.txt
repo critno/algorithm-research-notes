@@ -1,0 +1,26 @@
+Python 3.11.9
+
+python -B check_primal.py
+PASS {'rounds': 232, 'primal optima': 160, 'augmentations': 5840, 'merges': 394, 'reverse steps': 407}
+
+python -B check_fusion.py
+PASS {'DFS orders': 1950, 'two turns': 176, 'anchor orders': 1950, 'exception': 4757, 'prefix sets': 121668, 'far left': 4474, 'far right': 8057, 'rectangles': 240}
+
+python -B check_shift.py
+PASS {'trees_with_rotations': 1440, 'rotated': 909, 'nonzero_shifts': 810, 'forest_edges': 17622, 'dropped_entries': 4443}
+
+python -B test_routing.py
+PASS {'partial transfers': 256, 'clock deadlines': 240}
+
+python -B barrier.py
+PASS single flip, changed adjacent slacks: [1, 4, 16, 64]
+PASS independent balances, distinct matrices: [16, 512]
+PASS diamond, consecutive marginals: [1, 2, 8, 64]
+PASS 2x2 diamond grid, distinct matrices: 256
+
+python -B check_lemmas.py
+PASS {'annuli': 55, 'decreases': 275, 'monge': 4917, 'instances': 120, 'rounds': 244, 'tight': 394}
+
+python -B verify_monge.py
+PASS {'states': 1363, 'rectangles': 134318, 'slots': 644, 'points': 1207, 'rect_adds': 88}
+PASS value-only predecessor queries: 756

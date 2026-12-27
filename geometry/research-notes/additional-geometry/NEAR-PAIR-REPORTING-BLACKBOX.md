@@ -1,0 +1,11 @@
+# Weighted-oracle cost barrier for reporting sparse bipartite edges
+
+This is a black-box oracle lower bound, not a geometric lower bound.
+
+Let an unknown bipartite graph have n vertices on each side. A query on A × B costs |A|+|B| and reports one present edge, or none. Even an oracle that returns the first present edge in a fixed lexicographic ordering and explicitly reveals all preceding absent bits requires expected cost Ω(n^{3/2}) for exact bounded-error reporting of all edges, under a sparse input promise k≤2n (asymptotically).
+
+Proof. First draw every adjacency bit independently Bernoulli(1/n). Conditioned on all reveals and the random decisions of an adaptive algorithm, all unrevealed bits retain their original independent distribution. A query inspects at most ab new bits and has conditional expected number of new inspected bits at most n: the oracle stops after the first positive or an already known positive, or exhaustion. Hence expected new bits ≤min(ab,n)≤(a+b)√n/2. Summing adaptively yields expected revealed bits at most √n/2 times expected cost.
+
+Conditioned on m unrevealed bits, probability of guessing all correctly is at most (1−1/n)^m. Thus success ≥2/3 entails a constant probability that m≤O(n), and expected reveals Ω(n²). The lower bound follows. The random graph has at most 2n edges with probability 1−exp(−Ω(n)); to transfer a promised-input expected bound to this distribution, truncate the algorithm at a sufficiently large constant times its promised cost. Markov's inequality preserves constant success and controls rare promise violations. An equivalent argument handles randomized algorithms with bounded worst-case cost directly.
+
+For balanced sides, recursive splitting of the larger side and a rectangle existence-oracle test has generic cost Õ(n+n√k). At depth d product sizes sum over positive cells O(min(2^d,k) n2^{-d/2}); negative tested cells cost by the preceding positive cells. Sum over levels at d≈log k. Therefore a near-linear-time geometric decision black box cannot *by itself* imply near-linear output-sensitive reporting when k=Θ(n). Its internal geometric certificates must be exploited. This lower bound says nothing about the complexity of Euclidean reporting or any other richer oracle.

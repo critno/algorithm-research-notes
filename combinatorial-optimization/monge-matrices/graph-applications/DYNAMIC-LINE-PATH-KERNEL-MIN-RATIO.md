@@ -1,0 +1,45 @@
+# Fully dynamic exact minimum ratio cycle on a line-path kernel
+
+## Statement
+
+Complete directed graph on fixed rank-ordered n vertices hosted on a path; distinct arcs only. Each cost and transit time is arbitrary additive endpoint fee plus directed traversal sum along unique host segment. Symmetrize both traversal directions by half-sum and absorb antisymmetric potentials; as in TREE-PATH-KERNEL-MIN-RATIO-CYCLE.md, define A_i=(cost out_i+in_i)/2, B_i=(time out_i+in_i)/2, C_i prefix of symmetric cost gaps (arbitrary real), T_i prefix of symmetric time gaps. For i<j, two-cycle ratio is
+ R_ij=(A_i+A_j+C_j-C_i)/(B_i+B_j+T_j-T_i).
+Assume all these denominators strictly positive. Then minimum directed cycle ratio is exactly minimum R_ij by the pair-average identity. Here assume further that both coordinate sequences T_i-B_i and T_i+B_i are STRICTLY INCREASING in rank (in particular B=0, all symmetric time gaps >0). Under point updates of A_i, B_i, cost/time gaps preserving these assumptions, deterministic exact O(log³(n+2)) worst-case update, O(1) value and physical two-cycle witness query, O(n) live persistent hull records (or O(nlogn) conservative) are possible. Candidate set/order fixed, all arcs dense implicit. Signed costs and arbitrary real positive pair transit, not integer times. Arbitrary B without coordinate order or general tree topology not covered by this dynamic theorem (static tree-hull ratio algorithm remains O(nlogn)).
+
+## 1. Two hull types and cross ratio
+
+Define two planar points for each rank:
+ L_i=(T_i-B_i, C_i-A_i),
+ R_i=(T_i+B_i, C_i+A_i).
+For i<j, R_ij is the slope of segment from L_i to R_j. All such segments have positive horizontal span by pair-positive assumption. The L coordinates increase within rank, as do R coordinates. On a balanced segment interval I store:
+ - upper convex hull of all L_i in I;
+ - lower convex hull of all R_i in I;
+ - minimum R_ij for i<j in I, with physical IDs (infinity if singleton).
+At merge left interval A, right B: optimum is min of child optima and min slope from ANY L_i in A to ANY R_j in B. All left L.x < all right R.x by positive pair times. Cross minimum attained on upper hull of left L and lower hull of right R. Proof support-function characterization: for lambda, define
+ F(lambda)=min_(q in R_B)(q_y-lambda q_x) - max_(p in L_A)(p_y-lambda p_x)
+ = min_(p,q) [(q_y-p_y)-lambda(q_x-p_x)].
+Finite min of strictly decreasing affine lines (positive x span), strictly decreasing continuous, unique zero at min slope. Each support uses the indicated hull vertices. At lambda equal zero, attaining support pair gives exact desired ratio. This is same proof as static tree-hull ratio, with reflected left points.
+
+Support for lower hull traverses monotone chord slopes (vertex minimizing y-lambda x), upper hull analogous maximize (or negate y). Store hull as balanced ordered tree of vertices with predecessor chord slope cached, endpoint IDs, lazy coordinate translations. Each support query O(log n) by tree descent comparing slopes. Exact cross zero search: binary-search slope breakpoints from each hull, evaluating F at each breakpoint with support query in opposite hull (own support known at its break). If equality return pair. Otherwise find containing intervals between neighbouring breakpoints in both arrays, or unbounded ends. On intersection both support vertices constant, solve lambda directly as their y difference/x difference. O(log² n) queries/comparisons, no numeric search/weight range. Even if rank select costs O(logn) itself, standard binary search O(log n) steps times O(log n) per evaluation, total O(log² n). Signed coordinates fine. Collinear ties can keep only extreme hull points; cross pair always distinct because groups disjoint.
+
+## 2. Merging same-kind hulls by common tangent
+
+All L.x strictly increasing across intervals, all R.x likewise; same-kind child hulls are x-separated. To merge lower hulls P (left) and Q (right), compute common lower tangent slope lambda by root of
+ H(lambda)=min_Q(y-lambda x)-min_P(y-lambda x).
+H strictly decreasing continuous: all q_x>all p_x, piecewise-linear derivative on every smooth segment equals p_x-q_x<0; continuity and strict decrease globally. As lambda->-infinity, P left support wins (H positive); as lambda->+infinity, Q right support wins (H negative). Unique zero. Find it by exact same breakpoint binary search on both hulls, O(log² n). Bridge touches supports p,q at equality. Lower hull of union consists of prefix of P up to p followed by suffix of Q from q: support for lambda smaller than bridge comes from P, larger from Q; keep leftmost tied support in P and rightmost tied support in Q to omit collinear bridge-interior points. Then persistent split at those vertices, concatenate disjoint x-order maps; O(log n) additional balanced split/join work, no scanning entire hulls. Cache new bridge chord in endpoint metadata; lazy coordinate translations preserve chord slopes within each child. Upper hull merge equivalent after negating y or symmetric max-support formula. Strict same-kind x order avoids duplicate-key edge cases. Singletons and empty hull (if extending to inactive points) straightforward; theorem all selected fixed.
+
+Parent stores these merged hulls and cross/internal optimum. All query/merge operations deterministic exact comparison/arithmetic. Retain physical original IDs attached to hull records; returned pair indices independent of local-coordinate shifts. A hull vertex removed at parent remains in child persistent profile for updates.
+
+## 3. Point and gap updates with local coordinates
+
+Use fixed balanced segment tree over ranks. Each interval stores T,C PREFIX RELATIVE to first vertex of interval; its span (last minus first) for time,cost. Leaves prefix0, so points L=(-B,-A), R=(B,A). Adjacent left/right children meet at unique separating host gap g (time and cost); to form parent, translate all right child points by vector
+  (left time span+time_g, left cost span+cost_g).
+This shifts both L/R hull coordinates uniformly through one persistent lazy tag; child profile unchanged in own frame. Left unchanged. Parent spans sum children plus gap. Translating hulls preserves all internal ratios (difference of coordinates); child best pair values independent of frame. Parent cross ratio/upper-lower merges now computed in merged frame, with denominators and coordinate order as promised.
+
+Endpoint A/B update changes leaf's two points; recompute O(log n) ancestors. Path gap between consecutive vertices k,k+1 belongs to unique split of their LCA in fixed rank segment tree; update stored gap and recompute that node and ancestors, right-prefix shift automatically reflects updated global prefix for all relevant points without individual changes. Directed traversal pair updates contribute halfsum to symmetric gap; antisymmetric potential drops from cycle ratio, no need maintain potential for this objective. Arbitrary signed cost gaps allowed. Transit updates must preserve all pair positivity and both coordinate-order assumptions; local monotonic conditions T_(i+1)-T_i> |B_(i+1)-B_i| are sufficient for same-kind order, can test adjacent changes. Pair positivity is separate (if B>=0 and positive time gaps automatic); we assume caller respects it, or check via separate dynamic min pair transit summary from tree-kernel theorem. If violation, report assumption invalid rather than return theorem's answer.
+
+Each node recompute O(log²(interval size+2)) by cross ratio + two hull tangents, O(log n) levels gives O(log³ n). Initial build sum O(log²(interval size)) over balanced segment nodes = O(n) arithmetic work (n/2^h * h² summable); conservative O(n log² n) fine. Each recompute new persistent vertices only O(log interval size) path copies from hull split/join and translations, not from searches. Live storage O(n): total O(log interval) created for current parent summaries across balanced tree sums O(n), all old profile roots discarded via reference counting after affected ancestors rebuilt; obsolete records created by affected nodes O(log² n) per update, reclaim within update bound. If implementation chooses to retain historical queries, storage could grow; don't retain unnecessary versions. Current root best ratio/witness O(1) query. No actual shortest path expansion needed (physical optimum two arcs). n<=1 returns no cycle.
+
+## Scope
+
+This dynamic theorem relies on increasing x coordinates of both L and R across interval boundary, giving common-tangent merges without interleaved hull points. General arbitrary endpoint transit B can destroy x separation even though all pair sums positive, preventing this fast dynamic merge. General tree host also interleaves two branch endpoint coordinate sets. For those static lower-hull merge gives O(nlogn) exact arbitrary real ratio but dynamic bound not claimed. Two-cycle averaging and path symmetrization detailed in TREE-PATH-KERNEL-MIN-RATIO-CYCLE.md. Conventional dynamic convex hull split/join and tangent operations reused; no general dynamic minimum ratio cycle novelty claim.

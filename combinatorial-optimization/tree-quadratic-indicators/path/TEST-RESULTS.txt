@@ -1,0 +1,3 @@
+PASS 350 brute and full-envelope cases; kinetic deletions 72 max relative envelope error 2.3844185761336046e-15 seconds 4.253005504608154
+PASS additional non-diagonally-dominant SPD cases 120 kinetic deletions 107
+PASS exact rational prefix lift vs Schur composition: 1271 ranges

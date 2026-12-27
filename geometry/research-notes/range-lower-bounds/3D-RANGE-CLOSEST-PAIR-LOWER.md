@@ -1,0 +1,31 @@
+# 3D orthogonal range closest pair: online dynamic OMv tradeoff and static min-plus reduction
+
+These are separate lower/computational reductions for three dimensions. Do not infer a matching lower bound for our planar dynamic rectangle closest-pair theorem.
+
+## Dynamic lower under ordinary OMv
+
+Given an a×b Boolean matrix A (row/column indices start at 1), fix L=10(a+1). For every 1-entry A_ij place a permanent point (i,a+1−i,Lj). For each column j there is one movable-status marker at (0,0,Lj), initially inactive. Online vector v activates marker j iff v_j=1 (at most b point insert/delete edits, fixed coordinates). For each row i ask exact uncolored Euclidean closest pair in the box
+ [0,i] × [0,a+1−i] × [L,Lb].
+The box includes every active marker; among static matrix points, a row h is included iff h≤i and a+1−h≤a+1−i, equivalently h=i. Thus its live set is exactly row-i static points and active markers.
+
+Two different label j,j' points have z-distance≥L. In this query there is at most one static and one marker point of any label; a matching label gives pair distance sqrt(i²+(a+1−i)²)<L. Therefore the answer distance<L (or squared<L²) iff (Av)_i=1. Empty/singleton query returns infinity. All coordinates are integer with polynomial magnitude in a,b. N=O(ab) site capacity; add fixed dummy points outside all queried boxes if needed to force Θ(ab) even when matrix sparse. Preprocessing A's points does not involve the online vectors.
+
+For square a=b=r, process r vectors online, output every complete Av before next vector; r updates+r queries per vector. If nearlinear preprocessing and worst-case/amortized update/query both O(N^{1/2−ε}) for a fixed ε>0, total Õ(r^{3−2ε}), contradicts ordinary OMv conjecture. Randomized bounded-error DS gives corresponding conditional lower with standard amplification over polynomial operations. Stronger rectangular tradeoff: Suppose a DS has update N^{α+o(1)} and query N^{β+o(1)}, with α+β<1, preprocessing N^{1+o(1)} (or separately adequate). Split an r×r OMv matrix into row/column blocks of sizes a=ceil(r^s), b=ceil(r^t), where s,t∈(0,1], s/(s+t)>α and t/(s+t)>β. Such s,t exist for nonnegative exponents with α+β<1. Build a separate 3D RCP structure for each block, capacity Θ(ab). Per vector each row-column block performs O(b) toggles and O(a) row queries; OR partial output contributions for each original row before next vector. Across O(r²/(ab)) blocks and r vectors, total
+  r^{3+o(1)} [ (ab)^α/a + (ab)^β/b ]
+plus input/output/reduction overhead O(r^{3−min(s,t)+o(1)}) and total preprocessing r^{2+o(1)}. Both terms in brackets are r^{-Ω(1)}, contradiction. Thus conditional exponent tradeoff α+β≥1. Matrices may be partitioned with smaller residual edge blocks padded to a,b. This applies even to fixed-universe activity updates where static matrix points never move and only one known marker per local column toggles; does not apply to 2D uncolored rectangle RCP. It also does not rely on historical APSP conjecture.
+
+Related prior: Chan, Rahul, Xue, Range closest-pair search in higher dimensions, CGTA 91:101669 (2020), DOI 10.1016/j.comgeo.2020.101669, https://arxiv.org/abs/1905.01029 , §3.2 gives a STATIC set-intersection query reduction via colored planar points and a third coordinate identifying color. The online vector marker construction here directly extends that dimensional label idea to dynamic OMv. OMv conjecture reference Henzinger, Krinninger, Nanongkai, Saranurak, Unifying and Strengthening Hardness for Dynamic Problems via the Online Matrix-Vector Multiplication Conjecture, STOC 2015, https://arxiv.org/abs/1511.06773. The plain OMv conjecture and these polynomial-input reductions are distinct from recent refutations of APSP conjectures (don't claim the latter implies an OMv lower).
+
+## Static exact min-plus product via 3D rectangle CP
+
+Given two real r×r matrices A,B, let M=1+max_{i,j}(|A_ij|,|B_ij|). Choose K=2r and L=100(M+r+1). Row group i consists of points
+  p_ik=(i,K+i,Lk+A_ik+M),  k=1..r.
+Column group j consists of points
+  q_kj=(K+j,j,Lk−B_kj−M),  k=1..r.
+Total N=2r² points, all distinct. Query box
+  [i,K+j] × [j,K+i] × R
+selects exactly row group i and column group j: among p groups x lower bound h≥i, y upper bound h≤i; among q groups x upper bound h≤j, y lower bound h≥j. This is the two-selectable-cluster gadget of Chan–Rahul–Xue with shifted y-coordinate so all i,j work; z labels now encode weights as well as k.
+
+Within either group different label points have z difference≥L−2M. Across groups different labels have difference≥L−4M. Same-label p_ik,q_kj pair has z difference A_ik+B_kj+2M∈[2,4M], independent planar squared distance (i−K−j)²+(K+i−j)²=O(r²). Hence every closest pair of the selected box must be a same-label red/blue pair, and minimizing its squared distance is equivalent to minimizing A_ik+B_kj since shifted sum always positive. Exact pair witness gives k, compute actual min-plus entry A_ik+B_kj directly; no sqrt/numerical search needed. All arithmetic over real inputs plus integer labels. For polynomial-bit coordinate inputs, output coordinates also polynomial-bit (constant multiplication by r etc.).
+
+Thus any static 3D orthogonal RCP data structure with preprocessing P(N), query Q(N) yields arbitrary real min-plus r×r product in O(r²+P(2r²)+r² Q(2r²)) operations, using its space plus O(r²). This is an explicit computational reduction (stronger input than Boolean set intersection), not a claimed lower under the now refuted classical APSP conjecture. In particular hypothetical nearlinear preprocessing and polylog query would imply nearly quadratic min-plus product; compare only to verified latest bounds if giving a current exponent statement. Same group-pair distance matrix reduction applies when wanting all g² closest pairs between g disjoint clusters of g points each in R³; every cluster has fixed planar location, and min-plus encoded in shared label coordinate. Static 3D RCP hardness is therefore independent of recent nearlinear *global* 3D BCP/MST, which has only one answer.

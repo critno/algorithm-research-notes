@@ -1,0 +1,25 @@
+偶数维动态 skyline 有限核验
+执行日期 2026-12-27（本机）
+命令 python check.py --full
+脚本 SHA-256 6AB3306FF9540478CDD3663E87C2E238F8D0B8D554E278BF0772ED4DFF90E40B
+随机种子 20261227
+断言开启，完整运行通过。
+
+checked vertices 767628
+exhaustive 4D order types n=1 1
+exhaustive 4D order types n=2 8
+exhaustive 4D order types n=3 216
+exhaustive 4D order types n=4 13824
+graph snapshots 14084
+multi-vertex non-sentinel buckets 24780
+nonempty scale checks 11889
+single deletion / surviving root checks 168450
+weighted skyline snapshots 143
+weighted union snapshots 161
+PASS
+
+计数口径
+1. 四维 n≤4 时按第一轴重标号后，枚举其余三个排列的笛卡尔积，另测四维 n=7 的 25 例及六维 n=5 的 10 例。
+2. 根检查按每个实例的有序对（删除点，其他点）计数，包含局部图为空的情况。每次将旧图删去死亡副本，按旧边界邻居及新根扩展，用独立容斥重新产生的顶点集比对。
+3. 覆盖统计包括 18 个随机带权四维红蓝实例，以及带权 skyline 检查中的 143 个动态状态。层检查只计有红点落入质量桶的尺度。每一层独立构造粗坐标和时间次序，分别比较后缀区间、整组符号项、直接覆盖结果。
+4. 此脚本只验证有限实例上的离散规则，使用慢速容斥、枚举、列表和重新构图。时间、空间和在线维护界请见证明，不能从本记录外推。

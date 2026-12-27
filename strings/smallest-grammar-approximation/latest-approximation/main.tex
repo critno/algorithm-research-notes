@@ -1,0 +1,41 @@
+\input{preamble.tex}
+\begin{document}
+\maketitle
+\begin{abstract}
+For a string of length \(n\), let \(g\) be the minimum ordinary
+straight-line grammar size and let
+\(R=1+\lceil\log_2(n/g)\rceil\). We give a deterministic linear-time
+algorithm achieving size \(O(gR/\log(2+R))\).
+This revision uses a single raw gap-length cutoff and a forward-only
+prefix/suffix trie cut, together with one cumulative local test.
+All rules in the output are ordinary concatenations.
+\end{abstract}
+\section{Introduction}
+The smallest grammar problem asks for an acyclic straight-line
+grammar generating exactly a given string, minimizing the total
+length of all right-hand sides, including the start rule.
+Classical algorithms achieve \(O(1+\log(n/g))\) approximation
+\cite{Charikar2005,Rytter2003,Jez2016,Jez2016Simple}.
+A synchronizing-set parser permits much larger compression steps
+while preserving equal local contexts \cite{KK19}. Periodic regions
+between anchors are encoded by shared ordinary power rules; the
+remaining short requests use prefix/suffix sharing. The algorithm
+never sees an optimum grammar; its role is only in the analysis.
+\begin{theorem}[Main theorem]\label{thm:main}
+Let \(T\) be a nonempty string of length \(n\) over a ranked integer
+alphabet contained in \([1,n^{O(1)}]\). Let \(g\) denote the minimum
+ordinary straight-line grammar size. On a word RAM with
+\(\Theta(\log(n+2))\)-bit words, a deterministic algorithm constructs
+an ordinary grammar for \(T\) in \(O(n)\) time and \(O(n)\) words of
+space, of size
+\[
+ O\left(g\frac{R}{\log(2+R)}\right),
+ \qquad R=1+\left\lceil\log_2(n/g)\right\rceil .
+\]
+The algorithm does not require \(g\).
+\end{theorem}
+\input{sgp_raw_cut_body.tex}
+\input{addition_chain_transfer.tex}
+\input{acknowledgments.tex}
+{\small\input{references.tex}}
+\end{document}

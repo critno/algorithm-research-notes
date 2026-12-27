@@ -1,7 +1,7 @@
-﻿
+
 # Interval-graph Densest k-Subgraph: asymmetric spatial certificates give n^{O(log n/log log n)} exact time
 
-Reconstruction on 2026-12-26 Beijing of the earlier reported improvement. This proof uses Result 7 canonical endpoint-merging and the local edge-accounting/DP gluing of /agent_notes/research/interval-dks-pilot-dec24.md. It independently closes the exponent improvement; no unrestricted polynomial-time claim. Primary anchor representation: Nonner, Algorithmica 2016, DOI 10.1007/s00453-014-9956-7, earlier proceedings PDF cited in pilot note. Full general interval graph, all endpoints distinct by graph-preserving perturbation, selected set of size k, output true optimum vertex set.
+Reconstruction on 2026-12-26 Beijing of the earlier reported improvement. This proof uses Result 7 canonical endpoint-merging and the local edge-accounting/DP gluing from the earlier endpoint-merging argument. It independently closes the exponent improvement; no unrestricted polynomial-time claim. Primary anchor representation: Nonner, Algorithmica 2016, DOI 10.1007/s00453-014-9956-7, based on the published algorithm. Full general interval graph, all endpoints distinct by graph-preserving perturbation, selected set of size k, output true optimum vertex set.
 
 ## 1. Setup and canonical merge simulation
 
