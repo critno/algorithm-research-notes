@@ -1,6 +1,6 @@
 # 图论算法
 
-本组按模型区分有向树形图枚举、最优树形图、瓶颈路径、普通故障查询与广义 AND–OR 最短推导。每个目录保留数值模型、算法假设、证明状态及相关文献；不同模型的界不能直接互换。
+这里主要研究有向图上几个经典问题：最宽路、最小代价树形图、故障可达性，以及所有树形图的枚举。
 
 | 主题 | 主要结果及限制 | 入口 |
 | --- | --- | --- |
@@ -15,4 +15,3 @@
 - [Monge 矩阵与隐式图算法](../combinatorial-optimization/monge-matrices/README.md)：共享的对齐 Monge、anti-Monge、树路径核、动态树形图及稀疏核转移证明集中在矩阵主目录，避免同一证明在图论目录再复制。
 - [多资源优化](../multi-resource-optimization/README.md) 与 [MinNorm Path 历史入口](../minnorm-path/README.md)：保留原有目录与链接。
 - [最小平均环](../minimum-mean-cycle/README.md)：保留原专题；Monge 特例在矩阵主目录。
-

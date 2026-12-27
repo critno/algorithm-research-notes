@@ -11,6 +11,6 @@
 | [动态子串长度及频率谱](dynamic-substring-profiles/README.md) | 确定性软平方根级更新；精确长度/频率统计和归一化指标。 |
 | [虚拟片段与幂片段索引](virtual-fragment-index/README.md) | 不展开虚拟串即可查询后缀次序及输出敏感的 RLE-BWT、suffixient、LZ77。 |
 
-完整理论稿及早期版本均按相关问题合并；不同模型的界不直接混用。近似算法的理论保证与已有工程实现分别列出。
+各专题中有详细证明；SGP 和 LZ77 也附有实现或实验资料。
 
 [返回首页](../README.md)
