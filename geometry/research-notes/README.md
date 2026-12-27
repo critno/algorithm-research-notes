@@ -8,3 +8,4 @@
 - [Hopcroft 结构化算法与固定嵌入障碍](hopcroft/README.md)：低次曲线、格点候选图、单查询的维数限制；不声称一般点线关联的 \(n^{4/3}\) 突破。
 - [动态一维任意覆盖长度](dynamic-arbitrary-radius-point-cover/README.md)。
 - [动态一维 Wasserstein 与秩配对代价](dynamic-wasserstein/README.md)。
+- [三维全局动态最小宽度](GLOBAL-WIDTH3-OMV.md)：即使整数坐标和固定阈值判定，普通 OMv 下仍有平方根条件界；不需要区间过滤。
