@@ -26,7 +26,7 @@
 
 ### 12 月 25 日
 
-- **[多资源路径与 MinNorm](multi-resource-optimization/README.md)**：资源约束允许 \(1+\varepsilon\) 的放宽，路径费用不超过原约束下的最优值。图规模近线性、资源维度单指数；推出 MinNorm 最短路的近似方案及强多项式双准则 RSP。
+- **[多资源路径与 MinNorm](multi-resource-optimization/README.md)**：确定性算法允许资源预算放宽 \(1+\varepsilon\) 倍，路径费用不超过原预算下的最优值。图规模近线性、资源维度单指数；推出 MinNorm 最短路的近似方案及强多项式双准则 RSP。
 - **[有向单源最宽路（SSBP）](graphs/directed-ssbp/README.md)**：随机期望 \(O(n+m\log\log n)\) 算法，核心是带权序列的计费方法。
 
 ### 12 月 24 日
