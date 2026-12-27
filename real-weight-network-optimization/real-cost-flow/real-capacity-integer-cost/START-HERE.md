@@ -22,6 +22,8 @@
 
 - `DIRECT-TERMINAL-SUBPOLY-COST.md`：重要简化，terminal graph 不再使用 HRG 多层 upward activation；每一尺度直接给终点标记并维护虚树，任意点对被合适尺度同一 cluster 覆盖。保留精确 low-congestion lift 与逆索引。配合 dyadic min-ratio 单尺度实例和自适应递归 shrink，扩展至整数费用位长 \(\log(2+C)=N^{o(1)}\)（不是任意独立实数费用）。
 - `LOW-RANK-REAL-COST.md`：实费用提供低秩整数特征表示时，Frank–Tardos 压缩同时保全 signed simple cycles 和简单路径比较，代理整数算法给 exact primal，代理残量最短路树恢复原实数 dual。固定维数、poly-bounded features 的完整推论；上一个强化进一步支持特征维数与位长都为 \(N^{o(1)}\)。
+- [实费用隐藏共同整数单位的识别](HIDDEN-COMMON-UNIT.md)：通过生成森林点势消去梯度，再用有界欧几里得算法恢复整数费用；无须提供缩放单位。
+
 ## 固定额外约束的独立路线与最终更宽推论
 
 - `REAL-MCF-FIXED-INTEGER-SIDE-DIRECTION.md`：固定维整数额外等式，容量/顶点需求/额外等式 RHS 任意实数，整数费用。动态向量 min-ratio cycle、精确侧列消去、严格 reduced slack、支持收缩、多 prime Vandermonde 环秩缩减的独立主定理候选。
