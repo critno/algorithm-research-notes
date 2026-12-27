@@ -1,0 +1,519 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\opt}{\lambda^\star}
+\newcommand{\depth}{\operatorname{dep}}
+\newcommand{\card}{\operatorname{card}}
+\newcommand{\floorH}[1]{\lfloor #1\rfloor_H}
+\newcommand{\ceilH}[1]{\lceil #1\rceil_H}
+\newcommand{\infy}{+\infty}
+\DeclareMathOperator{\argmin}{argmin}
+\emergencystretch=2em
+\title{Weighted Tree \texorpdfstring{$k$}{k}-Center in Linear Time}
+\author{Xiangle Chen\\Tsinghua University\\chenxiangle25@mails.tsinghua.edu.cn}
+\date{December 27, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a deterministic linear-time exact algorithm for the weighted $k$-center problem on trees, with $k$ part of the input. Both the continuous version, in which centers may lie anywhere on the tree, and the discrete version, in which centers must be vertices, take $O(n)$ time and space for nonnegative real edge lengths and arbitrary nonnegative real demand weights in the real-arithmetic model. We optimize the radius by a hierarchy of progressively compressed feasibility tests. The central ingredient is a representation of canonical packings of weighted balls by ordered path intervals, which can be constructed using only linear work and logarithmically many layers of affine comparisons. Two barriers identify the ends of an interval list whose packing information must be recomputed when fragments are merged. In the discrete setting the barriers are projected onto actual tree vertices, and the corresponding vertex lists are compressed together with the interval lists. A joint amortization of these records gives linear total work over the entire hierarchy, without sorted matrices of weighted distances.
+\end{abstract}
+\section{Introduction}
+Facility location on a tree is a basic setting in which the network is sparse and geometric, but demands can have different priorities. Suppose that $k$ facilities serve weighted demands at the vertices of a tree. The cost of a demand is its distance to the closest facility, multiplied by its weight. The weighted $k$-center problem minimizes the largest of these costs. A continuous facility may be placed in the interior of an edge, whereas a discrete facility must be placed at a vertex; the distinction is significant when two demand balls overlap between vertices but contain no common vertex.
+
+The unweighted problem admits linear-time algorithms, using the parametric-search framework of Frederickson~\cite{frederickson}. For arbitrary weights, Wang and Zhang~\cite{wz} obtained $O(n\log n)$ algorithms for both versions, improving earlier $O(n\log^2 n)$ bounds. In Section~1.2 of their paper, they identified the difficulty of constructing sorted implicit matrices with weighted vertices and suggested that the problem might require $\Omega(n\log n)$ time. Bhattacharya, Das, and Dev~\cite{bdd} subsequently gave a linear-time algorithm when $k$ is fixed, leaving the case of arbitrary $k$ open.
+
+We remove the remaining logarithmic factor in both versions. The principal change is to resolve only the comparisons actually used by a feasibility algorithm, rather than explicitly represent and search all potential distance thresholds. Our starting point is the linear-time greedy covering test for a prescribed radius. We reformulate its state in terms of maximum disjoint-ball packings and then organize the comparisons of a batched path computation. A packing can contain at most one ball reaching a subtree attachment. The representation by a count and a single clearance leads to a canonical path-interval problem; after a geometric deletion pass, both lists of interval endpoints are ordered by position, regardless of demand weights. The comparisons during this pass and the subsequent packing computation are affine in the unknown optimal radius.
+
+The next issue is avoiding one full preprocessing pass at every scale. We use the nested-fragment strategy and affix-reuse principle of Gawrychowski et al.~\cite{dispersion}, developed for unweighted tree dispersion. Here the directions of parameter-dependent slopes need not agree. We show that two monotone geometric barriers, and in the discrete case two associated vertex coordinates, delimit the records that can affect future fragment joins. Each merge can be performed using these affixes and a constant-size greedy certificate per relevant interval. In particular, a separated old block contributes to a new prefix on only one side of a certain boundary, and at most one old separated block contributes to each new affix. This yields an amortization even when a block is merged repeatedly. A separate treatment of physical vertices is essential for discrete centers.
+
+\begin{theorem}\label{thm:main}
+Let $T$ be a tree on $n\geq 1$ vertices, with nonnegative real edge lengths and nonnegative real demand weights at vertices. Let $k\geq 1$ be an integer. A minimum value
+\[
+ \opt=\min_{S:\ 1\leq |S|\leq k}\ \max_{v\in V(T)} w_v\,d(v,S),
+ \qquad d(v,S)=\min_{s\in S}d(v,s),
+\]
+and an attaining set of centers can be computed deterministically in $O(n)$ time and $O(n)$ space, either when $S$ is a set of geometric points of $T$ or when $S\subseteq V(T)$.
+The computation uses exact real addition, subtraction, multiplication, division, and comparison, together with ordinary integer indexing and counting. The bound is independent of $k$, weight magnitudes, and the ratios of edge lengths or weights.
+\end{theorem}
+
+We prove the theorem for the two versions together. Section~\ref{sec:numeric} gives a common fixed-radius state and actual center reconstruction. Section~\ref{sec:intervals} turns a path with summarized side branches into an ordered interval instance. Sections~\ref{sec:comparisons} and \ref{sec:fragments} explain how parameter-dependent comparisons are resolved and how a fragment answers a feasibility query without being expanded. Sections~\ref{sec:merge}--\ref{sec:repair} establish the reuse rules; Sections~\ref{sec:hierarchy}--\ref{sec:analysis} give the hierarchy and the amortized running time.
+
+\section{A canonical numerical state}\label{sec:numeric}
+Discard vertices of weight zero as demands, but retain their positions in the tree. For each demand vertex $u$ write $r_u=1/w_u$. At a radius parameter $\lambda\geq 0$, its allowable-center ball is
+\[
+ B_u(\lambda)=\{z\in \mathcal H : d(z,u)\leq \lambda r_u\},
+\]
+where $\mathcal H$ denotes either the geometric tree or its set of vertices. A packing is a set of pairwise disjoint demand balls. Every cover needs at least as many centers as any packing. We give a local recurrence whose count equals the maximum packing cardinality and which also constructs a corresponding cover.
+
+Root the tree. We contract connected components of zero-length edges, retaining the greatest demand weight at the resulting vertex, and split high-degree vertices by adding zero-length edges and no-demand copies of a vertex until at most two children remain. These operations preserve both allowable-center models up to coincident positions. Center locations in the modified tree can be mapped back to original vertices or original edge locations. The new tree has $N=O(n)$ vertices, at most two children per vertex, and fixed root-depth coordinates $\depth(x)$. Equal coordinates caused by zero-length edges are allowed, with an order given by their positions along a path. If there are no demands, return radius zero and one arbitrary original vertex. In the rest of the paper every ball is nonempty.
+
+\subsection{Clearances and local combination}
+For a ball centered at $u$ and a vertex $x$, define its clearance $c_x$ in the continuous model by
+\[
+ c_x(B_u)=d(x,u)-\lambda r_u.
+\]
+In the discrete model define
+\[
+ c_x(B_u)=
+ \begin{cases}
+ d(x,u)-\lambda r_u,&x\in B_u,\\
+ \min_{z\in B_u}d(x,z),&x\notin B_u.
+ \end{cases}
+\]
+A nonpositive clearance means the ball contains $x$; a positive clearance is precisely the distance to its nearest allowable point. The distinction is that if $x$ is outside a discrete ball, its nearest point can be a vertex at strictly greater distance than the geometric clearance.
+
+\begin{lemma}[Compatibility]\label{lem:compat}
+If two demand centers lie in different components separated by $x$, or one lies at $x$, their balls are disjoint exactly when the sum of their clearances at $x$ is strictly positive. Moreover, if $E$ is any ball containing $x$ and $Y$ is any ball disjoint from $E$, then $c_x(E)+c_x(Y)>0$, regardless of the position of their demand centers.
+\end{lemma}
+\begin{proof}
+If both balls exclude $x$, connectedness of each ball confines it to its own component. If both contain $x$, they intersect. In the remaining case the ball containing $x$ reaches the other ball precisely when its remaining radius at $x$ is at least the distance to the closest allowable point of that other ball; the path passes through $x$. This proves the first statement including equality for closed balls. For the second statement, $Y$ excludes $x$. If $z$ is its closest allowable point to $x$ and $d(x,z)\leq -c_x(E)$, the triangle inequality implies that $z$ belongs to $E$, a contradiction.
+\end{proof}
+
+For a group of balls centered in a rooted subtree attached at $x$, let its canonical state $(p,m)$ maximize packing cardinality $p$, and among packings of that size maximize their minimum clearance $m$ at $x$. Use $(0,\infy)$ for an empty group. At most one ball in a packing has nonpositive clearance. Let an edge of length $e$ join $x$ to its parent $y$. The state carries over the edge with $p$ unchanged and clearance $U_e(m)$, where
+\begin{align*}
+ U_e^{\rm c}(m)&= e+m,\\
+ U_e^{\rm d}(m)&=
+ \begin{cases}
+ e+m,&m>0\text{ or }e+m\leq 0,\\
+ e,&m\leq 0<e+m.
+ \end{cases}
+\end{align*}
+Here the superscripts refer to continuous and discrete centers. Indeed, in the discrete case when a child vertex belongs to a ball but its parent does not, the child is the closest allowable vertex to its parent. Both maps are nondecreasing in $m$. Thus applying the map to each clearance commutes with the minimum within a packing and the maximum over packings of size $p$, so it applies also to the canonical state.
+
+After lifting the states of the children to a common vertex $x$, add the local demand, if any, as a group $(1,-\lambda r_x)$. Ignore empty groups. For the nonempty input states $(p_i,m_i)$ at $x$, put
+\[
+ s=\sum_i(p_i-\mathbf 1_{m_i\leq 0}),\quad
+ C=\max_{i:m_i\leq 0}m_i,\quad
+ D=\min_{i:m_i>0}m_i.
+\]
+Take $C$ to be absent if there are no nonpositive values, and $D=\infy$ if there are no positive values. The recurrence is
+\begin{equation}\label{eq:merge}
+ (p,m)=
+ \begin{cases}
+ (s+1,C),&C\text{ exists and }C+D>0,\\
+ (s,D),&\text{otherwise}.
+ \end{cases}
+\end{equation}
+
+\begin{lemma}[Canonical state]\label{lem:state}
+Equation~\eqref{eq:merge} computes the canonical state of the union of the groups.
+\end{lemma}
+\begin{proof}
+In group $i$, at most $p_i-\mathbf 1_{m_i\leq 0}$ balls of a packing can have positive clearance. For if $m_i\leq 0$, a packing of size $p_i$ consisting only of positive balls contradicts the maximality of its best minimum. A canonical packing realizes the stated bound, and positive balls from distinct groups are compatible by Lemma~\ref{lem:compat}. Since at most one ball in the union can have nonpositive clearance, the total count is at most $s+1$.
+
+To attain $s+1$, its sole nonpositive ball must come from a group with $m_i\leq 0$ and use all $p_i$ balls there. Its clearance is therefore at most $C$. The canonical positive balls of every group with $m_i\leq 0$ have clearance strictly exceeding $-m_i\geq -C$, by Lemma~\ref{lem:compat}. Taking the nonpositive ball of the group attaining $C$, and the positive parts of all canonical packings, is consequently valid if $C+D>0$. The resulting minimum clearance is $C$, which is best possible.
+
+If $C+D\leq 0$, a group attaining $D$ is an all-positive full-size group. Any putative packing of size $s+1$ must take its full count and therefore a ball of clearance at most $D$, incompatible with the required nonpositive ball of clearance at most $C$. Thus the union of canonical positive parts is maximum. Its minimum clearance is $D$: all other positive balls from nonpositive groups exceed $-C\geq D$. Any other packing of size $s$ with all positive balls must take the full count from the group attaining $D$, while a packing containing a nonpositive ball cannot improve a positive minimum. Finally, if $C$ does not exist, all groups contribute their full counts, so their minima settle the claim directly. Empty unions follow the sentinel convention.
+\end{proof}
+
+A postorder traversal using Lemma~\ref{lem:state} computes the root state in $O(N)$ time. The count is a lower bound on the number of centers. It is also attainable, as follows.
+
+\subsection{Reporting actual centers}
+With each numerical state maintain, conceptually, the already placed centers and the demands still uncovered. The centers are written to a single answer list as they are placed, not copied or stored as sets at every ancestor. If $m>0$, there are $p$ placed centers covering the group, whose nearest distance to the interface is $m$. If $m\leq 0$, there are $p-1$ placed centers, all at distance strictly greater than $-m$ from the interface; each uncovered demand can be served by any allowable point within distance $-m$ of the interface, and some demand still uncovered has remaining radius exactly $-m$ there.
+
+Initially a local demand has a nonpositive state with no placed centers. Under lifting across an edge, if $m\leq 0<e+m$, place one center on the edge at distance $-m$ from its child in the continuous case, or at the child vertex in the discrete case. The distances to the parent of this new nearest center are respectively $e+m$ and $e$. Otherwise lifting requires no new center and maintains the invariant directly. At a common vertex, the minimum remaining radius among all groups with pending demand is $-C$. Every installed center in one of these groups has distance greater than $-C$. If $C$ is rejected by~\eqref{eq:merge}, a nearest already installed center from a positive group is at distance $D\leq -C$ and covers all pending demands. If $C$ is retained, the demand attaining its remaining radius stays uncovered: the center paths from other groups pass through the interface, and their installed centers all lie farther away. This proves the invariant in either model. If the root has $m\leq 0$, place the last center at the root. Thus the number of centers is the root packing count. If the demand set is empty we use an arbitrary single vertex instead. At the final radius the procedure outputs the centers in $O(N)$ time and space.
+
+This establishes fixed-radius feasibility: $\lambda\geq\opt$ exactly when the root packing count is at most $k$. The continuous output rule is the usual greedy supply/demand test of~\cite[Section~2.1]{wz}; the packing interpretation gives a symmetric state convenient for the two versions.
+
+\section{The interval problem on a spine}\label{sec:intervals}
+Consider a path from an ancestor $a$ to a descendant $b$, where we also denote by $a,b$ their absolute root-depth coordinates. Every off-path subtree contributes a state already lifted to its attachment vertex $x$ on the spine. A local demand is another such group. A state from a descendant below the spine may later be supplied at $b$. We use only nonempty groups. The set $H$ of admissible spine coordinates is the closed interval $[a,b]$ for continuous centers and the ordered list of actual spine-vertex coordinates for discrete centers.
+
+\subsection{A single representative for each group}
+For each state $(p_i,m_i)$, store $p_i-1$ as an additive constant and replace the state by $(1,m_i)$. This transformation preserves all later clearance computations and subtracts only the sum of these constants from the count: a lift depends solely on $m_i$, and the merge rule uses counts only in the sum $s$. Nonempty groups remain nonempty. Thus the transformation applies to all fixed combinations and all possible side states of a spine.
+
+For reasoning about the reduced states, realize a group with $m_i\leq 0$ as an artificial ball of radius $-m_i$ centered at its attachment $x_i$. Such a ball is called a \emph{candidate}; its geometric interval on the spine, before clipping, is
+\begin{equation}\label{eq:endpoints}
+ L_i=x_i+m_i,\qquad R_i=x_i-m_i,\qquad L_i+R_i=2x_i.
+\end{equation}
+Realize a group with $m_i>0$ by a zero-radius ball at the end of a private twig of length $m_i$ attached at $x_i$. Call this a \emph{fixed constraint} $(x_i,c_i)$, with $c_i=m_i>0$. These twigs are only auxiliary objects for packing, not new allowed facility vertices of the original problem. For the numerical argument their state at the attachment is $(1,m_i)$ in both models.
+
+There is a canonical optimum packing of representatives containing all fixed constraints. To see this, if a private leaf ball is missing, insert it, deleting the unique selected ball containing that leaf if necessary. That ball is a candidate, since distinct private leaves are distinct positions and have zero radii. It covers the leaf's attachment and hence has clearance at the spine top no greater than $x_i-a$, whereas the inserted leaf has clearance $x_i-a+c_i$. Count and the best-minimum objective do not decrease. The exchange does not remove another fixed constraint. Consequently the fixed baseline consists of
+\[
+ K=\sum_{i:p_i>0}(p_i-1)+\#\{\text{fixed constraints}\},
+ \qquad U=\min_{\rm fixed}(x+c),\quad V=\max_{\rm fixed}(x-c).
+\]
+Here $U=\infy$ and $V=-\infty$ when there are no fixed constraints.
+
+A candidate $i$ conflicts with a fixed constraint $(x,c)$ if and only if
+\begin{equation}\label{eq:fixed-collision}
+             L_i\leq x-c\quad\text{and}\quad R_i\geq x+c.
+\end{equation}
+If $x\leq x_i$, the first inequality suffices; if $x\geq x_i$, the second suffices, by~\eqref{eq:endpoints}. Two candidate balls intersect exactly when their geometric intervals contain a common coordinate in $H$. In the auxiliary tree, a shared point outside the spine implies a common attachment coordinate: both candidate centers lie on the spine and their paths to any point on a private twig contain its attachment. The candidate interval contains its own attachment, and this observation also covers endpoints of the physical spine.
+
+\subsection{Pruning, order, and the greedy prefix certificate}
+Delete every candidate colliding with a fixed constraint. Also delete every candidate whose geometric interval contains another candidate, retaining the first copy in the fixed order in case of identical intervals. Replacing a containing interval by the smaller contained one preserves compatibility and does not decrease clearance at the top. Any containment chain ends at a surviving smaller interval or a colliding interval; in the latter case every containing interval also collides with the fixed constraint by~\eqref{eq:fixed-collision}. Thus containment and collision deletions can be marked simultaneously using the original lists, before any deletion takes effect.
+
+Order attachments from top to bottom with a fixed order among equal-position groups. Identity~\eqref{eq:endpoints} implies that if $i<j$ and $L_i\geq L_j$, interval $j$ contains interval $i$; if $R_i\geq R_j$, interval $i$ contains interval $j$. Except for identical copies with our tie convention, the remaining lists of $L$ and $R$ are both strictly increasing. At a fixed coordinate at most one candidate survives. This structure permits the pruning pass by prefix maxima of previous $L$, suffix minima of subsequent $(R,-x)$, and the appropriate prefix/suffix extrema of fixed constraints. For example, a later equal right endpoint with larger attachment gives strict containment of the earlier interval; an identical interval is deleted only if it has an earlier copy.
+
+For $z\in\mathbb R$, write $\ceilH{z}$ for the least coordinate of $H$ at least $z$, when it exists (similarly $\floorH{z}$). A repeated discrete coordinate may be represented by its first or last occurrence for the respective operation. In the continuous case these operations mean clipping at the boundary where necessary, not taking an integer ceiling or floor. Define
+\[
+ t_i=\ceilH{L_i},\qquad
+ F_a(i)=
+ \begin{cases}
+ L_i-a,&L_i\leq a,\\
+ t_i-a,&L_i>a .
+ \end{cases}
+\]
+Because every interval includes its attachment, $t_i$ exists and $t_i\leq x_i$. The expression $F_a(i)$ is the actual clearance of the candidate at the top; it is nondecreasing with $L_i$.
+
+For surviving $j<i$, disjointness is exactly
+\begin{equation}\label{eq:predecessor-test}
+                         R_j<t_i.
+\end{equation}
+Indeed, $t_i$ is the first admissible coordinate in interval $i$ and $L_j<L_i$. If $R_j\geq t_i$, both intervals contain $t_i$; if not, none of the coordinates in interval $i$ occurs in interval $j$.
+
+The best packing of candidates through interval $i$ may always use $i$ as its last interval: replace the old latest interval by $i$; its $t$ is no smaller and so earlier intervals remain disjoint by~\eqref{eq:predecessor-test}. Top clearance cannot decrease. With
+\[
+ \pi(i)=\max\{j:R_j<t_i\},\qquad q_i=1+q_{\pi(i)},\quad q_0=0,
+\]
+this establishes the canonical rightmost-first greedy packing. Let $f_i$ denote its first selected interval in top-to-bottom order. A prefix through $i$ contributes the state
+\begin{equation}\label{eq:prefixstate}
+ \left(K+q_i,\ \min\{U-a,F_a(f_i)\}\right),
+\end{equation}
+with empty-packing minimum $\infy$. Store also the second selected interval $g_i$ if it exists and $L_{f_i}\leq a$. These constant-size certificates suffice for all later repairs. In particular, the entire chain of $q_i$ selected intervals is never stored for each prefix.
+
+\begin{example}
+On a spine with allowable vertices at coordinates $0$ and $10$, two intervals $[-6,6]$ and $[4,16]$ intersect geometrically but have no common allowable vertex. They can both be packed in the discrete version. With $L=4$ for the second interval, its first admissible coordinate is $10$ and the preceding right endpoint $6$ is strictly smaller. In the continuous version the first admissible coordinate is $4$, so the intervals are incompatible. This is why recording geometric endpoints alone is insufficient for discrete prefix counts.
+\end{example}
+
+
+\section{Affine comparison layers}\label{sec:comparisons}
+We now describe which computations at the unknown radius can be carried out by parametric search. The parameter is confined to an open interval $J$ containing $\opt$. A quantity is called fixed when its identity, rank, or outcome is constant throughout $J$; its numerical value can still be affine in $\lambda$. A comparison layer is a set of comparisons ready to be evaluated simultaneously, each between affine quantities with explicitly known coefficients. Between layers, arbitrary work involving known ranks and previous outcomes is allowed and will be accounted for. Parallelism is used only to bound the dependency depth of comparisons; the algorithm itself is sequential.
+
+\begin{lemma}[Linear work on a path]\label{lem:path-layers}
+Given the side states of a path with $h$ vertices and groups, fixed throughout $J$ except for the affine numerical clearances, one can compute its entire state and greedy prefix certificates with $O(h)$ work and $O(\log h)$ sequential layers of affine comparisons. For a tree with $h$ visible vertices and side-state records, all root-state calculations take $O(h)$ work and $O(\log^2 h)$ layers. Logs in complexity statements may be taken to be at least one.
+\end{lemma}
+\begin{proof}
+First classify every group's clearance and lift it across the incoming edge by the relevant formula, resolving any branch of that formula by a constant number of layers. Clearance values are affine: a discrete positive clearance is a fixed distance, and a continuous clearance or a nonpositive discrete clearance is affine. Every min or max of finitely many specified affine values selects one of them once its comparison is resolved.
+
+Group equal positions to handle the fixed constraints at the same attachment. Prefix and suffix extremum scans, implemented by the upsweep and downsweep of a balanced binary tree, obtain all collision and containment flags in linear work and logarithmic layers. Perform all deletions against the original lists as in the previous section. The resulting endpoint lists are already sorted. In the continuous model compute $t_i=\max(a,L_i)$ by parallel comparisons. In the discrete model merge the $L$ list with the known sorted $H$ list to obtain all $t_i$. Merge the sorted $t$ list with the $R$ list to obtain $\pi(i)$; a right endpoint equal to $t_i$ is excluded. Equality is allowed in computing $t_i$ itself.
+
+For completeness, a merge of two sorted lists of total length $h$ uses linear work and logarithmically many comparison layers as follows. Divide the output positions into chunks of length $\lceil\log h\rceil$. Find the co-ranks of every chunk boundary by independent binary searches of the two lists, each with logarithmic depth, using a consistent tie order. This takes linear total work. Merge the two segments for each chunk sequentially, but schedule chunks concurrently, so the comparison depth is logarithmic and total work linear. Once the integer predecessor ranks are fixed, iterate $i$ in increasing order to compute $q_i=1+q_{\pi(i)}$ and the first two selected identities. This is a linear-work sequential computation requiring no comparison depending on $\lambda$. Finally resolve the top-clearance classification and necessary minima in a constant number of comparison layers.
+
+For a tree, choose heavy-child paths by subtree sizes of the visible rooted tree. A light edge drops the subtree size by a factor of two. At each light-edge depth all paths can be processed independently after their subordinate paths are finished. Each vertex, attached state, and path edge occurs only a constant number of times over all heavy paths, giving linear work. The per-path logarithmic comparison depth on each of the logarithmically many light depths gives the claimed bound. A designated root-to-descendant spine can be the first path; using the heavy-child paths for its off-spine subtrees introduces only one additional path-processing level.
+\end{proof}
+
+\subsection{Comparing a threshold with the optimum}
+Assume the numerical test has rejected zero; otherwise zero is already optimal. Obtain a finite strict upper bound on $\opt$ from the one-center radius at an arbitrary root, plus one. Thus an open bracket $(\alpha,\beta)$ with $\alpha<\opt<\beta$ is available. Feasibility is monotone and the optimum is attained in both models (in the continuous case by compactness of the tree and of the finite product of center choices; in the discrete case by finiteness).
+
+For any real threshold $\tau$ strictly in the current bracket, run a numerical feasibility test at $\tau$. If infeasible, $\tau<\opt$. If feasible, also test at the one-sided infinitesimal $\tau-\epsilon$. This is not a finite approximation: for an affine quantity $A+B\lambda$, compare the pair $(A+B\tau,-B)$ lexicographically. Because every computation branches only on affine comparisons and fixed ranks or constants, these pair comparisons give exactly the behavior for all sufficiently small positive $\epsilon$. If the left-side test is feasible, $\opt<\tau$; otherwise $\opt=\tau$ and the search is finished. Infinity sentinel comparisons are treated directly. A compressed test valid on the whole open bracket can likewise be evaluated at $\tau-\epsilon$ because its chosen identities and ranks remain valid there.
+
+Consider a layer of $h$ affine comparisons. Constant comparisons and roots outside the current bracket are resolved immediately. Every other comparison has one explicit real root (computed by division). Choose a median of the remaining roots by deterministic linear-time selection~\cite{bfprt}, compare that threshold with $\opt$, and narrow the bracket to the indicated open side, unless equality has found the optimum. Discard and resolve all roots on the eliminated side, including duplicates. Repeat until at most $P_0$ roots remain. The total ordinary work is $O(h)$ by geometric shrinkage; the number of feasibility tests is
+\begin{equation}\label{eq:median-calls}
+ O\!\left(\log\left(2+\frac{h}{P_0+1}\right)\right).
+\end{equation}
+When processing a set of independent small fragments, it is permissible to stop every fragment containing an unresolved comparison and mark it active. At most $P_0$ fragments become active in this layer. Subsequent comparisons within them are unnecessary, and all their eventual numerical queries use ordinary feasibility instead. In the remaining fragments each layer is completely resolved throughout the narrowed bracket.
+
+\section{Fragment summaries and barriers}\label{sec:fragments}
+We partition the rooted tree into connected fragments. A normal fragment has a top vertex and at most one outgoing child edge to a descendant subtree outside the fragment. Its spine, if it has an outgoing edge, runs from its top to the parent endpoint of that edge, including both vertices but not the outgoing edge. A fragment without an outgoing edge can be summarized by a single state. A two-outgoing-edge fragment will always be a singleton branching vertex. Different fragments have disjoint vertex sets, so concatenating adjacent spines needs no duplicated endpoint or additional facility location.
+
+An \emph{inactive} fragment has a fully fixed symbolic computation on the current parameter bracket. An open inactive fragment stores its pruned candidate list $I$, baseline $K$, extrema $U,V$, and a data structure for the allowable locations on its spine. The continuous location interval requires only its two endpoints; the discrete case stores its full physical vertex sequence in a balanced sequence tree. A closed inactive fragment stores just its canonical root state. An active fragment retains the original subproblem; for a numerical query it is evaluated from scratch with its already computed outgoing child states.
+
+\subsection{Barriers and boundary affixes}
+For a spine of endpoints $a,b$ and allowable set $H$ as above, define
+\begin{equation}\label{eq:barrier}
+ A=\min\{U,\min_{i\in I}R_i\},\qquad B=\max\{V,\max_{i\in I}L_i\},\qquad
+ P=\floorH{A},\qquad Q=\ceilH{B}.
+\end{equation}
+An empty minimum or maximum is interpreted as the corresponding infinity. Since every candidate contains its attachment and every fixed constraint has $c>0$, $A\geq a$ and $B\leq b$. The projections always exist: at infinities choose $b,a$ respectively. This covers candidate-empty blocks as well. In the continuous model simply use $P=\min(A,b)$ and $Q=\max(B,a)$.
+
+Call a fragment \emph{simple} if $P\geq Q$; then all its candidates share the admissible coordinate $Q$, so every nonempty candidate prefix has greedy count one and selects its last candidate. No per-candidate certificate is needed. Otherwise call the fragment \emph{separated}. The latter condition implies
+\begin{equation}\label{eq:sep-bounds}
+             a\leq P<B,\qquad A<Q\leq b.
+\end{equation}
+Indeed, if $P\geq B$, its admissibility forces $Q\leq P$; if $Q\leq A$, it forces $P\geq Q$. A separated continuous fragment has $P=A$ and $Q=B$. In the discrete model $B\leq A$ can still occur for separated blocks, as the previous example shows.
+
+Define the candidate affixes and additional predecessor by
+\[
+  \begin{gathered}
+ I^-=\{i:L_i\leq P\},\qquad I^+=\{i:R_i\geq Q\},\\
+ z_I=\text{last candidate with }R_i<Q,\qquad
+ \widehat I^+=I^+\cup\{z_I\}.
+ \end{gathered}
+\]
+where the last term is omitted if absent. In the discrete version, define both vertex affixes
+\[
+ H^-=\{x\in H:x\leq P\},\qquad H^+=\{x\in H:x\geq Q\}.
+\]
+Only for separated fragments do we store prefix certificates, and we store them only at the elements of $\widehat I^+$. The prefix count at each member of $I^-$ is one: if $L_i\leq P$, all earlier intervals contain $P\leq A\leq R_{\rm first}$. For a simple block, $I^-$ and $I^+$ each contain the whole candidate list. The two discrete vertex affixes together contain its whole vertex list; an overlap is enumerated only once.
+
+Figure~\ref{fig:affixes} illustrates the candidate affixes and their extra predecessor.
+\begin{figure}[!htbp]
+\centering
+\setlength{\unitlength}{1pt}
+\begin{picture}(360,131)(0,0)
+\put(20,18){\line(1,0){320}}
+\put(20,15){\line(0,1){6}}\put(340,15){\line(0,1){6}}
+\put(15,5){\makebox(10,8){$a$}}\put(335,5){\makebox(10,8){$b$}}
+\put(91,18){\line(0,1){102}}\put(248,18){\line(0,1){102}}
+\put(80,122){\makebox(22,8){$P$}}\put(237,122){\makebox(22,8){$Q$}}
+\put(25,112){\line(1,0){66}}\put(25,109){\line(0,1){6}}\put(91,109){\line(0,1){6}}
+\put(66,96){\line(1,0){67}}\put(66,93){\line(0,1){6}}\put(133,93){\line(0,1){6}}
+\put(108,80){\line(1,0){56}}\put(108,77){\line(0,1){6}}\put(164,77){\line(0,1){6}}
+\put(165,64){\line(1,0){60}}\put(165,61){\line(0,1){6}}\put(225,61){\line(0,1){6}}
+\put(222,48){\line(1,0){65}}\put(222,45){\line(0,1){6}}\put(287,45){\line(0,1){6}}
+\put(248,32){\line(1,0){84}}\put(248,29){\line(0,1){6}}\put(332,29){\line(0,1){6}}
+\put(31,121){\makebox(45,9)[l]{$I^{-}$}}
+\put(299,55){\makebox(28,8)[l]{$I^+$}}
+\put(181,67){\makebox(20,8)[l]{$z_I$}}
+\end{picture}
+\caption{A separated spine, shown in the continuous case. The left affix contains intervals starting at or before $P$; the right affix contains intervals ending at or after $Q$. The preceding candidate $z_I$ is additionally retained. In the discrete case the barriers are projected onto actual spine vertices and the corresponding vertex affixes are retained as well. The interior candidate records not in these affixes need not be scanned when the spine is joined to another fragment.}
+\label{fig:affixes}
+\end{figure}
+
+The barriers are extrema of a constant number of entries or sentinels, since the $L,R$ lists are sorted. Computing $P,Q$ and affix endpoints uses ordered searches (constant arithmetic for continuous projections). The affixes are prefixes and suffixes of the lists. A relevant record in a separated fragment means a candidate in $I^-\cup\widehat I^+$ or a vertex in $H^-\cup H^+$ in the discrete version. In a simple block all records are regarded as relevant.
+
+\subsection{Jumping over an inactive fragment}
+\begin{lemma}[Compressed feasibility jump]\label{lem:jump}
+A fragment of size at most $h$ with a fixed representation on $J$ processes an arbitrary numerical state supplied from its outgoing subtree in $O(\log h)$ time, and returns its correct canonical state at the top. The fragment's stored suffix certificates suffice; no query scans an interior interval or a vertex list.
+\end{lemma}
+\begin{proof}
+Lift the supplied state $(p,m)$ across the outgoing edge to the spine endpoint $b$ first. If the state is empty, evaluate the full internal prefix by~\eqref{eq:prefixstate}. Otherwise use the single-representative reduction, adding $p-1$ to the fixed count.
+
+If $m>0$, the new representative is a fixed constraint $(b,m)$. Increase the fixed count by one, update $U$ to $\min(U,b+m)$ for this query, and retain the longest prefix of candidates with $R_i<b+m$. All older fixed constraints are compatible with this one. Since $b+m>Q$, the end of this prefix, if nonempty, belongs to $\widehat I^+$.
+
+If $m\leq 0$, there is an external last candidate $e$ with left endpoint $L_e=b+m$. First compute the option dropping $e$, using the full internal list. We need consider keeping $e$ only when $L_e>B$. If $L_e\leq V$, it conflicts with a fixed constraint. If $L_e\leq L_{\rm last}$ for the last internal candidate, a packing keeping $e$ can replace it by that last internal candidate without reducing its count or minimum top clearance: the replacing interval is compatible with all fixed constraints, its first admissible point is no earlier than $e$'s, and all other chosen internal intervals precede and are disjoint from $e$. The last internal candidate cannot already be present since both candidates contain the last internal candidate's first admissible coordinate (the exterior candidate contains all coordinates from its first admissible point to $b$). Thus it suffices to drop $e$ in this case. The empty candidate-list case uses only the fixed-constraint bound.
+
+When $L_e>B$, $e$ is compatible with all fixed constraints and is last in left-endpoint order. Compute $t_e=\ceilH{L_e}\geq Q$, find the longest prefix with $R_i<t_e$, and append $e$ to its greedy packing. Any nonempty such prefix ends in $\widehat I^+$: all candidates with $R_i<Q$ pass the test, so either its predecessor $z_I$ or a later element is the end. The same observation applies to the full prefix. Its count and first witness suffice for~\eqref{eq:prefixstate}, and appending $e$ increases the optional count by one and takes the minimum clearance with $F_a(e)$. Choose between dropping and keeping by cardinality and then best minimum clearance, preferring the dropped option on a complete tie.
+
+These operations use a constant number of binary searches in sorted lists. The value $F_a(f)$ of a stored first witness is obtained by a fresh projection at query time when necessary; we do not precompute its rank in every larger spine. A simple fragment uses its trivial one-candidate prefix state. This proves the bound and exactness.
+\end{proof}
+
+\section{Joining inactive spines}\label{sec:merge}
+Suppose a new fragment spine is the ordered concatenation of old spines, with each old spine wholly included. Singleton branching vertices and newly exposed vertices can be represented as singleton blocks, after summarizing their side states. We work in absolute root-depth coordinates; concatenating the sequences needs no coordinate shifts. The new allowable location set is the concatenation of the old discrete vertex lists, or the continuous interval spanning the new spine. The intervening edges have no omitted vertices.
+
+\subsection{Simultaneous end cuts}
+Across all old blocks, compute the extrema for earlier and later blocks by scans over each block's first and last candidate and fixed extrema. For block $j$, remove the prefix having $L_i$ no larger than either the maximum earlier $L$ or the maximum earlier $V$. Remove the suffix with $R_i$ at least the minimum later $U$, or with a strictly smaller later $(R,-x)$ in the lexicographic order. These are exactly cross-block collisions with fixed constraints and containments of candidate intervals; identical intervals are kept only at the first location. The $L,R$ lists are strictly ordered, so all cut endpoints can be found by binary searches. All comparisons and flags refer to the old uncut lists. If the cuts overlap, the entire list is removed.
+
+By the containment argument in Section~\ref{sec:intervals}, all simultaneous deletions are valid even if a containing interval's witness is itself deleted. The surviving lists concatenate in ordered $L,R$ order. The baseline count $K$ sums over the blocks, $U$ takes their minimum, and $V$ their maximum. The left cut of block $j$ removes only intervals with $L_i\leq a_j$, its old top: earlier extrema of $L$ and $V$ do not exceed the end of the earlier spine, which is no larger than $a_j$. The right cut similarly removes only intervals with $R_i\geq b_j$.
+
+\begin{lemma}[Monotone barriers]\label{lem:monotone}
+Let primed quantities refer to the joined block. For every child block $j$,
+\begin{equation}\label{eq:monotone-ab}
+ A'\leq A_j,\qquad B'\geq B_j.
+\end{equation}
+Every surviving interval in a strictly later block has $L>B_j$, and every surviving interval in a strictly earlier block has $R\leq A_j$. If $j$ is separated, then
+\begin{equation}\label{eq:monotone-pq}
+ P'\leq P_j<Q_j\leq Q'.
+\end{equation}
+In particular a separated block cannot become simple along the same surviving spine.
+\end{lemma}
+\begin{proof}
+Every fixed constraint survives. A removed candidate either contains a witness interval with no greater left reach or right reach (that is, the witness has a no smaller $L$ and a no larger $R$), or collides with a fixed constraint and therefore satisfies $L\leq x-c$, $R\geq x+c$. Following containment witnesses to a survivor or collision witness proves~\eqref{eq:monotone-ab}. The strict earlier-$L$ and earlier-$V$ prefix cut implies every later survivor has $L>B_j$; the suffix cut in earlier blocks implies $R\leq A_j$ (equality of right endpoints is possible with the identical-interval rule). These claims compare with the original uncut extrema even if the participating witness is deleted.
+
+If $j$ is separated, Eq.~\eqref{eq:sep-bounds} implies $B_j>a_j$ and $A_j<b_j$. Enlarging the spine inserts no discrete vertex in its interior. So projecting the no-larger $A'$ downward cannot give a coordinate above $P_j$: newly added coordinates on the right exceed $A_j$, and those on the left are at most $a_j\leq P_j$. The upward projection is symmetric. For continuous coordinates, $P_j=A_j,\ Q_j=B_j$ and the same inequalities follow from~\eqref{eq:monotone-ab} and clipping at the enlarged boundaries.
+\end{proof}
+
+\begin{lemma}[Affix inheritance]\label{lem:affix-inherit}
+During a successful join:
+\begin{enumerate}
+\item Every new relevant candidate or discrete vertex from a separated block was relevant there; this includes the extra predecessor of the new suffix.
+\item A surviving separated-block record which ceases to be relevant cannot become relevant again while it remains on larger nested spines.
+\item Among separated child blocks, at most one contributes to the new candidate and vertex prefixes, at most one to the new candidate and vertex suffixes, and at most one further candidate is needed as the extra predecessor.
+\end{enumerate}
+The last surviving candidate of every nonempty old list belongs to that list's old $\widehat I^+$.
+\end{lemma}
+\begin{proof}
+For ordinary affixes the first two statements follow immediately from~\eqref{eq:monotone-pq}. For the extra candidate, suppose an old interval $i$ lay below the old suffix threshold, strictly before $z_I$. Then $z_I$ survives whenever $i$ does: the right cut removes only intervals with $R\geq b_j\geq Q_j>R_{z_I}$, while a left cut removing $z_I$ would also remove $i$. Moreover $R_{z_I}<Q_j\leq Q'$, so $i$ cannot be the new extra predecessor. This also proves that the last surviving element belongs to the old $\widehat I^+$: if it were before $z_I$, then $z_I$ would survive and be later.
+
+For the contributor bound, take any separated child $j$. All later surviving candidates have $L>B_j>P_j\geq P'$, by Lemma~\ref{lem:monotone} and~\eqref{eq:sep-bounds}; all later discrete vertex coordinates are at least $b_j\geq Q_j>P'$. Thus after the first separated child no further separated child can contribute to either new prefix. Symmetrically, earlier survivors have $R\leq A_j<Q_j\leq Q'$, and earlier vertices have coordinate at most $a_j<Q'$. Thus at most one separated child contributes to the two new suffixes. The predecessor adds a single candidate. This argument allows any number of simple child blocks to contribute; their work will be charged to the first transition to a separated block.
+\end{proof}
+
+\section{Repairing greedy prefix certificates}\label{sec:repair}
+If the new block is simple, only the end cuts, concatenations, and barrier computation are required. Otherwise we repair certificates at the surviving relevant candidates of the old blocks. A simple old block has all candidates in its old prefix affix and a trivial one-candidate prefix solution. A separated old block contributes its old prefix and stored suffix certificates. We need not inspect any interior record of these blocks.
+
+\subsection{Cross-block predecessors for prefix anchors}
+Call a surviving member $i$ of an old $I_j^-$ an \emph{anchor}. Its previous compatible candidate, if one exists, cannot be in the same block: every earlier $R\geq A_j\geq P_j$ while $t'_i\leq P_j$. The latter holds because $L_i\leq P_j$ and $P_j$ remains an allowed coordinate. Its predecessor cannot be in a later block by the order of candidates.
+
+\begin{lemma}[Relevant vertex and predecessor ranges]\label{lem:rank}
+For every anchor $i$, the value $t'_i=\lceil L_i\rceil_{H'}$ in the discrete version can be found by merging anchor left endpoints with just the union of the old relevant vertex affixes. Its last surviving compatible predecessor, in either model, belongs to the old $\widehat I_d^+$ of a strictly earlier block $d$.
+\end{lemma}
+\begin{proof}
+If the selected admissible coordinate of an anchor belongs to its own old block $j$, it is at most $P_j$ and hence in $H_j^-$. If it belongs to an earlier block $d$, it is at least $L_i>B_d$ by Lemma~\ref{lem:monotone} and hence at least $Q_d$ there, putting it in $H_d^+$. It never needs to lie in a later block because $P_j$ is admissible. In the continuous version no vertex search is needed: simply take $t'_i=\max(a',L_i)$.
+
+For a predecessor in an earlier separated block $d$, $L_i>B_d>a_d$. There is no new allowable coordinate inside its old spine; any inserted coordinates are on the left at most $a_d$ or on the right at least $b_d$, with continuous coordinates treated as the full interval. Hence $t'_i\geq Q_d$. If the last compatible candidate there has $R<Q_d$, it must equal the old predecessor record $z_I$, by its survival property in Lemma~\ref{lem:affix-inherit}: any earlier candidate below $Q_d$ would have its later old $z_I$ still surviving and compatible. Otherwise the predecessor is in $I_d^+$. In a simple earlier block all candidates are relevant. This proves the range bound.
+\end{proof}
+
+Consequently we perform at most two merges: in the discrete model, merge anchor $L$ with all old relevant physical vertices to obtain their $t'$ values, and then merge that ordered $t'$ list with the $R$ list of the surviving old $\widehat I^+$ records to obtain global predecessors. The continuous first step takes only one parallel comparison per anchor. The lists are in the proper order because no geometric overlap order is being re-sorted: they are extracted from the old ordered sequences after their end cuts. Use the merge of Lemma~\ref{lem:path-layers}. Empty candidate blocks still contribute their relevant physical vertices. This is necessary: an allowable vertex in such a block may determine a later anchor's ceiling even though no demand interval survives there.
+
+\subsection{All other suffix certificates}
+Process child blocks from top to bottom. All prior-block certificates are now known. For every anchor, append the anchor to the repaired certificate of its predecessor found in Lemma~\ref{lem:rank}, or begin a one-element chain if absent. Every simple block has now been processed. For a separated child $j$, consider a surviving non-anchor suffix record $i$ whose old greedy chain has count $q$, first element $f$, and optional second $g$. We maintain a certificate for the complete earlier-block prefix, so concatenating chains below requires only these constant-size data.
+
+Two observations underlie the repair. First, extending the spine never changes compatibility between two candidates of the same old block. For the discrete case, if both covered a newly added vertex on one side, both already covered the old boundary vertex on that side. For continuous intervals this follows immediately from~\eqref{eq:predecessor-test}. Second, the right cut cannot remove any element of $i$'s greedy chain, since $i$ survives and all other elements precede it. A left-cut interval satisfies $L\leq a_j$ and hence contains the old top. Thus at most one chain element can lie in the left cut, and if removed, it is $f$.
+
+\begin{lemma}[Suffix repair]\label{lem:repair}
+For a surviving old suffix record $i$ in a separated child, its correct new greedy prefix certificate is obtained by one of the following constant-size operations.
+\begin{enumerate}
+\item If $f$ survives and $L_f\leq P_j$, extend the repaired anchor chain through $f$ by the old tail of length $q-1$.
+\item If $f$ survives and $L_f>P_j$, append the entire old chain of length $q$ to the greedy prefix of all earlier blocks.
+\item If $f$ is deleted, append the old chain without its first element, of length $q-1$, to that earlier-block prefix.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+The last predecessor of every retained successor in the old chain remains the same within the old block because compatibility is unchanged and no new candidate is inserted in its interior. Thus it suffices to repair the first retained part of the old chain.
+
+In case 1 the repaired chain ending at $f$ is known from the anchor calculation; it gives the correct optimal predecessors preceding that $f$. Its old tail remains valid. In case 2, $L_f>P_j\geq a_j$. Thus $t'_f=t_f>A_j$: in the continuous case $P_j=A_j$ in a separated block, and in the discrete case $P_j$ is the last admissible coordinate at most $A_j$, so the least coordinate at least $L_f$ is strictly greater than $A_j$. Every earlier-block survivor satisfies $R\leq A_j<t'_f$ by Lemma~\ref{lem:monotone}. None of the old preceding candidates in block $j$ is compatible with $f$, since it was the first interval of its old greedy chain. Therefore its new predecessor is the last surviving earlier-block candidate, if one exists. The remainder of the chain is unchanged.
+
+In case 3, $q\geq 2$ because $i$ survives. The removed $f$ contained $a_j$, so the stored second witness $g$ exists. The old compatibility gives $R_f<t_g$; since $R_f\geq a_j$, it follows that $L_g>a_j$. The interval $g$ survives the left cut and must also survive the right cut because $i$ survives. Its projection is unchanged, $t'_g=t_g$. All earlier-block survivors have $R\leq A_j\leq R_f<t_g$. The old last predecessor of $g$ was $f$; deleting $f$ from a prefix deletes all candidates earlier than it. Thus the new predecessor of $g$ is precisely the last survivor of the preceding blocks. Its old tail is unchanged. Notice that we used $R_f<t_g$ rather than $R_f<L_g$, which need not hold in the discrete case.
+\end{proof}
+
+The certificate updates use one addition of counts and the first and conditional second identity of the concatenated chain. For clarity, if the preceding chain is nonempty, its first witness remains first; if its length is one, the first witness of the appended tail supplies a second, if needed. If the preceding chain has at least two elements and its first contains the new top, the second was already available. If the new chain begins with a surviving old $f$ alone and a second is needed, the old second was stored, since containing the new top implies $L_f\leq a'\leq a_j$. If it begins at $g$ after deletion of $f$, then $L_g>a_j\geq a'$, and no second is needed. In the anchor-extension case, when the repaired anchor chain consists only of $f$, its appended second, if needed, is likewise precisely the stored old $g$. None of these operations expands a tail.
+
+We can carry a first witness and a second-if-available witness without resolving any new parameter-dependent comparison during the top-to-bottom chain of repairs. The preceding argument guarantees a second will not be missing if the new first contains the top and count is at least two. At the end, classify these first witnesses in one uniform affine-comparison layer and retain the necessary pairs. Whether an old witness survives an end cut or belongs to a known affix is a question about fixed sequence positions and known cut indices, not an unresolved real comparison.
+
+The last surviving candidate of each old block is among its old $\widehat I^+$ by Lemma~\ref{lem:affix-inherit}, so its repaired certificate is available when the next block is processed. Every new suffix certificate is covered by the same lemma. Discard temporary repairs outside the new $\widehat I^+$; only that suffix requires permanent prefix counts. The work for anchor calculation and suffix repair is linear in the extracted relevant records plus the number of child blocks, and their comparison depth is logarithmic in the new fragment size, apart from fixed-rank data-structure work.
+
+
+\section{Nested partitions and record representation}\label{sec:hierarchy}
+The remaining task is to construct inactive fragments at progressively larger scales while keeping ordinary work linear in total. We use square-growing scales. This choice works for both center models with the representative-state formulation above, and is convenient because both the candidate and the physical spine vertex histories can be reused.
+
+\subsection{A nested good partition}
+\begin{lemma}[Partition]\label{lem:partition}
+A rooted binary tree on $M$ nodes can be divided, for an integer $t\geq 1$, into at most $8M/t$ fragments of at most $2t$ nodes if $M\geq t$. They have at most one outgoing child edge except for singleton branching vertices. If $M<t$, use one closed fragment. The construction takes $O(M)$ time and the contracted tree is again binary.
+\end{lemma}
+\begin{proof}
+Let a node be large if its rooted subtree size is at least $t$. The large nodes induce a rooted tree whose leaves have disjoint original rooted subtrees of size at least $t$; hence there are at most $M/t$ large leaves and at most that many branching nodes. Make the leaves and branching vertices singleton fragments. Each small child subtree of a large leaf is a closed fragment. The remaining large nodes lie on unary chains of the large-node tree. A chain item consists of one large node and its small off-chain child subtree, if any, of size less than $t$. Accumulate consecutive items until their total first reaches $t$, then cut, and allow a final remainder. Each resulting fragment has fewer than $2t$ nodes and at most one downward exit. There are at most $M/t$ complete chunks and at most a constant times $M/t$ remainders, one per unary chain. Counting the singleton nodes and small child subtrees gives at most $8M/t$ fragments (the one-node leaf cases only reduce the count). Subtree-size computation and the required traversals are linear. The contraction is binary because its only nodes with two outgoing child edges are singleton branching vertices.
+\end{proof}
+This is a version of the good partition used for tree dispersion~\cite{dispersion}. We apply it repeatedly to the contracted tree. A contracted node with two children is always the singleton original branching vertex, so a new two-exit fragment also remains a singleton original vertex. A new ordinary spine is exactly a concatenation of whole old one-exit spines and singleton junctions on its root-to-exit path. The actual connecting edges are retained. This justifies the concatenation convention of Section~\ref{sec:merge}.
+
+Choose the absolute constant $s_0=256$ (any sufficiently large constant suffices). At the base scale use $t=8s_0$ on the original tree. At subsequent scales use $S=s^2$ as long as $S\leq N$, and partition the old contracted tree with $t=8s$. For every actual scale $s\leq N$ the number of fragments is at most $N/s$ and each fragment contains at most $s^{3/2}$ original vertices:
+\begin{equation}\label{eq:scale-shape}
+                 M_s\leq N/s,\qquad h_s\leq s^{3/2}.
+\end{equation}
+For the base case $2t=16s_0\leq s_0^{3/2}$. For a subsequent merge, the new count is at most $8(N/s)/(8s)=N/S$ and a new fragment has at most $16s$ old nodes, containing at most $16s\cdot s^{3/2}\leq s^3=S^{3/2}$ original vertices. If the contracted tree has fewer than $t$ nodes, the single-fragment convention still obeys~\eqref{eq:scale-shape}, since $S\leq N$. The last scale satisfies $s>\sqrt N$ unless only a bounded-size base case is needed. We never require real-number integer rounding to choose the scales.
+
+\subsection{Recovering side states without losing allowable vertices}
+When making a larger fragment, some old spines lie along its new top-to-exit spine, and can be joined by Sections~\ref{sec:merge}--\ref{sec:repair}. Others lie in its hanging side subtrees, which must be solved as ordinary groups. A discrete path cannot safely be replaced solely by its surviving candidate intervals: a vertex whose demand interval was deleted may still be a valid facility location. Even in the continuous model it is convenient to retain the physical paths so the same proof of expansion applies.
+
+At each physical spine vertex of an inactive fragment, retain its local input states: the vertex's own demand, if any, and the already lifted states of every off-spine child group. Do not store an input from the next spine vertex or from the external outgoing subtree. There are a constant number of local input records per physical vertex, because the tree is binary. They remain unchanged when candidate intervals are pruned. Also retain the physical spine sequence (and its actual connecting edges). This does not require scanning the sequence in a join.
+
+When a hanging component of a new fragment is to be summarized, expand every inactive old one-exit block in that component into its complete physical spine with its saved local inputs. Previously closed inactive fragments are not expanded; use their stored root states, lifting them along the appropriate real edge. Singleton junctions are individual vertices. Active old fragments are expanded into their original host trees up to their outgoing boundary. Connect the visible pieces using the actual edges and run the heavy-path program of Lemma~\ref{lem:path-layers}, with the already summarized side states as additional input groups. This gives the correct state of the hanging component at its attachment, because all omitted subtrees meet the visible tree at a single interface and Lemma~\ref{lem:state} exactly accounts for such a subtree. In particular every physical vertex of a still-open discrete path is present, including those with no surviving demand interval.
+
+If an old active piece lies along the new spine, expand it similarly, summarize its hanging pieces, and treat its physical spine vertices as new singleton blocks. A singleton block is simple and can be represented by the one-coordinate version of the path program. When a closed new block is computed, the same procedure gives its root state. The new two-exit junctions are left as individual original vertices. Within every new fragment these steps first compute the independent hanging components and then perform one join of the spine.
+
+Every physical spine vertex that is successfully expanded as part of a hanging component ceases permanently to lie on a spine of a larger fragment. Its carrier is now hidden behind a single attachment interface, because the new fragment's only outgoing path does not enter the hanging component. It cannot reopen on a later nested spine. This is the one-time charge that pays for retaining full physical paths and local inputs. If an active block is reopened, or its tentative computation discarded, the cost will instead be charged to the small size of active blocks at that scale.
+
+\subsection{Explicit sequence operations and layer scheduling}
+Candidate lists and physical spine sequences are maintained in balanced binary sequence trees, such as implicit-index AVL trees with first and last records, subtree lengths, and immutable leaf IDs. A split by rank and an ordered concatenation take logarithmic time (allowing a second logarithmic factor for a simple recursive implementation). A contiguous sublist of length $l$ is extracted in $O(l+\log h)$ time for a tree of size $h$. These elementary bounds follow by descending the balanced tree to a boundary and enumerating the required subtree leaves; split and join can rebuild only root-to-boundary paths. If the old scale is still needed for numerical tests, copy the modified paths and defer release of old roots until the new scale is built.
+
+At a given new-spine merge, the extrema of child blocks and binary searches determine the surviving list ranges and the new affix positions. Only if the joined block is separated do we extract the old relevant candidate records and, in the discrete model, the old relevant physical vertices. Extract the union of overlapping affixes only once. Ordered concatenation of the full physical vertex lists is required for future numerical queries, but it does not enumerate their elements. In the continuous version a constant expression for the full admissible interval suffices for all projections; its physical sequence is retained for later one-time expansion.
+
+Give every original physical vertex a depth-first preorder index, which totally orders vertices along an ancestor--descendant chain even with zero-length edges. Once duplicate candidates at an attachment have been pruned, their records have unique sequence positions. Whether a stored old first witness survives a known cut or is an old prefix anchor is decided by its original record index and fixed cut endpoints. Maintain prefix certificates in directly addressed slots indexed by record ID. Freeze old certificates until all uses of the old numerical test finish; new repaired certificates can be stored in a second generation of slots initialized only when written (or by timestamps). There is no per-scale initialization proportional to $N$. The predecessor references found by the merges point to these slots.
+
+Store original vertices, actual interfragment edge IDs, and outgoing-boundary identifiers. An active block can therefore be expanded by following its original tree up to its outgoing boundary, without updating an ancestor-fragment label at every original vertex after each join. The root state of a closed block or a singleton branching rule is evaluated directly when running the contracted-tree numerical decision.
+
+Finally, the comparison-layer claim is an actual work bound, not a PRAM execution assumption. Each visible tree's heavy paths have logarithmic light depth; at each depth a path's scan tree levels, binary-search threads, and co-ranked merge chunks are scheduled in successive comparison layers. After one batch of comparisons has been resolved, purely structural work produces the next batch; inactive threads do not appear in subsequent queues. One can organize these queues by light depth and scan level, appending only records having an actual next operation. For each path, additional per-level overhead is logarithmic, hence at most proportional to path length, and each comparison object is examined only a constant amortized number of times during median filtering. Across new blocks, concatenate the ready comparisons for the same layer. Blocks that are marked active stop emitting objects. Extra fixed-rank overhead in preparing cross-block scans, cut searches, extraction boundaries, concatenations, and barrier computations is at most $O(\log^2 S)$ per input block or newly recovered singleton at scale $S$. As new blocks have size at most $S^{3/2}$, the independent hanging components and subsequent join require only $O(\log^2 S)$ layers in total per new fragment. The ordinary work of scanning extracted records is counted separately below.
+
+\section{Amortization and exact optimization}\label{sec:analysis}
+\subsection{Ordinary work across the hierarchy}
+We first exclude the cost of numerical feasibility calls. We will establish below that active fragments at scale $s$ have total original size $O(N/s)$. Their restoration at the next scale and the work of computing a tentative representation of a newly active fragment can then be charged to these sizes, allowing $O(\log^2 S)$ overhead per restored or unsuccessfully processed vertex at new scale $S=s^2$. This sum is linear over scales; the bound also pays for record lifetimes restarted by activity. The following accounting concerns the successful reuse portions.
+
+\paragraph{Block overhead.}
+By~\eqref{eq:scale-shape}, there are $O(N/s)$ old contracted nodes per scale. Partitioning, restoring the contract-tree skeleton, block-level scans, sequence splits and joins, and all affix-boundary searches have total cost at most
+\[
+             O\bigl((N/s)\log^2 S\bigr)
+\]
+per transition. This conservative bound includes per-block layer scheduling and the fixed-rank sequence operations. It sums to $O(N)$ over $S=s^2$.
+
+\paragraph{Record creation and departure from a spine.}
+The original vertices and their input records have total size $O(N)$. Newly summarized side subtrees, previously closed blocks and new singleton junctions produce only a constant number of input records for each old contracted node, apart from active recovery already counted. Their total is $O(N)$. Expanding a successfully reused physical spine into a hanging subtree is charged to its permanent departure from all future spines, as established in Section~\ref{sec:hierarchy}. Thus the total of such expansions is also linear. A newly active block's tentative expansions are charged to that active block's size instead of its records' permanent departure. This allows a record which later reappears only through active restoration to start a new lifetime without being counted as a monotone survivor.
+
+\paragraph{Affix repair scans.}
+No per-record repair is done if the new block is simple. A record in a simple child which is processed because the new block is separated is charged to its first simple-to-separated transition. By Lemma~\ref{lem:monotone} there is at most one such transition in that record's continuing spine lifetime. A separated child record that is deleted or becomes irrelevant is charged to that irreversible event; candidate predecessor exceptions cannot re-enter by Lemma~\ref{lem:affix-inherit}. In the discrete model this argument applies jointly to candidate and physical-vertex affixes. Vertices that lose relevance are still present in the balanced sequence tree but cease to be scanned.
+
+The remaining records are from separated children and remain relevant in the new block. Lemma~\ref{lem:affix-inherit} allows at most one such old contributor to its new prefix and at most one to its new suffix (with at most one additional candidate predecessor). Each old block has $O(s^{3/2})$ total records by~\eqref{eq:scale-shape}, including physical vertices. Therefore the work on these repeatedly relevant records at scale $s\to S$ is at most
+\begin{equation}\label{eq:repeat}
+ O\!\left(\frac{N}{S}(2s^{3/2}+1)\right)=O(N/\sqrt{s}).
+\end{equation}
+The series over square-growing scales converges to $O(N)$. Each scanned record requires only constant work for merges and certificate repairs; this is the purpose of the boundary inheritance and the bounded-contributor lemma. A naive scan of all allowable vertices of each discrete spine at each scale would fail this accounting; our joint affix rule specifically avoids it. The same accounting bounds all continuous candidate repair work.
+
+Together, the total ordinary work of successful computations, plus the active-block overhead proved next, is $O(N)$.
+
+\subsection{Batched symbolic construction and active quota}
+At scale $S$, use the parameter comparison schedule above in all new fragments. When resolving one affine-comparison layer, set the unresolved-root quota
+\[
+                          P_0=\lfloor N/S^6\rfloor.
+\]
+As explained in Section~\ref{sec:comparisons}, mark every fragment with a remaining unresolved comparison active. This test of the quota can equivalently compare the integer number of remaining comparisons times $S^6$ with $N$: the only floor is an integer indexing operation. The layers of every fragment are independent of its external outgoing-subtree state, because we compute the fragment's spine representation before any such state's arrival. Thus stopping the whole block never invalidates another block's symbolic computation, and the old compressed numerical test remains available on the narrowed bracket.
+
+There are $O(\log^2 S)$ layers across the new scale. At most $P_0$ fragments are marked active in each layer; by~\eqref{eq:scale-shape}, the total original size of active fragments at this scale is at most
+\begin{equation}\label{eq:active}
+ O\left(\frac{N}{S^6}\log^2 S\cdot S^{3/2}\right)
+       = O\left(\frac{N\log^2 S}{S^{9/2}}\right)
+       = O(N/S).
+\end{equation}
+If the quota is zero, no active blocks are created. This proves the claimed overhead bound and in particular allows charging a partly processed failed block by its size times $\log^2 S$. Its size bounds both its partially scanned records and its input blocks.
+
+At the end of the scale, the complete numerical feasibility test traverses the contracted tree in postorder. At an inactive open fragment it uses Lemma~\ref{lem:jump}; at a closed fragment it reads its state, and at a singleton branching vertex it uses~\eqref{eq:merge}. At an active fragment it expands the original vertices and performs the ordinary numerical recurrence, including incoming state(s) already computed from its exterior children. All interface edges are lifted exactly once. With $O(N/S)$ contracted nodes, each size at most $S^{3/2}$, and~\eqref{eq:active}, one test on the current bracket takes
+\begin{equation}\label{eq:test}
+                          T(S)=O(N\log S/S)
+\end{equation}
+time. The output is its canonical root count. This test can also be evaluated just below an internal threshold using the affine infinitesimal convention: every stored symbolic outcome was fixed throughout the current open bracket, and all remaining query branches are affine or fixed-rank decisions.
+
+To preprocess the new scale we always use the \emph{previous} complete numerical test $T(s)$, not a partially constructed one. The base scale has constant size and uses the ordinary $O(N)$ test. At each larger scale, a comparison layer has at most $O(N\log^2 S)$ objects, even with the extra conservative sequence overhead; its median-filtering work is linear in its actual objects and has already been accounted for. If the quota is positive,~\eqref{eq:median-calls} gives $O(\log S)$ numerical tests, since the ratio of this bound to the quota is at most polynomial in $S$. If the quota is zero, $N<S^6$ and the same bound follows without retaining any comparisons. With $O(\log^2 S)$ layers, there are $O(\log^3 S)$ old feasibility calls per scale. Their total cost in a transition $s\to S=s^2$ is
+\[
+ T(s)\,O(\log^3 S)
+                 =O\left(N\log^4 s/s\right).
+\]
+The sum over square-growing scales is $O(N)$. At the constant base scale there are only constantly many such calls. This establishes both the non-feasibility and feasibility work bounds without multiplying $O(N)$ by the number of scales.
+
+\subsection{The final exact radius and storage}
+If equality has been found by some threshold test, we already know $\opt$. Otherwise after the last scale $s>\sqrt N$ execute the full-tree comparison program of Lemma~\ref{lem:path-layers} on the original tree, with quota zero. It has linear ordinary work and $O(\log^2 N)$ layers, each resolved by at most $O(\log N)$ calls to the last compressed feasibility test. By~\eqref{eq:test} this takes at most
+\[
+               O(T(s)\log^3 N)
+                      = O(\sqrt N\log^4 N)=O(N).
+\]
+If the process never hit an equality, all comparisons in this full-tree program would be fixed throughout a strict open bracket containing $\opt$. Its canonical root count would then be constant on that bracket, contradicting feasibility below and above the attainable optimum. Therefore some exact threshold comparison returns $\opt$. The fixed-size small-$N$ case can be handled by the full-tree program directly, with constants absorbed in the asymptotic bound. Run the original numerical center-output traversal of Section~\ref{sec:numeric} at that radius, yielding an optimal set of locations. Undo zero-length contraction and binary expansion, mapping copies to original positions and deduplicating if necessary.
+
+The storage bound is linear. The original tree and local inputs use $O(N)$ records. Inactive fragments at a given scale partition the original vertices, so they have in total only linearly many candidate, physical vertex, and certificate records. Keep only the old and new live structures plus their current temporary arrays and comparison-layer records; free the previous structures when the new complete test becomes available. Copying paths for splits or joins creates a number of nodes at most proportional to the already charged ordinary work (which is linear across the full hierarchy). Directly addressed certificate slots and work arrays are reused, and the active-block tests use one recyclable numerical workspace. Hence even the conservative path-copying implementation uses $O(N)$ space.
+
+This proves Theorem~\ref{thm:main}. In particular no comparison sorting of arbitrary input weights or radius slopes takes place. All merges operate on path order, the pruned endpoint order, or fixed vertex lists, and affine roots are selected by linear-time median filtering. The algorithm's growth parameters and counts are ordinary integer indices, not floors of arbitrary real input data.
+
+\section{Concluding remarks}
+The common mechanism is the interval packing invariant rather than a sorted representation of every potential weighted distance. In contrast to unweighted dispersion, heterogeneous demand weights yield interval endpoints with arbitrary affine slopes. Resolving the comparisons in a linear-work path algorithm accommodates these slopes without requiring a sorted threshold matrix. The additional barrier and affix structure allows the comparison program to be reused rather than restarted at each scale. For discrete centers, the corresponding admissible-vertex data must be retained and its relevant affixes charged along with the candidate list; geometric overlap alone is not sufficient. These ingredients yield a deterministic linear-time algorithm with the same input and output complexity for both facility-location models.
+
+\paragraph{AI assistance.}
+AI assistance was used in developing the mathematical arguments and preparing the manuscript.
+
+\begin{thebibliography}{9}
+\bibitem{frederickson}
+G.~N. Frederickson.
+\newblock Parametric search and locating supply centers in trees.
+\newblock In \emph{Algorithms and Data Structures (WADS)}, pp.\ 299--319, 1991.
+
+\bibitem{wz}
+H.~Wang and J.~Zhang.
+\newblock An $O(n\log n)$-time algorithm for the $k$-center problem in trees.
+\newblock In \emph{34th International Symposium on Computational Geometry (SoCG)}, LIPIcs 99, article 72, 2018.
+\newblock \href{https://doi.org/10.4230/LIPIcs.SoCG.2018.72}{doi:10.4230/LIPIcs.SoCG.2018.72}.
+Full version: \href{https://arxiv.org/abs/1705.02752}{arXiv:1705.02752}.
+
+\bibitem{bdd}
+B.~Bhattacharya, S.~Das, and S.~R. Dev.
+\newblock The weighted $k$-center problem in trees for fixed $k$.
+\newblock \emph{Theoretical Computer Science}, 906:64--75, 2022.
+\newblock \href{https://doi.org/10.1016/j.tcs.2022.01.005}{doi:10.1016/j.tcs.2022.01.005}.
+Preliminary version, ISAAC 2019, \href{https://doi.org/10.4230/LIPIcs.ISAAC.2019.27}{doi:10.4230/LIPIcs.ISAAC.2019.27}.
+
+\bibitem{dispersion}
+P.~Gawrychowski, N.~Krasnopolsky, S.~Mozes, and O.~Weimann.
+\newblock Dispersion on trees.
+\newblock In \emph{25th Annual European Symposium on Algorithms (ESA)}, LIPIcs 87, article 40, 2017.
+\newblock \href{https://doi.org/10.4230/LIPIcs.ESA.2017.40}{doi:10.4230/LIPIcs.ESA.2017.40}.
+Full version: \href{https://arxiv.org/abs/1706.09185}{arXiv:1706.09185}.
+
+\bibitem{bfprt}
+M.~Blum, R.~W. Floyd, V.~Pratt, R.~L. Rivest, and R.~E. Tarjan.
+\newblock Time bounds for selection.
+\newblock \emph{Journal of Computer and System Sciences}, 7(4):448--461, 1973.\newblock \href{https://doi.org/10.1016/S0022-0000(73)80033-9}{doi:10.1016/S0022-0000(73)80033-9}.
+\end{thebibliography}
+\end{document}
