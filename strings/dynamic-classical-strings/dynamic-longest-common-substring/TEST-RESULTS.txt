@@ -1,0 +1,4 @@
+Single-round anchors: 4,061 pairs, 8,122 physical anchor checks; A-right 3,768, A-left 602, B 3,752. Shifted cases 1,753; 93,118 individual copy shifts passed.
+Four-round anchors: 4,061 pairs, 8,122 physical anchor checks; A-right 3,408, A-left 458, B 4,256. Shifted cases 1,530; 82,174 individual copy shifts passed.
+Context refresh: 3,500 edits, 13,244 layers, 1,332,729 unchanged anchor records matched exactly (physical cut identity and context content). A affected records 449,046; B affected records 199,516; max central A nodes 5. A affected record count check <=2*centralA+12*Q+8 passed at every tested layer.
+Scope: explicit parsing and finite structural/cut checks. Neither full dynamic parser implementation nor CGP bicolored backend runtime benchmark. All scripts use Python standard library. Run python check_anchors.py, python check_anchors_iterated.py, python check_context_refresh.py.
