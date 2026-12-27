@@ -14,7 +14,7 @@
 
 1. [完整显式证明](explicit-4D-MIPS.md)（主稿）
 2. [指数与核对路线](quantitative-index.md)（参数、关键公式和文献）
-3. [三维欧氏最近邻推论](3D-DYNAMIC-NN-COROLLARY.md)
+3. [三维欧氏最近邻推论](3D-DYNAMIC-NN-COROLLARY.md)；[动态最小覆盖球、凸包距离与四维线性规划](applications/README.md)
 4. [存在性版本合订本](4D-MIPS.md) 与 [原矩阵平衡证明](main-proof.md)；[分布归约](distribution.md)、[混合判据](mixing.md)、[可变预算](variable.md)、[代表表与动态维护](splitter.md)。
 5. [中间材料](intermediate/) 保留较早的有限尺度估计与原存在性证明的辅助文献链。
 
