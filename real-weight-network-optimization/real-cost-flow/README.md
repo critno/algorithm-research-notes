@@ -12,7 +12,7 @@
 | 一条任意实系数额外等式，整数容量与供需、任意实费用 | 确定性 \(N2^{O((\log N)^{3/4}(\log\log N)^{1/4})}\) 候选；两份整数端点流插值，field 模型 | [主证明](one-real-side/PROOF.md) |
 | 实数容量、供需、费用都任意，给定固定维整数特征空间 | \(N^{1+o(1)}\) 的候选推论；可有任意多固定特征空间内的线性不等式 | [实数特征](real-capacity-integer-cost/REAL-MCF-LOW-RANK-REAL-SIDE-CIRCUITS.md)、[多不等式](real-capacity-integer-cost/MANY-INEQUALITIES-FIXED-FEATURE.md) |
 | 任意实费用、实容量、实供需，已知双侧最优面 margin 或双侧平滑输入 | 给定逆多项式相对 margin 确定性精确 \(N^{1+o(1)}\)；所述平滑分布下高概率/期望近线性 | [双 margin](special-models/25-DOUBLE-SMOOTHED-INTEGER-ONLY.md) |
-| 一般任意实费用、实容量、实供需 | 局部步、精确固定/收缩证书与跨尺度归约进一步闭合；**整体确定性近线性或一般次二次算法尚未证明** | [核心接口](general-exactification/README.md) |
+| 一般任意实费用、实容量、实供需 | 确定性强多项式 \(O_\varepsilon(N^{9/5+\varepsilon})\) 研究稿（依赖两类混合模型的近线性子程序推广） | [次二次主证明](subquadratic-all-real/README.md) |
 
 第一行的“2/3”指数是子指数额外因子的指数，而非整体 \(N^{2/3}\) 时间。其证明继承并改进 [旧证明](../proofs/START_HERE.md)，核心是封顶副本/跨块主动转例外、可见分割势能与动态提升计费，不再将容量组的损失逐级相乘。详细材料保留为 [00–06](matoya-two-thirds/00_研究结论.md)。
 
@@ -25,6 +25,7 @@
 - [森林模调](forest-modulator/13-STRONGLY-POLYNOMIAL-REAL-FLOW-DIRECT.md)：不使用一般实数费用流作为子程序，直接构造可行与最优原流。
 - [单任意实等式](one-real-side/START_HERE.md)：双过滤器和乘子规约。两条独立任意实等式的通常优化仍未解决。
 - [特殊模型](special-models/25-DOUBLE-SMOOTHED-INTEGER-ONLY.md)：平滑双 margin、低树宽等限定条件结果。
+- [一般实数次二次算法](subquadratic-all-real/README.md)：双向排名网格、终端压缩、预测修复及两种 \(9/5\) 推导。
 - [一般实数问题](general-exactification/README.md)：中心流/中心价、稳定商图、SCC 守卫近似、固定价格批量缩容、任意权重 cut-or-router；明确具体尚缺的动态与全局摊还接口。
 
 ## 3. 研究状态

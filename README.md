@@ -6,6 +6,7 @@
 
 ### 2026 年 12 月 27 日
 
+- **[一般实数最小费用流](real-weight-network-optimization/real-cost-flow/subquadratic-all-real/README.md)**：费用、容量和供需均为任意实数，确定性强多项式 \(O_\varepsilon(N^{9/5+\varepsilon})\) 的研究稿，依赖两类混合模型近线性子程序的推广，给出完整原始对偶求解及证明。
 - **[最小文法（SGP）](strings/smallest-grammar-approximation/README.md)**：确定性线性时间的 \(O(R/\log R)\) 近似算法，其中 \(R=1+\lceil\log(n/g)\rceil\)，\(g\) 为最优文法大小。另给出与多目标加法链的双向近似规约。[论文](strings/smallest-grammar-approximation/latest-approximation/main.pdf)
 - **[四维动态最大内积](geometry/4d-mips/README.md)**：任意实数坐标，精确最坏查询和摊还更新均为 \(O(N^{1/3-\epsilon})\)，三维欧氏最近邻也有同样的界，异色最近点对的摊还更新时间同阶。显式指数的证明仍在核验。
 - **[平面实数费用流](real-weight-network-optimization/planar-flow/README.md)**：允许实数费用、容量及供需，确定性强多项式 \(N^{11/7+o(1)}\) 算法（研究稿）。
