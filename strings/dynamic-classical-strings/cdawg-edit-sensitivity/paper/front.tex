@@ -1,0 +1,104 @@
+\begin{abstract}
+The compact directed acyclic word graph (CDAWG) of a string $T$ is a classical index structure. Its number of edges $e(T)$ is a standard measure of repetitiveness. We study the multiplicative sensitivity of $e$ under character edits. Consider strings that end in a unique end-marker which is never edited. For these, we prove that one insertion, deletion, or substitution yields a string $T'$ with $e(T')\le 4e(T)+7$, improving the previous bound $5e(T)+4$. We also give a binary family in which one substitution increases $e$ by a factor tending to $4$, with or without the end-marker. Hence $4$ is the exact asymptotic constant in the terminated model; without the end-marker we improve the upper bound to $6$ and hence narrow the gap to $[4,6]$. For $k\ge 1$ arbitrary edits we prove $e(T')=O(k^2e(T))$ with an absolute constant. For every $k\ge 2$ there exist binary strings in which $k$ substitutions increase $e$ by a factor $\Omega(k^2)$. Thus the worst-case sensitivity under $k$ edits is $\Theta(k^2)$ in both models. The single-edit bound rests on a collision lemma between two charging maps into old maximal repeats. The multi-edit bound charges individual edges to signatures formed by one or two edit sites and an old maximal repeat.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:introduction}
+
+\paragraph{CDAWGs.}
+Let $T$ be a string. A repeated substring $w$ of $T$ is \emph{left-maximal} if its occurrences in $T$ have at least two distinct preceding contexts. It is \emph{right-maximal} if they have at least two distinct following contexts. Here the beginning and the end of $T$ count as contexts. A \emph{maximal repeat} is a substring that is both left- and right-maximal.
+
+The CDAWG of $T$ is a compacted suffix automaton. Its nodes are the source (the empty word $\varepsilon$), the sink ($T$ itself), and the nonempty maximal repeats of $T$. A node $w$ has one outgoing edge for each character $c$ such that $wc$ occurs in $T$. Writing $\mathrm{MR}(T)$ for the set of nonempty maximal repeats, the number of edges is
+\begin{equation*}
+  e(T)=\sum_{w\in\{\varepsilon\}\cup\mathrm{MR}(T)} d_T(w),
+  \qquad
+  d_T(w)=\bigl|\{\,c : wc \text{ occurs in } T\,\}\bigr|.
+\end{equation*}
+On highly repetitive strings $e(T)$ can be exponentially smaller than $|T|$. For example, a length-$n$ finite Fibonacci word satisfies $e=O(\log n)$~\cite{Rytter2006,ShibataKoeppl2024}. Data structures built on the CDAWG occupy space proportional to $e(T)$. The edge count is therefore both a space parameter and a repetitiveness measure.
+
+\paragraph{Sensitivity.}
+The multiplicative sensitivity of a repetitiveness measure~\cite{AkagiFunakoshiInenaga2023} is the worst-case ratio between its values after and before an edit, over strings of a given length. Such bounds quantify how stable a compressed space parameter is under changes to the data. A single typo in a highly repetitive text should not change the size of the index by more than a constant factor. The growth under $k$ edits describes how the size can degrade as a collection accumulates local differences.
+
+For CDAWGs the question is delicate. An edit leaves the text on either side intact. Yet it can turn many words whose occurrences straddle the edited position into new maximal repeats, each contributing its full out-degree. The quantity to bound is the number of edges, not of nodes. An analysis that pays a degree bound once per new node is too weak.
+
+Let $\Sigma$ be an alphabet of ordinary characters and $\$\notin\Sigma$ a terminator. In the \emph{raw} model we measure $e(S)$ for $S\in\Sigma^*$. In the \emph{terminated} model we measure $e(S\$)$, and edits never touch $\$$. In the terminated model every nonempty maximal repeat is a substring of $S$ with out-degree at least two.
+
+Hamai, Fujimaru, and Inenaga~\cite{HamaiFujimaruInenaga2026} proved that one insertion, deletion, or substitution changes $e$ by at most a constant factor. The factor is asymptotically $8$ in the raw model. In the terminated model they obtain $e(S'\$)\le 5e(S\$)+4$~\cite[Lemma~26]{HamaiFujimaruInenaga2026}. The best lower bound previously known was asymptotically $2$, obtained from edits at the left end of the text~\cite{FujimaruNakashimaInenaga2025}. For $k$ edits, iterating the single-edit bound gives only a bound exponential in $k$.
+
+\paragraph{Results.}
+Throughout, $S'$ is obtained from $S\in\Sigma^*$ by editing ordinary characters, and the terminator is preserved.
+
+\begin{theorem}[Single edit, terminated model]\label{thm:single-upper}
+If $S'$ is obtained from $S$ by inserting, deleting, or substituting one character, then $e(S'\$)\le 4\,e(S\$)+7$. The additive constant does not depend on $\Sigma$. Without an end-marker, let $s_1(S)$ count the nonempty maximal repeats of $S$ having exactly one genuine right-extension character. Then $e(S')\le 4e(S)+2s_1(S)+O(1)\le 6e(S)+O(1)$.
+\end{theorem}
+
+\begin{theorem}[Single substitution, lower bound]\label{thm:single-lower}
+For $k\ge 1$ let $T_k=(01)^k0\,(01)^k00$ and $T'_k=(01)^{k+1}(10)^k0$. These strings differ by one substitution, and
+\[
+  e(T_k\$)=2k+6,\quad e(T'_k\$)=8k+4,\qquad e(T_k)=2k+3,\quad e(T'_k)=8k+2 .
+\]
+\end{theorem}
+
+\begin{corollary}\label{cor:single}
+Take the maximum over insertions, deletions, and substitutions. The asymptotic multiplicative sensitivity of $e$ under one edit is then exactly $4$ in the terminated model, and lies in $[4,6]$ in the raw model.
+\end{corollary}
+
+The lower bound uses substitution; the tight constants for insertion or deletion alone remain open.
+
+\begin{theorem}[Multiple edits, upper bound]\label{thm:multi-upper}
+There is an absolute constant $c$ with the following property. For every alphabet, every $k\ge 1$, and all $S,S'\in\Sigma^*$ at edit distance at most $k$,
+\[
+  e(S'\$)\le c\,k^2\,e(S\$)
+  \qquad\text{and}\qquad
+  e(S')\le c\,k^2\,\bigl(e(S)+1\bigr).
+\]
+In particular $e(S')=O(k^2e(S))$ whenever $S$ is nonempty.
+\end{theorem}
+
+\begin{theorem}[Multiple substitutions, lower bound]\label{thm:multi-lower}
+There is an absolute constant $c'>0$ with the following property. For every $k\ge 2$ there exist binary strings $S,S'$ of length $O(k^5)$, differing in exactly $k$ positions, such that $e(S),e(S\$)=O(\log k)$ and $e(S'),e(S'\$)\ge c'k^2\log k$.
+\end{theorem}
+
+\begin{corollary}\label{cor:multi}
+As a function of the number $k$ of edits, the worst-case multiplicative sensitivity of $e$ is $\Theta(k^2)$. This holds in the terminated model, and in the raw model for nonempty $S$.
+\end{corollary}
+
+\paragraph{The single-edit upper bound.}
+Write $T=S\$=PAQ$ and $T'=S'\$=PBQ$ with $|A|,|B|\le 1$ and $A\ne B$. An occurrence in $T'$ is \emph{crossing} if it contains or touches the edited position. We first move an insertion or deletion to the rightmost equivalent position. After this, the character following $P$ in $T$ differs from the character following $P$ in $T'$. A periodicity observation of~\cite{HamaiFujimaruInenaga2026} applies to crossing occurrences. It shows that the contexts of all crossing occurrences of a word $x$ are determined by its leftmost and rightmost crossing occurrences $x_L$ and $x_R$.
+
+Following~\cite{HamaiFujimaruInenaga2026}, we classify the maximal repeats of $T'$ by their status in $T$. Some are maximal repeats of $T$. The new ones were only right-maximal ($N_1$), only left-maximal ($N_2$), or neither ($N_3$). For $N_2$ and the old maximal repeats we keep the accounting of~\cite{HamaiFujimaruInenaga2026}, which costs at most $2e(T)+3$ including the source.
+
+The remaining words need a new argument. Let $C\subseteq N_3$ consist of the words whose crossing occurrences show both left and right diversity and supply all their right contexts. Let $E=N_1\cup(N_3\setminus C)$. A word $x\in E$ occurs in $T$ and has a unique left context there. We charge it to
+\[
+  U(x)=\ell_T(S_x),
+\]
+where $S_x$ is the part of a selected extreme crossing occurrence lying strictly to the right of the edit. The charging suffix of~\cite{HamaiFujimaruInenaga2026} contains the edited character. By contrast, $S_x$ is unchanged and is a prefix of $Q$.
+
+A word $y\in C$ has exactly two right extensions. We charge it to $K(y)$, the maximal extension in $T$ of the central gap $J$ between $y_L$ and $y_R$. Both maps are injective away from the empty source exception, so each old maximal repeat receives at most one word of $E$ and at most one word of $C$. The central step is the following lemma.
+
+\begin{quote}\textbf{Collision lemma (Lemma~\ref{lem:collision}).}
+If $x\in E$ and $y\in C$ satisfy $U(x)=K(y)=w\ne\varepsilon$, then $d_{T'}(x)\le d_T(w)$.
+\end{quote}
+
+Without a collision one only has $d_{T'}(x)\le d_T(U(x))+1$. A collision forces $S_x$ to be the right copy of $J$ followed by the forced right extension of $J$ in $T$. The proof then splits into cases according to whether this extension is empty and whether $y_L$ ends at the edit. The case analysis uses the normalization and a rotation argument on the two copies of $J$. Each case either yields a contradiction or shows that the only possibly new right context of $x$ is already a right context of $w$. Hence a node $w$ absorbs at most $2d_T(w)$ from $E\cup C$, for a total of at most $2e(T)+4$. Together with the retained accounting this gives Theorem~\ref{thm:single-upper}. For raw strings the same maps and context-set inclusions survive removal of the terminator. Each of the two parts incurs at most one additional unit per degree-one old maximal repeat, giving the suffix-sensitive refinement and the coefficient six.
+
+Theorem~\ref{thm:single-lower} is proved by direct enumeration. The string $T_k$ has only $k+1$ nonempty maximal repeats. The substitution creates the factor $11$ between two alternating segments. It thereby makes all $4k$ alternating words of length at most $2k$ into maximal repeats, each with at least two out-edges.
+
+\paragraph{The multi-edit bounds.}
+Fix an alignment of cost at most $k$. In $T'$ we mark a unit cell for each inserted or substituted character and a point for each gap where characters were deleted. This gives at most $k$ \emph{sites}, separated by unchanged text. The periodicity observation applies at each site, so $d_{T'}(x)\le d^{\mathrm{ctx}}_T(x)+2k$ for every word $x$. Here $d^{\mathrm{ctx}}_T(x)$ counts the right contexts of $x$ in $T$. This bound disposes of the old maximal repeats.
+
+For $x\in N_1$ we pick an occurrence with a new left context and its last crossed site $i$. Let $S$ be the unchanged suffix of the occurrence after $i$. The pair $(i,\ell_T(S))$ is a \emph{one-anchor signature}, and it is injective for fixed $i$. The class $N_2$ is handled symmetrically. Each of the two classes costs $O(k^2e(T))$.
+
+For $N_3$ we count edges rather than words. Bounding the number of new words and multiplying by an $O(k)$ degree bound would lose a factor of $k$. For an edge $(x,c)$ we choose two occurrences of $x$ with different left and different right contexts, one of them followed by $c$. They form a maximal run of equalities $T'[z]=T'[z+d]$ at some shift $d$. A run together with its shift determines at most two edges.
+
+If only one of the two occurrences crosses a site, a one-anchor signature suffices. If both cross, we compare the positions of the sites relative to the starts of the two occurrences. If the occurrences share a relative position, the two sites determine $d$. Otherwise take two consecutive relative positions from opposite occurrences, belonging to sites $i$ and $j$. They enclose an unchanged gap $J$ that occurs twice in $T$. We record the \emph{two-anchor signature} $(i,j,\text{orientation},K(J))$, where $K(J)$ is the maximal extension of $J$ in $T$. For fixed $i$, $j$, and orientation, any two possible gaps are nested as both prefix and suffix. Hence $K(J)$ determines $|J|$, and with it $d$. There are $O(k^2e(T))$ signatures, each accounting for $O(1)$ edges, which proves Theorem~\ref{thm:multi-upper}.
+
+For Theorem~\ref{thm:multi-lower}, $S$ is a finite Fibonacci word of length $O(k^5)$, so $e(S)=O(\log k)$~\cite{Rytter2006,ShibataKoeppl2024}. It contains $k+1$ disjoint copies of a Fibonacci block of length $\Theta(k^3)$. One copy stays clean. In each other copy, one bit of the middle half is flipped at an independent random position, and the flipped copies are split into two groups.
+
+Consider a word that immediately follows a flip of the first group and immediately precedes a flip of the second group. Such a word is a maximal repeat of $S'$: the flips supply new contexts on both sides, and the clean copy supplies the original ones. The Fibonacci word has exactly $\ell+1$ factors of each length $\ell$ (it is Sturmian~\cite{Lothaire2002}), and it contains no fourth powers~\cite{MignosiPirillo1992}. A second-moment estimate based on these two facts gives, in expectation, $\Omega(k^2/\ell)$ distinct such words of each length $\ell$ between $\Theta(k)$ and $\Theta(k^3)$. Summing the harmonic series over this range shows that some choice of flips yields $\Omega(k^2\log k)$ distinct maximal repeats. The construction is existential, and we do not address finding the flips efficiently.
+
+\paragraph{Organization.}
+Section~\ref{sec:prelim} fixes notation and maximal-repeat facts.
+Sections~\ref{sec:single} and~\ref{sec:one-lower} prove the single-edit
+upper and lower bounds, and Sections~\ref{sec:multi}
+and~\ref{sec:multi-lower} establish the quadratic theorem.

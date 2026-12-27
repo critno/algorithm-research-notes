@@ -1,0 +1,5 @@
+LC grammar common-description consistency and earliest-boundary queries: 386606 exact comparisons passed.
+Scope: explicit parse reconstruction and brute boundary comparison, not the full dynamic compressed index.
+Input: all nonempty binary strings of lengths 1 through 8, their single-character deletions, and 150 seeded random ternary strings of lengths 10 through 55 and their single-character insertions.
+All source-substrings checked in both directions; tested exact expansion, context-independent description at the earliest target occurrence, and equality of the cut-index earliest match with direct string search.
+Run: python -X utf8 check_boundaries.py

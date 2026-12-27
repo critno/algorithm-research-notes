@@ -1,0 +1,94 @@
+
+\section{A binary family attaining factor four}\label{sec:one-lower}
+For an integer \(j\ge1\), let \(A=(01)^j0\), and define
+\[
+ T_j=AA0=(01)^j0(01)^j00,\qquad
+ T'_j=A1A[1:]0=(01)^{j+1}(10)^j0.
+\]
+Both strings have length \(4j+3\); the change is the substitution of
+the first character of the second \(A\). The same edit is possible
+after appending \(\$\).
+
+\begin{proposition}\label{prop:lower}
+The exact edge counts are
+\[
+ \begin{array}{c|cc}
+  &e(T_j)&e(T'_j)\\ \hline
+  \text{raw}&2j+3&8j+2\\
+  \text{terminated}&2j+6&8j+4
+ \end{array}
+\]
+and thus the ratios tend to four in both conventions.
+\end{proposition}
+\begin{proof}
+We enumerate maximal repeats and use \eqref{eq:edges}.
+
+\paragraph{The old string.}
+It consists of two maximal alternating segments \(A\), followed by
+one extra zero. There is no \(11\), and \(00\) occurs twice:
+at their junction and at the final two positions.
+A repeated word containing \(00\) must align that pair to the two
+locations, and cannot contain both such pairs. Equality extends to
+the left through the two copies of \(A\), giving the word \(A0\);
+it cannot extend farther because one occurrence starts at the
+beginning. Any shorter repeated word containing an aligned \(00\)
+has the same predecessor at both occurrences, and the final pair
+cannot extend right. Thus \(A0\) is the only maximal repeat containing
+\(00\). Its left contexts include the initial boundary and \(0\);
+its right contexts are \(1\) and the final boundary, or \(1,\$\)
+with a terminal.
+
+All other repeats are alternating. A word starting with \(1\) has
+only predecessor \(0\). A word starting with \(0\) and ending with
+\(1\) has only successor \(0\). The remaining candidates are
+\((01)^r0\), \(0\le r\le j\).
+The full word \(A\) occurs only in the two maximal alternating
+segments, both followed by \(0\), so it is not right-maximal.
+For \(r=0\) the word \(0\) has ordinary left and right contexts
+\(0,1\) and both boundary contexts.
+For \(1\le r<j\) occurrences at the two segment beginnings and
+inside the segments establish left maximality; internal and
+segment-ending occurrences give respective following characters
+\(1\) and \(0\). These words cannot be suffixes of \(T_j\), because
+they are alternating of length at least three whereas its last
+pair is \(00\).
+The terminated edge count is therefore \(3+2(j-1)+2\) from
+nonempty maximal repeats plus the three source edges, yielding
+\(2j+6\). There are exactly three terminal edges (from \(0,A0\)
+and the source), so the raw count is \(2j+3\).
+
+\paragraph{The edited string.}
+The two alternating segments now have lengths \(2j+2\) and \(2j\),
+are followed by one final zero, and are separated by \(11\).
+Both doubled pairs \(11\) and \(00\) occur exactly once, so a
+repeated word cannot contain either pair. It is therefore alternating.
+
+For each length \(m=1,\ldots,2j\) both alternating binary words
+are maximal repeats. For left maximality, a word starting \(0\)
+occurs at the first segment's beginning and at position 2 (preceded
+by \(1\)), while a word starting \(1\) occurs at position 1 of the
+first segment (preceded by \(0\)) and at the second segment's beginning
+(preceded by \(1\)). For right maximality, a word ending \(1\) occurs
+at the first segment's end (followed by \(1\)) and ending at the
+previous \(1\) (followed by \(0\)). A word ending \(0\) occurs at
+the second segment's end (followed by \(0\)) and ending at the
+last \(0\) of the first segment (followed by \(1\)). All these
+occurrences fit because \(m\le2j\).
+Of these words, only \(0\) is a suffix: every longer suffix contains
+the final \(00\). Alternating words of length \(2j+1\) have only
+one occurrence with each possible first character, wholly in the
+first segment; longer words also cannot repeat. Thus the \(4j\)
+alternating maximal repeats contribute \(8j\) genuine ordinary
+right contexts, plus one terminal edge from \(0\). Including the
+source gives \(8j+4\) with the terminal and \(8j+2\) without it.
+\end{proof}
+The terminated ratio is \(4-20/(2j+6)\).
+Combined with \eqref{eq:single-main}, this gives a sharp leading
+factor four. To interpret it in the length-asymptotic sense as well,
+a terminated CDAWG has distinct source-to-sink paths spelling all
+nonempty suffixes (the terminal is unique), and a DAG with \(e\)
+edges has at most \(2^e\) directed paths from source to sink.
+Thus \(e(T)\ge\log_2 |T|\); the additive constant in
+\eqref{eq:single-main} vanishes in the length-asymptotic supremum.
+In the raw convention, Proposition~\ref{prop:lower} and \eqref{eq:raw-single} narrow the asymptotic gap to \([4,6]\). The lower bound uses substitution alone. We do not assert factor-four
+lower bounds separately for insertions and deletions.

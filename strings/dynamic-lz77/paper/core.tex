@@ -1,0 +1,161 @@
+\section{Counting irreducible longest previous factors}\label{sec:count}
+Characters are indexed from 1 and \(T[a,b)\) denotes a half-open substring. For a nonempty string \(T\), let
+\[
+ \begin{split}
+ L(i)&=\max\bigl(\{0\}\cup\{\operatorname{lcp}(T[i,n+1),T[j,n+1)):j<i\}\bigr),\\
+ E(i)&=i+L(i), \qquad F(i)=\max(E(i),i+1).
+ \end{split}
+\]
+Both \(E\) and \(F\) are nondecreasing. Indeed moving the starts of any nonempty previous match one character to the right preserves its remaining equality. The greedy next phrase start is \(F(i)\). Define the set of irreducible starts
+\[
+ D=\{1\}\cup\{i>1:E(i)>E(i-1)\},\qquad r=|D|.
+\]
+This definition matches the identity order of Becker et al.~\cite[Definition~10 and Remark~11]{Becker2026}. In particular \(r\) is the number of maximal constant intervals of \(E\). Let \(s=|\operatorname{Im}F|\), the number of maximal constant intervals of the greedy parent map. The two counts differ because a zero LPF is replaced by a one-character phrase.
+
+\begin{theorem}[Irreducible LPF bounds]\label{thm:count}
+For \(n\ge1\) and \(z\) greedy overlapping phrases,
+\[
+ \frac z2\le r \le O\left(z\log^2(2n)(1+\log(n/z))\right),
+ \qquad \sum_{i\in D}L(i)=O(n\log^2(2n)).
+\]
+Consequently \(s=O(z\log^2(2n)(1+\log(n/z)))\). For \(h\ge2\), the number \(s_{\ge h}\) of constant intervals of \(F\) containing a jump of length at least \(h\) is \(O(n\log^2(2n)/h)\).
+\end{theorem}
+
+We first prove the length-sum bound. Its main point is that a longest match contributes at every offset, rather than just at its start.
+
+\begin{lemma}[Two first occurrences]\label{lem:first}
+If \(i\in D\), \(\ell=L(i)>0\), and \(j<i\) is the earliest occurrence of \(P=T[i,i+\ell)\), then the strings \(T[j,j+\ell)\) and \(T[i-1,i+\ell)\) occur for the first time at those respective positions. Every earlier match of \(P\) is nonextendible to the left or right.
+\end{lemma}
+\begin{proof}
+The first property follows from the choice of \(j\). Since \(\ell>0\), necessarily \(i>1\). An earlier occurrence of \(T[i-1,i+\ell)\) would imply \(L(i-1)\ge\ell+1\), contrary to \(E(i-1)<E(i)\). This excludes extending any earlier match to the left. Right extension contradicts \(L(i)=\ell\); at a text boundary an extension is impossible.
+\end{proof}
+
+Let \(\mathcal B\) be the set of first character positions of the LZ77 phrases. The first occurrence of every nonempty string intersects \(\mathcal B\). Otherwise the occurrence would lie entirely within a copied phrase and omit the phrase's start; shifting the interval left by the phrase's copy displacement gives an earlier equal string. Overlap of source and target does not affect this character-by-character equality.
+
+\subsection{Dominant extension pairs}
+For a position set \(I\subseteq[1,n]\) and a pair \(b<a\) in \(I\), let
+\[
+ p(a,b)=(\lambda(a,b),\rho(a,b)),
+\]
+where \(\lambda\) is longest common suffix length of the prefixes ending at \(a,b\), and \(\rho\) is longest common prefix length of the suffixes starting there. Both lengths include the anchor character. For fixed \(a\), deduplicate the coordinate pairs and discard any dominated by a different pair coordinatewise at least as large. Write \(H_I(a)\) for the remaining set.
+
+\begin{lemma}[Dominance count, {BGK~\cite[Lemma~4.15]{BGK2026}}]\label{lem:dom}
+If \(k=|I|\ge1\), then
+\(\sum_{a\in I}|H_I(a)|=O(k\log^2(2k))\).
+\end{lemma}
+\begin{proof}
+For completeness use two tries, of the reversed prefixes and forward suffixes at the anchors in \(I\). Attach distinct end markers so that each anchor corresponds to a leaf without affecting pairwise common-prefix lengths. The string depths of the two lowest common ancestors for leaves \(a,b\) are exactly the coordinates of \(p(a,b)\). In each trie designate the edge to a child with the most descendant leaves as heavy. Each root-to-leaf path visits \(O(\log(2k))\) heavy chains.
+
+Fix \(a\), choose one earlier witness \(b\) for each retained pair, and observe that the retained pairs have distinct first coordinates and distinct second coordinates. If the LCA in either trie is the deepest among these retained pairs on its heavy chain along \(a\)'s path, charge the point to \(a\). This charges \(O(\log(2k))\) points per anchor. Otherwise, in each trie \(a\)'s path follows the next heavy edge after the LCA, and \(b\)'s path leaves that chain. Charge the point to \(b\) and its pair of LCA heavy chains. For fixed \(b\) and one chain, the LCA in question is uniquely the last node on \(b\)'s path in that chain. If two charges with the same chain pair and witness \(b\) came from \(a<a'\), their paths would follow the same next heavy edge in both tries. Thus \(p(a',a)\) would strictly dominate \(p(a',b)\), and \(a\) is a legal earlier witness, a contradiction. At the same \(a\), identical pairs are counted just once. Each witness \(b\) has only \(O(\log^2(2k))\) chain pairs available. Summing the charges proves the claim.
+\end{proof}
+
+\begin{lemma}[All-offset injection]\label{lem:inject}
+Let \(A\subseteq D\) be any set of positive-length irreducible starts, and choose an earliest source \(j_i\) as in Lemma~\ref{lem:first}. If \(I\) includes both the full source and full target intervals of every match, then
+\(\sum_{i\in A}L(i)\le\sum_{a\in I}|H_I(a)|\).
+\end{lemma}
+\begin{proof}
+For \(i\in A\), \(\ell=L(i)\), and \(0\le t<\ell\), align anchors \(a=i+t\), \(b=j_i+t\). By nonextendibility,
+\[
+                       p(a,b)=(t+1,\ell-t).
+\]
+Suppose a different pair from \(c<a\) dominates this point. Let \(q=c-t\); the left coordinate ensures \(q\ge1\), and \(q<i\). If the right coordinate is strictly larger, \(q\) matches \(i\) for at least \(\ell+1\) characters. If the left coordinate is strictly larger, \(q\ge2\) and \(q-1\) matches \(i-1\) for at least \(\ell+1\) characters. Both contradict Lemma~\ref{lem:first}. No earlier point, even one outside \(I\), can dominate it. The mapping to the pair together with the anchor \(a\) is injective, since \(t=\lambda-1\) and \(i=a-t\). This proves the inequality.
+\end{proof}
+
+For example, in \(T=\mathrm{ababbabababbabba}\), the irreducible starts 5, 6 and 7 have matching lengths 3, 4 and 5. Their offsets aligning at anchor 7 give \((3,1),(2,3),(1,5)\), respectively; all are undominated, and the last source and target overlap. Every offset contributes one pair, even for a long overlapping match.
+
+Taking \(I=[1,n]\) gives the claimed length-sum bound by Lemma~\ref{lem:dom}. To bound the number of irreducible starts, consider \(A_d=\{i\in D:d\le L(i)<2d\}\) for each power-of-two \(d\ge1\). Define the position set
+\[
+ I_d=[1,n]\cap\bigcup_{u\in\mathcal B}[u-2d,u+2d].
+\]
+The two first occurrences of Lemma~\ref{lem:first} each intersect \(\mathcal B\). Their lengths are at most \(2d\) (including the extra left character on the target), so \(I_d\) contains the full source and target intervals. In particular this works even when \(i-1\) is the only phrase boundary on the target side. Hence
+\[
+ d|A_d|\le\sum_{i\in A_d}L(i)
+     \le O\bigl(\min(n,zd)\log^2(2n)\bigr).
+\]
+Summing for \(d\le n/z\) uses \(O(1+\log(n/z))\) layers; the other layers form a geometric tail in \(n/d\) of sum \(O(z)\). Zero LPFs occur only at first occurrences of characters, and these positions are literal phrases, hence at most \(z\). This proves the upper bound on \(r\).
+
+Each zero-length position has distinct \(E(i)=i\), so there are at most \(r\) of them. Replacing these entries by \(i+1\) increases the number of parent values by at most \(r\), whence \(s\le2r\). The \(z\) successive greedy jumps from position 1 have distinct parent values, so \(z\le s\). This proves the lower bound. Finally, if an \(F\)-constant interval starts at \(u\) and has maximum jump \(F(u)-u\ge h\ge2\), then \(E(u)=F(u)\), and when \(u>1\), \(E(u-1)\le F(u-1)<F(u)\). Thus \(u\in D\) and \(L(u)\ge h\). The length-sum bound yields \(s_{\ge h}=O(n\log^2(2n)/h)\). This completes Theorem~\ref{thm:count}. For the empty text let \(r=s=z=0\).
+
+\section{Enumerating changed parent intervals}\label{sec:update}
+We use Lemma~\ref{lem:oracle}, proved in Section~\ref{sec:oracle}. In particular a point query for \(F\) is polylogarithmic: binary search for the longest prefix whose global earliest occurrence precedes the query position, and take a jump of at least one. Both adjacent versions are available to these queries, as well as cross-version earliest occurrences.
+
+\paragraph{Comparing adjacent compressed sizes.}
+Under a single edit, the greedy phrase count changes by at most a constant factor, up to addition of one. To see this, consider each copied phrase in the old text and split its aligned source and target at every affected offset. Deletion or substitution can affect at most one character on each side, which can be isolated; insertion creates at most one gap on each side, at which we split. The surviving corresponding ranges are contiguous, equal and have strictly earlier source starts, even for overlapping copies. Isolated surviving characters may be literals, and an inserted character is an additional literal. Each old phrase therefore generates a bounded number of legal phrases, giving \(O(z_{\rm old}+1)\). Greedy uses no more phrases than any such legal decomposition: at a common start its next position is at least that of any legal phrase, and \(F\) is nondecreasing, so induction applies also when starts differ. Apply the inverse edit for the reverse inequality. In particular \(z_{\rm old}+1=\Theta(z_{\rm new}+1)\).
+
+\paragraph{Common identities.}
+Handle insertion and deletion first, with versions \(AB\) and \(AcB\); substitution is deletion followed by insertion. Characters of \(A,B\) share physical identities. Add a fixed left sentinel 0 and a fixed root \(\top\), and order identities by
+\[
+                     0<A<c<B<\top .
+\]
+The root has local index \(|T|+1\), and the parent of 0 is the first character of its version, or \(\top\) if empty. Denote the parent of a real position \(x\) by \(f_T(x)\), obtained by mapping \(F_T\) in local numeric coordinates back to identities. Equality of parents always refers to identities. For jump lengths \(d_T(x)=F_T(x)-x\), use the version's numeric coordinates. Insertion changes coordinate conversions by a single offset. The distinction matters: in \(a^7b\) and \(a^7cb\), both parents of position 2 have numeric index 8, but their identities differ.
+
+On each of \(A\) and \(B\) separately, consider its maximal intervals where both version-parent maps are constant. Call these joint intervals. There are at most \(s_{\rm old}+s_{\rm new}+O(1)\) such intervals. We do not construct all of them. A routine \(\operatorname{Record}(x)\) compares the physical parents at \(x\); if unequal, binary search for the two containing constant intervals on the same common side and intersect them. Insert this joint interval into a dictionary keyed by its left endpoint, deduplicating it. Each record costs polylogarithmic time. A recorded interval has one old and one new parent and the whole interval indeed changes.
+
+\subsection{Long jumps: scan right to left}
+Choose \(h\ge2\) and \(m=2h\). On each common side start at its rightmost position \(x\) and repeat:
+\begin{enumerate}
+\item If \(\min(d_{\rm old}(x),d_{\rm new}(x))<h\), set \(x\leftarrow x-h\).
+\item Otherwise find the joint interval containing \(x\), say with left endpoint \(a\). Record it if its parents differ, then set \(x\leftarrow a-1\).
+\end{enumerate}
+Stop on exiting the side. This covers all positions where both jumps are at least \(m\). In the first case take the version \(T\) with shorter jump. For \(0\le k<h\) within the side monotonicity gives
+\[
+       d_T(x-k)\le d_T(x)+k\le 2h-2<m .
+\]
+None of the skipped positions requires the long-jump case. Other positions are processed within their joint interval.
+
+There are \(O(n/h+1)\) first-case iterations. Each second-case iteration visits a different joint interval whose host intervals in both versions have maximum jump at least \(h\). Charge the interval to whichever host supplies its left endpoint (break ties arbitrarily), apart from clipped side boundaries. A host supplies at most one such interval per side. Theorem~\ref{thm:count} bounds the total visits by \(O((n/h)\log^2(2n)+1)\). Each step uses polylogarithmically many operations, for \(\widetilde O(n/h+1)\) time.
+
+\subsection{Short jumps: first occurrences near the edit}
+Send the last at most \(m\) positions of \(A\) and first at most \(m\) of \(B\) to \(\operatorname{Record}\). In both directions, taking \(X\) as a version and \(Y\) as the other, form the coordinate window in \(X\) containing these suffix/prefix regions and the character \(c\) when present. Enumerate every substring \(P\) in this window of lengths \(1,\dots,m\), by endpoint pairs without materializing them. Query its earliest occurrence in \(Y\). When the answer is a common position \(x\), invoke \(\operatorname{Record}(x)\). These \(O(m^2+1)\) queries require \(\widetilde O(m^2+1)\) time.
+
+\begin{lemma}[Completeness of short-jump enumeration]\label{lem:short}
+Every common position \(x\) with changed parent and \(\min(d_{\rm old}(x),d_{\rm new}(x))<m\) is covered.
+\end{lemma}
+\begin{proof}
+Positions in the directly inspected neighborhood are already covered. If an uninspected \(x\) is on side \(A\), its first \(m\) characters lie wholly in \(A\), and all equally long earlier substring candidates do also. For the version with shorter jump, all previous-match predicates up to this jump plus one are the same in both versions. Both parents are therefore the same, a contradiction.
+
+If \(x\) is on \(B\), its suffix, including distances to the root, is identical in both versions. Let \(X\) have the larger jump and \(Y\) the smaller, and set \(k=d_Y(x)+1\le m\). The parents differ, so \(k\le d_X(x)\), and \(k\ge2\). Let \(P\) be the length-\(k\) string at \(x\); it occurs earlier in \(X\), but not earlier in \(Y\), in which it occurs at \(x\). Therefore \(\operatorname{First}_Y(P)=x\). Any earlier source in \(X\) wholly in \(A\) or \(B\) would persist earlier in \(Y\), contradiction. Thus a source crosses the edit boundary (or contains \(c\) in the longer version). Since \(k\le m\) it lies in the enumerated window. The corresponding query finds \(x\).
+\end{proof}
+
+The two sweeps cover every changed common position. Including the separate sentinel edge, let \(K\) be the number of different changed joint intervals recorded. Then
+\[
+      K\le s_{\rm old}+s_{\rm new}+O(1),\qquad
+      K=\widetilde O(m^2+n/m+1).
+\]
+The first bound limits storage to \(\widetilde O(z+1)\), even when \(z\ll m^2\). The algorithm generates its candidate substrings and visited positions one at a time, retaining only distinct changed intervals. It does not store \(m^2\) substrings or generate the full joint partition.
+
+\section{Maintaining the sparse LPF tree}\label{sec:tree}
+Every directed parent edge goes to a strictly larger identity. The full tree has root \(\top\). In a stable version we retain only
+\[
+                 R_T=\{0\}\cup\operatorname{Im} f_T ,
+\]
+where the image includes the parent of 0. Every other character is a leaf, and every retained nonroot parent is retained. Thus the compressed tree retains each edge as exactly one original step, not as a weighted jump over omitted ancestors. From an omitted character, one point parent query reaches the retained set. In particular the phrase path from 0 is intact.
+
+\subsection{Changing which vertices are retained}
+For each image vertex maintain its full incoming multiplicity, counting every real character, including omitted leaves and the sentinel. For every recorded changed joint interval, subtract its length from its old parent's count and add it to its new parent's. Also account separately for the sentinel's changed edge and the outgoing edge of the inserted or deleted character. Combine changes by parent in an ordered dictionary before testing whether the count crosses zero. This determines exactly \(R_{\rm new}\setminus R_{\rm old}\) and the vertices no longer needed, in \(\widetilde O(K+1)\) time. It is important to count the full multiplicity rather than just the retained children.
+
+Temporarily work on the union \(R_{\rm old}\cup R_{\rm new}\). First add all newly retained common vertices with their old parents; their old parents already belong to \(R_{\rm old}\). If the inserted character is newly retained, add it with its new parent, which is now present. For each changed joint interval transfer all union vertices in that range from the old parent to the new parent; do the sentinel separately. The intervals are disjoint, so a vertex not yet transferred has the old parent. All intermediate parent edges go from smaller to larger identities; each nonroot has exactly one parent. Finally delete the removed character if it was retained, followed by the other vertices in \(R_{\rm old}\setminus R_{\rm new}\), all as leaves: their final incoming counts in the full new version are zero. This produces exactly the desired sparse tree.
+
+Store the retained identities in an ordered balanced tree of numeric position keys, with lazy suffix shifts and stable leaf handles. During an edit use the common union coordinates of Section~\ref{sec:update}; insertion first offsets the common suffix, while deletion offsets it after the removed vertex is no longer referenced. A side's numeric interval endpoints are converted by one offset. No identity node is allocated for every text character, and the root is handled separately.
+
+\subsection{Bulk child transfer and ancestors}
+For each retained parent maintain an ordered balanced tree of its retained children, ordered by physical identity. A child record knows its leaf handle, not a directly stored parent field that would have to be changed for every transferred child. If needed its parent is determined by walking to the owning ordered-tree root. Maintain also the depth-first parenthesis sequence of the whole sparse tree in child order. Each retained vertex has stable handles for its opening and closing parentheses. The sequence is a balanced rope with aggregate length, sum of signs (\(+1\) for open and \(-1\) for close), and minimum prefix sum. Use any balanced binary tree with worst-case polylogarithmic splitting, joining, order statistics and searches.
+
+For a transfer of a range \([l,r]\), split the old parent's child tree at the two bounds. If the isolated subtree is empty, finish. Otherwise let \(a,b\) be its first and last child; the subtrees of these children form exactly the contiguous parenthesis segment from the opening of \(a\) through the closing of \(b\). Cut that segment. The new parent is larger than \(r\), and hence not among the moved subtrees, because all descendants are smaller than their ancestors. It has no children in the interval yet, since every retained vertex there still belonged to the old parent. Splice the isolated ordered child tree into that gap, and insert the parenthesis segment just before the next child of the new parent (or before its closing parenthesis if there is no next child). This requires a constant number of balanced-tree splits and joins, independent of the number of moved children or descendants. Leaf insertion/deletion is the single-vertex version.
+
+Let \(S(t)\) be the cumulative sign sum of the first \(t\) parentheses with \(S(0)=0\). If the opening parenthesis of \(v\) has rank \(p\), its root-relative depth is \(S(p)-1\). To find its ancestor of depth \(d\), where \(0\le d\le S(p)-1\), let
+\[
+                       q=\max\{t:0\le t<p,\ S(t)\le d\}.
+\]
+Since each step is \(+1\) or \(-1\), \(S(q)=d\) and \(q+1\) opens the requested ancestor. The balanced rope finds this \(q\) by decomposing the prefix into logarithmically many canonical subtrees, inspecting right-to-left with their absolute start sums and minimum prefix sums, then descending to the rightmost qualifying position. Include the empty prefix \(t=0\) separately. This supports depth and level ancestors in worst-case polylogarithmic time; no subtree depth values need explicit updates.
+
+\subsection{Queries and total time}
+The path from 0 is \(0,a_1,\ldots,a_z,\top\), where \(a_i\) is the \(i\)-th phrase start; set \(a_{z+1}=\top\). Thus \(z=\operatorname{depth}(0)-1\) and the \(i\)-th phrase is \([a_i,a_{i+1})\). Two ancestor queries recover its endpoints. For a valid character position \(x\) find the unique \(i\) with \(a_i\le x<a_{i+1}\) by binary search on the increasing ancestor sequence. This returns the containing phrase. It also gives the phrase count in the prefix ending at \(x\): for a position in the prefix its new parent is \(\min(F(i),x+1)\), since truncating a valid match and its earlier source preserves the equality within the prefix. The earlier phrase starts persist, and at most the last phrase is truncated. An empty prefix has zero phrases, and an empty text has path \(0\to\top\). If a copy source is requested, one more first-occurrence query on the returned phrase yields an earlier source or certifies a literal.
+
+The total tree-update time for an edit is \(\widetilde O(K+1)\), and the enumeration and synchronization cost is
+\[
+          \widetilde O\bigl(\sqrt{n+1}+m^2+(n+1)/m+1\bigr).
+\]
+Take \(h=\max(2,\lceil(n+1)^{1/3}\rceil)\) and \(m=2h\). Windows extending past a text end are clipped. This is worst-case \(\widetilde O((n+1)^{2/3})\) per insertion or deletion; substitution uses two of them. Both adjacent lengths and phrase counts are comparable even at small sizes. All transient recorded intervals, retained union vertices and ordered-tree nodes are \(\widetilde O(z+1)\) in number.
+
+To initialize the sparse tree, build the compressed first-occurrence index of Lemma~\ref{lem:oracle}, then query \(F(i)\) sequentially for all real positions. Aggregate only distinct parent multiplicities in the dictionary. After determining the retained set, query the parent of each retained vertex and link leaves in decreasing identity order, so that every parent is already present. This costs \(\widetilde O(n+1)\) time and \(\widetilde O(z+1)\) space. We have proved all guarantees of Theorem~\ref{thm:main} conditional only on Lemma~\ref{lem:oracle}, which is proved next.

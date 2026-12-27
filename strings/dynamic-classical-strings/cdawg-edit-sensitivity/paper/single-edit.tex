@@ -1,0 +1,409 @@
+
+\section{The sharp bound for a single edit}\label{sec:single}
+In this section both strings have the same immutable, unique final
+character \(\$\). We prove
+\begin{equation}\label{eq:single-main}
+ e(T')\le 4e(T)+7.
+\end{equation}
+The partition and some of the charges originate in
+\cite{HamaiFujimaruInenaga2026}. The improvement comes from associating
+two different classes of new repeats with the \emph{same} old maximal
+repeats, and proving that their simultaneous charges are compatible.
+
+\subsection{Normalizing the edit and partitioning the new repeats}
+Write \(T=PAQ\) and \(T'=PBQ\), where \(A,B\) have lengths zero or
+one, are different, and are not both empty. The terminal belongs to
+\(Q\). Set \(i=|P|\), \(t=|B|\), and \(q=i+t\).
+If the old text consists solely of the terminal, its edge count is 1
+and the new count is 2; if the new text is only the terminal, the
+counts are reversed. In both cases \eqref{eq:single-main} is immediate. Henceforth both
+texts have at least one ordinary character.
+
+For insertion choose the rightmost equivalent insertion (move the
+inserted character rightwards across identical characters); for
+deletion choose the rightmost equivalent deletion in its run.
+Thus the first old character \(a\) after \(P\) differs from the
+first new character \(b\) after \(P\). For substitution this already
+holds by definition. The terminal guarantees that this normalization
+is always possible. A nonempty occurrence \([l,r)\) in \(T'\) is
+crossing if \(l\le q\) and \(r\ge i\). If \(x\) has crossings,
+write \(x_L,x_R\) for its leftmost and rightmost, with starts and
+ends \(l_L,l_R,r_L,r_R\). See Figure~\ref{fig:crossing}.
+
+\begin{figure}[ht]
+\centering
+\setlength{\unitlength}{0.94pt}
+\begin{picture}(310,95)
+\put(12,68){\makebox(38,12)[l]{old \(T\)}}
+\put(55,76){\line(1,0){235}}
+\put(55,69){\line(0,1){14}}
+\put(160,69){\line(0,1){14}}
+\put(181,69){\line(0,1){14}}
+\put(290,69){\line(0,1){14}}
+\put(100,80){\makebox(15,10){\(P\)}}
+\put(160,81){\makebox(20,10){\(A\)}}
+\put(226,80){\makebox(15,10){\(Q\)}}
+\put(12,42){\makebox(38,12)[l]{new \(T'\)}}
+\put(55,50){\line(1,0){235}}
+\put(55,43){\line(0,1){14}}
+\put(160,43){\line(0,1){14}}
+\put(181,43){\line(0,1){14}}
+\put(290,43){\line(0,1){14}}
+\put(154,29){\makebox(12,10){\(i\)}}
+\put(175,29){\makebox(12,10){\(q\)}}
+\put(160,55){\makebox(20,10){\(B\)}}
+\put(78,25){\line(1,0){130}}
+\put(78,22){\line(0,1){6}}
+\put(208,22){\line(0,1){6}}
+\put(78,12){\makebox(130,10){\(x_L\)}}
+\put(111,7){\line(1,0){130}}
+\put(111,4){\line(0,1){6}}
+\put(241,4){\line(0,1){6}}
+\put(244,2){\makebox(20,10){\(x_R\)}}
+\end{picture}
+\caption{Half-open edit coordinates (schematic). The two extremal
+crossing occurrences determine all crossing contexts. For deletion
+the two new boundary marks coincide.}
+\label{fig:crossing}
+\end{figure}
+
+Omit source and sink from the following classes. Let \(Q_0\) denote
+the maximal repeats of \(T\) which survive in \(T'\).
+The new maximal repeats split into \(N_1\), old right-maximal but not
+old left-maximal; \(N_2\), old left-maximal but not old right-maximal;
+and \(N_3\), neither old left- nor old right-maximal.
+The last includes words absent from \(T\).
+Within \(N_3\), let \(C=N_{3B}\) consist of words whose crossing
+occurrences have both left and right diversity and whose entire new
+right-context set comes from crossings. Put \(N_{3A}=N_3\setminus C\)
+and \(E=N_1\cup N_{3A}\).
+
+By Lemma~7 of \cite{HamaiFujimaruInenaga2026}, every \(x\in E\)
+occurs in \(T\): alternatively, for \(N_{3A}\) this follows because
+if all its occurrences crossed then both context diversities would
+come from crossings, making it a member of \(C\).
+Every such \(x\) has a unique old preceding character and is not a
+prefix of \(T\), since it is not left-maximal there under our
+boundary convention, even if it occurs only once. By crossing periodicity, every \(y\in C\) has
+exactly two genuine new right contexts, realized at \(y_L\) and \(y_R\).
+
+The charges for old surviving repeats and \(N_2\) are unchanged.
+The terminated version of Section~5 of
+\cite{HamaiFujimaruInenaga2026}, as used in its Lemma~26, bounds their
+total including the source by \(2e(T)+2\). In particular, the
+following weaker bound suffices for our final additive constant:
+\begin{equation}\label{eq:n2q}
+ \sum_{x\in Q_0\cup N_2}d_{T'}(x)+d_{T'}(\varepsilon)
+ \le 2e(T)+3.
+\end{equation}
+Here the previous charging assigns new right-maximal repeats and
+increases of surviving outdegrees to old maximal representatives;
+a non-sink representative in the terminated model has outdegree at
+least two. Existing degrees cost at most \(e(T)\). This is precisely
+the component of the published bound that we do not change.
+
+\subsection{The unchanged suffix map}\label{sec:map-u}
+For each \(x\in E\), choose an extreme \(G(x)\in\{L,R\}\) as follows.
+If all its crossing left contexts agree, choose \(L\). Otherwise
+choose \(L\) unless a strictly longer member of \(E\) has an extreme
+crossing occurrence ending at \(r_L(x)\), in which case choose \(R\).
+Define
+\[
+ S_x=
+ \begin{cases}
+ T'[q:r_G(x)],&r_G(x)>q,\\
+ \varepsilon,&r_G(x)\le q,
+ \end{cases}
+ \qquad U(x)=\ell_T(S_x).
+\]
+Use \(U(x)=\varepsilon\) when \(S_x=\varepsilon\).
+Our suffix explicitly excludes the changed or inserted character.
+
+\begin{lemma}\label{lem:u}
+The selected endpoints \(r_G(x)\) are pairwise distinct. For a
+nonempty \(S_x\), \(U(x)\) is an old maximal repeat, and these
+nonempty images are pairwise distinct. Furthermore,
+\[
+ d_{T'}(x)\le d_T(U(x))+\mathbf1_{\{G(x)=R\}}
+ \quad\text{if } S_x\ne\varepsilon .
+\]
+At most two words map via an empty suffix, each with degree at most
+\(d_T(\varepsilon)+1\).
+\end{lemma}
+\begin{proof}
+First suppose all crossing left contexts of \(x\) agree. If a longer
+old-present member of \(E\) had an extreme ending at \(r_L(x)\), it
+would witness the preceding character of \(x_L\) in the old text.
+All crossing and noncrossing preceding contexts of \(x\) would
+then agree, contradicting new left maximality. If the crossing left
+contexts differ at the two extremes, they cannot both be witnessed
+by longer old-present words (even two different such words), since
+that would give two distinct old preceding characters of \(x\). An occurrence at the text's beginning
+cannot share its end with a strictly longer occurrence. Hence the
+chosen endpoint is not an extreme of any longer word, which proves
+injectivity (equal-length words sharing an endpoint are identical).
+When \(G=R\), the longer witness at \(r_L\) shows that the preceding
+character of \(x_L\) is the unique old predecessor of \(x\).
+
+If \(S_x\ne\varepsilon\) and \(x\in N_1\), its suffix inherits the
+old right diversity. Otherwise, \(x\in N_{3A}\). If all crossing
+right contexts agree, that context follows the unchanged right
+suffix and a different context comes from a noncrossing occurrence.
+When the crossing right contexts differ and \(G=L\), the shorter
+suffix \(S_L\) is a prefix of \(S_R\) and a suffix of each equal
+crossing occurrence of \(x\). In the right occurrence it starts
+no earlier than \(q\), so the two unchanged occurrences bear
+their different following characters. When they differ and \(G=R\),
+the choice of \(R\) entails crossing left diversity, so membership
+in \(N_{3A}\) implies a noncrossing right extension other than the
+two crossing ones. This provides the required second old right context.
+Thus \(S_x\) is old right-maximal. Its left-maximal extension \(U(x)\)
+has the same right extensions and is an old maximal repeat.
+The nonempty \(S_x\)'s are distinct prefixes of \(Q\).
+Two unequal such prefixes cannot have the same left-maximal
+extension: the shorter would occur earlier inside that extension,
+contrary to Lemma~\ref{lem:forced}.
+
+If \(G=L\), both extreme crossing right characters follow the
+unchanged suffix \(S_x\) in the old text, because the two equal
+crossing words contain this suffix; all other new right contexts
+are inherited from noncrossing old occurrences. If \(G=R\), only
+the following character of \(x_L\) may be absent from the old
+right-context set of \(S_x\). This proves the degree inequality.
+Empty suffixes correspond to distinct endpoints between \(i\)
+and \(q\), of which there are at most two. Every new right character
+is an old alphabet character or the one newly introduced character,
+giving the source bound.
+\end{proof}
+
+\subsection{The central-gap map}\label{sec:map-k}
+For \(y\in C\), let
+\[
+ h=l_R(y)-l_L(y)=r_R(y)-r_L(y)>0.
+\]
+The crossing geometry gives \(h\le |y|+t\). Define the central gap
+word \(J\), of length \(h-t\), and its old maximal extension by
+\begin{equation}\label{eq:central}
+ J=T'[i-h+t:i]=T'[q:i+h],\qquad K(y)=K_T(J)=LJR.
+\end{equation}
+Here \(L,R\) are the forced old extensions, not occurrence labels.
+The two displayed copies of \(J\) follow by translation between
+the equal occurrences of \(y\); both copies avoid the edit.
+A nonempty \(J\) is repeated in \(T\), so \(K(y)\) is maximal;
+an empty gap maps to the source. This is the central-gap construction
+of \cite{HamaiFujimaruInenaga2026}, in half-open coordinates.
+
+For completeness, the mapping is injective. At a fixed shift
+\(h\), the two extremal equal occurrences with different left and right
+contexts form a maximal interval of equalities
+\(T'[z]=T'[z+h]\). If \(h>t\), the bound \(l_R\le q\) implies
+\(l_L=l_R-h\le i+t-h\le i-1\), so that interval contains \(i-1\);
+if \(h=t=1\), its closure contains \(i\).
+In either case at most one such maximal interval is possible
+(two different nonempty maximal equality intervals cannot have
+an endpoint in common). Hence at most one \(y\) for each \(h\).
+When \(h_1<h_2\), a shorter nonempty gap is both a proper prefix
+and a proper suffix of the longer one, by their two start/end
+alignments in \eqref{eq:central}. Lemma~\ref{lem:forced} implies
+distinct maximal representations. The empty gap is the only one
+mapped to the source.
+
+Two elementary implications will be useful in the joint charge.
+If \(R\ne\varepsilon\), its first character is \(a\), the old
+right context of the left copy of \(J\). In this situation \(y_L\)
+must touch the edit from the left (end at \(i\)): otherwise the
+character \(b\) of its extension, translated through the two
+occurrences, would be a second old right context after the right
+copy of \(J\), contradicting its forced right extension.
+For \(t=1\), the right physical copy of \(J\) has predecessor \(b\)
+in \(T'\). Denote its predecessor in \(T\) by \(c\).
+If \(c\ne b\) and \(L\ne\varepsilon\), then \(y_R\) must touch
+from the right (start at \(q\)). Otherwise translation of the
+edited character in \(y_R\) puts \(b\) before the old left copy of
+\(J\), contradicting the forced old predecessor \(c\).
+The condition \(c\ne b\) is essential: it need not hold for insertion.
+
+\subsection{The joint charge}\label{sec:joint}
+The following lemma is the main improvement over separate charging
+of the two classes.
+
+\begin{lemma}[Collision of the two maps]\label{lem:collision}
+If \(x\in E\) and \(y\in C\) satisfy
+\(U(x)=K(y)=w\ne\varepsilon\), then \(d_{T'}(x)\le d_T(w)\).
+\end{lemma}
+\begin{proof}
+Lemma~\ref{lem:u} deals with \(G=L\), so suppose \(G=R\).
+Put \(p=r_R(x)-r_L(x)>0\); the crossing left contexts differ, and
+the preceding character of \(x_L\) is the unique old predecessor of
+\(x\). Use \(h,J,L,R\) from \eqref{eq:central} for \(y\), and
+\(u=|R|\). Since \(S_x\) and \(JR\) start at the same point \(q\)
+and \(\ell_T(S_x)=LJR\), we have \(S_x=JR\).
+The old occurrence of \(J\) at the start of \(Q\) is followed by \(R\)
+inside \(Q\), since \(R\) is forced; \(J\) and \(JR\) have the same
+left extensions. Indeed, if \(S_x\) were shorter, it would occur inside \(w\) ending
+before its end, contrary to Lemma~\ref{lem:forced}. If longer, it
+would place its prefix \(J\) before the designated offset of \(J\)
+in \(K_T(J)\), again contradicting that lemma. Consequently
+\begin{equation}\label{eq:xend}
+ r_R(x)=i+h+u.
+\end{equation}
+
+We first record a cyclic comparison used below.
+For \(0<p<h\), consider the local string \(J B J\).
+If \(t=0\), compare the length-\(h\) word \(J\) starting at \(i\)
+in \(x_R\) with the same word in \(x_L\) at shift \(-p\).
+If \(t=1\) and \(x_R\) contains the edited letter, compare the
+length-\(h\) word \(bJ\) starting at \(i\) with its equally shifted
+copy in \(x_L\).
+In either case the earlier word is the cyclic rotation of the later
+by \(p\) places (the two physical \(J\)'s coincide).
+Equality forces that rotation to leave the word invariant: if the
+length-\(h\) word is \(W\), then \(W[h-p]=W[0]\). Hence the
+character of \(T'\) at \(i+h-p\) is \(b\), the first letter at
+position \(i\). If \(x_R\) also contains the following old forced
+character \(a\) at \(i+h\), equality of \(x_L,x_R\) would require
+\(a\) at \(i+h-p\); this contradicts \(a\ne b\).
+
+\paragraph{Case I: \(u>0\).}
+The first letter of \(R\) is \(a\), so \(y_L\) touches from the left
+and \(Jb\) does not occur in \(T\).
+If \(p>h\), the copy of \(S_x\) in \(x_L\) starts before the left
+\(J\). If \(x_L\) ends strictly after \(i\), it contains \(Jb\),
+contradicting \(x\)'s old presence. If instead it ends at \(i\),
+then \(S_x\), and therefore \(w=LJR\), ends in \(J\). Since each old
+occurrence of \(J\) is followed by \(a\), this contradicts the
+old right-maximality of \(w\). If \(p=h\), the earlier \(S_x\)
+begins exactly at the left \(J\); the next character is \(b\)
+rather than \(a\), impossible. Thus \(0<p<h\).
+When \(t=0\) or when \(t=1\) and \(x_R\) contains \(b\), the cyclic
+comparison above contradicts \(u>0\).
+
+It remains that \(t=1\) and \(x_R\) touches from the right.
+Now \(x=S_x=JR\), and its unique old predecessor is \(c\);
+as \(x\) is not old left-maximal, \(L\) is nonempty. Its left
+extreme \(x_L\) has predecessor \(c\), while \(x_R\) has
+predecessor \(b\); these differ. The conditional implication in
+Section~\ref{sec:map-k} forces \(y_R\) also to touch from the right.
+Together with left touching this implies \(y=J\). The prefix
+\(J\) of \(x_L\) starts at \(q-p\), strictly between the two extreme
+starts of \(y\); it crosses the edit. Crossing periodicity forces
+its preceding character to agree with \(y_R\)'s, namely \(b\).
+But it is preceded by \(c\ne b\), a contradiction. Thus Case I
+is impossible.
+
+\paragraph{Case II: \(u=0\) and \(y_L\) does not touch from the left.}
+The two old right contexts of \(w\) include \(a,b\)
+(the same translation argument as in Section~\ref{sec:map-k}).
+By \eqref{eq:xend}, \(r_R(x)=i+h\), so the crossing condition gives
+\(p\le h\).
+For \(p=h\), the new character following \(x_L\) is exactly \(b\)
+at \(i\). For \(0<p<h\) when \(t=0\), or when \(t=1\) and \(x_R\)
+contains \(b\), the cyclic comparison gives the same character \(b\)
+after \(x_L\), at \(i+h-p\).
+The only remaining possibility is \(t=1\) and \(x_R\) touches
+from the right. Then \(x=J\), and the left physical copy of \(J\)
+ending at \(i\) is also crossing, forcing \(p=h\).
+In every subcase the single context potentially missed by
+Lemma~\ref{lem:u} is \(b\), already present in \(D_T(w)\).
+
+\paragraph{Case III: \(u=0\) and \(y_L\) touches from the left.}
+The right extreme endpoints of \(x,y\) coincide at \(i+h\).
+If \(|x|<|y|\), \(x\) is a proper suffix of \(y\) and the suffix
+of \(y_L\) ending at \(i\) is \(x_L\), since it is the earliest
+possible crossing endpoint. The two equal occurrences of \(y\)
+give the same predecessor of their proper suffix \(x\), so the
+selection rule could not choose \(R\).
+Equal lengths give \(x=y\), impossible since the two classes are
+disjoint.
+If \(|x|>|y|\), \(x_R\) contains the predecessor of \(y_R\)
+followed by \(y\). But \(y_L\) touches left and is an unchanged
+old occurrence, so \(y\) is old-present, with its unique old
+predecessor. If this occurrence were at the beginning of \(T\),
+then \(y\) would already be old left-maximal by the boundary
+convention; thus the old predecessor is an ordinary character.
+The predecessor of \(y_R\) differs from it. The longer word \(x\)
+could not occur in \(T\), again impossible.
+
+All three cases prove the lemma.
+\end{proof}
+
+\subsection{Finishing the upper bound}
+A non-source old maximal node \(w\) receives at most one \(E\)-word
+and at most one \(C\)-word. If both map to \(w\), Lemma~\ref{lem:collision}
+and \(d_T(w)\ge2\) bound their charge by \(d_T(w)+2\le2d_T(w)\).
+If only an \(E\)-word maps to \(w\), Lemma~\ref{lem:u} yields
+\(d_T(w)+1\le2d_T(w)\); if only a \(C\)-word maps there, its charge
+is two. The source receives at most two \(E\)-words of degree at
+most \(d_T(\varepsilon)+1\) and at most one \(C\)-word of degree two.
+Hence
+\[
+ \sum_{x\in E\cup C} d_{T'}(x)\le 2e(T)+4.
+\]
+Combining with \eqref{eq:n2q} proves \eqref{eq:single-main}.
+In particular, the same proof covers insertions and deletions
+without changing constants, thanks to the normalized edit and the
+unchanged suffix in the joint charge.
+
+
+\subsection{A suffix-sensitive refinement for raw strings}
+The same charging maps also improve the general single-edit bound.
+In this paragraph \(S,S'\) denote the raw strings, and \(T=S\$\),
+\(T'=S'\$\) their terminated versions.
+Write \(s_1(S)\) for the number of nonempty maximal repeats of \(S\)
+whose genuine raw outdegree is one. We show
+\begin{equation}\label{eq:raw-single}
+ e(S')\le 4e(S)+2s_1(S)+O(1)\le 6e(S)+O(1).
+\end{equation}
+
+Appending the terminal changes none of the nonempty maximal
+repeats, because a final boundary context becomes the additional
+character \(\$\). Use the same classes and the maps \(U,K\)
+on the terminated pair, but count genuine right-extension characters
+in the raw strings. The comparisons in Lemma~\ref{lem:u} are context-set
+inclusions (with at most one exceptional character), and the proof of
+Lemma~\ref{lem:collision} shows that the exceptional character at a
+collision is already present among the old extensions. Thus all
+these inclusions persist after removing the terminal character on
+both sides. Each old nonempty maximal repeat \(w\) receives at most
+one \(E\)-word, costing at most \(d_S(w)+1\), and at most one
+\(C\)-word, costing at most two. If both are present, the collision
+lemma strengthens the \(E\)-charge to \(d_S(w)\). The joint charge
+is therefore at most \(2d_S(w)\) for \(d_S(w)\ge2\), and at most
+\(2d_S(w)+1\) for \(d_S(w)=1\). A nonempty maximal repeat always
+has at least one genuine right extension, because at least one
+of its repeated occurrences is not a suffix. The source charge
+is at most \(2d_S(\varepsilon)+4\), as before. Consequently the
+total for \(E\cup C\) is at most \(2e(S)+s_1(S)+O(1)\).
+
+For \(N_2\) and the increases in outdegrees of surviving repeats,
+return to the original representative assignment of
+\cite[Section~5]{HamaiFujimaruInenaga2026} on the raw pair. Its
+assigned old maximal substrings are all distinct, and at most one
+is the sink. The relevant numerical properties are that a new
+\(N_2\)-word has at most two right extensions when it receives a
+single representative, and at most three when it receives two;
+an increase of a surviving node's degree is bounded by the
+number of its assigned representatives. The \(N_2\) charge with
+one representative is covered by the representative's raw
+outdegree, except for one possible additional unit if that
+degree is one. With two representatives the degree sum is at
+least three unless both degrees are one; in that case one extra
+unit suffices. Each increase of a surviving degree is covered
+by the sum of its representatives' raw degrees. In these estimates
+the sink costs at most an additional constant, since it can be
+assigned only once; the source and empty text likewise have only
+constant-sized exceptions. Since the assignments are disjoint,
+every degree-one old nonempty maximal repeat is asked for at most
+one additional unit in this part. The total for \(N_2\) and the
+increases is bounded by \(e(S)+s_1(S)+O(1)\). The surviving old
+edges cost at most \(e(S)\), including the old source edges;
+the source can gain at most one genuine right character.
+Combining the two charges gives \eqref{eq:raw-single}.
+
+Unlike the terminated case, old degree-one nodes can genuinely
+use the extra unit in the joint charge. For instance, take
+\(S=0101010\) and \(S'=0111010\). The old maximal repeat \(010\)
+has raw outdegree one, and the two words \(10\) and \(1\), of new
+degrees one and two, respectively, are assigned there by \(U\)
+and \(K\). Removing the raw correction completely would require
+a global argument beyond this local charge.

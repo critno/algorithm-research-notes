@@ -1,0 +1,92 @@
+\begin{abstract}
+We study fixed-pair sensitivity queries in directed graphs. Given a directed graph \(G\) on \(n\) vertices and \(m\) arcs, two vertices \(s\neq t\), and a fixed parameter \(k\), a query asks whether \(G-F\) contains an \(s\)-to-\(t\) path after a set \(F\) of at most \(k\) arcs fails. We give an exact deterministic oracle with \(O_k(n)\) words of space, \(O_k(1)\) worst-case query time, and \(O_k(n+m)\) preprocessing time in the endpoint-aware query model. This answers Question~4 of Ahi, Choudhary, Pande, Pushpraj, and Saggi (ITCS 2026). For unit-capacity graphs with bounded initial minimum cut value \(\lambda_0\), we also give an oracle returning the exact residual minimum cut \emph{value}, with the same bounds parameterized by \(\lambda_0+k\).
+
+Our starting point is the residual flow-path pattern and the canonical sequence of nested minimum cuts from the flow-augmentation framework of Kim, Kratsch, Pilipczuk, and Wahlstr\"om. Viewing the cuts as transverse sections of the flow paths, we establish three structural facts. A fault-free gap permits an original-direction switch to a new channel whenever the accessible channel set is not closed under the pattern. Consequently, backward arcs across sufficiently clean cuts can be removed simultaneously without changing reachability. Finally, a dirty window between clean cuts need only be tested on the channels it loses: either their number decreases, or the restricted cut sequence is short. For residual cut values, unknown cut arcs far from failures are handled by paid decreases in the accessible channel sets. An incremental construction of the canonical sequence and a direct marking of small cuts yield input-linear preprocessing and linear retained space, without constructing a fault-tolerant reachability preserver.
+\end{abstract}
+
+\section{Introduction}\label{sec:introduction}
+
+A directed graph may describe routes in a communication network or dependencies in a system. If just a few arcs stop functioning, it is natural to ask whether a designated source can still reach a designated target. A graph search solves each individual instance in linear time. A fault-tolerant oracle aims to do the work of such searches once, during preprocessing, and subsequently answer different failure sets from a small stored representation.
+
+Let \(G=(V,E)\) be a directed graph and \(s,t\in V\) fixed. A query supplies a set \(F\subseteq E\), with \(|F|\le k\), and asks whether \(t\) is reachable from \(s\) in \(G-F\). The query sets are independent: an oracle is not required to maintain the graph under a permanent deletion sequence.
+
+Linear-size, constant-query-time data structures are known for one and two failures, in the more general single-source model~\cite{LengauerTarjan1979,Choudhary2016}. The single-source fault-tolerant reachability preserver of Baswana, Choudhary, and Roditty~\cite{BCR} has \(O(2^k n)\) arcs, and yields a linear-space fixed-pair solution for constant \(k\), but a direct search in the preserver can take linear time. Ahi et al.~\cite{ACPPS26} obtained a fixed-pair oracle with \(O_k(n\log n)\) space and \(O_k(\log n)\) query time for any constant number of failures. In Question~4 of their ITCS 2026 paper, they ask whether the two bounds can simultaneously be improved to linear size and constant query time for \(k\ge3\).
+
+We answer this question affirmatively and provide input-linear preprocessing. We also treat a related optimization query: in a unit-capacity graph with bounded initial minimum cut value, determine the exact remaining minimum cut \emph{value} after the specified failures. Ahi et al.'s Theorem~1.5 gives logarithmic overhead in both space and value query time for this problem, together with a separate cut-reporting guarantee~\cite{ACPPS26}. Our result removes those logarithmic factors for value queries.
+
+\begin{theorem}[Fixed-pair reachability]\label{thm:reach}
+Let \(G\) be a directed graph with \(n\) vertices, \(m\) arc records, and fixed distinct vertices \(s,t\). For every fixed nonnegative integer \(k\), there is a deterministic oracle with
+\[
+  O_k(n+m)\ \text{preprocessing time},\qquad
+  O_k(n)\ \text{words of space},\qquad
+  O_k(1)\ \text{worst-case query time}
+\]
+that determines whether \(t\) is reachable from \(s\) in \(G-F\) for any set \(F\) of at most \(k\) failed arcs.
+\end{theorem}
+
+\begin{theorem}[Bounded minimum-cut values]\label{thm:value}
+Suppose the arcs of \(G\) have unit capacity and the initial \(s\)-\(t\) minimum cut has value \(\lambda_0\). For fixed \(\lambda_0\) and \(k\), there is a deterministic oracle that returns the exact \(s\)-\(t\) minimum cut value in \(G-F\), for \(|F|\le k\), with
+\[
+ \begin{gathered}O_{\lambda_0+k}(n+m)\ \text{preprocessing time},\\
+ O_{\lambda_0+k}(n)\ \text{words of space},\qquad
+ O_{\lambda_0+k}(1)\ \text{worst-case query time}.\end{gathered}
+\]
+\end{theorem}
+
+The bounds in both theorems count words of \(\Theta(\log(n+m))\) bits (with the trivial constant-size cases understood). In a simple graph, each failed arc is specified by its endpoints. In a multigraph, it is specified by its head and the identifier of its original arc record; identifiers are distinct integers in \([m]\). If a query supplies only opaque identifiers, a single static perfect hash table yields the same space and query bounds with Las Vegas expected \(O_k(n+m)\) or \(O_{\lambda_0+k}(n+m)\) preprocessing. Sparse graphs can instead use direct addressing deterministically. The construction workspace is input-linear for fixed parameters; only the final oracle has size independent of \(m\).
+
+Theorem~\ref{thm:reach} also covers mixed vertex and arc failures by the standard vertex-splitting transformation. Theorem~\ref{thm:value} returns a scalar and does not assert a cut-partition reporting bound. Both theorems are for a fixed pair; neither asserts the same complexity for arbitrary query endpoints.
+
+\subsection{Overview of the construction}
+
+Assign unit capacities to the arcs and consider a maximum \(s\)-\(t\) flow. If the minimum cut has value greater than \(k\), every reachability query has a positive answer. Otherwise, a maximum flow decomposes into a constant number of flow paths. Minimum cuts can be viewed as transverse sections of these paths: each cuts exactly one finite arc of each flow path. The graph may contain cycles, the flow paths may share vertices, and arcs can point arbitrarily far back across the sections.
+
+We use the canonical nested sequence of minimum cuts from the directed flow-augmentation framework of Kim et al.~\cite{KKPW}. The sequence has the same residual transfer pattern between the flow paths in each consecutive gap. However, a residual path can use reversed flow arcs, so its existence does not immediately imply a forward path in the original graph. A central point in our argument is that we need only the portion between the last visit to an already accessible flow path and the first visit to a different one. That segment is an original-direction path. Each fault-free gap therefore expands the set of accessible flow paths, or confirms that it is closed under the transfer pattern.
+
+At a minimum cut preceded by sufficiently many fault-free gaps, one can replace an arbitrary surviving path by one that never crosses that cut backwards. This holds simultaneously at multiple such cuts. In the resulting graph, the accessible flow-path sets at the selected boundaries are closed under the transfer pattern and can only decrease from left to right. A failure set marks at most \(2k\) endpoint positions, and determines only a constant number of short \emph{dirty windows}. We enumerate the possible accessible sets at their boundaries.
+
+
+\begin{figure}[t]
+\centering
+\setlength{\unitlength}{1mm}
+\begin{picture}(150,37)
+\put(2,30){\makebox(10,4)[l]{\(P_1\)}}
+\put(2,23){\makebox(10,4)[l]{\(P_2\)}}
+\put(2,16){\makebox(10,4)[l]{\(P_3\)}}
+\put(2,9){\makebox(10,4)[l]{\(P_4\)}}
+\color{black!50}
+\multiput(15,32)(0,-7){4}{\rule{115mm}{0.3pt}}
+\color{black}
+\multiput(25,7)(0,3){10}{\rule{0.25mm}{1.4mm}}
+\multiput(48,7)(0,3){10}{\rule{0.25mm}{1.4mm}}
+\multiput(105,7)(0,3){10}{\rule{0.25mm}{1.4mm}}
+\multiput(123,7)(0,3){10}{\rule{0.25mm}{1.4mm}}
+\put(26,2){\makebox(20,4){clean gap}}
+\put(48,2){\makebox(57,4){dirty window}}
+\put(105,2){\makebox(20,4){clean gap}}
+\color{blue!65!black}
+\linethickness{1.2pt}
+\put(48,25){\rule{57mm}{1.2pt}}
+\put(48,11){\rule{57mm}{1.2pt}}
+\put(48,25){\makebox(0,0){\rule{1.4mm}{1.4mm}}}\put(105,25){\makebox(0,0){\rule{1.4mm}{1.4mm}}}
+\put(48,11){\makebox(0,0){\rule{1.4mm}{1.4mm}}}\put(105,11){\makebox(0,0){\rule{1.4mm}{1.4mm}}}
+\color{red!75!black}
+\put(70,25){\makebox(0,0){\(\times\)}}
+\put(87,11){\makebox(0,0){\(\times\)}}
+\color{black}
+\put(30,35){\makebox(34,2){\(U=\{1,2,3,4\}\)}}
+\put(89,35){\makebox(32,2){\(V=\{1,3\}\)}}
+\put(69,18){\makebox(25,4){\(\color{blue!65!black}D=\{2,4\}\)}}
+\end{picture}
+\caption{Schematic of a window losing two channels. The vertical marks are minimum cuts, the crosses denote failed arcs, and the blue subpaths are the restricted boundary channels. The local test retains \emph{all} internal graph arcs, including the unshown transfers between paths.}
+\label{fig:window}
+\end{figure}
+
+The crucial recursive subproblem is much smaller in parameter than an arbitrary strip of the graph (Figure~\ref{fig:window}). Suppose a window has accessible input set \(U\) and output set \(V\subseteq U\). If a path violates the guessed output, closedness forces both its input and output indices to lie in \(D=U\setminus V\). We thus restrict the boundary connections to \(D\), retaining \emph{all} internal arcs and vertices. There are \(|D|\) surviving original flow-path subsegments before the query's failures are applied. Losing the other flow paths in other windows already consumes at least \(\lambda-|D|\) distinct failures. Consequently, if \(D\) is proper, the local cut budget decreases. If all paths disappear in one window, the sequence in that window is short. In the short-sequence case the deterministic structural transformations in the flow-augmentation framework make progress on a different parameter.
+
+For minimum-cut value queries, the additional edges to be deleted are unknown. Instead of guessing all their locations, the oracle allows an accessible set to decrease within a clean stretch, charging the number of lost flow paths. The associated cut removes one crossing arc per lost path at a single transverse section. Actual failure endpoints still determine the bounded collection of candidate dirty windows. This gives the same constant-time recursion with numerical costs rather than Boolean answers.
+
+During preprocessing, all constant-width windows are constructed, not just the ones subsequently used by a query. Every input vertex and arc is copied into only a bounded number of children at a given recursive level. The total temporary graph volume is linear in the input size, with parameter-dependent factors. Two additional ingredients make both preprocessing and retained space optimal in the claimed sense. First, the canonical H-sequence can be computed in linear time using monotone path pointers and incremental residual reachability. Second, a bottom-up marking procedure retains every arc in any sufficiently small inclusion-minimal cut. An arc identity outside this marked set can be dropped from a query. The marked set has bounded incoming degree even in the multigraph model, so endpoint-aware queries need no hashing.
+
+\paragraph{Organization.}
+We first define the flow-path pattern and the recursive model. The next part develops clean-cut localization and proves the lost-channel recursion. We then analyze preprocessing, including the compact representation of failure identities. Finally we adapt the recursion to minimum-cut values. The appendix provides the normalization and short-sequence transformations; no probabilistic augmentation family is used.

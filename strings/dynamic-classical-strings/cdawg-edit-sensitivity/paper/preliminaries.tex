@@ -1,0 +1,82 @@
+
+\section{Preliminaries}\label{sec:prelim}
+All strings are finite. We use zero-based, half-open intervals: \(S[i:j]\)
+is the word in positions \(i,\ldots,j-1\). The left and right contexts of an
+occurrence are its preceding and following characters, respectively, with
+a special boundary value when the occurrence touches an end. These boundary
+values are used to define maximality, not counted as alphabet characters.
+A substring is left-maximal if it is a prefix or has at least two different
+preceding characters, and right-maximal if it is a suffix or has at least two
+different following characters. A \emph{maximal repeat} is a repeated substring
+which is both left- and right-maximal.
+
+Let \(\mathcal M(S)\) consist of the nonempty maximal repeats of \(S\) and the
+empty source \(\varepsilon\); the sink, represented by the whole string, is
+omitted. Write \(D_S(x)\) for the set of genuine right-extension characters
+of a substring \(x\), and \(d_S(x)=|D_S(x)|\). For the source \(D_S(\varepsilon)\)
+is the alphabet occurring in \(S\); an absent word has empty context sets.
+The standard correspondence between the internal CDAWG nodes and maximal
+repeats \cite{Blumer1987,HamaiFujimaruInenaga2026} gives
+\begin{equation}\label{eq:edges}
+ e(S)=\sum_{x\in\mathcal M(S)}d_S(x).
+\end{equation}
+A \emph{terminated} string has a final character \(\$\) not occurring elsewhere.
+Every nonempty maximal repeat of such a string omits \(\$\), and has at least
+two genuine right extensions. The sink has outdegree zero. In the raw model
+a repeated substring can have only one genuine right extension if its other
+right context is the terminal boundary. Appending a fresh terminal preserves
+its maximal repeats, turns their right boundary contexts into genuine
+extensions, and adds one source edge. Consequently
+\begin{equation}\label{eq:raw-terminal}
+ e(S)\le e(S\$)\le 2e(S)+1.
+\end{equation}
+Indeed, every nonempty raw maximal repeat has at least one genuine right
+extension, since it occurs twice. In both conventions
+\(|\mathcal M(S)|=O(e(S)+1)\); in the nonempty terminated convention
+\(e(S)\ge1\), so the \(+1\) is unnecessary.
+
+\paragraph{Forced extensions.}
+For a repeated substring \(v\) of \(S\), let \(\ell_S(v)\) and \(r_S(v)\)
+be its shortest left-maximal and right-maximal extensions, respectively,
+obtained by extending every occurrence in the same direction while its
+context is forced. All occurrences remain in correspondence. The two
+extension operations commute when applied successively; write
+\[
+  K_S(v)=\ell_S(r_S(v))=r_S(\ell_S(v)).
+\]
+This is a maximal repeat. The same one-sided extension convention is
+used for right-maximal or left-maximal substrings when the other side
+has not yet been made maximal. For the empty word, use the source
+rather than applying forced extension.
+
+\begin{lemma}[Uniqueness of the represented occurrence]\label{lem:forced}
+If \(w=\ell_S(v)\) is nonempty, every occurrence of \(v\) within \(w\)
+ends at the end of \(w\); the reversed statement holds for \(r_S(v)\).
+If \(w=K_S(v)\), the word \(v\) occurs within \(w\) only at its designated
+offset. In particular, if \(v_1\) is both a proper prefix and a proper
+suffix of \(v_2\), then \(K_S(v_1)\ne K_S(v_2)\).
+\end{lemma}
+\begin{proof}
+Write \(\ell_S(v)=Lv\). If an internal occurrence of \(v\) ends earlier,
+its forced left extension \(L\) would extend strictly before every
+occurrence of \(w\). All those occurrences of \(w\) would therefore
+have the same left context, contradicting its left maximality.
+Reversing proves the right version. The two-sided version follows
+likewise: an occurrence of \(v\) at an earlier offset forces a left
+context of \(K_S(v)\), while one at a later offset forces a right
+context. If \(K_S(v_1)=K_S(v_2)\), the two occurrences of \(v_1\)
+inside \(v_2\) contradict the two-sided uniqueness.
+\end{proof}
+
+We will also use the following periodicity property of crossing
+occurrences, established in Section~3 of \cite{HamaiFujimaruInenaga2026}.
+An occurrence in the new string crosses a single edit if it contains
+or touches its edited symbol, or contains or touches the deletion gap.
+For any word with more than one crossing occurrence, all crossing
+occurrences except the leftmost have the same preceding context, and all
+except the rightmost have the same following context. In particular,
+there are at most two contexts on each side among crossing occurrences,
+and their extremes determine the context sets. This statement includes
+occurrences merely touching the edit; it depends only on the positions
+and equal words in the new string. We shall apply it to multiple marked
+sites separately.

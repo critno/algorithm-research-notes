@@ -1,0 +1,48 @@
+\begin{abstract}
+We maintain the greedy Lempel--Ziv factorization of a fully dynamic string in space proportional, up to polylogarithmic factors, to its current compressed size. For a text of length \(n\) with \(z\) phrases, the data structure uses \(\widetilde O(z+1)\) words, supports single-character insertion, deletion and substitution in worst-case \(\widetilde O((n+1)^{2/3})\) time, and answers phrase-selection, containing-phrase and prefix phrase-count queries in worst-case polylogarithmic time. The construction is deterministic and can be initialized from read-only input in \(\widetilde O(n+1)\) time. Its central combinatorial ingredient is an all-offset bound on irreducible longest previous factors; this permits us to retain only the possible parents of the LPF tree. A reverse scan for long jumps and a cross-version first-occurrence index identify changed parent intervals without materializing the full text or tree.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+How much space is necessary to maintain the LZ77 factorization of a changing text? The natural goal is a data structure whose space is comparable to the compressed text itself, without sacrificing sublinear update time. We achieve this goal for the fully dynamic model. For an \(n\)-character text with \(z\) greedy overlapping phrases, our structure uses only \(\widetilde O(z+1)\) words, supports every single-character edit in worst-case \(\widetilde O((n+1)^{2/3})\) time, and accesses the factorization in polylogarithmic time.
+
+The Lempel--Ziv factorization~\cite{ZivLempel1977} represents a string as a sequence of literal characters and maximal substrings with earlier occurrences. Repetitive texts can have \(z\) far below \(n\); an index requiring space linear in \(n\) can therefore dominate the representation itself. A single insertion or deletion may change many consecutive phrases, however, so directly storing their start positions and rewriting them after an edit is not a viable fast update method.
+
+Bannai, Charalampopoulos and Radoszewski~\cite{BCR2024} introduced an LPF-tree approach for the sliding-window model, permitting insertions at the right end and deletions at the left end. Boneh, Golan and Kraus (BGK)~\cite{BGK2026} extended the approach to arbitrary single-character edits, achieving \(\widetilde O(n^{2/3})\) updates and polylogarithmic queries with \(\widetilde O(n)\) words. They asked in their Section~1.3 whether the same time guarantees, or at least sublinear updates and queries, could be attained with \(\widetilde O(z)\) words. Their main obstacle is the LPF tree, which contains one node for every text position.
+
+Our solution starts from the same tree but makes a different observation about its shape. The parent of position \(i\) is \(i+\max(1,L(i))\), where \(L(i)\) is the longest previous factor (LPF). These parent values are nondecreasing. Thus several consecutive positions may share a parent, and every position not appearing as a parent has no children. If we can bound the number of distinct parents by \(\widetilde O(z)\), it is enough to maintain just these vertices and the initial position. The omitted vertices are only leaves; the paths that describe the LZ77 phrases do not become longer or require storing skip lengths.
+For instance, for \(T=a^8b\) the greedy parent map and its sparse tree are
+\[
+\begin{array}{c|rrrrrrrrr}
+i&1&2&3&4&5&6&7&8&9\\
+\hline
+F(i)&2&9&9&9&9&9&9&9&10
+\end{array}
+\qquad
+0\longrightarrow 1\longrightarrow 2\longrightarrow 9\longrightarrow\top .
+\]
+The vertices 3 through 8 are omitted leaves. In longer power strings a whole interval of arbitrarily many leaves can similarly be discarded without skipping any step of the factorization.
+
+\paragraph{Model and result.} Throughout, a phrase can copy from a source beginning strictly before its target; the source and target are allowed to overlap. A position without any previous occurrence is encoded literally. The input alphabet consists of ordered single-word keys; there is no constant-alphabet restriction. We use a word RAM of word size \(\Theta(\log N)\) for a fixed capacity \(N\ge2\). The notation \(\widetilde O\) hides factors polynomial in \(\log N\). We write \(n\) for the current text length (the larger length of adjacent versions during an edit) and \(z\) for its current phrase count. For \(N\) polynomially bounded in \(n+1\), these are the usual polylogarithmic factors in the text length.
+
+\begin{theorem}\label{thm:main}
+There exists a deterministic fully dynamic data structure for the greedy overlapping LZ77 factorization. Initialization from a read-only text takes \(\widetilde O(n+1)\) time, and every operation below has the stated worst-case time:
+\[
+\begin{array}{ll}
+\text{Single-character insertion, deletion or substitution} &
+  \widetilde O((n+1)^{2/3})\\
+\text{Number of phrases in a specified prefix} & \widetilde O(1)\\
+\text{Select a phrase by its number} & \widetilde O(1)\\
+\text{Report the phrase containing a given character position} & \widetilde O(1).
+\end{array}
+\]
+The last two queries return the phrase endpoints. Total storage, including update and initialization work space, is \(\widetilde O(z+1)\) words. Reporting the entire factorization additionally requires time proportional, up to polylogarithmic factors, to the number of reported phrases.
+\end{theorem}
+
+\paragraph{Technical overview.}
+Three ingredients achieve the result. First, consider an irreducible LPF: a position where \(i+L(i)\) starts a new constant interval. For a matching of length \(\ell\), align every one of its \(\ell\) character offsets with an earlier source. The bidirectional extension lengths at these anchors are exactly the distances back to the matching's beginning and forward to its end. None can be dominated by another earlier matching, since that would extend the LPF either at the current start or one character to its left. All offsets inject into distinct anchored dominant extension points, whose total is bounded by BGK's Lemma~4.15. This gives a bound on the sum of irreducible LPF lengths, as well as their number by localizing matches near LZ77 phrase boundaries. Becker et al.~\cite{Becker2026} study irreducible LPFs in a broader suffix-tree path-decomposition setting; our all-offset counting argument concerns the ordinary previous-factor order.
+
+Second, compare the parent maps before and after a character edit. A reverse sweep jumps over a block if either version has a short jump there; otherwise the sweep visits an entire joint constant interval. The number of long intervals is bounded by the new length-sum lemma. For short jumps, if a far-away parent changes, some substring crossing the edited location in one version must have its first occurrence precisely at that changed position in the other version. Enumerating the short substrings near the edit identifies all remaining changed intervals. A threshold \(m\) gives \( \widetilde O(n/m+m^2+1)\) operations, minimized at \(m=\Theta((n+1)^{1/3})\).
+
+Third, we build an exact compressed index for first occurrences across one edit. A deterministic locally consistent parse partitions the text into a grammar whose distinct-rule count is controlled by \(z\). A pattern specified by endpoints has a short common description; a weighted grammar-boundary index recovers its earliest occurrence. Physical occurrence locality, rather than only grammar dictionary locality, guarantees that the earliest positions of all but polylogarithmically many labels shift without changing their identities. A square-root rebuilding schedule for rectangle minima yields worst-case \(\widetilde O(\sqrt{n+1})\) update time for this index, within the required LZ77 update budget.
+
+Section~\ref{sec:count} proves the combinatorial bounds. Section~\ref{sec:update} enumerates changed parent intervals and Section~\ref{sec:tree} maintains the sparse tree. Section~\ref{sec:oracle} gives the compressed cross-version string index, including its worst-case update implementation.

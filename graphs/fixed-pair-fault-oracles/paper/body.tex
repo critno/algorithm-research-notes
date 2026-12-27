@@ -1,0 +1,266 @@
+\section{Preliminaries and recursive setting}\label{sec:model}
+
+A finite arc has capacity one. Parallel finite arcs are distinct records. Auxiliary \emph{protected} arcs have infinite capacity and cannot fail; they represent shortcuts used in the preprocessing. All cuts below are finite unless otherwise stated. At a recursive instance \(G\), write \(\lambda=\lambda(G;s,t)\) for its minimum cut value and \(b\) for its current cut budget. Let \(K\) be the initial parameter: \(K=k\) for reachability and \(K=\lambda_0+k\) for cut values. We assume \(K\ge2\) when writing parameter-dependent asymptotic bounds; smaller parameters are covered by constant-size special cases.
+
+If \(\lambda=0\), reachability is already false. If \(\lambda>b\), no cut of size at most \(b\) exists. Both cases are terminal for the Boolean recursion. Otherwise fix a maximum flow, decomposed into simple paths \(P_1,\ldots,P_\lambda\). These paths may share vertices or protected arcs, but no finite arc is shared. We use the following residual-graph convention: remove the used forward unit arcs, retain all unused original arcs and protected forward arcs, and add a reverse arc for every used flow occurrence. Every minimum cut meets each path exactly once, in its forward direction.
+
+We call \(Z\) a \emph{minimal cut} if it is inclusion-minimal among the arc sets whose deletion separates \(s,t\). Its elements are all arcs from the set of vertices reachable from \(s\) in \(G-Z\) to its complement: if an arc did not cross that boundary, restoring it could not reconnect the terminals. Such cuts are a special case of the star cuts of Kim et al.~\cite{KKPW}. Whenever a query \(F\) disconnects the terminals, a minimal cut \(Z\subseteq F\) exists; the algorithm need not compute it.
+
+\paragraph{Safe transformations.}
+Adding protected arcs or contracting a prefix and suffix onto the terminals can only add reachability: each surviving parent path projects to a surviving child walk. A disconnected child therefore certifies a disconnected parent, provided the failures are projected onto retained original arc records. If a branch first deletes a particular finite arc \(e\), the Boolean query must contain \(e\); pass the remaining failures and decrease the budget. A correct branch (with respect to a particular minimal cut \(Z\)) preserves a cut contained in the projection of \(Z\), after removing any explicitly deleted arcs. These operations, together with the local window tests below, will yield a recursive oracle; incorrect guesses cannot certify a false cut.
+
+We first normalize a nonterminal instance so that the cuts immediately after \(s\) and immediately before \(t\) are minimum cuts and no arc directly joins \(s\) to \(t\). This is the \emph{properly boundaried} setting of~\cite{KKPW}, with outgoing and incoming terminal arcs precisely the finite flow arcs. In its residual graph \(s\) has no outgoing arc and \(t\) has no incoming arc. The normalization is not presumed to be preserved by every graph operation: Appendix~\ref{app:short} gives its recursive branches and progress, along with the treatment of direct terminal arcs.
+
+\section{A sequence of transverse minimum cuts}\label{sec:h-sequence}
+
+For a properly boundaried instance define \(H\) on \([\lambda]=\{1,\ldots,\lambda\}\) by putting \((i,j)\) in \(H\) if an internal vertex of \(P_i\) can reach an internal vertex of \(P_j\) in the residual graph. A zero-length witness at a common internal vertex is allowed. All self-loops are present.
+
+Kim et al.~\cite[Section~3.1]{KKPW} define the canonical \(H\)-sequence \(C_1,\ldots,C_\ell\) of minimum cuts for this flow. Let \(S_a\) denote the \(s\)-side of \(C_a\). We use the following properties:
+\begin{enumerate}
+\item \(C_1=\delta^+(s)\); the \(S_a\)'s are nested in increasing order. The cuts are pairwise arc-disjoint and their crossing arcs on any \(P_i\) occur in strictly increasing order along the path.
+\item For every \((i,j)\in H\) and every gap \(S_{a+1}\setminus S_a\), there is a residual witness from an internal vertex of \(P_i\) to an internal vertex of \(P_j\) wholly contained in the gap.
+\item If \(\ell\ge3\), then \(H\) is transitive~\cite[Lemma~3.5]{KKPW}.
+\end{enumerate}
+The sequence and its \(H\)-pattern can be computed in input-linear time for fixed \(K\); the implementation is proved in Section~\ref{sec:linear-sequence}. Changing the chosen maximum flow may change \(H\), so a recursive step that relies on the pattern being preserved or decreasing retains the inherited projected flow.
+
+A vertex has layer rank
+\[
+ r(v)=|\{a:v\notin S_a\}|\in\{0,\ldots,\ell\}.
+\]
+Rank zero is \(S_1\), rank \(a\) for \(1\le a<\ell\) is the gap \(S_{a+1}\setminus S_a\), and rank \(\ell\) is the complement of \(S_\ell\). Any original arc that increases rank is a unit crossing arc of the sequence, and increases rank by just one: otherwise it would belong to two disjoint minimum cuts. Every other arc stays in a layer or crosses backwards over one or more cuts.
+
+\subsection{Clean gaps give forward switches}\label{sec:clean-switch}
+
+The residual witnesses in the definition of \(H\) are not necessarily original paths. The following lemma supplies exactly the original transfers we need.
+
+\begin{lemma}[Expansion in a clean gap]\label{lem:gap}
+Suppose a nonempty set of flow-path indices \(R\subseteq[\lambda]\) is accessible just after crossing \(C_a\), and the next gap and its crossing arcs contain no failed endpoints or arcs. Every index in \(R\) can cross \(C_{a+1}\). Moreover, if \(R\) is not closed under \(H\), at least one additional index can cross \(C_{a+1}\), via paths wholly in the gap after their initial crossings.
+\end{lemma}
+\begin{proof}
+Each accessible index can follow its own flow-path segment through the gap and across the next cut. Suppose \((i,j)\in H\) with \(i\in R\), \(j\notin R\). The \(H\)-sequence supplies a residual witness for this pair in the gap.
+
+Let \(W_R\) be the vertices of paths indexed by \(R\) in the gap, and \(W_{\overline R}\) the corresponding vertices for the other paths. If these sets intersect, a path from an accessible index reaches the common vertex and switches directly to an additional index. Otherwise take the first visit of the residual witness to \(W_{\overline R}\) and its last preceding visit to \(W_R\). The subpath between these visits has no internal vertex on any flow path. Every reverse-only residual arc has both endpoints on a flow path. Such an arc cannot lie inside the subpath; nor can it be the entire one-arc subpath, because its endpoints would lie on the same flow path, contradicting disjointness of \(W_R,W_{\overline R}\).
+
+The extracted segment is thus a path of original arcs, possibly using protected forward arcs, with no failures in it. Follow an accessible flow path to its first endpoint, take this segment, and follow the newly accessible flow path to the next crossing. All vertices and arcs used are in the gap or on its terminal crossing. Old accessible indices remain accessible by following their own paths.
+\end{proof}
+
+After at most \(\lambda-1\) consecutive clean gaps, the accessible indices include the entire \(H\)-closure of the initial nonempty set.
+
+We also need a restriction on transfers that may use many layers.
+
+\begin{lemma}[Global transfer]\label{lem:transfer}
+If a path in the original graph joins internal vertices of \(P_i\) and \(P_j\) without visiting \(s,t\), then \(j\) belongs to the \(H\)-closure of \(i\).
+\end{lemma}
+\begin{proof}
+Decompose the path at its visits to internal flow-path vertices. Consecutive visits on one path require no change of index; common internal vertices permit a zero-length \(H\)-transfer. A segment between consecutive visits with no internal flow-path vertex is either a residual forward path or a single used finite arc lying on a flow path. In the first case it gives an \(H\)-arc, and in the second case motion on that flow path, with zero-length switches at its endpoints if required, suffices. Concatenating these transitions proves the assertion.
+\end{proof}
+
+In particular, a path starting on an \(H\)-closed accessible set cannot reach an internal vertex indexed outside that set without passing through a terminal.
+
+\subsection{Clean cuts are one-way interfaces}\label{sec:one-way}
+
+For a query \(F\), call \(C_a\) clean if \(a\ge\lambda+1\) and no endpoint of a failed arc lies in any layer with rank from \(a-\lambda\) through \(a\), inclusive. This ample margin ensures that the cuts \(C_{a-\lambda+1},\ldots,C_a\) and the gaps between them contain no failures.
+
+\begin{lemma}[Simultaneous one-way cuts]\label{lem:one-way}
+Delete every original backward arc across any selected set of clean cuts. The resulting graph has an \(s\)-\(t\) path after \(F\) if and only if \(G-F\) has one.
+\end{lemma}
+\begin{proof}
+First consider one selected cut \(C_a\), and write \(c=a-\lambda+1\). Suppose a surviving simple \(s\)-\(t\) path first crosses \(C_c\) on index \(i\) and last crosses \(C_a\) on index \(j\). By Lemma~\ref{lem:transfer}, \(j\) lies in the \(H\)-closure of \(i\), as seen by taking the path between the head of the first crossing and the tail of the last crossing. Both endpoints are internal; this convention also works if the last crossing enters \(t\).
+
+Retain the original prefix through its first \(C_c\) crossing. Apply Lemma~\ref{lem:gap} through the \(\lambda-1\) clean gaps to construct an original surviving forward-layer route to the crossing on index \(j\) at \(C_a\). Retain the original suffix after its last crossing of \(C_a\). That suffix stays outside \(S_a\), because returning to \(S_a\) would require a later forward crossing before reaching \(t\). The resulting walk never uses a backward arc at \(C_a\).
+
+Apply this replacement successively for all the selected cuts. For each new replacement, the retained prefix and suffix already avoid the previously deleted arcs. The new gap switches stay in individual layers and the new flow-path segments cross only forwards. Hence the replacement does not reintroduce any earlier deleted backward arc. Induction gives a surviving walk after all deletions, and a walk contains a path. The opposite direction is immediate.
+\end{proof}
+
+In the stripped graph of Lemma~\ref{lem:one-way}, define \(L_a\) for each selected boundary to be the set of indices whose crossing arc at \(C_a\) can be reached from \(s\) by a path staying on \(S_a\) until the crossing. After crossing a selected cut, no walk can return to its \(s\)-side.
+
+\begin{lemma}[Accessible interface states]\label{lem:states}
+Each \(L_a\) is \(H\)-closed. For selected cuts \(a<a'\) we have \(L_{a'}\subseteq L_a\); equality holds if no failed endpoint lies between them. For a disconnected query the state transitions can be augmented with an artificial initial state \([\lambda]\) before \(s\) and an artificial final state \(\varnothing\) after \(t\).
+\end{lemma}
+\begin{proof}
+For \(j\in L_a\), take a prefix-only path to its crossing and its first crossing on \(C_c\), \(c=a-\lambda+1\), indexed by \(i\). The intervening path gives \(j\) in the closure of \(i\) by Lemma~\ref{lem:transfer}. Any \(H\)-successor \(j'\) of \(j\) is in that closure as well. Forward expansion through the clean gaps reaches \(j'\) at \(C_a\) without crossing the boundary backwards. The replacement preserves the stripped graph, so \(j'\in L_a\).
+
+A prefix to \(C_{a'}\) first crosses \(C_a\) on an index \(i\in L_a\); the global transfer lemma and closedness put its later index in \(L_a\). In a clean intervening interval, every accessible index simply follows its original flow-path segment, proving the reverse inclusion.
+
+Initially all paths are available at the artificial start. At the artificial end, a path reaching \(t\) would arrive along one of the incoming flow arcs. Thus in the disconnected case the final state is empty. Equality across a clean prefix or suffix follows by the same forward-flow argument.
+\end{proof}
+
+\section{The lost-channel recursion}\label{sec:window}
+
+For convenience use the constants
+\[
+ W=(4K-1)(2K+2)+K+4,\qquad L_{\mathrm{big}}=40(K+1)^2.
+\]
+We call an \(H\)-sequence long if \(\ell>L_{\mathrm{big}}\) and \(H\) is not just its self-loops. Otherwise the short-case recursion in Appendix~\ref{app:short} applies. The wider width above also serves the cut-value oracle.
+
+\subsection{Localizing the query}
+
+Given a Boolean query \(F\) of at most \(b\) finite failed arcs, filter it to the current graph and list the ranks of its at most \(2b\) endpoints. Sort and deduplicate these ranks. If no failure remains and \(\lambda>0\), the answer is reachable. Otherwise cluster successive touched ranks whose difference is at most \(2\lambda+2\). For a cluster ranging from \(a\) to \(z\), take the left boundary to be \(C_{a-1}\) when \(a\ge\lambda+2\), and the artificial start otherwise. Take the right boundary to be \(C_{z+\lambda+1}\) when its index is at most \(\ell\), and the artificial end otherwise.
+
+The resulting strips, called \emph{dirty windows}, have width at most
+\[
+ (2b-1)(2\lambda+2)+\lambda+2 \le W.
+\]
+Neighboring clusters differ by more than \(2\lambda+2\), so their actual boundaries are distinct, ordered and clean, and the intervals between windows contain no failed endpoints. The long sequence cannot be covered by a single bounded-width window. Every failed arc either lies entirely within one window (including its actual terminal if present), or crosses backwards through at least one selected boundary. It cannot cross a clean boundary forwards since its two endpoints at such a crossing would have clean ranks. Strip the latter backward arcs by Lemma~\ref{lem:one-way} and allocate the remaining query arcs to the disjoint lists \(F_w\).
+
+The actual boundary states need not be computed. Enumerate all nonincreasing tuples of \(H\)-closed subsets of \([\lambda]\) starting at \([\lambda]\), ending at \(\varnothing\), and constant on the two ends of every intervening clean stretch. There are \(O(K)\) windows and transitions. Since each of the \(\lambda\) indices disappears exactly once, their number is \(K^{O(K)}\).
+
+\subsection{One local graph per lost set}
+
+For a window with guessed input \(U\) and output \(V\subseteq U\), put \(D=U\setminus V\). If \(D\) is empty there is no local test. Otherwise define \(J(w,D)\) by retaining all vertices and arcs in the window interior and replacing the actual left and right boundary arcs of each index \(i\in D\) by finite unit connectors
+\[
+ s'\longrightarrow\operatorname{head}(C_{\mathrm{left}}[i]),
+ \qquad
+ \operatorname{tail}(C_{\mathrm{right}}[i])\longrightarrow t'.
+\]
+No other crossing connectors are included. At the artificial start retain the original \(s\), with only its outgoing flow arcs of indices in \(D\); the artificial end is analogous. The new connectors at actual cuts cannot be failed in this query, as the cuts are clean. They have fresh record identifiers and are finite, not protected. Delete internal vertices that are on no possible \(s'\)-\(t'\) walk, if desired; this only removes irrelevant material. The restricted path segments, with the connectors, give a flow \(P_D\) of size \(|D|\). The connector cut at either boundary has the same capacity, so the local minimum cut value is precisely \(|D|\).
+
+All internal arcs are retained, even those on paths not in \(D\). The restriction is to the set of entry and exit channels, not to the vertices that can participate in a path.
+
+\begin{lemma}[Local tests]\label{lem:local}
+For a query \(F\), the stripped graph is disconnected if and only if some enumerated state tuple satisfies
+\[
+  J(w,U\setminus V)-F_w\ \text{is disconnected}
+\]
+at every window with a nonempty lost set.
+\end{lemma}
+\begin{proof}
+For soundness, induct from left to right on the selected interfaces. Initially the accessible indices are contained in \([\lambda]\). Such inclusion propagates through any clean interval by Lemma~\ref{lem:transfer} and \(H\)-closedness. In a dirty window, suppose an actual path enters on some \(i\in U\) and exits on \(j\notin V\). The transfer lemma gives \(j\) in the \(H\)-closure of \(i\). Since \(U\) is closed, \(j\in U\). If \(i\) belonged to \(V\), its closure would be contained in \(V\), a contradiction. Thus \(i,j\in D\). The path cannot cross backward over a selected boundary; its interior therefore yields a surviving \(s'\)-\(t'\) path in \(J(w,D)-F_w\), contradicting the local test. The endpoint conventions at artificial terminals supply the same argument with the original terminal arcs. Induction through all windows gives an empty final reachable set, hence no path to \(t\).
+
+For completeness, use the actual interface states of Lemma~\ref{lem:states} for the disconnected stripped graph. They constitute an enumerated tuple. A surviving local path from a lost input index to a lost output index would concatenate with an original prefix reaching that input index. This would make its output index accessible, contrary to the definition of the lost set. Every required local test is therefore disconnected.
+\end{proof}
+
+\subsection{Progress of the recursion}\label{sec:progress}
+
+Fix the actual tuple for a disconnected query. Every \(i\in D\) at a window must lose at least one original finite arc on its restricted path segment in that window. Otherwise this input index could follow its own path and reach the output. Distinct flow paths use distinct finite arcs, and the windows have disjoint interiors and unfailed shared boundaries. Since the nonempty lost sets partition \([\lambda]\), at least \(\lambda-|D|\) distinct failures lie in other windows. Thus the local query has at most
+\[
+ b_D=b-(\lambda-|D|)
+\]
+failed records. It is safe to reject guesses that send more than \(b_D\) failures to this child; the actual tuple is never rejected. If \(D\) is proper, \(b_D<b\).
+
+If \(D=[\lambda]\), the budget is unchanged. This local graph is the restriction to a contiguous, bounded-width subsequence of the original \(H\)-sequence with all flow paths retained. The restricted \(H\)-sequence, for the inherited maximum flow, is the corresponding bounded sequence from~\cite[Claim~13]{KKPW}; consequently this child is a short instance. For clarity, the restriction contains a full original gap. All \(H\)-transfers are therefore witnessed inside it. An original residual path between internal vertices cannot leave the strip to the left and return, since the residual graph crosses no minimum cut forwards, and cannot leave to the right across a minimum cut forwards either. The residual paths relevant to pattern \(H\) are unchanged. The leader and residual-reachability constructions of the canonical sequence agree on the successive internal cuts until the right boundary; beyond that boundary no new internal cut can be formed. If an artificial boundary retains the original terminal, stopping is the original stopping criterion on that side. Pruning vertices on no original terminal-to-terminal walk removes none of these internal residual witnesses: reverse-only arcs have endpoints on the retained flow paths, and the intervening original segments remain reachable from the source and can reach the target. Any added end interfaces alter the sequence length by at most a constant, covered by the slack in \(L_{\mathrm{big}}\).
+
+We store the children for all contiguous windows of width at most \(W\), including exterior windows and all nonempty \(D\subseteq[\lambda]\), with cap \(b_D\). For a same-budget child require shortness and the inherited flow as just described. All true windows in Lemma~\ref{lem:local} satisfy this condition. Extraneous candidates failing a progress test may simply be omitted; the query does not accept a tuple requiring an omitted child.
+
+The short-case transformations (Appendix~\ref{app:short}) either decrease \(b\), increase \(\lambda\) while holding \(b\) fixed, or, holding both parameters fixed and retaining the projected flow, strictly decrease the number of arcs of \(H\). Boundary normalization and the long-to-short transition add only constantly many extra steps between these events. Deleting one finite arc decreases the minimum cut by at most one; contraction and protected additions cannot decrease it. In a proper-subset window both \(b\) and \(\lambda\) decrease by the same amount, so the slack \(b-\lambda\) never increases. It follows that there are \(O(K)\) genuine budget decreases and minimum-cut increases together, and at most \(K^2\) pattern decreases between them. The recursion depth is \(O(K^3)\).
+
+\section{Construction in linear time and space}
+\label{sec:linear-sequence}
+The preceding recursion is a construction of a family of temporary graphs. We now show how to build it without scanning the whole input separately for each window, and then reduce the retained data to a linear number of words.
+
+\paragraph{Computing the canonical sequence.}
+At a node with \(N\) vertices and \(M\) arcs, augment along residual paths until the value exceeds \(b\), or no augmenting path remains. There are at most \(K+1\) augmentations, each obtained by a graph search. Extract simple flow paths by decomposing the positive flow and discarding circulations; this also takes \(O_K(N+M)\) time. When the recursion prescribes an inherited flow, retain precisely that flow. Protected capacities can be represented by \(K+1\).
+
+In the residual graph, compute strongly connected components and their condensation. For each component \(A\), maintain the last position \(L_j(A)\) on each path \(P_j\) that is residually reachable from \(A\), with value \(-1\) if no position is reachable. Initialize these coordinates using vertices in \(A\), then propagate coordinatewise maxima in reverse topological order. Include residual reachability of \(t\) in the table. The pattern \(H\) can now be computed by scanning the internal flow vertices and their coordinates. These operations take \(O_K(N+M)\) time.
+
+Write \(P_j=(p_{j,0},\ldots,p_{j,\ell_j})\), and let \(c_j(a)\) be the position of the tail of the unique arc of \(C_a\) on \(P_j\). In the canonical definition of Kim et al.~\cite{KKPW}, the leader on path \(P_i\) is the earliest vertex \(v\in P_i\) such that
+\[
+ L_j(A(v))>c_j(a)\quad\text{for every }(i,j)\in E(H).
+\]
+Both the last-reachable coordinates along a path and the cut positions as a function of \(a\) are nondecreasing. Thus a moving pointer per path suffices to find all the leaders. Only \(O_K(N)\) candidate tests fail and advance a pointer, and there are at most \(N\) successful iterations, with \(O_K(1)\) work per iteration beyond the advances.
+
+If any leader reaches \(t\) residually, the next cut is undefined and construction stops. Otherwise the next \(s\)-side is exactly the union of their residual reachability sets. Maintain the current side by a persistent marked flag per vertex, initially the residual reachability set of \(s\). Each new leader can reach its previous leader by traversing the flow path in reverse (and the first leader can reach \(s\)); consequently the marked sets are nested. Run a residual search from the new leaders, ignoring vertices already marked. Because the old set is residually closed, no new vertex is hidden behind an old one. Each vertex is scanned only at its first marking. Assign its rank at that time, and maintain the maximum path position included in the marked set. These maxima give the next cut records. The total time and temporary storage are \(O_K(N+M)\). The cut arrays, path positions, ranks and leaders occupy only \(O_K(N)\) words.
+
+We also obtain all bottleneck records (finite arcs belonging to some minimum cut) in the same time. A minimum cut contains only selected flow arcs. For such an arc \(uv\), the reverse arc is residual, and \(uv\) is a bottleneck exactly when the residual components of \(u\) and \(v\) differ. In that case the residual reachability set of \(u\) contains \(s\) but neither \(t\) nor \(v\), so it gives a minimum cut containing \(uv\). If the components coincide, no residual-closed minimum-cut side separates them. Here proper boundaries ensure that an internal vertex cannot residually reach \(t\); the terminal cases follow directly from the proper boundaries.
+
+\paragraph{Distributing graphs to windows.}
+The recursion depth is bounded by a function of \(K\). At a short node there are only \(O_K(1)\) children, generated by graph operations and protected additions of total size \(O_K(N+M)\). At a long node, enumerate the bounded-width intervals of cut indices, the channel subsets and the permissible child caps. There are \(O_K(\ell)\) labels. Each vertex belongs to the interior of only \(O_K(1)\) windows and each ordinary arc to only \(O_K(1)\) windows containing both endpoints. Make one record for each such copy, retaining a constant-size local-index table per vertex. Enumerate the labels containing an endpoint rank and use these tables to locate both local arc endpoints. For a real boundary, generate only the selected finite connectors from the cut array; for an artificial boundary retain just the appropriate original terminal arcs. This costs linear time in the total number of records, not one graph scan per window. Each window introduces at most \(2K\) connectors, and \(\ell\leq N\). Vertices can be pruned by ordinary reachability from the local source and to the local sink. Thus the cumulative vertex volume is \(O_K(n)\) and the cumulative edge-plus-vertex volume is \(O_K(n+m)\).
+
+Two kinds of provenance are useful. A finite record in a child has a parent \emph{cut preimage}: for a retained arc this is its actual parent record, and for a connector it is its parent boundary arc. Protected additions do not need preimages. A record also has a separate \emph{failure identity}, inherited from its original arc whenever it was retained as an ordinary arc. New connectors have no failure identity. The query boundaries are clean and hence a fresh connector is never itself failed. Its preimage is needed when lifting a newly chosen cut or propagating marks.
+
+\subsection{Which arcs must the oracle remember?}
+A direct storage of all the failure records in the graph family could occupy \(O_K(m+n)\) words. Instead we retain a subset that contains every small inclusion-minimal cut, and whose incoming degree is bounded by a constant depending only on the cap.
+
+For each node \(G,b\), define a set \(M(G,b)\) of local finite records bottom-up. It is empty at the cases \(\lambda=0\) and \(\lambda>b\). Otherwise mark directly every record explicitly deleted by a normalization or short branch, and every bottleneck tested in the self-loop case. Mark also the cut preimages of all marked child records. At a long node this includes the children of every precomputed window, channel subset and allowable cap.
+
+\begin{lemma}\label{lem:marked}
+ Every inclusion-minimal finite \(s\)-\(t\) cut \(Z\) of size at most \(b\) is contained in \(M(G,b)\).
+\end{lemma}
+\begin{proof}
+ Induct on the recursion. The base cases are immediate. The direct tests mark their whole cut. For a correct short branch, the projected \(Z\), with any explicitly deleted record removed, remains a cut of size within the child cap. Take an inclusion-minimal subset in this cut. Its records are marked by induction. Lift them and add the explicitly deleted records. Adding protected arcs or contracting can only add reachability, so the lifted set is a cut in the parent. It is contained in \(Z\), and minimality forces equality.
+
+ At a long node apply the window construction with query \(F=Z\). For a nonempty lost-channel set \(D\), its local graph is disconnected by the projected \(Z_w\), which lies within the child cap. By induction a minimal local subset \(Q_w\subseteq Z_w\) is marked. The boundaries are \(Z\)-clean, so none of these records is a fresh connector. Let \(Q\subseteq Z\) be the union of the lifted local cuts. Keep the original windows and interface states fixed, but consider failures \(Q\) instead of \(Z\). Their original boundaries are still clean for \(Q\). The same soundness argument for these windows applies, since all the restricted local graphs are disconnected. Therefore \(Q\) is a cut; minimality gives \(Q=Z\). It is not necessary that the algorithm would select the same windows on a query \(Q\).
+\end{proof}
+
+For reachability, deleting only \(F\cap M\) is therefore sufficient: if the original deletion disconnects the terminals, it contains a minimal cut covered by \(M\); the reverse direction is monotonicity. During construction there are \(O_K(N)\) direct marks per node, as the bottlenecks lie on at most \(K\) simple flow paths. Summing over the graph family and propagating upward along bounded-depth preimages gives \(O_K(n)\) marked record occurrences.
+
+\begin{lemma}\label{lem:degree}
+ The number of marked original records entering any one original vertex is \(O_K(1)\). A given original arc also has \(O_K(1)\) descendant occurrences under cut preimages.
+\end{lemma}
+\begin{proof}
+ Fix an original head \(v\). At any one node all records descended from incoming arcs at \(v\) have a common head \(h\). Short children preserve this fact, possibly by contracting \(h\), and there are only \(O_K(1)\) such children. At a long node, a copy with its head in a window interior has the local copy of \(h\) as head, even if it is a left connector. Only \(O_K(1)\) window labels contain its rank. A retained original terminal is possible only in windows touching that terminal. Otherwise, a record can survive to the right of the window only as a right connector. Its original forward arc crosses precisely one cut, the cut indexed by the rank of \(h\), so again only \(O_K(1)\) window labels are possible, and the new head is the local sink. Records outside the left boundary do not survive. This proves the common-head property inductively and bounds the number of children retaining \emph{any} descendant of an arc into \(v\). Bounded depth gives \(O_K(1)\) nodes in total.
+
+ At each such node at most \(K\) bottlenecks enter the common head, because the paths are simple. There are a parameter-bounded number of other direct marks. All other marks are propagated from these direct marks, with unique preimages. This proves the incoming-degree bound. The same bounded branching argument applied to a single record bounds its number of descendant occurrences.
+\end{proof}
+
+\paragraph{The retained index.}
+Assign each node a dense integer ID. Build the marks with temporary Boolean arrays on the finite local record IDs, lifting child marks by their preimages. For each marked original edge collect its marked occurrences carrying its actual failure identity, together with the node ID, local arc ID, ranks, and path, bottleneck and deletion-test metadata. These occurrence lists have constant size by Lemma~\ref{lem:degree}. They can be generated by scans using dense original arc IDs. Discard the temporary graph family and the dense arc-index arrays.
+
+The final node headers, cut lists, window-to-child tables, direct-test information and occurrence records use \(O_K(n)\) words. Store at each original vertex its constant-size list of marked incoming records, including their original tails and arc IDs. A query locates each failed arc by scanning the list at its given head, then reads its occurrence list. Each recursive step takes \(O_K(1)\) time: there are only \(O_K(1)\) assignments and windows near the supplied endpoint ranks, and each retrieves a precomputed child in constant time. The number of recursive calls per query depends only on \(K\), so query time is \(O_K(1)\). Construction is deterministic \(O_K(n+m)\). If the input gives only arbitrary arc identifiers and not endpoints, a static perfect-hash dictionary~\cite{FKS} maps the marked IDs to their records, giving the same space and query bound with expected linear construction. This distinction is the only reason for the endpoint convention.
+
+\paragraph{Parameter dependence.}
+For \(K\geq 2\), the constants in all three bounds can be bounded by \(2^{O(K^4\log K)}\). Short nodes have \(2^{O(K\log K)}\) branches by the threshold and inversion enumeration in Appendix~\ref{app:short}; long nodes duplicate any one record only \(2^{O(K)}K^{O(1)}\) times. A query enumerates \(K^{O(K)}\) window and state assignments. Combining these bounds with the \(O(K^3)\) depth gives the stated factor. The cases \(K\leq 1\) are constant-parameter cases directly.
+
+It is instructive to compare the marked records with a fault-tolerant reachability preserver~\cite{BCR}. Any preserver for \(K-1\) failures must contain every arc \(e\) in an inclusion-minimal cut \(Z\) of size at most \(K\): otherwise deletion of \(Z\setminus\{e\}\) leaves the original pair connected but disconnects it in the preserver. Our construction finds a marked superset directly, without constructing a preserver. It discards only unmarked \emph{failure identities}, not necessarily the underlying arcs when computing the structural information.
+\section{Exact residual minimum-cut values}
+\label{sec:value}
+We now turn to Theorem~\ref{thm:value}. A reachability query knows the whole set of deleted arcs. A minimum-cut-value query, in contrast, must account for an additional, unknown optimal cut which may contain arcs far from all the failed endpoints. The key is to replace every stretch of such unknown cuts by a single paid transition of its accessible-channel set.
+
+Let \(\lambda_0\) be the initial minimum-cut value, and take \(K=\lambda_0+k\) throughout this construction. The recursive graph family is the same one used above, with the larger window width
+\[
+ W=(4K-1)(2K+2)+K+4
+\]
+and short-sequence threshold \(40(K+1)^2\). The failure set has size at most \(k\), but the node cap \(b\leq K\) refers to an \emph{original} cut, not the number of failures.
+
+\begin{lemma}\label{lem:value-invariant}
+ At every node, the recursive value \(V(G,b,F)\) satisfies both:
+ \begin{enumerate}
+ \item If \(V\) is finite, \(G-F\) has a finite cut of capacity at most \(V\).
+ \item For every inclusion-minimal finite cut \(Z\) of \(G\) with \(|Z|\leq b\), \(V\leq |Z\setminus F|\).
+ \end{enumerate}
+\end{lemma}
+Notice that neither condition says that the residual optimum must extend to a cut of size at most \(b\) at every node. These weaker conditions suffice for composition.
+
+The marking proof (Lemma~\ref{lem:marked}) applies to this graph family too, since its windows contain the cut certificates required in that proof. Replacing \(F\) by its locally marked subset preserves both conditions: deleting fewer arcs only increases the true residual minimum cut, and all arcs of every candidate \(Z\) are marked. This remains true if the number of local failures exceeds the local cap.
+
+\paragraph{Base cases and short sequences.}
+Return zero if \(\lambda=0\), and infinity if \(\lambda>b\). If \(F\) is empty and \(\lambda\leq b\), return \(\lambda\). For the graph transformations of the reachability recursion, take the minimum rather than the disjunction of child answers. A branch adding protected arcs or contracting vertices has a cut in the original graph whenever it produces a cut in the child. A branch explicitly deleting an arc \(e\) is now always allowed: reduce the cap by one, remove its failure record if present, and add the offset \(\mathbf1[e\notin F]\). Similarly remove direct finite terminal-to-terminal arcs and charge their number not already failed. These rules lift child cuts to residual cuts in the parent. On a correct branch for a minimal \(Z\), choose an inclusion-minimal subset of the projected cut after removing the explicitly deleted records. Its value is bounded by the corresponding residual charge of \(Z\), by induction. The offset accounts exactly for the removed records.
+
+In the self-loop-only pattern case, the cheapest original minimum cut has residual cost
+\[
+ \lambda-\bigl|\{i:\text{\(P_i\) has a failed bottleneck}\}\bigr|.
+\]
+Indeed, every combination of one bottleneck from each path is a minimum cut, and every minimum cut chooses one per path \cite[Lemma 3.6]{KKPW}. Include this cost as a candidate. Every nonminimum inclusion-minimal cut has a path containing no cut bottleneck \cite[Lemma 3.7]{KKPW}; the branch protecting that path's bottlenecks is compatible with it and supplies the inductive bound.
+
+\subsection{Guessing the dirty windows and paying for clean stretches}
+\label{sec:pure}
+To prove completeness, fix a small original cut \(Z\) and set \(T=F\cup Z\). There are at most \(4K\) endpoint ranks in \(T\). Cluster these ranks with gap threshold \(2\lambda+2\), using the same left and right buffer convention as in the reachability oracle. All these windows have width at most \(W\), and their real boundaries are \(T\)-clean. Call a window \emph{dirty} if it contains an endpoint of \(F\); otherwise call it \emph{pure}.
+
+The query does not know \(Z\). It enumerates only dirty windows: disjoint, ordered windows of width at most \(W\) covering the endpoint ranks of \(F\), each containing at least one such rank, with \(F\)-clean real boundaries and the usual terminal conventions. Each contains a known endpoint and hence has only \(O_K(1)\) choices of boundaries. There are at most \(2k\) endpoint ranks, so the total number of enumerations is a function of \(K\). For a full-channel child require a complete \(H\)-gap so that the inherited sequence is short, as before. The dirty windows of the unknown \(T\)-clustering are among these enumerations.
+
+For every interval between dirty windows, including the initial and final stretches, allow a single monotone transition \(U\supseteq V\) between \(H\)-closed states. If \(D=U\setminus V\neq\varnothing\), choose one real cut strictly inside the stretch and prescribe deletion of its crossing arcs indexed by \(D\). The cost is \(|D|\), since there is no failure endpoint inside the stretch. If there is no such interior cut, only \(D=\varnothing\) is allowed. Whenever a pure \(T\)-window exists in a stretch, such an interior cut exists: before a real first left boundary we can use \(C_1\), and following a real right boundary \(C_a\) we can use \(C_{a+1}\) strictly before the next left boundary or the end. These assertions follow from the clean buffers separating the \(T\)-clusters. Add the chosen cut to the interface list, with state \(V\); elsewhere the state on this stretch stays constant.
+
+Enumerate the nonincreasing sequence of \(H\)-closed states for both types of transitions, starting with all path indices and ending with none. The \(D\)'s partition the path indices. For a dirty window, build the same restricted local graph \(J(D)\) conceptually, retrieving its precomputed child. An empty \(D\) has cost zero. Otherwise use the returned value of \(J(D)\) at cap
+\[
+ b_D=b-(\lambda-|D|),
+\]
+with the local projected failures. Its finite connectors can be selected in a local cut, and such records lift to the corresponding original unfailed boundary arcs. Return the minimum, over the enumerations, of the sum of all dirty values and clean-transition costs.
+
+\subsection{Proof of the value invariant}
+\begin{proof}[Proof of Lemma~\ref{lem:value-invariant} for long sequences]
+ For soundness, choose a finite sum and inductively obtain local residual cuts of size at most the respective dirty values. Lift these cuts to original arcs, including connector preimages, and add the prescribed clean-transition records. Their union \(Z'\) is an unfailed set of size at most the sum. We prove that it disconnects \(G-F\). Unlike the Boolean case, the new cut records may destroy clean buffers; we therefore use an argument that does not require the clean-cut lemma to remain valid after these deletions.
+
+ Suppose a simple path \(Q\) survives \(F\cup Z'\). Consider its forward crossings of the selected interfaces, in their order along \(Q\), including clean-transition cuts and the terminal interfaces. A crossing is bad if its path index lies outside the assigned state; an eventual arrival at the sink is necessarily bad. The source allows all indices. Compare any two crossings using the earlier internal head and the later internal tail, so that global channel transfer is never invoked at a terminal. A terminal minimum-cut crossing is identified with arrival or departure at the corresponding artificial interface. If a boundary has already been crossed with a permitted index, subsequent crossings of that same boundary cannot have an impermissible index: global transfer and \(H\)-closure would imply the contrary.
+
+ Examine the first bad crossing. A constant-state clean interval cannot cause it, by global transfer from the preceding interface. Nor can an inserted clean transition cause it: the index must still belong to its input state \(U\), but lies outside \(V\), and its crossing arc was deleted. The remaining possibility is the right boundary of a dirty window (possibly the sink). Take the last preceding forward crossing of its left boundary, or the source at a terminal window. The segment stays inside the strip: returning to the left would entail a later left crossing, and crossing the right earlier would have been a good crossing of the same boundary, which we just ruled out. Its entry index \(i\) lies in \(U\) and its exit index \(j\) lies outside \(V\). Global transfer and closure imply \(j\in U\) and \(i\notin V\). Thus both belong to \(D=U\setminus V\). The segment lifts to a surviving path in \(J(D)\), even at connectors, since their preimage arcs survive. This contradicts the chosen local residual cut. Hence the finite sum is sound.
+
+ For completeness take the true \(T=F\cup Z\) clustering, but define its accessible states in \(G-Z\), not \(G-T\). Its boundaries are \(Z\)-clean. All the full restricted windows are already cut by the corresponding \(Z_w\) alone. Therefore each nonempty \(D\) requires at least \(|D|\) records of \(Z\) within that window, one on each of its restricted paths. These charged records are distinct across windows. In particular, a kept dirty window has \(|Z_w|\leq b-(\lambda-|D|)\), because the channels lost everywhere else consume at least \(\lambda-|D|\) records of \(Z\). Taking a minimal subset of this local cut and applying induction bounds its value by \(|Z_w\setminus F_w|\). Dropping unmarked local failures does not change the charge of that minimal subset.
+
+ An omitted pure window contains no failed endpoint; its \(Z\) records pay at least its number of lost channels. Collapse all pure-window state decreases in each stretch into the single transition between the actual endpoint states. The cost equals the number of lost channels and is covered by the sum of those original charges, since the states are nonincreasing. If this cost is positive a pure window exists, so our enumeration permits a strictly interior transition cut. All charged local records are disjoint. The total is at most \(|Z\setminus F|\), as required.
+\end{proof}
+
+\paragraph{Exactness and complexity.}
+At the root, choose any minimum residual cut \(C\) of \(G-F\). The original graph has a minimal cut \(Z\subseteq C\cup F\), with \(|Z|\leq\lambda_0+k=K\), because the residual minimum value is at most \(\lambda_0\). Also \(Z\setminus F\) is a residual cut, contained in \(C\), and therefore its cardinality equals the residual minimum. The two conditions of Lemma~\ref{lem:value-invariant} give equality at the root. All state and window choices, including pure transitions, are bounded solely by \(K\). The stored graph family and projection machinery from the preceding section apply with the larger fixed width. This proves Theorem~\ref{thm:value} with deterministic linear preprocessing, linear space and constant query time for fixed \(\lambda_0,k\).
+
+\paragraph{Mixed failures.}
+For reachability, split every vertex into an in-vertex and an out-vertex, joined by one finite arc. Original arcs run from an out-copy to an in-copy. A vertex failure becomes a split-arc failure, and an edge failure becomes a failure of its transformed arc. Terminal failures can be handled directly. The number of vertices and arcs changes by at most a factor of two and an additive \(n\), respectively, establishing the mixed-failure reachability corollary. No corresponding mincut-value model is presumed for mixed failures.

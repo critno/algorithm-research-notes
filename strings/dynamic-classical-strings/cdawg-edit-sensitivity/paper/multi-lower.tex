@@ -1,0 +1,203 @@
+
+\section{A matching quadratic lower bound}\label{sec:multi-lower}
+The upper bound is attained to within an absolute constant, even
+by substitutions in binary words. The main idea is to use many
+copies of a long Fibonacci word. A left edit in one copy and a
+right edit in another can turn a common unchanged factor into a
+maximal repeat. Different pairs may yield the same word, so counting
+pairs alone is insufficient. We control these collisions at each
+length separately, then sum a harmonic series across lengths.
+
+\subsection{Fibonacci words and the edit distribution}
+Define \(F_0=0\), \(F_1=01\), and \(F_j=F_{j-1}F_{j-2}\) for
+\(j\ge2\). Let \(F\) denote the infinite word having all \(F_j\)
+as prefixes. We use three classical facts.
+\begin{itemize}
+\item \(F\) is Sturmian, so it has precisely \(\ell+1\) different
+length-\(\ell\) factors \cite{Lothaire2002}.
+\item The critical exponent of \(F\) is
+\(2+(1+\sqrt5)/2<4\) \cite{MignosiPirillo1992}, so \(F\) contains
+no fourth power of a nonempty word.
+In particular, two occurrences of the same factor of length
+\(\ell\) have starting positions at distance greater than
+\(\ell/4\): if their distance were \(d\le\ell/4\), equality of the
+overlap would make the earlier factor \(d\)-periodic and its first
+\(4d\) symbols a fourth power.
+\item The CDAWG of a Fibonacci word \(F_N\) has
+\(O(\log |F_N|)=O(N)\) edges, as follows from Rytter's structural
+analysis \cite{Rytter2006}; see also
+\cite[Section~4.2]{ShibataKoeppl2024} for the explicit edge bound.
+By \eqref{eq:raw-terminal}, appending a terminal preserves this order.
+\end{itemize}
+These facts concern edge counts and distinct factors, not a different
+repetitiveness parameter.
+
+Let \(k\ge2\). Choose \(m\) minimal with \(M=|F_m|\ge 2^{20}k^3\),
+so \(M=\Theta(k^3)\) and \(m=\Theta(\log k)\).
+Let \(h=2\lceil\log_2(k+1)\rceil\), \(N=m+h\), and set
+\(W=F_m\). By recursively expanding the Fibonacci recurrence down
+to \(F_m,F_{m-1}\), \(F_N\) has at least \(k+1\) disjoint copies
+of \(W\); indeed the number of \(F_m\) blocks satisfies
+\(A_0=A_1=1\) and \(A_h=A_{h-1}+A_{h-2}\),
+so \(A_h\ge2^{\lfloor h/2\rfloor}\).
+Set \(T=F_N\) in the raw model, or \(T=F_N\$\) in the
+terminated model. The length is polynomial in \(k\),
+and
+\begin{equation}\label{eq:old-fib}
+ e(T)=O(\log k).
+\end{equation}
+
+Keep one of the selected \(k+1\) copies entirely unedited.
+Split the other \(k\) copies into groups \(A,B\) of sizes
+\(a=\lfloor k/2\rfloor\) and \(b=k-a\); thus \(ab\ge k^2/5\).
+In each of these edited copies independently choose an integer offset
+uniformly from
+\[
+ I=\{\lceil M/4\rceil,\ldots,\lfloor 3M/4\rfloor-1\},\qquad
+ q=|I|=\Theta(M),
+\]
+and flip the bit at that offset.
+This performs exactly \(k\) substitutions at distinct physical
+positions, even if different copies happen to select the same
+local offset.
+
+For an integer length \(\ell\) with
+\[
+ 5000k\le \ell\le\lfloor M/8\rfloor,
+\]
+let \(P_i^{(\ell)}\), for \(i\in A\), be the word immediately
+following its edited bit, of length \(\ell\).
+For \(j\in B\), let \(Q_j^{(\ell)}\) be the word of length \(\ell\)
+immediately preceding its edited bit. These words and their contexts
+are strictly internal to their respective copies of \(W\). There is
+no edit inside either word; the single altered bit in an \(A\)-copy
+lies immediately before its word, and in a \(B\)-copy immediately
+after its word.
+
+\begin{lemma}\label{lem:fib-witness}
+Whenever \(P_i^{(\ell)}=Q_j^{(\ell)}=U\), the word \(U\) is a
+maximal repeat after the edits, in either model, and has at least
+two genuine right extensions.
+\end{lemma}
+\begin{proof}
+The occurrence in the \(A\)-copy and the occurrence at its same
+local offset in the clean copy of \(W\) have different preceding
+bits: one was flipped. Likewise, the occurrence in the \(B\)-copy
+and the occurrence at its local offset in the clean copy have
+different following bits. These witnesses are within the copies,
+so no boundary contributes their diversity. The clean copy may
+supply the two original contexts at different offsets; context
+sets on the two sides are independent.
+\end{proof}
+
+\subsection{Expected number of matches at one length}
+Fix \(\ell\) in this range. The starting positions of
+\(P_i^{(\ell)}\) and \(Q_j^{(\ell)}\) are uniform in \(I+1\) and
+\(I-\ell\), respectively. Denote the two distributions on words
+by \(p_u,q_u\), distinguishing \(q_u\) from the window size \(q\).
+The two coordinate windows have an intersection of length
+\(q-(\ell+1)\ge q/2\), since \(q\ge 2(\ell+1)\) for the chosen
+length range.
+If \(c_u\) counts occurrences of \(u\) starting in that intersection,
+then \(p_u,q_u\ge c_u/q\). At most \(\ell+1\) distinct factors occur
+there. Cauchy--Schwarz gives
+\begin{equation}\label{eq:fib-match}
+ \sum_u p_u q_u
+ \ \ge\ \frac{\sum_u c_u^2}{q^2}
+ \ \ge\ \frac{(\sum_u c_u)^2}{q^2(\ell+1)}
+ \ \ge\ \frac{1}{4(\ell+1)}\ \ge\ \frac{1}{8\ell}.
+\end{equation}
+The fourth-power-free property gives a complementary upper bound.
+Occurrence starts of any length-\(\ell\) word are separated by
+more than \(\ell/4\); hence at most \(1+4(q-1)/\ell\) starts can lie
+in a length-\(q\) window. As \(q\ge\ell\),
+\begin{equation}\label{eq:fib-maxprob}
+ \max_u p_u\le \frac5\ell,\qquad
+ \max_u q_u\le \frac5\ell.
+\end{equation}
+No equidistribution or frequency asymptotic is required.
+
+\subsection{Removing collisions and summing lengths}
+Let
+\[
+ X_\ell=\sum_{i\in A}\sum_{j\in B}
+               \mathbf1_{\{P_i^{(\ell)}=Q_j^{(\ell)}\}},
+ \qquad
+ Y_\ell=\big|\{u:\exists i,j,\;P_i^{(\ell)}=Q_j^{(\ell)}=u\}\big|.
+\]
+Independence of the offsets and \eqref{eq:fib-match} give
+\begin{equation}\label{eq:fib-exp}
+ \mathbb E X_\ell\ge\frac{ab}{8\ell}
+                    \ge\frac{k^2}{40\ell}.
+\end{equation}
+If a word has \(d_u\) matching pairs, its contribution to the excess
+\(X_\ell-Y_\ell\) is \((d_u-1)_+\le \binom{d_u}{2}\).
+We bound the expected number of distinct pair-of-pairs with the same
+matching word by distinguishing their common endpoints.
+
+If two pairs share exactly one index, three independent sampled
+words must coincide. If the shared index is in \(A\), the probability
+is \(\sum_u p_u q_u^2\le25/\ell^2\), using
+\eqref{eq:fib-maxprob}; the other orientation is symmetric.
+There are \(a\binom b2+b\binom a2\le k^3\) such unordered
+pair-of-pairs.
+With four distinct endpoints, four sampled words must coincide:
+\[
+ \sum_u p_u^2q_u^2
+ \le \big(\max_u p_u\big)\big(\max_u q_u\big)^2\sum_u p_u
+ \le125/\ell^3.
+\]
+There are at most \(k^4\) such choices. Sharing both endpoints would
+be the same pair and is excluded. Therefore
+\[
+ \mathbb E(X_\ell-Y_\ell)
+ \le \frac{25k^3}{\ell^2}+\frac{125k^4}{\ell^3}.
+\]
+For \(\ell\ge5000k\), this right-hand side is less than
+\(k^2/(80\ell)\). Combining with \eqref{eq:fib-exp} yields
+\begin{equation}\label{eq:fib-unique}
+ \mathbb E Y_\ell\ge\frac{k^2}{80\ell}.
+\end{equation}
+
+The witnesses of different lengths are different words, so we
+can add their counts without needing independence across lengths.
+By Lemma~\ref{lem:fib-witness} and \eqref{eq:fib-unique}, the
+expected number of witnessed maximal repeats is at least
+\[
+ \frac{k^2}{80}
+ \sum_{\ell=\lceil5000k\rceil}^{\lfloor M/8\rfloor}\frac1\ell
+        =\Omega(k^2\log k),
+\]
+because \(M=\Theta(k^3)\). The large absolute constant in the
+definition of \(M\) ensures a nonempty range even for \(k=2\).
+Every witnessed word has at least two real right extensions.
+There therefore exists a deterministic choice of the edit offsets
+for which
+\[
+ e(T')=\Omega(k^2\log k).
+\]
+Together with \eqref{eq:old-fib}, this proves
+\(e(T')/e(T)=\Omega(k^2)\), for both the raw and
+terminated versions. The random choices establish existence of
+the lower-bound family, not a randomized sensitivity guarantee.
+Combining this with Section~\ref{sec:multi} establishes the
+quadratic dependence on the number of edits.
+
+\section{Conclusion}
+The single-edit factor is now tight for texts with a preserved
+unique terminator: a local edit can asymptotically quadruple the
+CDAWG edge count, but not enlarge it by a greater leading factor.
+The quadratic theorem gives a different perspective for several
+edits. It bounds the new edges simultaneously via the old context
+structure and ordered edit sites, rather than composing a sequence
+of multiplicative estimates. Its matching lower bound is produced
+by binary substitutions, and relies on the diversity of matching
+words across a range of lengths. The corresponding sharp
+single-edit leading constant for raw strings, and the
+operation-specific tight single-edit constants for insertions and
+deletions, remain natural questions.
+
+\section*{AI-use disclosure}
+AI language models (ChatGPT, including GPT-6.2 and GPT-6.3 Astra,
+and Claude Opus 5.5 for editorial assistance) were used in
+research, proof development and preparation of this manuscript.

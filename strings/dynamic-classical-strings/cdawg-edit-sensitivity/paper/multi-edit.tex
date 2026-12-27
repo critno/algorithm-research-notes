@@ -1,0 +1,253 @@
+
+\section{Quadratic upper bound for multiple edits}\label{sec:multi}
+We now prove that for a terminated pair at ordinary edit distance at
+most \(k\ge1\),
+\begin{equation}\label{eq:multi-main}
+ e(T')=O(k^2 e(T)).
+\end{equation}
+Instead of applying Section~\ref{sec:single} repeatedly, we charge
+new edges directly to old maximal repeats and to one or two ordered
+edit anchors. The argument does not use the new one-edit constant.
+
+\subsection{Alignment, marked sites and crossing contexts}
+Fix an alignment of cost at most \(k\) preserving the terminal.
+In \(T'\), mark the unit cell \([p,p+1]\) for each inserted or
+replaced character at \(p\), and mark the point \(p\) for each gap
+where one or more old characters were deleted. Coalesce deletions
+at the same gap. There are at most \(k\) sites; their respective
+integer boundaries are denoted \(l_i,r_i\), and centers \(z_i\)
+(integer for a point and half-integer for a cell). Consecutive
+sites may touch but have no overlapping interiors.
+The positive-length gaps between sites are unchanged contiguous
+substrings of \(T\). Their original coordinates are fixed by the
+chosen alignment, including the coordinate just before or after
+a site whenever its adjacent gap is nonempty.
+
+Declare an occurrence \([a,b)\) to cross a site when its closed
+interval \([a,b]\) intersects the site. Noncrossing occurrences
+map to occurrences of \(T\) together with their contexts.
+The single-site crossing periodicity of
+\cite{HamaiFujimaruInenaga2026} applies to every site, independently
+of the other sites. Thus for every word \(x\),
+\begin{equation}\label{eq:degree}
+ d_{T'}(x)\le |D_T(x)|+2k.
+\end{equation}
+Every novel following character must occur at an occurrence crossing
+at least one site, and each site supplies at most two such characters.
+This observation alone, applied to the number of new repeats, would
+lose a factor \(k\) in some cases. We avoid that loss by charging
+their edges individually.
+
+\subsection{Surviving nodes and one-sided new repeats}
+Use \(Q_0,N_1,N_2,N_3\) for the same classification by old maximality
+as before, excluding source and sink. The surviving repeats contribute
+at most \(e(T)+2k|\mathcal M(T)|=O(k e(T))\) by \eqref{eq:degree}.
+The source degree can increase by at most \(k\).
+
+For \(x\in N_1\), choose an occurrence with a novel preceding
+context (different from its unique old preceding character).
+It crosses at least one site. Choose the last crossed site \(i\).
+Let \(S\) be the suffix after \(r_i\), or the empty word if the
+occurrence ends at or before \(r_i\). If nonempty, \(S\) is unchanged
+and is old right-maximal because it is a suffix of the old
+right-maximal \(x\). Map it to \(\ell_T(S)\), or the source if empty.
+For fixed \(i\), the selected right endpoints are distinct: if
+two old-present words \(x,y\) with \(|x|<|y|\) end at the same
+position, then that occurrence of \(y\) contains \(x\) and its
+novel predecessor. Since \(y\) occurs in \(T\), this is impossible.
+Equal lengths at equal endpoints determine the same word.
+The nonempty \(S\)'s are nested prefixes of the fixed unchanged
+right text at site \(i\). Lemma~\ref{lem:forced} gives injective
+old maximal images. At most two endpoints give empty \(S\) for
+a cell site, and at most one for a point site.
+
+Hence for each site, the nonempty images' outdegrees sum to at
+most \(e(T)\), and the number of words charged is \(O(e(T))\).
+For each nonempty case \(|D_T(x)|\le d_T(\ell_T(S))\);
+the empty cases can instead be charged by the source degree plus
+\(k\). From \eqref{eq:degree}, summing over the sites gives
+\[
+ \sum_{x\in N_1}d_{T'}(x)=O(k^2e(T)).
+\]
+For \(x\in N_2\) use the symmetric map: choose a novel following
+context, its first crossed site \(i\), and the unchanged prefix
+before \(l_i\), empty if appropriate; map to its old right-maximal
+extension. Selected starts per site are distinct by the same
+old-presence argument, and nonempty prefixes are nested suffixes
+of a fixed unchanged left text. Thus \(|N_2|=O(k e(T))\).
+Since the words in this class have at most one genuine old
+following character, \eqref{eq:degree} yields
+\[
+ \sum_{x\in N_2}d_{T'}(x)=O(k^2e(T)).
+\]
+
+\subsection{An edge is witnessed by a maximal equality interval}
+It remains to count the edges of the new repeats \(x\in N_3\).
+Fix one of their outgoing characters \(c\).
+There exist two occurrences of \(x\) with different preceding
+contexts and different following contexts, one of whose following
+contexts is \(c\). Indeed, if the \(c\)-occurrences have two
+preceding contexts, choose one with predecessor different from that
+of an arbitrary occurrence with another following character.
+Otherwise they have a unique predecessor, and left maximality of
+\(x\) supplies an occurrence with another predecessor, which then
+also has a different following character.
+The argument includes the start boundary and the terminal.
+
+Fix such a pair for each outgoing edge, with starts \(a<b\),
+shift \(d=b-a>0\), and length \(L=|x|\). The simultaneous equality
+forms a maximal interval of the diagonal comparison
+\(T'[z]=T'[z+d]\): equality holds for all \(z\in[a,a+L)\) and
+cannot extend on either side. We call this a maximal equality
+interval. At a fixed shift, any specified nonempty stretch of
+equalities identifies at most one such maximal interval; the
+closure of a specified cut meets at most two maximal intervals.
+In the case of a specified letter position we may use the containing
+interval or either nearest adjacent interval, at most three.
+A given maximal interval and shift determines its two word
+occurrences and therefore at most two witnessed right-extension
+edges. We will bound the number of signatures identifying these
+intervals rather than multiply by the outdegree of each \(x\).
+
+\subsection{Only one witness occurrence crosses}
+Both witnesses cannot be noncrossing, since their mapped old
+contexts would make \(x\) old maximal. Suppose exactly one crosses.
+The other maps to an old occurrence of \(x\); as \(x\in N_3\),
+it has unique old left and right contexts. Hence both contexts
+of the crossing witness are novel. Choose its last crossed site
+\(i\), and its unchanged suffix \(S\) after \(r_i\).
+If nonempty, the new following character is unchanged in \(T'\):
+a later site at that following position would itself be crossed,
+contradicting the last site choice. It differs from the old
+following character inherited by the suffix of the old occurrence,
+so \(S\) has two genuine old following contexts.
+The map \(U=\ell_T(S)\) is thus an old maximal repeat, or the
+source if \(S=\varepsilon\). The novel-predecessor argument used
+for \(N_1\) again gives injectivity of selected endpoints per site
+for distinct \(x\); repeated choices for the same \(x\) cause at most
+the following two edges per signature.
+There are \(O(e(T))\) nonempty and \(O(1)\) empty signatures per site.
+At a fixed signature the two possible witnessed characters are
+the unique old following character and the actual following character
+at the selected crossing endpoint. Consequently these edges
+number \(O(k e(T))\).
+
+\subsection{Both witness occurrences cross}\label{sec:twoanchors}
+Form the two lists of centers of crossed sites relative to the
+start of their respective occurrences, i.e.\ subtract \(a\) or \(b\).
+They are nonempty, and their centers lie in the interval
+\([-1/2,L+1/2]\) (point sites lie in \([0,L]\)).
+Consider their sorted union, recording which occurrence provides
+each center.
+
+\paragraph{Matching relative centers.}
+If the lists meet, choose sites \(i,j\) in the left and right
+occurrences with the same relative center. Thus
+\(d=z_j-z_i\). The fixed left site coordinate identifies a maximal
+equality interval at this shift up to a constant number of choices:
+if internal it is unique, and if touching a boundary only adjacent
+intervals are possible. For a cell the center specifies the
+corresponding comparison letter; for a deletion point it specifies
+a cut. There are at most \(k^2\) ordered site choices, and each
+has at most a constant number of intervals and witnessed edges.
+
+\paragraph{No matching centers.}
+The two lists are disjoint, and the sorted union has two adjacent
+elements of opposite colors. Choose any such pair, with earlier
+site \(i\), later site \(j\), and record the orientation (whether
+the earlier site comes from the left or right occurrence).
+Let \(J\) be the word between the right boundary of the earlier
+site and the left boundary of the later site in the aligned
+relative coordinates. The length \(g=|J|\) is nonnegative:
+distinct centers have integer or half-integer coordinates,
+and the site widths are zero or one. This gap lies within the
+equal word \(x\), including when a site merely touches an endpoint;
+adjacent sites may give \(g=0\). By adjacency in the two lists,
+there are no edited characters or deleted gaps inside the aligned
+gap in either occurrence. Thus its two physical copies are unchanged,
+one immediately after site \(i\), the other immediately before
+site \(j\). Nonempty copies occur in the old text at distinct
+locations (the map of surviving positions is injective). Let
+\(K=K_T(J)\) be their old maximal extension, or the source if \(J\)
+is empty. See Figure~\ref{fig:anchor}.
+
+\begin{figure}[ht]
+\centering
+\setlength{\unitlength}{1pt}
+\begin{picture}(310,91)
+\put(10,65){\makebox(35,10)[l]{left}}
+\put(10,31){\makebox(35,10)[l]{right}}
+\put(51,70){\line(1,0){244}}
+\put(51,36){\line(1,0){244}}
+\put(51,64){\line(0,1){12}}\put(295,64){\line(0,1){12}}
+\put(51,30){\line(0,1){12}}\put(295,30){\line(0,1){12}}
+\put(105,64){\framebox(18,12){\(i\)}}
+\put(200,30){\framebox(18,12){\(j\)}}
+\put(123,69){\line(1,0){77}}\put(123,67){\line(0,1){4}}\put(200,67){\line(0,1){4}}
+\put(123,35){\line(1,0){77}}\put(123,33){\line(0,1){4}}\put(200,33){\line(0,1){4}}
+\put(155,76){\makebox(18,10){\(J\)}}
+\put(155,42){\makebox(18,10){\(J\)}}
+\put(107,17){\makebox(120,10){no intervening relative site}}
+\end{picture}
+\caption{Two adjacent, oppositely colored sites after aligning the
+witness occurrences. Their unchanged gap \(J\) fixes the shift once
+its old maximal representation and the two anchors are known.}
+\label{fig:anchor}
+\end{figure}
+
+For fixed ordered sites \(i,j\) and orientation, one physical
+copy of each positive-length \(J\) begins at the same old position
+just after \(i\), and the other ends at the same old position just
+before \(j\). It follows that different gap lengths yield words
+nested by both prefix and suffix. Lemma~\ref{lem:forced} implies
+that these distinct gap words have distinct old maximal extensions.
+The source is used only for the empty gap. Hence the signature
+\[
+ (i,j,\text{orientation},K)
+\]
+determines \(g\) uniquely.
+It also determines \(d\). If the earlier relative site is in the
+left occurrence,
+\[
+ g=(l_j-b)-(r_i-a)=l_j-r_i-d,\qquad d=l_j-r_i-g.
+\]
+If it is in the right occurrence,
+\[
+ g=(l_j-a)-(r_i-b)=l_j-r_i+d,\qquad d=g-(l_j-r_i).
+\]
+Only positive \(d\)'s correspond to ordered occurrences.
+The aligned gap's physical position in the left occurrence is
+now fixed by the sites and \(d\). For \(g>0\) this fixes a nonempty
+stretch of equality and therefore its unique maximal equality
+interval. For \(g=0\) the fixed cut may lie in the closure of at
+most two such intervals. In either case there are at most a constant
+number of witnessed edges per signature.
+
+There are \(O(k^2)\) ordered site/orientation choices,
+\(|\mathcal M(T)|=O(e(T))\) possible old representatives,
+and only constant ambiguity per signature. Together with matching
+relative centers, this charges \(O(k^2e(T))\) dual-crossing edges.
+Notice that this counts \emph{edges directly}; multiple different
+witnesses may choose the same signature, but they do not produce
+unboundedly many different outgoing characters or different words,
+since the equality interval is determined up to a constant.
+
+\subsection{Conclusion}
+Adding all classes proves \eqref{eq:multi-main}.
+A text consisting solely of the terminal has \(e=1\), and after
+\(k\) ordinary edits there can be only \(k\) ordinary characters;
+its edge count is \(O(k+1)\) by the standard linear bound on
+CDAWG size, so this special case is also covered. When \(k=0\)
+the two strings and edge counts agree exactly.
+
+Finally, for arbitrary raw texts append the same fresh terminal
+to each. The edit alignment preserves that terminal. Applying
+\eqref{eq:raw-terminal} on both sides yields
+\[
+ e(T')\le e(T'\$)=O(k^2 e(T\$))
+   =O(k^2(e(T)+1)).
+\]
+For nonempty old raw strings \(e(T)\ge1\), so the \(+1\) is
+unnecessary. The empty case is covered by the length bound.
+This result holds for insertions, deletions and substitutions, with
+an absolute constant independent of the alphabet or the text lengths.
