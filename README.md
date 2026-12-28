@@ -4,6 +4,11 @@
 
 ## 主要进展
 
+### 2026 年 12 月 28 日
+
+- **[全动态精确全局最小割](graphs/dynamic-global-mincut/README.md)**：一般无向无权简单图，确定性最坏 \(n^{2/3+o(1)}\) 更新、\(O(1)\) 割值查询；预知全程边数上界 \(M\) 时为 \(\min\{n^{2/3},\sqrt M\}n^{o(1)}\)（研究稿）。
+- **[全动态极大匹配](graphs/dynamic-maximal-matching/README.md)**：确定性最坏 \(\min\{n^{1/2+o(1)},(m+1)^{1/3+o(1)}\operatorname{polylog}n\}\) 隐式维护；显式维护实际匹配边集为 \(\widetilde O(\min\{n^{3/4},M^{3/7}\})\)，其中 \(M\) 是全程边数上界（研究稿）。
+
 ### 2026 年 12 月 27 日
 
 - **[一般实数最小费用流](real-weight-network-optimization/real-cost-flow/subquadratic-all-real/README.md)**：费用、容量和供需均为任意实数，确定性强多项式 \(O_\varepsilon(N^{9/5+\varepsilon})\) 的研究稿，依赖两类混合模型近线性子程序的推广，给出完整原始对偶求解及证明。
@@ -61,7 +66,7 @@
 | [字符串与压缩](strings/README.md) | 经典字符串结构、动态 LZ77、最小文法、BBWT、压缩索引 |
 | [实权网络优化](real-weight-network-optimization/README.md) | 匹配、费用流、最短路、平均环与比率环、割 |
 | [计算几何](geometry/README.md) | 动态最大内积、最近邻、异色最近点对、线段上包络、矩形查询、Skyline |
-| [图算法](graphs/README.md) | 最宽路、最小树形图、故障可达性、树形图枚举 |
+| [图算法](graphs/README.md) | 动态最小割和极大匹配、最宽路、最小树形图、故障可达性、树形图枚举 |
 | [组合优化](combinatorial-optimization/README.md) | 带权树 k-center、树上二次优化、拟阵优化、Monge 矩阵和区间 LIS |
 | [多资源组合优化与 MinNorm](multi-resource-optimization/README.md) | 多资源路径、RSP、MinNorm 最短路 |
 | [动态数据结构](data-structures/README.md) | 动态区间笛卡尔树 |

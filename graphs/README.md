@@ -1,9 +1,11 @@
 # 图论算法
 
-这里主要研究有向图上几个经典问题：最宽路、最小代价树形图、故障可达性，以及所有树形图的枚举。
+这里主要研究动态图上的最小割和极大匹配，以及有向图上的最宽路、树形图和故障可达性。
 
 | 主题 | 主要结果及限制 | 入口 |
 | --- | --- | --- |
+| 全动态全局最小割 | 确定性最坏 \(n^{2/3+o(1)}\) 更新、常数割值查询；另有密度敏感界。 | [dynamic-global-mincut](dynamic-global-mincut/README.md) |
+| 全动态极大匹配 | 确定性根号级最坏隐式维护、\(\widetilde O(n^{3/4})\) 显式维护，均有密度敏感改进。 | [dynamic-maximal-matching](dynamic-maximal-matching/README.md) |
 | 有向树形图 Gray Code | 单父边变化的枚举构造；线性总输出时间仍单列为候选，Lean 形式化范围见项目说明。 | [directed-arborescence](directed-arborescence/README.md) |
 | 单源最宽路径 SSBP | 任意实权比较模型；随机期望与确定性偏置方案见完整论文和加权序列证明，均与完整工程实现区分。 | [directed-ssbp](directed-ssbp/README.md) |
 | 固定点对故障 oracle | 固定故障数 k 的线性预处理、线性空间、常数查询；最小割扩展另要求固定原单位容量最小割值。 | [fixed-pair-fault-oracles](fixed-pair-fault-oracles/README.md) |
