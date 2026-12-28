@@ -23,7 +23,6 @@
 - **[统一动态字符串结构](strings/dynamic-classical-strings/README.md)**：用同一套上下文、字符串顺序和周期结构支持 AC、SAM、CDAWG、Lyndon 和重复串相关查询；确定性摊还多对数修改。
   - **[动态本质不同子串数](strings/dynamic-classical-strings/dynamic-distinct-substrings/README.md)**：确定性摊还 \(O(\log^5 N\,\mathrm{polyloglog}\,N)\) 单字符修改，块修改多一重对数，\(O(1)\) 查询。
   - **[动态 Lyndon 分解](strings/dynamic-classical-strings/dynamic-lyndon-factorization/README.md)**：确定性最坏 \(O(\log^{2+o(1)}N)\) 块修改与内部查询。
-  - **[CDAWG 编辑敏感度](strings/dynamic-classical-strings/cdawg-edit-sensitivity/README.md)**：保留唯一终止符时，单字符编辑后边数至多 \(4e(T)+7\)，因子 4 渐近紧；\(k\) 次编辑的最坏膨胀倍数为 \(\Theta(k^2)\)。
 - **[动态 LZ77](strings/dynamic-lz77/README.md)**：确定性最坏 \(\widetilde O(n^{2/3})\) 更新、多对数查询，\(\widetilde O(z)\) 字空间。
 - **[二维动态最近邻与异色最近点对](geometry/dynamic-nearest-neighbor/README.md)**：任意实坐标，精确确定性最坏多对数更新；最近邻查询 \(O(\log^2 N)\)，异色最近点对查询 \(O(1)\)，线性空间。
 - **[带权树 \(k\)-center](combinatorial-optimization/weighted-tree-k-center/README.md)**：连续和离散模型下，任意 \(k\) 及点权，确定性 \(O(n)\) 算法。
