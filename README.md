@@ -4,6 +4,10 @@
 
 ## 主要进展
 
+### 2026 年 12 月 29 日
+
+- **[高维离线偏序计数](geometry/offline-dominance-counting/README.md)**：固定 \(d\ge3\)，确定性 \(O_d(n\log^{d-2+2^{-(d-1)}}n)\) 时间精确逐点计数，三维为 \(O(n\log^{5/4}n)\)；用稀疏进位事件实现多层字打包分块。另给出增长维度的统一界。（研究稿）
+
 ### 2026 年 12 月 28 日
 
 - **[全动态精确全局最小割](graphs/dynamic-global-mincut/README.md)**：一般无向无权简单图，确定性最坏 \(n^{2/3+o(1)}\) 更新、\(O(1)\) 割值查询；预知全程边数上界 \(M\) 时为 \(\min\{n^{2/3},\sqrt M\}n^{o(1)}\)（研究稿）。
@@ -64,7 +68,7 @@
 | --- | --- |
 | [字符串与压缩](strings/README.md) | 经典字符串结构、动态 LZ77、最小文法、BBWT、压缩索引 |
 | [实权网络优化](real-weight-network-optimization/README.md) | 匹配、费用流、最短路、平均环与比率环、割 |
-| [计算几何](geometry/README.md) | 动态最大内积、最近邻、异色最近点对、线段上包络、矩形查询、Skyline |
+| [计算几何](geometry/README.md) | 动态最大内积、最近邻、异色最近点对、线段上包络、矩形查询、Skyline、高维偏序计数 |
 | [图算法](graphs/README.md) | 动态最小割和极大匹配、最宽路、最小树形图、故障可达性、树形图枚举 |
 | [组合优化](combinatorial-optimization/README.md) | 带权树 k-center、树上二次优化、拟阵优化、Monge 矩阵和区间 LIS |
 | [多资源组合优化与 MinNorm](multi-resource-optimization/README.md) | 多资源路径、RSP、MinNorm 最短路 |

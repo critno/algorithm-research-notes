@@ -6,6 +6,7 @@
 
 | 问题族 | 当前最强结论 |
 |---|---|
+| [高维离线偏序计数](offline-dominance-counting/README.md) | 固定 \(d\ge3\)，确定性 \(O_d(n\log^{d-2+2^{-(d-1)}}n)\) 时间、精确逐点计数；三维 \(O(n\log^{5/4}n)\)，另有增长维度的统一界。 |
 | [四维动态最大内积](4d-mips/README.md) | 任意实数坐标，确定性精确查询及摊还插删 \(O(N^{1/3-\epsilon})\)，空间 \(O(N^{4/3-\epsilon})\)；显式 \(\epsilon=2^{-(2^{80}+100)}\)，最新量化稿待独立复核。推出三维欧氏最近邻同样的界，以及三维异色最近点对同阶的摊还更新。 |
 | [动态最近邻与异色最近点对](dynamic-nearest-neighbor/README.md) | 二维精确确定性最坏 polylog 更新，最近邻 \(O(\log^2N)\) 查询、异色最近点对 \(O(1)\) 查询，线性空间。 |
 | [三维静态欧氏 MST 与双色最近点对](3d-emst-bcp/README.md) | 任意实坐标确定性 \(n\operatorname{polylog}n\) 最坏时间。几何基础归于 Cheng–Mo–Ding 的 2026 年 12 月结果，新增确定化优化。 |
