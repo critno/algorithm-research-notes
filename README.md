@@ -52,6 +52,7 @@
 
 ### 12 月 2–3 日
 
+- **[完全动态不交区间](data-structures/dynamic-interval-scheduling/README.md)**：12 月 3 日得到确定性摊还 \(O(\log^4 n)\) 在线插删与精确最大数量维护。后来 Akiba 达到 \(O(\log^3 n)\)（固定容量）；这里保留早期研究和代码。
 - **[确定性素数枚举](fundamental-algorithms/prime-enumeration/README.md)**：word RAM 上输出前 \(k\) 个素数，最坏 \(O(k)\) 总时间。[arXiv:2612.05929](https://arxiv.org/abs/2612.05929)
 
 ### 11 月 25 日
@@ -72,7 +73,7 @@
 | [图算法](graphs/README.md) | 动态最小割和极大匹配、最宽路、最小树形图、故障可达性、树形图枚举 |
 | [组合优化](combinatorial-optimization/README.md) | 带权树 k-center、树上二次优化、拟阵优化、Monge 矩阵和区间 LIS |
 | [多资源组合优化与 MinNorm](multi-resource-optimization/README.md) | 多资源路径、RSP、MinNorm 最短路 |
-| [动态数据结构](data-structures/README.md) | 动态区间笛卡尔树 |
+| [动态数据结构](data-structures/README.md) | 动态区间笛卡尔树、完全动态不交区间 |
 | [基础算法](fundamental-algorithms/README.md) | 素数枚举、矩阵乘积验证 |
 
 [其他研究](others/README.md) · [MinNorm 路径旧入口](minnorm-path/README.md)
