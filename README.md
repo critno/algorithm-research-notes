@@ -6,6 +6,8 @@
 
 ### 2026 年 12 月 30 日
 
+- **[固定正特征的形式幂级数复合](fundamental-algorithms/power-series-composition/README.md)**：任意固定正特征的交换环上，确定性 \(O_{c,\varepsilon}(n\log^{7/6+\varepsilon}n)\) 时间、线性空间的截断复合算法；核心是两级张量编码与快速傅里叶变换。（研究稿）
+
 - **[积性函数的精确求和](fundamental-algorithms/multiplicative-function-summation/README.md)**：对素数幂取值由输入整系数多项式给定的积性函数，若描述长度、次数和系数位长均为 \(\operatorname{poly}(\log n)\)，则确定性 \(2^{O(\log n/(\log\log n)^{1/6})}=n^{o(1)}\) 时间精确求和；任意布尔电路局部规则则与一般 \(\#\mathrm{CircuitSAT}\) 亚指数精确计数等价。（研究稿）
 
 ### 2026 年 12 月 29 日
@@ -78,6 +80,6 @@
 | [组合优化](combinatorial-optimization/README.md) | 带权树 k-center、树上二次优化、拟阵优化、Monge 矩阵和区间 LIS |
 | [多资源组合优化与 MinNorm](multi-resource-optimization/README.md) | 多资源路径、RSP、MinNorm 最短路 |
 | [动态数据结构](data-structures/README.md) | 动态区间笛卡尔树、完全动态不交区间 |
-| [基础算法](fundamental-algorithms/README.md) | 素数枚举、积性函数求和、矩阵乘积验证 |
+| [基础算法](fundamental-algorithms/README.md) | 素数枚举、积性函数求和、形式幂级数复合、矩阵乘积验证 |
 
 [其他研究](others/README.md) · [MinNorm 路径旧入口](minnorm-path/README.md)

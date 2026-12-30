@@ -1,0 +1,36 @@
+d,l,r = 35 55 3 rho = 34.72765424505549 linear factor = 54.064970303074325 alpha = 0.2741504731167937
+d,l,r = 90 145 4 rho = 89.92853110502132 linear factor = 142.98525563975886 alpha = 0.27855505897440824
+Minimum tensor power for r = 2 : 12
+Minimum tensor power for r = 3 : 46
+Minimum tensor power for r = 4 : 145
+No admissible l with alpha >= 0.286 for r = 5
+No admissible l with alpha >= 0.286 for r = 6
+No admissible l with alpha >= 0.286 for r = 7
+No admissible l with alpha >= 0.286 for r = 8
+Local integer correction: 72 trials passed
+k,beta,D = 2 8 67 verified entries: 64
+k,beta,D = 4 12 512 verified entries: 192
+k,beta,D = 4 96 4103 verified entries: 1536
+k,beta,D = 2 1072 9801 verified entries: 8576
+k,beta,D = 4 64 9802 verified entries: 1024
+All checks passed. Integer matrix entries tested: 11392
+r = 2 ell = 32776 collision moment = 2.124851 rho upper bound = 446.3453
+r = 3 ell = 110610 collision moment = 2.230335 rho upper bound = 670.9067
+r = 4 ell = 262176 collision moment = 2.304955 rho upper bound = 899.672
+r = 8 ell = 2097280 collision moment = 2.461897 rho upper bound = 1833.3652
+r = 16 ell = 16777728 collision moment = 2.572336 rho upper bound = 3729.2799
+r = 32 ell = 134219776 collision moment = 2.639805 rho upper bound = 7544.6163
+Single-height bound: 45 integer inequalities and large-j constant passed
+k,beta,D = 2 32 256 checked 192
+k,beta,D = 2 384 4096 checked 2304
+k,beta,D = 4 96 4096 checked 1152
+input height -3 k,beta,D = 4 16 4096 checked 128
+input height -2 k,beta,D = 4 32 4096 checked 256
+input height -1 k,beta,D = 4 16 4096 checked 128
+Two levels and combined encoder factorizations passed. All integer entries checked: 6208
+greedy r = 2 masks = 1 ordered weight = 0 mass lower bound = 7/128
+Exact selected height = -2 mass = 5014575/536870912
+greedy r = 3 masks = 4 ordered weight = 12 mass lower bound = 25/512
+Exact selected height = -3 mass = 419129202108183291/73786976294838206464
+greedy r = 4 masks = 16 ordered weight = 240 mass lower bound = 97/2048
+Convolution via composition over 9 residue rings, verified entries = 243
