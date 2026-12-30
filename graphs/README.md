@@ -11,6 +11,7 @@
 | 固定点对故障 oracle | 固定故障数 k 的线性预处理、线性空间、常数查询；最小割扩展另要求固定原单位容量最小割值。 | [fixed-pair-fault-oracles](fixed-pair-fault-oracles/README.md) |
 | 最小费用有向树形图 | 任意实数权结构化算法、word-RAM 受限整数界、根敏感性；新增局部动态算法。 | [minimum-cost-arborescence](minimum-cost-arborescence/README.md) |
 | 广义最短推导 | 严格因果 AND–OR 超图的确定性次排序时间；弱因果需额外近似/有理表达式条件。 | [generalized-shortest-derivations](generalized-shortest-derivations/README.md) |
+| 稀疏图树宽与路径宽 | 每边树宽下界 \(631/7000\)，路径宽下界 \(0.100055\)，共同上界 \(0.125893425504\)（均为渐近系数）；极值常数未闭合。 | [extremal-width](extremal-width/README.md) |
 
 ## 交叉主题
 
