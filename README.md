@@ -4,6 +4,10 @@
 
 ## 主要进展
 
+### 2026 年 12 月 30 日
+
+- **[积性函数的精确求和](fundamental-algorithms/multiplicative-function-summation/README.md)**：对素数幂取值由输入整系数多项式给定的积性函数，若描述长度、次数和系数位长均为 \(\operatorname{poly}(\log n)\)，则确定性 \(2^{O(\log n/(\log\log n)^{1/6})}=n^{o(1)}\) 时间精确求和；任意布尔电路局部规则则与一般 \(\#\mathrm{CircuitSAT}\) 亚指数精确计数等价。（研究稿）
+
 ### 2026 年 12 月 29 日
 
 - **[高维离线偏序计数](geometry/offline-dominance-counting/README.md)**：固定 \(d\ge3\)，确定性 \(O_d(n\log^{d-2+2^{-(d-1)}}n)\) 时间精确逐点计数，三维为 \(O(n\log^{5/4}n)\)；用稀疏进位事件实现多层字打包分块。另给出增长维度的统一界。（研究稿）
@@ -74,6 +78,6 @@
 | [组合优化](combinatorial-optimization/README.md) | 带权树 k-center、树上二次优化、拟阵优化、Monge 矩阵和区间 LIS |
 | [多资源组合优化与 MinNorm](multi-resource-optimization/README.md) | 多资源路径、RSP、MinNorm 最短路 |
 | [动态数据结构](data-structures/README.md) | 动态区间笛卡尔树、完全动态不交区间 |
-| [基础算法](fundamental-algorithms/README.md) | 素数枚举、矩阵乘积验证 |
+| [基础算法](fundamental-algorithms/README.md) | 素数枚举、积性函数求和、矩阵乘积验证 |
 
 [其他研究](others/README.md) · [MinNorm 路径旧入口](minnorm-path/README.md)
