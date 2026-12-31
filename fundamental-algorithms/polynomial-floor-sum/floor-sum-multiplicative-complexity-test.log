@@ -1,0 +1,16 @@
+PASS: all exact dense-transform, circuit normal-form and floor-sum checks
+acyclic_unique_mul_results: 5,340
+canonical_dot_outputs: 401
+circuit_input_matches: 900
+dense_matrix_gadget_cases: 105
+exact_powersum_values: 20,547
+floor_and_interval_cases: 480
+frequency_output_dot_checks: 11,804
+frequency_vector_vertices: 2,940
+input_transforms_shared: 427
+integer_convolution_coefficients: 11,804
+negative_values: 11,061
+normal_form_circuits: 150
+ps_block_evaluations: 140,470
+ps_exact_residue_evaluations: 23,183
+unique_signed_carry_steps: 5,902

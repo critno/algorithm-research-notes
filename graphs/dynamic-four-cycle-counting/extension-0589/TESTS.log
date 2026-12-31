@@ -1,0 +1,12 @@
+cd dynamic-c4-frozen-update-20261231
+python3 -B -u test_patch.py
+seed 821031
+x=.589 frozen FMM 1.335764385000 < 1.356000000000, warmup DD 1.176358610914 < 1.178000000000
+Long-phase numerical inequalities OK for non-010 modules
+Short patch exact tests OK {'largeX': 3694, 'smallX-largeY': 848, 'small-small': 367, 'snapshots': 48, 'repeats': 407, 'negative': 799, 'updates': 1536, 'queries': 4608, 'promotions': 562}
+Nonzero route counts {'DD-large': 10334, 'DD-small-oldC': 3404, 'LL-left': 3904, 'Y-nonlight': 9588, 'X-nonlight': 5584, 'old-HH-nonlight': 7400, 'DD-newA': 3878, 'DD-small-newC': 360, 'two-nonlight-R': 6253, 'LL-HH-frozen': 499, 'LL-right': 367, 'LL-HH-mixed': 64}
+Optional long-phase lemma tests OK {'triple_queries': 21600, 'commits_triple': 120, 'pair_queries': 21600, 'commits_pair': 120, 'anchor_promotions': 376, 'anchor_snapshots': 1440, 'anchor_nonzero': 194}
+Exit status 0
+
+Scope: direct integer algebra only. The short version checks all eight terms, including prefix replay, against live graphs. Long versions test the individual delay and settlement lemmas. No timing or FMM test.
+Coverage note: initial unconstrained anchor stream had zero nonempty triple tables. The final stream begins with a known qualifying path and then mixes random edits with hot outer endpoints, giving 194 nonempty snapshots.

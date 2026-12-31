@@ -21,3 +21,5 @@
 - [前缀计数测试记录](dynamic-hamming-index-test.log)、[动态测试记录](dynamic-hamming-epoch-test.log)
 
 复验程序检查数学逻辑，不是完整的持久字符串、范围树和快速匹配工程实现。
+
+进一步允许替换、插入、删除的查询：[动态编辑距离出现次数](../dynamic-edit-occurrences/README.md)。

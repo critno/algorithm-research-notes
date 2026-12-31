@@ -1,0 +1,3 @@
+GREEDY PREFIX 3969 pairs PASS
+TUPLE INTERSECTION 500 signed dictionaries 7000 queries k<=2 PASS
+DEEP RECURSION 150 k=3 queries PASS
