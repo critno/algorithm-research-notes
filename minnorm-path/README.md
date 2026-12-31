@@ -2,9 +2,14 @@
 
 本目录只保留旧链接入口，正式材料位于 [multi-resource-optimization](../multi-resource-optimization/README.md)。
 
+## 研究进展
+
+- [DEC25-RESEARCH-UPDATE.md](../multi-resource-optimization/DEC25-RESEARCH-UPDATE.md)
+
+## 早期密度流研究笔记
+
 - [APPLICATIONS.md](../multi-resource-optimization/research-notes/early-density-flow/APPLICATIONS.md)
 - [BOX-FLOW.md](../multi-resource-optimization/research-notes/early-density-flow/BOX-FLOW.md)
-- [DEC25-RESEARCH-UPDATE.md](../multi-resource-optimization/DEC25-RESEARCH-UPDATE.md)
 - [DISCRETE-TRANSPORT.md](../multi-resource-optimization/research-notes/early-density-flow/DISCRETE-TRANSPORT.md)
 - [EXPLAIN-CN.md](../multi-resource-optimization/research-notes/early-density-flow/EXPLAIN-CN.md)
 - [EXTENSIONS.md](../multi-resource-optimization/research-notes/early-density-flow/EXTENSIONS.md)
