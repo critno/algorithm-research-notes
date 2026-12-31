@@ -10,6 +10,8 @@
 
 ### 2026 年 12 月 31 日
 
+- **[多项式乘法的严格半对数界](fundamental-algorithms/fast-polynomial-and-set-series/strict-half-log/README.md)**：在特征零或特征大于某个固定多对数阈值的域上，统一确定性 \(O(n\sqrt{\log n})\) 域运算与索引操作；对给定字大小整数模数 \(c\le n^D\)，通过辅助素域和 CRT 得同样的 word-RAM 时间。沿用 Alman 的新变换，补充了特征移植和统一执行证明；任意小特征域、线性空间仍未解决。
+
 - **[动态四顶点诱导子图计数](graphs/dynamic-four-vertex-induced-counting/README.md)**：一般无向图同时维护全部 11 类四顶点诱导子图数量，确定性最坏 \(\widetilde O(m^{0.940})\) 更新、常数查询；其中非诱导菱形的经典摊还 \(2/3\) 指数也落实到了最坏更新时间。
 - **[动态纪录链聚合](data-structures/dynamic-record-monoid/README.md)**：数组可任意单点修改，区间内从左到右只保留刷新最大值的位置，并对它们作有序、可非交换的聚合。确定性在线摊还 \(O(\log n)\)，线性空间；推广至动态三边 skyline。
 - **[动态子串长度谱的条件下界](strings/dynamic-substring-profiles/length-spectrum-lower-bound/README.md)**：OMv 猜想下，即使只替换二元字符串中的单个字符，更新和任意长度的精确频率谱查询若分别为 \(O(n^\alpha)\)、\(O(n^\beta)\)，也须满足 \(2\alpha+\beta\ge1\)。多对数查询时，更新的根号指数条件最优。

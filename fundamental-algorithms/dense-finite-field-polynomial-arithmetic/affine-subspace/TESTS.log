@@ -1,0 +1,3 @@
+exact rooted cyclotomic-module convolution cases: 156
+linearized span discovery cases: 78
+PASS: affine-subspace root weight identities; naive local transforms, no asymptotic timing

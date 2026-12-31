@@ -1,5 +1,7 @@
 # 基础算法、数论与代数
 
+- **[多项式乘法的严格半对数界](fast-polynomial-and-set-series/strict-half-log/README.md)**：特征零或 \(p>(1+\log n)^C\) 时，统一确定性 \(O(n\sqrt{\log n})\) 域运算及地址操作；显式字大小模数由 CRT 获得同样 word-RAM 时间，保守空间 \(O(n\sqrt{\log n})\)。
+
 这里收集数论计数、多项式与幂级数运算、卷积等基本问题上的结果。很多问题看似简单，比如数一数某类素数有多少个，但要做到精确且远快于逐个枚举，并不容易。
 
 - **[固定正特征的形式幂级数复合](power-series-composition/README.md)**：给定两个形式幂级数，求复合结果的前 \(n\) 项。在任意固定正特征的交换环上，算法为确定性 \(O_{c,\varepsilon}(n\log^{7/6+\varepsilon}n)\) 时间、线性空间。（研究稿）
