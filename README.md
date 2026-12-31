@@ -20,6 +20,7 @@
 - **[实时在线卷积](fundamental-algorithms/realtime-online-convolution/README.md)**：输入序列逐项给出，每读入一项，就要立刻输出下一个卷积系数。这里两个输入序列都可以依赖此前的输出。在固定小素域上的 word-RAM 中，每个系数的计算时间为确定性最坏 \(\log^{o(1)} n\)，空间为线性。
 - **[快速子集卷积及集合幂级数](fundamental-algorithms/fast-polynomial-and-set-series/README.md)**：子集卷积要对 \(k\) 元集合的所有子集 \(S\) 计算 \(h(S)=\sum_{T\subseteq S} f(T)g(S\setminus T)\)。在小素域 word-RAM 上，子集卷积的时间为 \(O_\varepsilon(2^k k^\varepsilon)\)，集合幂级数复合及幂投影的时间为 \(O_\varepsilon(2^k k^\varepsilon+m)\)。另给出任意域上 Taylor shift 的统一实际算法。
 - **[正特征环上的多项式乘法与 Taylor 平移](fundamental-algorithms/positive-characteristic-ring-arithmetic/README.md)**：系数环可以含零因子、幂零元，甚至不交换。对固定正特征 \(c\)，乘法与中心平移均为确定性 \(O_{c,\varepsilon}(n\log^{1/2+\varepsilon}n)\) 环运算、线性空间，不要求输入系数可逆。
+- **[有限域上的多项式根积与插值](fundamental-algorithms/dense-finite-field-polynomial-arithmetic/README.md)**：任意有限域，域大小 \(q=\Theta(n)\) 时，从 \(n\) 个根（允许重复）恢复系数与任意互异点插值均达到确定性 \(O_\varepsilon(n\log^{1/2+\varepsilon}n)\) word-RAM 时间。利用加法群卷积计算乘法群的指数和，省掉乘积树的额外一层对数。
 
 以上均为研究稿。各专题附有完整的数学证明和精确参考测试；这些测试并不代表完整复杂度实现，也不代表同行评审。
 
@@ -28,6 +29,7 @@
 - **[固定正特征的形式幂级数复合](fundamental-algorithms/power-series-composition/README.md)**：本结果计算两个形式幂级数的截断复合。在任意固定正特征的交换环上，算法为确定性 \(O_{c,\varepsilon}(n\log^{7/6+\varepsilon}n)\) 时间、线性空间。核心是两级张量编码与快速傅里叶变换。（研究稿）
 
 - **[积性函数的精确求和](fundamental-algorithms/multiplicative-function-summation/README.md)**：积性函数在素数幂上的取值由输入的整系数多项式给出。如果描述长度、次数和系数位长均为 \(\operatorname{poly}(\log n)\)，就可以确定性地在 \(2^{O(\log n/(\log\log n)^{1/6})}=n^{o(1)}\) 时间内精确求和。如果局部规则是任意布尔电路，这个问题与一般 \(\#\mathrm{CircuitSAT}\) 的亚指数精确计数等价。（研究稿）
+- **[区间限制下矩阵秩与行列式精确计数](fundamental-algorithms/matrix-rank-determinant-counting/README.md)**：每个矩阵元素可独立取整数区间，模素数秩分布与模素数幂行列式余数区间计数为 \(2^{O(k^2b/\sqrt{\log b})}\) 位时间（省略多项式因子，维数 \(k\le b^{O(1)}\)，\(b\) 是模数位长）。依赖 Ni 计数网络。
 
 ### 2026 年 12 月 29 日
 

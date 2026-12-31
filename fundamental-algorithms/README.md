@@ -4,6 +4,7 @@
 
 - **[固定正特征的形式幂级数复合](power-series-composition/README.md)**：给定两个形式幂级数，求复合结果的前 \(n\) 项。在任意固定正特征的交换环上，算法为确定性 \(O_{c,\varepsilon}(n\log^{7/6+\varepsilon}n)\) 时间、线性空间。（研究稿）
 - **[积性函数的精确求和](multiplicative-function-summation/README.md)**：积性函数在素数幂上的取值由输入整系数多项式指定，描述长度、次数和系数位长均为 \(\operatorname{poly}(\log n)\) 时，可以确定性地在 \(n^{o(1)}\) 时间内精确求和。如果规则由布尔电路给出，这个问题与一般 \(\#\mathrm{CircuitSAT}\) 的亚指数精确计数等价。
+- **[区间限制下矩阵秩与行列式精确计数](matrix-rank-determinant-counting/README.md)**：每个矩阵元素可独立取整数区间，模素数秩分布与模素数幂行列式余数区间计数为 \(2^{O(k^2b/\sqrt{\log b})}\) 位时间（省略多项式因子，维数 \(k\le b^{O(1)}\)，\(b\) 是模数位长）。依赖 Ni 计数网络。
 - **[确定性素数枚举](prime-enumeration/README.md)**：在 Word RAM 上输出前 \(k\) 个素数，时间为 \(O(k)\)。[预印本](https://arxiv.org/abs/2612.05929)
 - **[确定性矩阵乘法检验](matrix-product-verification/README.md)**：给定实矩阵，检验其乘积是否正确，给出确定性算法。[预印本](https://arxiv.org/abs/2611.34814)
 - **[数字自动机与布尔电路限制的素数计数](prime-digit-counting/README.md)**：统计数位满足某种约束的素数个数，例如十进制写法中不含数字 7 的素数。设 \(b=\log N\)，约束由有 \(S\) 个状态的显式 DFA 给出。当 \(\log S=o(b)\) 时，扣除读取描述的成本，可以在 \(N^{o(1)}\) 时间内确定性地精确统计被接受的素数。
@@ -16,6 +17,7 @@
 - **[Euler 变换与积性函数求和](multiplicative-function-summation/euler-transform/README.md)**：最终非负 Euler 指数子类，时间 \(2^{O(b/(\log b)^{1/(2s)})}\operatorname{poly}(b)\)，不取代原更广模型。
 - **[快速多项式和集合幂级数运算](fast-polynomial-and-set-series/README.md)**：确定性统一实际算法，时间为 \(O(n\log^{1/2+\varepsilon}n)\)，空间为线性。专题中区分了已知的电路界与程序构造。
 - **[正特征环上的多项式乘法与 Taylor 平移](positive-characteristic-ring-arithmetic/README.md)**：系数环可以含零因子、幂零元，甚至不交换。对固定正特征 \(c\)，乘法与中心平移均为确定性 \(O_{c,\varepsilon}(n\log^{1/2+\varepsilon}n)\) 环运算、线性空间，不要求输入系数可逆。
+- **[有限域上的多项式根积与插值](dense-finite-field-polynomial-arithmetic/README.md)**：任意有限域，域大小 \(q=\Theta(n)\) 时，从 \(n\) 个根（允许重复）恢复系数与任意互异点插值均达到确定性 \(O_\varepsilon(n\log^{1/2+\varepsilon}n)\) word-RAM 时间。利用加法群卷积计算乘法群的指数和，省掉乘积树的额外一层对数。
 - **[真正实时的在线卷积](realtime-online-convolution/README.md)**：每读入一个输入，就要立即输出下一个卷积系数。在小素域 \(p\le\operatorname{poly}(\log n)\) 的 word-RAM 上，每步时间为确定性最坏 \(O((1+\log p)\exp(O(\sqrt{\log\log n})))\)，空间为线性。
 
 [返回首页](../README.md)

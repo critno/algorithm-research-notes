@@ -1,0 +1,4 @@
+Checked random top-tree root decompositions: 3600
+Checked weighted lazy spine updates: 3708
+Checked exhaustive/random general graphs: 2099 actual bridge observations: 2223
+PASS: both states, joins/splits, path increments, all physical-root aggregates

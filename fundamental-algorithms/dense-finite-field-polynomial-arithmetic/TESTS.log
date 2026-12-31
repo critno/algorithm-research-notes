@@ -1,0 +1,7 @@
+exact auxiliary field CRT convolution: 165
+chirp full-field eval/interp: 165
+root product and exclusion products: 198
+arbitrary subset interpolation: 55
+binary multiplicity layers and sparse switching: 55
+block arithmetic and coset log prep: 300
+PASS: all exact identity tests (naive small kernels, not timing evidence)
