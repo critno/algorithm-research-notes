@@ -1,0 +1,3 @@
+Exact sparse quotient cases 127, guesses across valid/invalid 178, invalid divisibilities 11
+False rational moment-matching quotient candidates rejected 115
+PASS (naive finite exact rational reference; no arithmetic benchmark)

@@ -1,0 +1,25 @@
+PASS: exact finite algebra, high/low enumeration, labelled profiles, width and Farey tests
+adams_mobius_coeffs: 4,489
+arbitrary_signed_polynomial_instances: 90
+direct_coefficients: 17,204
+dirichlet_full_tables: 177
+explicit_euler_instances: 75
+farey_dyadic_select_cases: 660
+farey_inverse_witness_cases: 6,545
+formal_factor_terms: 29,278
+full_high_low_matches: 120
+gamma_branch_multiplies: 63,985
+gamma_horner_cases: 1,000
+gamma_weighted_width_budget: 20,032,069
+gamma_width_sum: 2,569,730
+generalized_binomial_factor_points: 42,622
+high_feasible_tuples: 4,389
+high_profiles: 5,245
+high_raw_tuples: 21,535
+labelled_low_slots: 303
+low_feasible_labelled_tuples: 78,145
+low_profile_table_matches: 129
+low_profiles: 8,008
+named_function_instances: 7
+necklace_omega_instances: 5
+negative_euler_exponents: 1,612

@@ -1,0 +1,9 @@
+python test_ports.py --trials 50 --steps 120
+seed 20261231 trials 50 n 8 updates 6000 exact random queries 18000 negative edits 2966 repeated edits 2730 global promotions 1751
+routes {'DD': 231815, 'XL': 438710, 'LL-right': 26254, 'LY': 370878, 'LL-left': 118110, 'Rnonlocal': 943773, 'LL-HH': 12658}
+warmup {'LH': 9037, 'LL-hard': 12612, 'direct': 3373, 'HL': 50007, 'HH': 8771}
+EXIT 0
+python test_macro_and_reduction.py
+macro scale switches 125 queries across independent global tag sets 5000 old promotions 1162
+undirected graph reduction exhaustive n 5 graphs 1024 layered intermediate single-edge deltas 4880
+EXIT 0

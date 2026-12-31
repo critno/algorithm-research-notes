@@ -12,6 +12,7 @@
 - **[虚拟片段与幂片段索引](virtual-fragment-index/README.md)**：不必展开虚拟串，就能查询后缀次序，并以输出敏感的方式得到 RLE-BWT、suffixient 与 LZ77。
 - **[动态不同回文串与频率统计](dynamic-palindromes/README.md)**：字符串可编辑，统计本质不同的回文子串及其频率。点编辑为最坏 \(\log^{2+o(1)} n\)，全串回文数量为常数时间查询；另有块编辑摊还 \(\log^{3+o(1)} n\) 的版本。
 - **[完全动态最短覆盖串](dynamic-shortest-cover/README.md)**：如果字符串的每个位置都落在子串 \(C\) 的某次出现之内，就说 \(C\) 覆盖了它，例如 `aba` 覆盖 `abaaba`。本结果支持单字符插入、删除和修改，更新为确定性最坏 \(\widetilde O(K)\)；对当前串中任意长为 \(m\) 的子串，查询为 \(\widetilde O(1+m/K)\)，空间近线性。全部覆盖长度可以用对数个等差数列表示。
+- **[动态任意模式 Hamming 出现计数](dynamic-hamming-occurrences/README.md)**：固定失配数 \(k\)，任意单字符编辑与任意起点区间查询，确定性最坏 \(\widetilde O_k(K)\) 更新、短模式多对数查询，长模式按起点区间长度与模式长度的比例计费。
 - **[动态最短低频子串](dynamic-rare-substrings/README.md)**：给定一个区间和任意 \(k\)，求覆盖该区间、且在全串中出现次数至多 \(k\) 的最短子串。点编辑为多对数时间，查询为确定性最坏 \(\widetilde O(\sqrt n)\)。
 - **[动态 BWT run 数](dynamic-bwt-runs/README.md)**：支持单字符编辑及剪切粘贴，时间为确定性最坏 \(\widetilde O(K+n/K)\)。run 数查询为常数时间，访问为对数时间，空间近线性（不是压缩到 run 数级别的空间）。
 - **[二进制字符串编辑距离询问恢复](edit-distance-oracle/README.md)**：藏起一个长度至多 \(n\) 的二进制串，每次可以询问它与某个串的编辑距离。用 \(2n\) 次询问就能恢复这个串，询问串的长度至多 \(\lfloor3n/2\rfloor\)。

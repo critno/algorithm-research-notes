@@ -1,0 +1,4 @@
+Exact ratio decoder: 165 random exponent sets, including D up to 1024
+Full signed integer/rational products: 182; attempted sparsity guesses 336
+False candidates rejected by deterministic height-free verifier: 310
+PASS (reference BM + dense arithmetic finite regression; theorem uses fast Padé and evaluation)

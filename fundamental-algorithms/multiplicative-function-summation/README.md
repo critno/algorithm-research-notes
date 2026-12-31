@@ -43,3 +43,7 @@ O\left(\frac{bt}{\sqrt u}+\frac b{\sqrt t}\right).
 以上为理论研究笔记；不对实际运行速度作出主张。
 
 [返回基础算法](../README.md)
+
+## 更快的特定子类
+
+- [Euler 变换：最终非负指数](euler-transform/README.md)，对固定 \(s=1,2\) 的自然子类给出更强的指数。
