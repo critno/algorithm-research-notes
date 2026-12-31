@@ -1,5 +1,7 @@
 # 任意实数通行时间的最小比率环
 
+[详细中文导读：例子、关键想法与复杂度](GUIDE-cn.md)
+
 [公开论文（Hexagon v1）](https://hexagonmath.org/2612.11893v1) · [论文源码](hexagon-v1/main.tex)
 
 [外层证明](REAL-RATIO-CYCLE.md) · [动态算法](DYNAMIC-REAL-RATIO.md) · [有符号时间的推广](18-SIGNED-RATIO-UPPER-ENDPOINT.md)
