@@ -59,3 +59,7 @@
 - 本页新增的是精确的任意长度谱和频率谱，而不是更快的不同子串总数。后者已有 [polylog 更新](../dynamic-classical-strings/dynamic-distinct-substrings/README.md)的结果。
 - 静态情形下基于 irreducible-PLCP 的压缩长度谱已有先前结果，主证明中注明了出处。
 - 底层的端点覆盖与动态接口，参见 [Suffixient 研究](../../others/suffixient-sets/README.md)。
+
+## 条件下界
+
+对真实二元定长字符串的单字符替换，固定任意正频率阈值，询问指定长度的不同子串数、恰好或至少出现给定次数的不同子串数。OMv 猜想下，更新和查询指数满足 \(2\alpha+\beta\ge1\)，允许多项式预处理。因此多对数查询时，已有根号更新的指数条件最优，而不是所有长度合计的不同子串总数。见[完整证明与验证](length-spectrum-lower-bound/README.md)。

@@ -1,0 +1,2 @@
+sentinel checks 2220 total 10000
+soft seam checks 10000

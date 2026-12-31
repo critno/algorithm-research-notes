@@ -1,0 +1,4 @@
+All series chain/exterior states: 504
+Nested random annotated reductions: 3000
+Full offline sequences: 650 time leaves: 7741
+PASS: exact bridges and minimal two-edge cut pairs, compared to individual/pair deletions

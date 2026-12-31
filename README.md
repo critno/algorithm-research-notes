@@ -10,6 +10,10 @@
 
 ### 2026 年 12 月 31 日
 
+- **[动态四顶点诱导子图计数](graphs/dynamic-four-vertex-induced-counting/README.md)**：一般无向图同时维护全部 11 类四顶点诱导子图数量，确定性最坏 \(\widetilde O(m^{0.940})\) 更新、常数查询；其中非诱导菱形的经典摊还 \(2/3\) 指数也落实到了最坏更新时间。
+- **[动态纪录链聚合](data-structures/dynamic-record-monoid/README.md)**：数组可任意单点修改，区间内从左到右只保留刷新最大值的位置，并对它们作有序、可非交换的聚合。确定性在线摊还 \(O(\log n)\)，线性空间；推广至动态三边 skyline。
+- **[动态子串长度谱的条件下界](strings/dynamic-substring-profiles/length-spectrum-lower-bound/README.md)**：OMv 猜想下，即使只替换二元字符串中的单个字符，更新和任意长度的精确频率谱查询若分别为 \(O(n^\alpha)\)、\(O(n^\beta)\)，也须满足 \(2\alpha+\beta\ge1\)。多对数查询时，更新的根号指数条件最优。
+
 - **[全动态精确四元环计数](graphs/dynamic-four-cycle-counting/README.md)**：一般无向简单图任意边插删，确定性最坏 \(\widetilde O((m+1)^{0.589})\) 更新，维护整个图的四元环总数；此前 [Assadi–Shah 2025](https://arxiv.org/abs/2504.10748) 的界为 \(O(m^{0.65686})\)。 此界依赖 [Uznański 2026 预印本](https://arxiv.org/html/2610.10494v2) 的矩形乘法界；原 \(0.603\) 版本只用 2025 年上界。
 - **[动态四元团精确计数](graphs/dynamic-four-clique-counting/README.md)**：一般无向图，插入或删除一条边后，维护四个顶点两两相连的四元团总数。确定性最坏更新 \(\widetilde O(m^{0.940})\)，查询 \(O(1)\)。此前组合算法的线性条件下界不限制这里使用的快速矩阵乘法。指数仅使用 SODA 2025 的矩形乘法界。
 - **[动态公共邻居与局部子图计数](graphs/dynamic-local-subgraph-counting/README.md)**：带动态点权的公共邻居和，确定性最坏更新、查询 \(\widetilde O(m^{0.570})\)；指定顶点的三角形数，两者均为 \(\widetilde O(m^{0.603})\)；全图非诱导 paw、三边简单路径计数，分别为 \(\widetilde O(m^{0.603})\)、\(\widetilde O(\sqrt m)\) 最坏更新和常数查询。

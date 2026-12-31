@@ -1,0 +1,25 @@
+activation 955
+activation_inversion 231
+all_light_nonzero 33876
+auxiliary_checks 17262
+births 1239
+caseI_active_query 60775
+caseI_scan_query 26532
+delete 5778
+dirty_w_internal 8853
+dirty_w_internal_scan 105
+dirty_w_outer 24401
+dirty_w_outer_scan 285
+dirty_z_internal 4560
+dirty_z_outer 5229
+duplicate_quads 269208
+duplicate_triples 202088
+edge_local_queries 20797
+insert 7992
+macro_switches 500
+opposite_heavy_toggle 2664
+port_promotion 2123
+queries 48190
+repeated_edge 3025
+updates 13770
+ALL EXACT DIAMOND PORT CHECKS PASSED

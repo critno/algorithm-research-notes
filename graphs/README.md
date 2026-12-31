@@ -4,6 +4,9 @@
 
 ## 专题
 
+- **[离线动态三边连通分量及二边割统计](offline-3edge-connectivity-aggregates/README.md)**：一般无向图，给定整条修改序列，确定性总时间 \(O((n+m_0+q)\log(q+1))\)、线性空间，统计三边连通分量、桥与极小二边割。
+- **[动态菱形及全部四顶点诱导子图计数](dynamic-four-vertex-induced-counting/README.md)**：确定性最坏 \( \widetilde O(m^{2/3})\) 更新非诱导菱形，\(\widetilde O(m^{0.940})\) 同时维护全部 11 类四顶点诱导子图，均为常数时间全图查询。
+
 - **[全动态全局最小割](dynamic-global-mincut/README.md)**：更新为确定性最坏 \(n^{2/3+o(1)}\)，割值查询为常数时间；另有随图密度变化的界。
 - **[全动态极大匹配](dynamic-maximal-matching/README.md)**：隐式维护为确定性根号级最坏时间，显式维护为 \(\widetilde O(n^{3/4})\)。两者都有随图密度变化的改进。
 - **[有向树形图 Gray Code](directed-arborescence/README.md)**：把有向图的全部根树形图排成一个序列，相邻两棵只有一条父边不同。线性总输出时间的方案目前单独列出，尚未作为已确立的结果。Lean 形式化覆盖的范围见专题说明。

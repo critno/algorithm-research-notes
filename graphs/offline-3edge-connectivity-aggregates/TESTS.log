@@ -1,0 +1,4 @@
+All bridge/double-edge chains and exterior connectivities: 504
+Nested annotated reductions with arbitrary added edges: 2600
+Actual offline recursion sequences: 550 time leaves: 5739
+PASS: component count, maximum weight, squared-weight sum, exact hidden-state composition
