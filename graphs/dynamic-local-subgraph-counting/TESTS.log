@@ -1,0 +1,19 @@
+activation_inversion 275
+activations 1291
+birth_with_old_weight_columns 1436
+births 1645
+cached_queries 95504
+chunk_commits 12605
+delete 9899
+diagonal_cached_queries 16562
+diagonal_queries 30961
+different_birth_queries 36178
+insert 13316
+macro_switches 840
+negative_weight 11627
+positive_weight 11505
+queries 212021
+scan_queries 116517
+updates 46347
+MM exponent 113819809/100000000 1.13819809 budget 1.14 limit 0.5693271843424018
+ALL EXACT WEIGHTED INTERSECTION CHECKS PASSED

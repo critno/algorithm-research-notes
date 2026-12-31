@@ -1,0 +1,21 @@
+S_demotion 6528
+S_promotion 7780
+S_queries 237612
+center_birth 1642
+changed_old_rows 23156
+chunk_commit 7912
+easy_event 15780
+hard_event 15212
+high_birth 1637
+macro_switch 720
+new_center_rows 1512
+paw_path_updates 11000
+repeated_hard 846
+tracked_query 166363
+tri_updates 30992
+unchanged_old_rows 16326
+untracked_query 93249
+vertex_queries 237612
+x 603/1000 shape 1397/794 MM exponent 1203282113/1000000000 1.203282113 budget 603/500
+x 589/1000 shape 1411/822 MM exponent 829921/705500 1.1763586109142452 budget 589/500
+ALL EXACT TRIANGLE/PAW/P3 CHECKS PASSED
