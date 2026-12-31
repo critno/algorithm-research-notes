@@ -1,17 +1,17 @@
 # 基础算法、数论与代数
 
-| 课题 | 主要成果 |
-| --- | --- |
-| [固定正特征的形式幂级数复合](power-series-composition/README.md) | 任意固定正特征的交换环上，确定性 \(O_{c,\varepsilon}(n\log^{7/6+\varepsilon}n)\) 时间、线性空间。（研究稿） |
-| [积性函数的精确求和](multiplicative-function-summation/README.md) | 输入多项式指定素数幂，确定性 \(n^{o(1)}\) 精确求和；布尔电路规则与一般 \(\#\mathrm{CircuitSAT}\) 亚指数精确计数等价。 |
-| [确定性素数枚举](prime-enumeration/README.md) | Word RAM 上前 \(k\) 个素数的 \(O(k)\) 时间算法，[预印本](https://arxiv.org/abs/2612.05929)。 |
-| [确定性矩阵乘法检验](matrix-product-verification/README.md) | 实矩阵乘积验证的确定性算法，[预印本](https://arxiv.org/abs/2611.34814)。 |
-| [数字自动机与布尔电路限制的素数计数](prime-digit-counting/README.md) | \(b=\log N\)，显式 DFA 有 \(S\) 个状态，\(\log S=o(b)\) 时扣除读取描述的成本可在 \(N^{o(1)}\) 确定性精确统计接受的素数。 |
-| [大光滑模数下的素数乘积与最小公倍数](prime-products/README.md) | 模数 \(M\) 的位长 \(O(\log N)\)、最大素因子 \(N^{o(1)}\) 时，确定性 \(N^{o(1)}\) 计算素数乘积、LCM 及单位部分的模值，无需提供分解。 |
-| [光滑数的精确计数](smooth-counting/README.md) | 任意 \(y\)，确定性 \(N^{1/2+o(1)}\) 精确计数 \(\Psi(N,y)\)，小 \(y\) 与大 \(y\) 有更强参数界。 |
-| [乘法表的不同数值计数](multiplication-table-counting/README.md) | \(M(n)=|\{ij:1\le i,j\le n\}|\)，计算全部 \(M(1),\ldots,M(n)\)，确定性 \(O(n^2\exp(-\sqrt{\ln n}\ln\ln n/100))\)，\(n^{1+o(1)}\) 字空间。 |
-| [多重狄利克雷卷积的亚多项式求和](dirichlet-powers/README.md) | 固定模数下 \(k\) 重狄利克雷卷积（含广义约数函数）求和时间 \(2^{O(\log N/\sqrt{\log\log N})}+\operatorname{poly}(\log k,\log N)\)，另有统一增长参数界。 |
-| [快速多项式和集合幂级数运算](fast-polynomial-and-set-series/README.md) | 确定性统一实际算法 \(O(n\log^{1/2+\varepsilon}n)\)，线性空间；区分已知电路界与程序构造。 |
-| [真正实时的在线卷积](realtime-online-convolution/README.md) | 小素域 \(p\le\operatorname{poly}(\log n)\) word-RAM，每次输入后立即输出，确定性最坏 \(O((1+\log p)\exp(O(\sqrt{\log\log n})))\)，线性空间。 |
+这里收集数论计数、多项式与幂级数运算、卷积等基本问题上的结果。很多问题看似简单，比如数一数某类素数有多少个，但要做到精确且远快于逐个枚举，并不容易。
+
+- **[固定正特征的形式幂级数复合](power-series-composition/README.md)**：给定两个形式幂级数，求复合结果的前 \(n\) 项。在任意固定正特征的交换环上，算法为确定性 \(O_{c,\varepsilon}(n\log^{7/6+\varepsilon}n)\) 时间、线性空间。（研究稿）
+- **[积性函数的精确求和](multiplicative-function-summation/README.md)**：积性函数在素数幂上的取值由输入整系数多项式指定，描述长度、次数和系数位长均为 \(\operatorname{poly}(\log n)\) 时，可以确定性地在 \(n^{o(1)}\) 时间内精确求和。如果规则由布尔电路给出，这个问题与一般 \(\#\mathrm{CircuitSAT}\) 的亚指数精确计数等价。
+- **[确定性素数枚举](prime-enumeration/README.md)**：在 Word RAM 上输出前 \(k\) 个素数，时间为 \(O(k)\)。[预印本](https://arxiv.org/abs/2612.05929)
+- **[确定性矩阵乘法检验](matrix-product-verification/README.md)**：给定实矩阵，检验其乘积是否正确，给出确定性算法。[预印本](https://arxiv.org/abs/2611.34814)
+- **[数字自动机与布尔电路限制的素数计数](prime-digit-counting/README.md)**：统计数位满足某种约束的素数个数，例如十进制写法中不含数字 7 的素数。设 \(b=\log N\)，约束由有 \(S\) 个状态的显式 DFA 给出。当 \(\log S=o(b)\) 时，扣除读取描述的成本，可以在 \(N^{o(1)}\) 时间内确定性地精确统计被接受的素数。
+- **[大光滑模数下的素数乘积与最小公倍数](prime-products/README.md)**：当模数 \(M\) 的位长为 \(O(\log N)\)、最大素因子为 \(N^{o(1)}\) 时，可以确定性地在 \(N^{o(1)}\) 时间内算出素数乘积、LCM 及单位部分对 \(M\) 的模值，不需要提供模数的分解。
+- **[光滑数的精确计数](smooth-counting/README.md)**：\(\Psi(N,y)\) 表示不超过 \(N\)、且所有素因子都不超过 \(y\) 的正整数个数。对任意 \(y\)，可以确定性地在 \(N^{1/2+o(1)}\) 时间内精确计算 \(\Psi(N,y)\)；\(y\) 较小或较大时有更强的参数界。
+- **[乘法表的不同数值计数](multiplication-table-counting/README.md)**：\(n\times n\) 乘法表中不同的数值个数记为 \(M(n)=|\{ij:1\le i,j\le n\}|\)。计算全部 \(M(1),\ldots,M(n)\) 的时间为确定性 \(O(n^2\exp(-\sqrt{\ln n}\ln\ln n/100))\)，空间为 \(n^{1+o(1)}\) 字。
+- **[多重狄利克雷卷积的亚多项式求和](dirichlet-powers/README.md)**：在固定模数下，对 \(k\) 重狄利克雷卷积（包括广义约数函数）求和，时间为 \(2^{O(\log N/\sqrt{\log\log N})}+\operatorname{poly}(\log k,\log N)\)；另有统一的增长参数界。
+- **[快速多项式和集合幂级数运算](fast-polynomial-and-set-series/README.md)**：确定性统一实际算法，时间为 \(O(n\log^{1/2+\varepsilon}n)\)，空间为线性。专题中区分了已知的电路界与程序构造。
+- **[真正实时的在线卷积](realtime-online-convolution/README.md)**：每读入一个输入，就要立即输出下一个卷积系数。在小素域 \(p\le\operatorname{poly}(\log n)\) 的 word-RAM 上，每步时间为确定性最坏 \(O((1+\log p)\exp(O(\sqrt{\log\log n})))\)，空间为线性。
 
 [返回首页](../README.md)

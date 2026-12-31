@@ -1,23 +1,22 @@
 # 图论算法
 
-这里主要研究动态图上的最小割和极大匹配，以及有向图上的最宽路、树形图和故障可达性。
+本目录主要研究两类问题。第一类是动态图：边不断插入、删除，希望每次修改后不必从头计算，就能维护全局最小割、极大匹配等答案。第二类是有向图上的经典问题，如最宽路、树形图和故障下的可达性。每条结果都注明了模型和限制。
 
-| 主题 | 主要结果及限制 | 入口 |
-| --- | --- | --- |
-| 全动态全局最小割 | 确定性最坏 \(n^{2/3+o(1)}\) 更新、常数割值查询；另有密度敏感界。 | [dynamic-global-mincut](dynamic-global-mincut/README.md) |
-| 全动态极大匹配 | 确定性根号级最坏隐式维护、\(\widetilde O(n^{3/4})\) 显式维护，均有密度敏感改进。 | [dynamic-maximal-matching](dynamic-maximal-matching/README.md) |
-| 有向树形图 Gray Code | 单父边变化的枚举构造；线性总输出时间仍单列为候选，Lean 形式化范围见项目说明。 | [directed-arborescence](directed-arborescence/README.md) |
-| 单源最宽路径 SSBP | 任意实权比较模型；随机期望与确定性偏置方案见完整论文和加权序列证明，均与完整工程实现区分。 | [directed-ssbp](directed-ssbp/README.md) |
-| 固定点对故障 oracle | 固定故障数 k 的线性预处理、线性空间、常数查询；最小割扩展另要求固定原单位容量最小割值。 | [fixed-pair-fault-oracles](fixed-pair-fault-oracles/README.md) |
-| 最小费用有向树形图 | 任意实数权结构化算法、word-RAM 受限整数界、根敏感性；新增局部动态算法。 | [minimum-cost-arborescence](minimum-cost-arborescence/README.md) |
-| 广义最短推导 | 严格因果 AND–OR 超图的确定性次排序时间；弱因果需额外近似/有理表达式条件。 | [generalized-shortest-derivations](generalized-shortest-derivations/README.md) |
-| 稀疏图树宽与路径宽 | 每边树宽下界 \(321/3500\)，路径宽下界 \(0.100055\)，共同上界 \(0.125893425504\)（均为渐近系数）；极值常数未闭合。 | [extremal-width](extremal-width/README.md) |
+## 专题
 
-| 动态区间图与一维集合覆盖 | 确定性摊还 \(O(\log^6 n)\) 更新、最坏 \(O(\log^3 n)\) 距离查询；任意闭区间插删，包括包含与重复。 | [dynamic-interval-graphs](dynamic-interval-graphs/README.md) |
-| 线性空间精确四元环计数 | 无向简单图，确定性 \(O(n+m^{579/400+\varepsilon})\) 时间，\(O(n+m)\) 字空间；输出总数及每条边所处的四元环数。 | [all-edge-four-cycle-counting](all-edge-four-cycle-counting/README.md) |
+- **[全动态全局最小割](dynamic-global-mincut/README.md)**：更新为确定性最坏 \(n^{2/3+o(1)}\)，割值查询为常数时间；另有随图密度变化的界。
+- **[全动态极大匹配](dynamic-maximal-matching/README.md)**：隐式维护为确定性根号级最坏时间，显式维护为 \(\widetilde O(n^{3/4})\)。两者都有随图密度变化的改进。
+- **[有向树形图 Gray Code](directed-arborescence/README.md)**：把有向图的全部根树形图排成一个序列，相邻两棵只有一条父边不同。线性总输出时间的方案目前单独列出，尚未作为已确立的结果。Lean 形式化覆盖的范围见专题说明。
+- **[单源最宽路径 SSBP](directed-ssbp/README.md)**：从一个源点出发，求到各点的路径，使路径上的最小边权尽量大。边权为任意实数，只允许比较。随机期望算法和确定性偏置方案见完整论文和带权序列证明；两者都与完整的工程实现分开说明。
+- **[固定点对故障 oracle](fixed-pair-fault-oracles/README.md)**：对一对固定的点，询问若干条边失效后它们是否仍然可达。故障数 k 固定时，预处理为线性时间，空间为线性，查询为常数时间。最小割方向的扩展还要求原图的单位容量最小割值固定。
+- **[最小费用有向树形图](minimum-cost-arborescence/README.md)**：包括任意实数权下的结构化算法、word-RAM 上受限整数权的界，以及根敏感性；新增了局部动态算法。
+- **[广义最短推导](generalized-shortest-derivations/README.md)**：在严格因果的 AND–OR 超图上，给出确定性次排序时间算法。弱因果情形需要额外的近似条件或有理表达式条件。
+- **[稀疏图树宽与路径宽](extremal-width/README.md)**：研究稀疏图的树宽与路径宽关于边数的渐近系数。每边树宽下界为 \(321/3500\)，路径宽下界为 \(0.100055\)，两者的共同上界为 \(0.125893425504\)（均为渐近系数）。极值常数尚未确定。
+- **[动态区间图与一维集合覆盖](dynamic-interval-graphs/README.md)**：可以任意插入、删除闭区间，包括互相包含和重复的区间。更新为确定性摊还 \(O(\log^6 n)\)，距离查询为最坏 \(O(\log^3 n)\)。动态最小支配集和精确一维集合覆盖也能用多对数时间维护，最优值查询是常数时间。
+- **[线性空间精确四元环计数](all-edge-four-cycle-counting/README.md)**：在无向简单图上，确定性 \(O(n+m^{579/400+\varepsilon})\) 时间，\(O(n+m)\) 字空间。输出四元环总数，以及每条边所在的四元环数。
 
 ## 交叉主题
 
-- [Monge 矩阵与隐式图算法](../combinatorial-optimization/monge-matrices/README.md)：共享的对齐 Monge、anti-Monge、树路径核、动态树形图及稀疏核转移证明集中在矩阵主目录，避免同一证明在图论目录再复制。
-- [多资源优化](../multi-resource-optimization/README.md) 与 [MinNorm Path 历史入口](../minnorm-path/README.md)：保留原有目录与链接。
-- [最小平均环](../minimum-mean-cycle/README.md)：保留原专题；Monge 特例在矩阵主目录。
+- [Monge 矩阵与隐式图算法](../combinatorial-optimization/monge-matrices/README.md)：对齐 Monge、anti-Monge、树路径核、动态树形图及稀疏核转移的共用证明，集中放在矩阵目录下，不在图论目录重复。
+- [多资源优化](../multi-resource-optimization/README.md) 与 [MinNorm Path 历史入口](../minnorm-path/README.md)：原有目录与链接保持不变。
+- [最小平均环](../minimum-mean-cycle/README.md)：原专题保留；Monge 特例放在矩阵目录。
