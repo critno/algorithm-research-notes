@@ -18,7 +18,7 @@
   - 更新：任意单字符插入、删除、替换，可以在确定性摊还 \(O(\log^5 N\,\mathrm{polyloglog}\,N)\) 时间内维护双侧扩展统计及 CDAWG 弧数。块复制、剪切、删除、插入和区间赋值为 \(O(\log^6 N\,\mathrm{polyloglog}\,N)\)。
   - 查询：全局统计查询为 \(O(1)\)。对给定的显式内部模式，出现与证人查询为 \(O(\log^2 N\,\mathrm{polyloglog}\,N)\)；SAM 投影、转移以及 CDAWG 压缩弧导航为 \(O(\log^3 N\,\mathrm{polyloglog}\,N)\)。
   - 限制：这是**隐式**的导航和统计，不维护全部显式自动机弧，也不维护任意的 colex 顺序。完整的研究证明依赖同目录下的底层引理，不是独立第三方审查的结论。
-- **确定性动态最长公共子串**（[专题](dynamic-longest-common-substring/README.md)）：两个串都可以进行单字符插入、删除和修改。更新为确定性摊还 O((1+log* N)log⁷ N)，精确长度查询为 O(1)，空间近线性。这一结果去掉了 CGP 2026 修订版中的随机化。
+- **确定性动态最长公共子串**（[专题](dynamic-longest-common-substring/README.md)）：两个串都可以单字符插入、删除和修改。确定性摊还更新 \(O((1+\log^*N)^2\log^5 N)\)，长度查询 \(O(1)\)，近线性空间。相较 CGP 2026 修订版，去除随机化并减少两个对数因子。
 - **动态区间后缀数组**（[专题](dynamic-range-suffix-array/README.md)）：支持对后缀做排名和选择，后缀的起点可以限定在某个范围内，也可以限定在一个真正的子串之内。更新和查询都是确定性最坏多对数时间。普通 ISA 的直接计数改进到 log^(3+o(1))。
 - **动态 Lyndon 分解**（[专题](dynamic-lyndon-factorization/README.md)）：如果一个串严格小于它的所有真后缀，就称它为 Lyndon 串。任何串都能唯一地分解成一列非增的 Lyndon 串，例如 `banana` = `b`·`an`·`an`·`a`。在固定容量模型下，更新及相应的内部查询为确定性最坏 \(\log^{2+o(1)} N\)。精确计数、最长因子等不同接口各有约束，见原稿。
 - **动态不同子串总数**（[专题](dynamic-distinct-substrings/README.md)）：单字符修改为确定性摊还 \(O(\log^5 N\,\mathrm{polyloglog}\,N)\)，块操作为 \(O(\log^6 N\,\mathrm{polyloglog}\,N)\)，总数查询为 \(O(1)\)。另有使用文法/LZ 压缩空间的版本。完整的长度谱和频率谱见[动态字符串谱](../dynamic-substring-profiles/README.md)。
