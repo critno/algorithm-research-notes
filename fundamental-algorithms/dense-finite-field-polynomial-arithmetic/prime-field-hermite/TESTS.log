@@ -1,0 +1,6 @@
+L-power coordinate round trips: 90
+complete Hermite evaluation/interpolation: 90
+variable Hermite complement interpolation: 52
+root products incl high multiplicities and degree q²: 100
+n>q² binary layers: 20
+PASS: exact small-instance Hermite and root-product identities; no asymptotic timing

@@ -10,6 +10,8 @@
 
 ### 2026 年 12 月 31 日
 
+- **[素域根积与 Hermite 插值](fundamental-algorithms/dense-finite-field-polynomial-arithmetic/prime-field-hermite/README.md)**：任意重根的素域根积为 \(O((n+q)\sqrt{\log(n+q)})\) word-RAM 时间，\(q=O(n)\) 时为严格半对数；全域长度 \(h\le q\) 的 Hermite 正逆变换为 \(O(qh\sqrt{\log(qh)})\)。不含任意扩域。
+
 - **[多项式乘法的严格半对数界](fundamental-algorithms/fast-polynomial-and-set-series/strict-half-log/README.md)**：在特征零或特征大于某个固定多对数阈值的域上，统一确定性 \(O(n\sqrt{\log n})\) 域运算与索引操作；对给定字大小整数模数 \(c\le n^D\)，通过辅助素域和 CRT 得同样的 word-RAM 时间。沿用 Alman 的新变换，补充了特征移植和统一执行证明；任意小特征域、线性空间仍未解决。
 
 - **[动态四顶点诱导子图计数](graphs/dynamic-four-vertex-induced-counting/README.md)**：一般无向图同时维护全部 11 类四顶点诱导子图数量，确定性最坏 \(\widetilde O(m^{0.940})\) 更新、常数查询；其中非诱导菱形的经典摊还 \(2/3\) 指数也落实到了最坏更新时间。
