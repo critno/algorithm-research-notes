@@ -1,5 +1,7 @@
 # 更快的实数权最小代价树形图
 
+[详细中文导读：例子、关键想法与复杂度](GUIDE-cn.md)
+
 [公开论文（Hexagon v1）](https://hexagonmath.org/2612.11904v1) · [论文源码](hexagon-v1/main.tex)
 
 ## 问题
