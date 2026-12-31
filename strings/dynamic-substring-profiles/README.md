@@ -1,11 +1,61 @@
 # 动态不同子串长度谱与出现次数谱
 
-令 \(d_{k,\ge q}(T)\) 为当前文本中出现至少 \(q\) 次的不同长度 \(k\) 子串个数（允许重叠），\(d_k=d_{k,\ge1}\)，\(\delta=\max_k d_k/k\)。
+## 问题
 
-- **完整长度谱**：确定性最坏 \(\widetilde O(\sqrt{n+1})\) 单字符插删替、循环移位及任意长剪切插入更新；\(\widetilde O(n)\) 预处理/空间，polylog 单个 \(d_k\) 与精确 \(\delta\) 查询。固定母串的一次长复制查询有同样软平方根界；不声称任意重复动态复制。
-- **频率约束谱**：对固定 \(q\)，确定性最坏 \(\widetilde O(q\sqrt{n+1})\) 更新，polylog \(d_{k,\ge q}\) 查询，\(\widetilde O(n+1)\) 空间；可维护精确 \(\max_k d_{k,\ge q}/k\) 及至少出现 \(q\) 次的不同子串总数。通过阈值 \(q+1\) 得恰好 \(q\) 次的计数。同时维护 \(q\le Q\) 时，更新 \(\widetilde O(Q^2\sqrt n)\)、空间 \(\widetilde O(Qn)\)。这一结论不覆盖长复制操作。
-- 对虚拟片段/幂片段串，长度谱可以由其 BWT run 参数隐式表示，软 \(O(s(r+1))\) 时间，见 [虚拟片段索引](../virtual-fragment-index/README.md)。
+维护一个会被编辑的文本 \(T\)，随时查询：对给定的长度 \(k\)，文本中有多少个不同的长度为 \(k\) 的子串？还可以加上频率条件，只统计出现足够多次的子串。
 
-[长度谱完整证明](DYNAMIC-SUBSTRING-LENGTH-PROFILE.md)；[出现次数阈值完整证明](DYNAMIC-FREQUENCY-CONSTRAINED-LENGTH-PROFILE.md)。底层端点覆盖及动态接口参见 [Suffixient 研究](../../others/suffixient-sets/README.md)。
+记号如下：
 
-这里新增的是精确的任意长度谱及频率谱，不是更快的不同子串总数：后者已有 [polylog 更新](../dynamic-classical-strings/dynamic-distinct-substrings/README.md)。静态 irreducible-PLCP 压缩长度谱的先前结果也在主证明中归功。
+- \(d_{k,\ge q}(T)\)：当前文本中出现至少 \(q\) 次的不同长度 \(k\) 子串个数，出现允许重叠；
+- \(d_k=d_{k,\ge1}\)；
+- \(\delta=\max_k d_k/k\)。
+
+把所有 \(d_k\) 排在一起，就是长度谱；把所有 \(d_{k,\ge q}\) 排在一起，就是出现次数谱。
+
+### 例子
+
+取 \(T=\) `abab`：
+
+- \(d_1=2\)（`a`、`b`），\(d_2=2\)（`ab`、`ba`），\(d_3=2\)，\(d_4=1\)；
+- \(\delta=\max(2,1,2/3,1/4)=2\)；
+- `ab` 出现两次，`ba` 只出现一次，所以 \(d_{2,\ge2}=1\)。
+
+## 为什么值得研究
+
+一次编辑会同时影响许多长度上的计数。只维护不同子串的总数，已经有很快的算法（见下文「归属」）；但要精确回答任意一个长度 \(k\) 上的计数，或者精确维护 \(\delta\) 这样依赖整个谱的量，需要更多信息。
+
+## 结果
+
+### 完整长度谱
+
+- **更新：** 确定性、最坏 \(\widetilde O(\sqrt{n+1})\)，支持单字符插入、删除、替换，循环移位，以及任意长的剪切插入。
+- **预处理与空间：** \(\widetilde O(n)\)。
+- **查询：** 单个 \(d_k\) 和精确的 \(\delta\)，都用 polylog 时间。
+- **长复制：** 对固定母串的一次长复制查询，也有同样的软平方根界。这里不声称支持任意重复的动态复制。
+
+详见[长度谱完整证明](DYNAMIC-SUBSTRING-LENGTH-PROFILE.md)。
+
+### 频率约束谱
+
+对固定的 \(q\)：
+
+- **更新：** 确定性、最坏 \(\widetilde O(q\sqrt{n+1})\)。
+- **查询：** \(d_{k,\ge q}\) 用 polylog 时间。
+- **空间：** \(\widetilde O(n+1)\)。
+- 还可以维护精确的 \(\max_k d_{k,\ge q}/k\)，以及出现至少 \(q\) 次的不同子串总数。
+- 再用阈值 \(q+1\) 做一次，相减就得到恰好出现 \(q\) 次的计数。
+- 若同时维护所有 \(q\le Q\)，更新为 \(\widetilde O(Q^2\sqrt n)\)，空间为 \(\widetilde O(Qn)\)。
+
+这一结论不覆盖长复制操作。
+
+详见[出现次数阈值完整证明](DYNAMIC-FREQUENCY-CONSTRAINED-LENGTH-PROFILE.md)。
+
+### 虚拟片段串
+
+对虚拟片段串或幂片段串，长度谱可以由它们的 BWT run 参数隐式表示，用时软 \(O(s(r+1))\)。详见[虚拟片段索引](../virtual-fragment-index/README.md)。
+
+## 归属
+
+- 本页新增的是精确的任意长度谱和频率谱，而不是更快的不同子串总数。后者已有 [polylog 更新](../dynamic-classical-strings/dynamic-distinct-substrings/README.md)的结果。
+- 静态情形下基于 irreducible-PLCP 的压缩长度谱已有先前结果，主证明中注明了出处。
+- 底层的端点覆盖与动态接口，参见 [Suffixient 研究](../../others/suffixient-sets/README.md)。
