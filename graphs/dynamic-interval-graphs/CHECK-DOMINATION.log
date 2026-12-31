@@ -1,0 +1,27 @@
+binary carry 400
+bridge rows 57918
+brute domination 4281
+clear 2978
+cross seam subspan 1535
+dirty runs 2943
+explicit interval witnesses 70528
+fresh calls 22157
+history epochs 2570
+large cover edits 6
+latent intervals 540
+left wrap 1
+lifetime records 65924
+online edit 440
+paint 18975
+real inserted leaf boundaries 262
+real regional rebuilds 55
+rebuilt leaf volume 367
+record checks 203483
+retained parent rows 162
+root noninitial states 17124
+root values 4281
+seam rows 96214
+shared bridge 13256
+small partition 2561
+witness checks 132458
+PASS

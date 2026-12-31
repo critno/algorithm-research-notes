@@ -1,0 +1,3 @@
+HULL TANGENTS 40000 random PASS
+EXHAUSTIVE 873 texts 94563 frequency cases PASS
+DYNAMIC 5400 edits 64776 frequency cases PASS

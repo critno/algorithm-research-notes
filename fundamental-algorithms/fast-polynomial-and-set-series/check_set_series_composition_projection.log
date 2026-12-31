@@ -1,0 +1,3 @@
+Forward derivative recursion, exact reverse, constant shifts, long outer polynomial/power streams, and Frobenius reduction: 147 cases PASS
+Fixed subset-convolution transpose via two complements: 40 direct dot-product tests PASS
+Fixed bivariate outer polynomial + full moment-box projection: 16 exact cases PASS

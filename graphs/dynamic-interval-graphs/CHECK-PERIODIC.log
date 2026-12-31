@@ -1,0 +1,27 @@
+binary carry 384
+bridge rows 248916
+brute graph domination 14932
+center membership 39228
+clear 13783
+cross seam subspan 10461
+dirty runs 14120
+explicit interval witnesses 495077
+fresh calls 159265
+history epochs 13008
+left wrap 6
+lifetime records 190737
+online edit 420
+paint 145364
+real inserted leaf boundaries 268
+real regional rebuilds 49
+rebuilt leaf volume 285
+record checks 343334
+retained parent rows 429
+root noninitial states 79648
+root values 19912
+seam rows 150711
+shared bridge 45289
+small partition 12996
+tested periods 4
+witness checks 870157
+PASS

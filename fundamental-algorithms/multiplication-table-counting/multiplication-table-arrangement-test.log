@@ -1,0 +1,4 @@
+table cases 574 smooth cofactors 14905 nonempty recursion boxes 340581 child attempts 1680879 disjoint leaves 43895
+accepted third-branch products 25573 repeated prime across cut 14078 repeated prime inside tuple 15546 literal-index queries 98847
+additional exact dyadic-key random box tests 1200 build records 59806
+PASS: all full multiplication sets, unique tuples, divisor labels, accepted leaf sets and deterministic index counts.

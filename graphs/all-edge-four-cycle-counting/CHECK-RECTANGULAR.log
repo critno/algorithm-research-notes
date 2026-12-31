@@ -1,0 +1,6 @@
+band [179/800,9/40] p=13/20: product=46277/32000, wedge=1713569/1184000, margins=43/32000,271/1184000
+band [9/40,117/500] p=16/25: product=118517/81920, wedge=1412345929/976896000, margins=311/409600,1711031/976896000
+band [117/500,1/4] p=3/5: product=111029/76800, wedge=251255461/177024000, margins=139/76800,4986779/177024000
+band [1/4,29/100] p=221/400: product=461/320, wedge=2253/1600, margins=11/1600,63/1600
+high tile 36/25 all-high tile 513/400 group scan 421/400 target 579/400
+actual rectangular rank forward/reverse contractions 91 gradient entries 2093 all pass

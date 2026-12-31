@@ -1,9 +1,14 @@
-# 全动态一般区间图精确距离
+# 动态区间图与一维集合覆盖
 
-维护一组任意实端点闭区间，在线插入、删除，查询任意两个存活区间在交图中的无权最短路长度（不连通返回无穷）。允许包含、端点相同、零长度区间；不要求 proper interval 或 unit interval。
+三项均近线性多对数空间。新的固定分界、历史桥表和时间批次维护技术依次从单相贪心推广到交替贪心。历史版本：[旧距离证明](DYNAMIC-INTERVAL-DISTANCE.md)，[之前的复杂度改进](FASTER-OVERLAY-AND-AUDIT.md)。
 
-当前改进证明给出确定性摊还 \(O(\log^7 N\log\log N)\) 更新、最坏 \(O(\log^3 N\log\log N)\) 查询，近线性多对数初始化和空间，其中 \(N\) 为最大同时存活区间数。此前 [Bai 等，ISAAC 2026](https://doi.org/10.4230/LIPIcs.ISAAC.2026.8) 的一般图在线界是 \(O(n^{1/3}\log n)\)。
+| 问题 | 主要结果 | 证明与参考测试 |
+| --- | --- | --- |
+| 任意区间图精确距离 | 确定性摊还 \(O(\log^6 n)\) 更新、最坏 \(O(\log^3 n)\) 距离查询；任意闭区间插删，包括包含与重复。 | [证明](Fixed-Fence-Interval-Oracle-reviewed.md) · [测试](check_fixed_fence.py) · [日志](CHECK-FIXED-FENCE.log) |
+| 精确最小支配集 | 摊还 \(O(\log^6 n)\) 更新、常数最优基数查询；支持任意区间图。 | [证明](Domination-bridge-proof.md) · [测试](check_domination.py) · [日志](CHECK-DOMINATION.log) |
+| 动态一维集合覆盖 | 点和供给闭区间任意插删，摊还 \(O(\log^6 n)\) 更新，\(O(1)\) 可行性和最优值、\(O(\log^3 n)\) 成员询问、\(O((k+1)\log n)\) 输出最优解；相比 [SODA 2022 的近似算法](https://arxiv.org/abs/2111.01196) 去掉近似。 | [证明](Marked-Pivot-Set-Cover.md) · [测试](check_set_cover.py) · [日志](CHECK-SET-COVER.log) |
+| 周期单调贪心与距离支配集 | 固定半径 \(r\) 的距离支配集，确定性摊还 \(O(r^4\log^6 n)\) 更新；支持指定需求点。连通支配集另有摊还 \(O(\log^6 n)\) 更新。 | [证明](Periodic-Marked-Greedy.md) · [测试](check_periodic.py) · [日志](CHECK-PERIODIC.log) |
 
-核心将最远右端的贪心覆盖看成两个端点的转移，只需储存左兄弟节点中真实右端点组成的定义域；任意输入经过至多两次显式贪心后进入这一小域。每次删除中变化的旧出口只有常数类，通过单调周期提升与时间版本共享处理；跨空间节点的出口集合按无重复的稀疏投影合并，避免更新大量距离树父亲。
+研究日期：2026 年 12 月 31 日。数学研究稿；参考代码仅验证构造和答案，不是已实现的快速数据结构或同行评审证明。
 
-[五分钟中文导引](README-cn.md) · [完整英文证明稿](DYNAMIC-INTERVAL-DISTANCE.md) · [最新复杂度改进证明](FASTER-OVERLAY-AND-AUDIT.md) · [有限小图验证](check.py) · [新转移聚合测试](check_overlay.py)。独立复验 20,000 次任意转移、7,288 次擦除、2,500 次时间覆盖比较、178,527 个 BFS 点对均通过。测试检验局部机制与答案，不是完整高效动态实现。
+[返回分类](../README.md)

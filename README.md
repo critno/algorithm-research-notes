@@ -4,6 +4,18 @@
 
 ## 主要进展
 
+### 2026 年 12 月 31 日
+
+- **[动态一维集合覆盖与区间图算法](graphs/dynamic-interval-graphs/README.md)**：从动态区间图精确距离出发，建立周期单调贪心的动态维护方法。任意点和闭区间插删的精确集合覆盖，确定性摊还 \(O(\log^6 n)\) 更新、\(O(1)\) 最优值、\(O(\log^3 n)\) 最优解成员询问；此前相同查询模型的 [SODA 2022 算法](https://arxiv.org/abs/2111.01196) 需 \((1+\varepsilon)\) 近似。动态区间图距离、最小支配集及固定半径距离支配集也是这一结构的应用。
+- **[完全动态最短覆盖串](strings/dynamic-shortest-cover/README.md)**：任意单字符插删改，最坏 \(\widetilde O(K)\) 更新，任意长 \(m\) 的当前子串 \(\widetilde O(1+m/K)\) 查询；还可压缩表示全部覆盖长度。
+- **[动态最短低频子串](strings/dynamic-rare-substrings/README.md)**：任意区间和询问时指定的频率阈值，多对数点编辑、确定性最坏 \(\widetilde O(\sqrt n)\) 查询。另有[动态不同回文串与频次、长度统计](strings/dynamic-palindromes/README.md)。
+- **[数字约束下的素数计数](fundamental-algorithms/prime-digit-counting/README.md)**：任意固定进制的显式 DFA，在状态数 \(S\) 满足 \(\log S=o(\log N)\) 时精确计数的核心时间为 \(N^{o(1)}\)；线性规模布尔电路的数位约束也适用。
+- **[大光滑模数的素数乘积与 LCM](fundamental-algorithms/prime-products/README.md)**：模数位长 \(O(\log N)\)、最大素因子 \(N^{o(1)}\) 时，确定性 \(N^{o(1)}\) 求模，包含素数乘积模 \(2^{\Theta(\log N)}\)；无需预先给定模数分解。
+- **[实时在线卷积](fundamental-algorithms/realtime-online-convolution/README.md)**：固定小素域 word-RAM，两个输入均可依赖此前输出；每个系数确定性最坏 \(\log^{o(1)} n\) 时间，线性空间。
+- **[快速子集卷积及集合幂级数](fundamental-algorithms/fast-polynomial-and-set-series/README.md)**：小素域 word-RAM 子集卷积 \(O_\varepsilon(2^k k^\varepsilon)\)，集合幂级数复合及幂投影 \(O_\varepsilon(2^k k^\varepsilon+m)\)。另给出任意域 Taylor shift 的统一实际算法。
+
+以上为研究稿，专题附完整数学证明及精确参考测试；测试不代表完整复杂度实现或同行评审。
+
 ### 2026 年 12 月 30 日
 
 - **[固定正特征的形式幂级数复合](fundamental-algorithms/power-series-composition/README.md)**：任意固定正特征的交换环上，确定性 \(O_{c,\varepsilon}(n\log^{7/6+\varepsilon}n)\) 时间、线性空间的截断复合算法；核心是两级张量编码与快速傅里叶变换。（研究稿）

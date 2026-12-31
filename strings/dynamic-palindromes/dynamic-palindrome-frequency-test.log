@@ -1,0 +1,2 @@
+PASS exhaustive word x threshold 10235
+PASS dynamic edits 8000 max current length 96

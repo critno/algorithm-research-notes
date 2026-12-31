@@ -1,0 +1,2 @@
+checks {'one': 2288, 'independent binomial': 2288, 'tau': 2288, 'sigma': 2288, 'phi': 2288, 'random': 2288} full coefficient positions 310960 interval checks 11440
+All checks passed. No claim of an implementation of the counting engine.

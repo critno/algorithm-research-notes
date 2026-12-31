@@ -1,0 +1,20 @@
+BFS comparisons 29537
+adjacency splits 389
+bridge rows 154530
+changed seams 313
+clear spans 9591
+component merges 9459
+count splits 1122
+dirty runs 1791
+fresh visits 15928
+gap queries 90004
+mixed counts 30948
+online edits 6660
+paint spans 4826
+regional rebuilds 602
+static splits 2560
+straddled seams 187645
+target queries 200005
+witness calls 760474
+wrapped arcs 3833
+PASS

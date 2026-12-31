@@ -1,0 +1,24 @@
+tail-only full histogram cases 309
+complete multi-largest whole histogram cases 263
+literal rational-index queries 22703
+nonempty constant updates 21463
+nonempty linear updates 51702
+observed-key increments 1862
+ratio boxes 192051
+ratio leaves 8832
+ratio split attempts 420753
+row-point sweep visits 14798
+scan lazy boxes 2799
+short accepted 1381
+small accepted 4946
+small cofactors 3528
+small cross repeated 2719
+tail accepted 151594
+tail boundary square 7893
+tail cofactors 88981
+tail equality breakpoint 8443
+tail repeated 18039
+winning complement 2528
+winning tie opportunities 4946
+literal rational indices built 10 build records 59355
+PASS: all minimal table sizes by product, complete histograms, exact ratio labels, winning factors and lazy observed-key transpose.

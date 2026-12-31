@@ -13,10 +13,11 @@
 | 广义最短推导 | 严格因果 AND–OR 超图的确定性次排序时间；弱因果需额外近似/有理表达式条件。 | [generalized-shortest-derivations](generalized-shortest-derivations/README.md) |
 | 稀疏图树宽与路径宽 | 每边树宽下界 \(321/3500\)，路径宽下界 \(0.100055\)，共同上界 \(0.125893425504\)（均为渐近系数）；极值常数未闭合。 | [extremal-width](extremal-width/README.md) |
 
+| 动态区间图与一维集合覆盖 | 确定性摊还 \(O(\log^6 n)\) 更新、最坏 \(O(\log^3 n)\) 距离查询；任意闭区间插删，包括包含与重复。 | [dynamic-interval-graphs](dynamic-interval-graphs/README.md) |
+| 线性空间精确四元环计数 | 无向简单图，确定性 \(O(n+m^{579/400+\varepsilon})\) 时间，\(O(n+m)\) 字空间；输出总数及每条边所处的四元环数。 | [all-edge-four-cycle-counting](all-edge-four-cycle-counting/README.md) |
+
 ## 交叉主题
 
 - [Monge 矩阵与隐式图算法](../combinatorial-optimization/monge-matrices/README.md)：共享的对齐 Monge、anti-Monge、树路径核、动态树形图及稀疏核转移证明集中在矩阵主目录，避免同一证明在图论目录再复制。
 - [多资源优化](../multi-resource-optimization/README.md) 与 [MinNorm Path 历史入口](../minnorm-path/README.md)：保留原有目录与链接。
 - [最小平均环](../minimum-mean-cycle/README.md)：保留原专题；Monge 特例在矩阵主目录。
-
-- [全动态一般区间图精确距离](dynamic-interval-graphs/README.md)：确定性多对数更新与任意点对查询。

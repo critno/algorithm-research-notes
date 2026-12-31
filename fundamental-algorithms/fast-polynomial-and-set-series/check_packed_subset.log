@@ -1,0 +1,8 @@
+d=6, b=3, W=12, allowed=22, exact initial potential=2858739/48828125, max deletions=6 < 7
+d=8, b=4, W=12, allowed=37, exact initial potential=23768974287/144627327488, max deletions=6 < 7
+d=7, b=3, W=10, allowed=29, exact initial potential=128469/5764801, max deletions=5 < 6
+All deterministic conditional-expectation family and batched repair identity tests passed.
+p=101, N=2048, lanes=4, slices=32, W=12, repair=True: packed rank + exact reverse transpose + complete subset result PASS
+p=2, N=128, lanes=4, slices=8, W=3, repair=False: packed rank + exact reverse transpose + complete subset result PASS
+p=3, N=128, lanes=8, slices=8, W=3, repair=False: packed rank + exact reverse transpose + complete subset result PASS
+p=7, N=256, lanes=4, slices=8, W=3, repair=False: packed rank + exact reverse transpose + complete subset result PASS

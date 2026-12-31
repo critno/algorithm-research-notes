@@ -1,0 +1,16 @@
+PASS: all finite mechanism checks, exact integer arithmetic
+crt_cases: 68
+full_primorial_cases: 847
+independent_newton_cases: 498
+integer_roots: 1,173
+lcm_cases: 307
+newton_steps: 46,892
+nondefault_k_cases: 64
+nonempty_bins: 14,256
+nonunit_divisions: 6,342
+one_bin_d_zero: 77
+primes_represented: 29,949
+primorial_unit_cases: 2,186
+unique_mul_divmod_steps: 432,018
+weighted_moments: 46,892
+zero_t_members: 11,491

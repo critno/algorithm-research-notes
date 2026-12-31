@@ -1,0 +1,14 @@
+OK (2, 2, 2) prime 2 char 3
+OK (4, 2, 2) prime 2 char 3
+OK (8, 2) prime 2 char 3
+OK (4, 4) prime 2 char 5
+OK (4, 4, 2) prime 2 char 7
+OK (9, 3) prime 3 char 2
+OK (9, 3) prime 3 char 7
+OK (3, 3, 3) prime 3 char 2
+OK (9, 3, 3) prime 3 char 5
+OK (5, 5) prime 5 char 2
+OK (5, 5) prime 5 char 11
+OK (4, 8) prime 2 char 3
+All exact CRT / inverse / transpose / pointwise multiplication and full rank-filtered truncation tests passed: 12 cases.
+Weighted conditional sampling DP count: 100 exact exhaustive cases passed.

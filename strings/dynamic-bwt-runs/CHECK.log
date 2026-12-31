@@ -1,0 +1,2 @@
+PASS exhaustive words x thresholds 4608
+PASS edits 10500 {'i': 3859, 'r': 2493, 'c': 2412, 'd': 1736} max textlen 92 max affected identities 79 max hetero groups 23 member insertions 156655 member deletions 154502

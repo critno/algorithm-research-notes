@@ -1,0 +1,5 @@
+radix convolution cases 540 flattened coefficients 7560 valid and perturbed carry tests 1080
+Bezout uniqueness cases 3486 integer quotient cases 4141
+DFA limb/block cases 20720 boundary-state edges 46867 prime filter checks 4764
+bounded-degree circuit graphs 64 all fixed input assignments 2752 wire records 2413 reversible prime pair checks 1462
+PASS: exact general-radix convolution/carry, unique arithmetic witnesses, DFA digit order and circuit-wire extension.

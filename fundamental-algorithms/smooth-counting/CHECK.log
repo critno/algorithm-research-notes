@@ -1,0 +1,4 @@
+canonical cases 17000 records enumerated 1975962 checked splits with repeated boundary prime 80618
+log-bucket cases 399 bucket entries 16837 overcounted integers removed 9972 segment integers factored 801317
+inclusion-exclusion cases 1403 nonzero order checks 3503
+PASS: exact combinatorial counts/thresholds/finite-field coefficients/CRT/segmented repairs.

@@ -1,0 +1,4 @@
+Adaptive fixed-kernel coefficients 5757; max yielded/declared tick ratio 0.9780
+Fully-online adaptive epoch coefficients 4512; actually completed rectangle jobs 20946; exact/no deadline violations
+Packed extension block identities 150
+ALL PASS; finite scheduler/algebra regression only, fast arithmetic complexity proved separately.

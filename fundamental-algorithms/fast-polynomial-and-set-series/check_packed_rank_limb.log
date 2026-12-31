@@ -1,0 +1,4 @@
+Complete small lane table: 2 4 1024 entries verified
+Complete small lane table: 3 2 729 entries verified
+Complete small lane table: 5 2 15625 entries verified
+Kronecker exact limb multiplication, worst carry and chunked pack/mod compression: 120 cases PASS

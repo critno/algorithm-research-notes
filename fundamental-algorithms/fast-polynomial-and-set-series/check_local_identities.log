@@ -1,0 +1,4 @@
+Taylor mixed-radix coefficient transform: 1701 tests passed
+Two-level boundary inverse embedding: 105 random exact invertible cases passed, all boundary RHS
+Characteristic-zero rationals and growing positive characteristic factorial cases: 89 tests passed
+Nonunit shear decomposition: 49 odd-characteristic and 16 char-two reducible cases passed
