@@ -1,0 +1,556 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{xcolor,hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black}
+\title{Breaking the Quadratic Barrier for Strongly Polynomial Minimum-Cost Flow with Real Data}
+\author{Xiangle Chen\\Tsinghua University\\
+\href{mailto:chenxiangle25@mails.tsinghua.edu.cn}{chenxiangle25@mails.tsinghua.edu.cn}}
+\date{December 28, 2026}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+\newcommand{\R}{\mathbb R}
+\newcommand{\softO}{\widetilde O}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\OPT}{\operatorname{OPT}}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+We study the exact minimum-cost flow problem on a directed graph with \(n\) vertices and \(m\) arcs whose capacities, lower bounds, costs, and vertex balances are arbitrary real numbers. In the ordered-field model of computation, the central question is whether a deterministic strongly polynomial algorithm can run below the quadratic scale in the total input dimension. We present a two-sided certificate framework that reduces the problem to flow subproblems with mixed data and to a hierarchy of local ranking tests. The framework yields a deterministic strongly polynomial algorithm with running time \(O_\varepsilon((n+m)^{34/19+\varepsilon})\) for every fixed \(\varepsilon>0\), using the recent deterministic mixed-data primitives and their extensions described here. The fixed-grid construction first gives an exponent of \(9/5+\varepsilon\); a multilevel trial hierarchy improves it to \(34/19+\varepsilon\). The algorithm returns either an exact optimal feasible flow together with a dual optimality certificate, or a certificate of infeasibility. No assumption is made on the magnitudes of the input numbers or on their separation. Throughout, we keep the inherited primitives separate from the new reductions and state precisely where each enters the analysis.
+\end{abstract}
+
+\section{Introduction}
+
+The minimum-cost flow problem is a classical test case for the distinction between numerical and combinatorial complexity. An instance consists of a directed graph \(G=(V,E)\) with \(n=|V|\) and \(m=|E|\), finite lower and upper bounds \(\ell_e\) and \(u_e\), costs \(c_e\), and net supplies \(b_v\). All of these data may be arbitrary real numbers. Let \(B\) be the incidence matrix whose column for an arc \(e=(v,w)\) is \(\mathbf e_v-\mathbf e_w\). The task is to solve
+\[
+    \min\{c^\top x : Bx=b,\ \ell\le x\le u\}.
+\]
+
+When all numerical data are integers of bounded bit length, cost scaling and capacity scaling are powerful tools. An exact strongly polynomial algorithm for general real data, by contrast, cannot afford to pay for the ratios among positive costs, residual capacities, or dual slacks. The classical algorithm of Orlin~\cite{orlin} is strongly polynomial, but on sparse graphs its standard operation bound is quadratic up to logarithmic factors. Recent almost-linear minimum-cost flow algorithms for bounded integer data~\cite{cklp,detmcf}, including the recent randomized polylogarithmic-overhead algorithm of Wice~\cite{wice}, do not directly yield a strongly polynomial algorithm for the all-real problem. Recent preprints by Song and Yue~\cite{sy} and by Matoya~\cite{matoya} provide new exact primitives for real capacities and for real costs, respectively. Our approach combines these two sides without imposing numerical bounds on the real input as a whole.
+
+The conceptual difficulty is that the primal and dual scales may be entirely unrelated. A merely approximate optimal solution can have a small duality gap and yet fail to identify any arc that must be tight. Instead, we maintain certificates that carry two separate error bounds: one on the primal flow outside a proposed set, and one on the reduced costs inside it. These certificates are organized in a two-dimensional grid. Local subproblems are solved by a combination of exact feasibility computations, optimization with small integer costs, and optimization with small integer capacities. Small errors are tolerated until a local ranking test certifies a strict reduction; in the final certificate, both errors are exactly zero.
+
+All operation counts refer to an ordered field with exact addition, subtraction, multiplication, division, and comparison. Every integer used by the algorithm is constructed and compared within an explicitly bounded range. For rational inputs, as is customary in the definition of strong polynomiality, we additionally require the bit lengths of intermediate rationals to remain polynomial in the encoding length of the input. We write \(N\) for a sufficiently large constant multiple of \(n+m+64\); this convention absorbs the auxiliary vertices and arcs introduced by our constructions. Bounds of the form \(N^\eta\) may be taken with an arbitrarily small fixed \(\eta>0\), with constants that depend on \(\eta\) but not on the input.
+
+\paragraph{Scope.} We rely on two recently posted preprints as algorithmic dependencies. We separate their published specifications, the required mixed-data extensions, and our new all-real reduction. Section~\ref{sec:primitives}, together with the proofs, describes the precise extensions we require and the role each plays. The final exponent remains above one; obtaining an almost-linear strongly polynomial algorithm for the general all-real case is a separate question.
+\begin{theorem}[Main theorem]\label{thm:main}
+Using the mixed-data algorithmic dependencies of Section~\ref{sec:primitives}, exact minimum-cost flow with arbitrary finite real costs, lower and upper bounds, and supplies admits a deterministic strongly polynomial algorithm using \(O_\varepsilon((n+m)^{34/19+\varepsilon})\) arithmetic operations and comparisons for each fixed \(\varepsilon>0\). It returns an optimal primal--dual pair or an infeasibility certificate. On rational input all intermediate bit lengths are polynomial in the input length.
+\end{theorem}
+
+\section{Mixed-data flow primitives}\label{sec:primitives}
+The following interfaces are the only places where the real-data graph optimization engines are used. For each fixed \(\eta>0\), all operation bounds below may be taken to be \(O_\eta(s^{1+\eta})\) on a subproblem of size \(s\), with polylogarithmic overhead for bounded integer prefixes.
+\begin{enumerate}
+\item \emph{Real feasibility.} For arbitrary finite real capacities and balances, return a feasible flow or a violated cut; use the deterministic real maximum-flow algorithm of Song--Yue~\cite{sy}, Theorem 8.1.
+\item \emph{Interface I.} Real capacities and balances, integer costs of size polynomial in the enclosing input size. Return primal and dual optimal solutions, or infeasibility.
+\item \emph{Interface R.} Integer capacities and balances of size polynomial in the enclosing input size, arbitrary real costs. Return primal and dual optimal solutions, or infeasibility.
+\end{enumerate}
+The last two statements are extensions of the published specifications, not quotations of their theorems. Their justifications are given next. When a subproblem has size \(s\) much smaller than \(N\), the integer prefix overhead is polynomial in \(\log N\); the final exponent absorbs it.
+\subsection{Canonical nonnegative transport}
+Shift each lower bound into the balance, so \(0\leq x_e\leq u_e\) with a nonnegative width \(u_e\). For \(e=(v,w)\) replace the variable by two nonnegative variables on arcs into a new private demand vertex \(a_e\), with costs \(c_e,0\) and flows \(x_e,u_e-x_e\). Set the demand at \(a_e\) to \(u_e\), and increase the supply of \(w\) by \(u_e\). Conservation at the private vertex enforces the upper bound. Conservation at original vertices is exactly the original conservation equation after the shift. This is a linear-size transformation, also valid for parallel arcs. Remove fixed and self-loop variables separately. The transformed graph is a transportation graph with finite feasible region and no directed cycle. The original and transformed costs agree up to the constant lower-bound offset.
+
+For a nonnegative transport problem the dual is
+\[
+        \max b^\top p \qquad \text{subject to } B^\top p\leq c .
+\]
+At optimum, write \(r=c-B^\top p\geq 0\). Complementary slackness states \(x_e r_e=0\) for every edge. A compatible nonnegative flow and dual price give an exact optimum. For the original bounded instance, the sign of \(c_e-p_v+p_w\) determines the two nonnegative bound multipliers. Recovering an optimal flow therefore requires only a support certificate and exact feasibility, rather than high numerical precision.
+
+\subsection{Interface I: integer costs and real capacities}
+Start with the support-filtering algorithm of Song--Yue~\cite{sy}, Section 7. Theorem 7.1 there treats a restricted cost alphabet. For integer costs in \([-2N,2N]\), the key strict-slack argument survives with the following constants. Let \(S\) be the union of the supports of all optimal flows and choose an optimal flow positive on \(S\). In the directed residual graph every simple cycle using a forward arc outside \(S\) has strictly positive cost: a zero-cost cycle could be augmented to enlarge the chosen support. Integrality makes that cost at least \(1\). Subtract \(1/N\) from costs of arcs outside \(S\) (taking \(N\) larger than the number of vertices). No residual cycle becomes negative. Shortest-path potentials for this perturbed instance consequently give a comparison slack vector that is zero on \(S\), at least \(1/N\) outside \(S\), and at most \((2N+1)C+2\) for original costs bounded by \(C\). This is an existence proof for the comparison price; the filtering algorithm does not compute it in advance.
+
+Contracting tight support edges integrates original costs along a spanning forest. The reweighted cost bound becomes \((2N+1)C\). In Song--Yue's directional descent, the query accepts signed real costs; the small integer cost guarantee is used for the comparison potential, not to require a three-valued direction. Their initial slack-energy term remains \(O(N^{-1})\) per edge when \(C\leq 2N\) and the published initial scale \(\delta=\widehat N^{-3}\) is used. The guard \(M=\widehat N^2 L_{\mathrm{stop}}\) still charges at least \(M/N=\widehat N L_{\mathrm{stop}}\) when an edge outside \(S\) crosses it. Their contraction, report, and update bounds therefore apply with the same step limit: only an \(O(\log N)\)-bit integer cost changes within a local query. This is the extension of Lemmas 7.3--7.21 and 8.7--8.8 of that paper used here. We recover the primal optimum by one real feasible flow in the surviving common tight support.
+
+For wider bounded integer costs, reveal binary prefixes. Let \(a_j=\lfloor c/2^j\rfloor\), using signed prefixes. Given a primal optimum \(x_j\) and integral price \(p_j\) for the current prefix, discard any edge whose reduced prefix cost is at least \(N\). It cannot carry flow in any optimum of the final cost: decomposing the difference from \(x_j\) into sign-compatible simple residual cycles, a cycle using such an edge has prefix cost at least \(N\); the discarded suffix contributes strictly less than \(N\) after scaling. Removing that cycle from a final optimum would strictly improve it. On the retained graph, the next prefix, reweighted by \(2p_j\), has costs \(2r_j+\mathrm{bit}\in[0,2N-1]\). Thus each of the \(O(\log N)\) prefix levels invokes the small alphabet extension. Rational input bit lengths do not accumulate with the magnitudes of the real capacities.
+
+To recover a dual price for the final cost (including discarded constraints), take the actual residual graph of a primal optimum, which has no negative cycle. Add a zero-cost super-source arc to each vertex, supply one unit per vertex from the super-source, and give every arc capacity at least the number of vertices plus one. The sum of shortest-path distances is a lower bound attained by routing each unit on a simple shortest path. Any optimal transport uses only tight arcs, and its positive support connects the super-source to every demanded vertex. Integrate costs on a search tree of that support. This gives the distance labels and hence an exact residual-feasible dual price, using only the primal interface, without circular invocation of the dual recovery.
+
+\subsection{Interface R: integer capacities and real costs}
+Matoya's binary-isolation method~\cite{matoya} is stated for weighted bipartite matching, for every fixed exponent allowance. The relevant filtration extends to integer transportation after scaling its total supply. We first reduce all integer capacities and net supplies to an incremental problem with width \(O(s)\) per arc. Add artificial arcs via a central vertex of costs larger than \(1+2\sum_e u_e|c_e|\), giving a known integral feasible flow. If a feasible original solution exists, no integer optimum uses an artificial arc; if the final artificial flow is positive, feasibility fails. Let \(u^i,f^i\) be common binary prefixes of capacities and the original augmented feasible flow, and let \(b^i=Bf^i\). Write
+\[
+ u^{i+1}=2u^i+\alpha,\quad f^{i+1}=2f^i+\beta,\qquad
+ \alpha,\beta\in\{0,1\}^{E}.
+\]
+The prefixes remain feasible. If \(x\) is an integer optimum at level \(i\), there is an integer optimum \(y\) at level \(i+1\) with
+\[
+                    \|y-2x\|_\infty\leq 2|E|.
+\]
+Indeed, choose \(y\) minimizing the one-norm distance from \(2x\). In a sign-compatible decomposition of \(y-2x\), paths carry total amount at most \(\|B\beta\|_1/2\le |E|\). Every nonzero cycle must have strictly negative cost, by optimality and the minimum-distance choice. A negative cycle must use a forward direction on an edge saturated in \(2x\) whose capacity has just increased by one; otherwise it was an improving residual direction in the preceding level. Charge each cycle to such an edge. Sign compatibility bounds the total charge to any edge by one. The cycle mass is at most \(|E|\). This proves the bound and allows the exact next optimum to be computed by imposing the displayed box on the increment \(y-2x\).
+
+After the private-vertex conversion, each such incremental problem is integer transportation with total supply at most \(4|E|^2\). Let \(D\) be the least power of two dominating that supply and divide all balances by \(D\). Every optimal extreme point comes from an integer transportation vertex, and hence each of its positive entries is at least \(1/D\). The normalized total supply is at most one. If \(M\) is a power of two dominating a sufficiently large constant multiple of \(s+64\), then \(D\leq M^2\).
+
+Apply Matoya's filtration of Section 4 with its original constants \(K,\delta=1/(16K^2),\tau=\delta/8,\eta_0=\delta/64\). The direction query depends on the balance only through the discrepancy \(g=b-\mathcal B^\top w\) for weights \(w\). For a surviving optimal extreme point \(x^*\), this equals \(\mathcal B^\top(x^*-w)\); this identity is the only change needed to the initial unit-matching gain. Writing \(A(t)=\max(1/4,t)\) and \(a_e=1/A(t_e)\), the existing reporter ensures \(|a_e-w_e|\le \tau w_e\). The two directions of the filter yield \(\|v\|_w\le\eta_0\) and
+\[
+        (a-x^*)^\top v\ge 7\eta_0\delta/8.
+\]
+For the pricing direction, the proof is the same as in the matching case: use the true tight-on-support price as comparison in the weighted absolute residual inequality. The potential
+\[
+ \Phi=\sum_e\left(\log A(t_e)+(t_e-A(t_e))/A(t_e)-x_e^*t_e\right)
+\]
+has initial value at least \(-1\), and each step increases it by at least \(\eta_0\delta/2\). Before a support edge reaches the actual deletion threshold \(M^4\), the contribution of every other term is at most \(7\log_2 M\). If a support edge were deleted, the negative contribution from \(x^*_et_e\) would be at least \(M^4/D\ge M^2\), contradicting the lower bound on \(\Phi\). This protects every optimal extreme point in the same filtration. The dynamic parameters and query counts of Matoya's Theorem 6 are retained. The calculation is not an appeal to the matching theorem with an unsupported balance vector: it is the original filter with the changed discrepancy and support lower bound justified above.
+
+When the surviving costs become a common gradient, any surviving feasible flow is optimal. Run the same filtration with distinct secondary costs \(2^j\) for the edge indices, generated by repeated doubling and having \(O(s)\) bits. No nontrivial simple alternating cycle can have zero secondary cost because its largest index dominates all others. The second surviving support is a forest which admits a feasible flow. Leaf elimination recovers integral flow on unscaled balances, and this is optimal for the original costs. The original real costs do not need rounding. As for I, prices and infeasibility certificates can be recovered by a unit-demand call or a maximum-flow feasibility check.
+
+There are \(O(\log N)\) levels of bounded integers and two filters per level. Matoya's fixed-parameter filter has complexity \(O_{\eta}(s^{1+\eta})\); choosing the parameter sufficiently large absorbs the prefix overhead into the final exponent. The conclusion is for a fixed prescribed exponent allowance, not an assertion of a uniform \(s^{1+o(1)}\) implementation. All use of integer rounding is within a bounded grid.
+
+
+\section{Comparison certificates and local subproblems}
+Fix an optimal primal--dual pair \((x^*,p^*)\) in the canonical form, and put \(r^*=c-B^\top p^*\). The pair is fixed only for the analysis; it is not supplied to the algorithm. A certificate is a triple \((P,X,Y)\), where \(P\subseteq E\) and
+\[
+ x^*_e\le X\quad(e\notin P),\qquad r^*_e\le Y\quad(e\in P).
+ \tag{3.1}
+\]
+A certificate with \(X=Y=0\) identifies a support on which an exact primal and dual solution can be recovered. In a local instance, balances and costs may differ from those of the comparison pair by at most \(d\) in \(\ell_1\) and \(e\) in \(\ell_\infty\), respectively. All the local routines take only the visible instance, these bounds, and a certificate; the comparison pair never appears in their implementation.
+
+\subsection{Restriction and contraction}
+Suppose \(T\subseteq L\) are two certificates with error bounds \(Y_T,X_L\). Remove arcs outside \(L\), and contract the undirected components of \(T\) using a spanning forest. First integrate visible costs along the forest to obtain a potential \(q\); subtract \(B^\top q\) from the costs. The remaining arcs \(U=L\setminus T\) form the local instance. Deleting arcs outside \(L\) changes the comparison balance by at most \(2NX_L\). Along each forest path the comparison potential differs from \(q\) by at most \(N(Y_T+e)\). Within each component choose a representative; replacing the potential on the component by that representative changes the cost of an arc by at most twice this quantity. Consequently a local comparison pair exists with errors
+\[
+             d'=d+2NX_L,\qquad e'=4N(e+Y_T).
+ \tag{3.2}
+\]
+Lift any local certificate \(Q\subseteq U\) by taking \(T\cup Q\). Outside \(L\) and inside \(T\) keep the old bounds, and on the other arcs use the new ones. This elementary operation is the reason the certificates can be arranged in a two-dimensional grid.
+
+\subsection{The local interfaces}
+We state the local subroutines in a form that makes their input, output and cost explicit. The constructive details of the fixed-grid interfaces are given in Appendix~\ref{app:local}; those of the multilevel hierarchy are given in the following technical appendix. We distinguish the fixed-grid analysis, which needs only the first three interfaces, from the refined hierarchy, which needs additional interfaces in Section~\ref{sec:hierarchy}. The bounds are operation bounds in the ordered-field model; factors \(N^\eta\) allow any fixed positive exponent slack.
+
+\begin{lemma}[Single-frame refinement]\label{lem:refine}
+From a certificate \((P,X,Y)\) on an instance of size \(s\) with comparison errors \(d,e\), the mixed-data interfaces give another certificate with
+\[
+ X'\le\max\{N^{20}d,N^{-420}X\},\qquad
+ Y'\le\max\{N^{20}e,N^{-420}Y\}.
+ \tag{3.3}
+\]
+The operation bound is \(O_\eta(sN^\eta)\).
+\end{lemma}
+The refinement first uses the price integrated along the certificate forest to bound the cost discrepancy, then rounds a bounded-capacity increment and uses R. After replacing the forest, I rounds a bounded cost increment. In each step the deviation is charged to a sign-compatible decomposition into paths and cycles. A nonzero violation of the comparison support pays either a balance discrepancy or a cost discrepancy. The same original local instance is used for repeated refinements, so the error terms in (3.3) do not grow multiplicatively through repetitions. In particular \(h\) refinements replace \(N^{-420}\) by \(N^{-420h}\).
+
+For a list of nonnegative values \(z\), let \(z_{(j)}\) denote its \(j\)-th largest entry, with missing entries replaced by zero.
+\begin{lemma}[Rank reduction]\label{lem:rank}
+For every \(K\ge1\) there is a deterministic local routine giving a certificate satisfying
+\[
+ X\le\max\{N^{30}d,N^{-400}x^*_{(K+1)}\},\qquad
+ Y\le\max\{N^{30}e,N^{-400}r^*_{(K+1)}\}
+ \tag{3.4}
+\]
+in \(\softO(s+K^4)N^\eta\) operations.
+\end{lemma}
+Here is the construction underlying the bound. Fitting a price on the original graph by a weighted absolute-residual transportation problem first yields a forest and \(O(K^2)\) exceptional endpoints. A price perturbation that avoids the \(K\) largest dual slacks has bounded variation on each forest component. Weighted expander decomposition compresses the endpoint set to \(K N^{o(1)}\) terminals. At each recursion level, a cluster whose boundary weight is too large is split; a cluster whose total marked weight is small is represented by one terminal. The weighted cut-extension bound ensures that the total surviving exceptional weight shrinks by the factor used in the decomposition. With \(J=O(1+(\log N)^{1/4})\) levels, the resulting fitting error is at most \(2(3N)^J(r^*_{(K+1)}+e)\). Each terminal relation is obtained by a bounded-hop directed reachability query. The compressed graph has \(K N^{o(1)}\) vertices and \(K^2N^{o(1)}\) arcs, and exact optimization on it costs \(K^3N^{o(1)+O(\eta)}\). The full fitting and lifting operations cost \((s+K^4)N^{o(1)+O(\eta)}\). One may instead use a recursive balanced partition of the \(O(K^2)\) exceptional endpoints and an exact response on its terminal graph, with the same operation bound.
+
+To bound the primal error after returning to the original graph, decompose a comparison flow into sign-compatible paths and cycles. Discard portions using a flow of size at most \(x^*_{(K+1)}\), or a nonterminal endpoint, of total mass at most \(N^3(x^*_{(K+1)}+d)\). Solve exactly on the small instance and extend using bounded integer prefixes on the original graph. Sorting the resulting finite list of slack thresholds produces a nested certificate chain. For some member (which need not be identified by reference to the comparison pair) the two errors are at most a polynomial factor times \(x^*_{(K+1)}+d\) and \(r^*_{(K+1)}+e\). Applying Lemma~\ref{lem:refine} \(J+2\) times removes the inflation of each rank term. The \(d,e\) floors are not multiplied. This explains why the decomposition need not preserve exact prices, and why the cost of refining them does not contain a numerical condition number.
+
+The small-instance routine uses a prediction \(A\subseteq U\) of the support. Set \(D=N^{20}d\), \(E_0=N^{20}e\).
+\begin{lemma}[Small-cell feedback]\label{lem:feedback}
+For \(4\le q\le4s\), a local trial with prediction \(A\) either returns a certificate with errors at most \(D,E_0\), or returns a visible failure threshold list. In the latter case at least \(\lceil q/2\rceil\) distinct arcs on a wrong side of \(A\) admit separated comparison values. More precisely, on the primal side there are visible thresholds \(v_1,\ldots,v_h\) and distinct, not necessarily known, arcs \(f_i\notin A\) with
+\[
+ D<v_1\le x^*_{f_1}<v_2\le x^*_{f_2}<\cdots<v_h\le x^*_{f_h},
+ \qquad h\ge\lceil q/2\rceil.
+ \tag{3.5}
+\]
+The other case is symmetric for \(r^*\) and \(f_i\in A\). The trial costs \(\softO((1+q)s)N^\eta\); it always succeeds at \(q=4s\).
+\end{lemma}
+The trial is a local \(q\)-by-\(q\) certificate grid. Its local rank term uses the maximum comparison flow on \(U\setminus A\), or the maximum slack on \(U\cap A\), rather than an order statistic. An unsuccessful final cell allows a reverse walk in the grid: at a nonshrinking step the error changes by at most \(N^{40}\); at a shrinking step it is witnessed by a previously unused mispredicted arc of comparison magnitude at least \(N^{400}\) times the cell error. Accounting for the nonshrinking steps leaves at least \(4q/5\) strictly separated shrinking steps before reaching the boundary. Refining the final certificate \(q+2\) times handles the additive floors. This yields (3.5); the visible threshold list, not the identities of the witness arcs, is returned to the history mechanism.
+
+\section{The fixed-grid algorithm}
+The following gives the exponent calculation and the global correctness argument. It is useful to separate it from the technical implementations of Lemmas~\ref{lem:refine}--\ref{lem:feedback}; in particular it applies to any implementation of those interfaces.
+
+Choose \(K=\lceil N^{1/5}\rceil\) and \(t=2\lceil N/K\rceil\). On a \(t\times t\) grid of certificates use boundary sets \(P_{0j}=\varnothing\), \(P_{i0}=E\), with \(Y_{0j}=0\), \(X_{i0}=0\), respectively, and the other bound initialized by infinity. At cell \((i,j)\), take \(T=P_{i-1,j}\), \(L=P_{i,j-1}\). The monotonicity invariant \(T\subseteq P_{ij}\subseteq L\) follows from (3.2) and lifting. If \(s>K^4\), apply rank reduction; otherwise use the small-cell trial. With the constants absorbed into the ambient \(N\) we obtain
+\begin{align}
+ X_{ij}&\le\max\{N^{40}X_{i,j-1},N^{-400}x^*_{U,(K+1)}\},\\
+ Y_{ij}&\le\max\{N^{40}Y_{i-1,j},N^{-400}r^*_{U,(K+1)}\},
+ \qquad U=L\setminus T.
+ \tag{4.1}
+\end{align}
+Small cells have the same bounds since they reach their additive floors.
+
+\paragraph{Why the last cell is exact.}
+If \(X_{tt}>0\), work backwards along the grid, choosing a predecessor whose bound explains the current error. The walk cannot terminate at the zero boundary. On a horizontal move the possible comparison scale increases by at most a factor \(N^{40}\). On a strict vertical move, the positive rank term in (4.1) supplies \(K\) distinct comparison flows in the newly exposed difference of nested sets, each above \(N^{400}\) times the current error. Keeping only the strictly separated moves gives at least \(4t/5\) vertical witnesses: at most \(t\) horizontal steps can pay for the intervening scale increases, and every discarded vertical step costs at least 200 powers of \(N\). The corresponding arc sets are disjoint by nesting. But \(4tK/5>m\), a contradiction. Interchanging the two directions proves \(Y_{tt}=0\). No positive scale is guessed in this argument; it is a counting argument about a fixed optimum.
+
+\paragraph{The cost of the grid.}
+Every arc leaves the set at most once along a row or column. Hence
+\[
+ \sum_{i,j}|U_{ij}|=\sum_{i,j}(|L|-|P_{ij}|+|P_{ij}|-|T|)
+    \le 2mt.
+\]
+Contractions, deletions and enumeration of changed arcs are maintained between consecutive cells with disjoint-set forests and adjacency lists. They cost \(O(Nt+t^2)\) up to logarithmic factors. Large cells thus have total cost bounded by their aggregate size times \(N^\eta\), since \(K^4<s\).
+
+The difficult issue is the number of unsuccessful trials in small cells. Each original arc has two weighted ordered histories, one for lower bounds on its true flow and one for lower bounds on its true slack. Compare the weights of the two suffixes above the current floors to form \(A\). Upon a certified success remove inconsistent suffixes, and double the opposite suffix if the prediction was wrong. On a failure use the visible thresholds to insert keys of total weight at most a fixed fraction of the extant weight. Trials at a cell start with \(q=\min(4(1+\lfloor\log_2m\rfloor),4s)\), double \(q\) until success, and charge only the largest preceding failed trial. All these trials use the same prediction and local instance.
+
+One useful way to count is to let \(a_f\) be the largest previously charged key not exceeding the true value on arc \(f\). An increase of \(a_f\) that halves the number of original comparison values in \((a_f,x^*_f]\) happens at most \(1+\lfloor\log_2m\rfloor\) times. For a separated failure list, all but at most \(2(1+\lfloor\log_2m\rfloor)\) of its witnesses either cause such a halving or double a suffix before that charge. The total mass of a history is polynomially bounded: doubling the lighter side is paid for by removing the heavier inconsistent side, and each inserted key has bounded weight. No key at most the true comparison value is removed by a certified success. The corresponding argument holds on the slack side. It follows that
+\[
+                  \sum_{\text{cells}}q_j=O(m\log^2 N).
+ \tag{4.2}
+\]
+Here \(q_j=0\) if the first trial succeeds, and the routine's usual \(O(\log N)\) initial cost is included in the soft-linear cost. The local algorithm never needs to identify the hidden witnesses in (3.5).
+
+The total complexity is therefore
+\[
+ \softO\bigl(N^2/K+NK^4\bigr)N^{O(\eta)}
+    =O_\varepsilon(N^{9/5+\varepsilon}).
+ \tag{4.3}
+\]
+This is the essential subquadratic estimate. With an uncompressed \(K^6\) local routine, exactly the same argument gives \(13/7+\varepsilon\). The improvement to \(9/5\) comes from replacing the terminal fitting cost, not from changing the definition of the problem.
+
+\section{The multilevel ranking hierarchy}\label{sec:hierarchy}
+We now replace the fixed grid by a multilevel adaptive construction. The additional routines are a weak-ranking chain, a paid history mechanism, and an adaptive grid directory. We prove their interfaces and then account for their composition; the detailed implementations are in the technical appendix.
+
+For integers \(1\le l\le K\), \(l^3\le K\), and a prediction \(A\), define the error scales
+\[
+ a=\max(x^*_{(K+1)},x^*_{U\setminus A,(l+1)}),\qquad
+ z=\max(r^*_{(K+1)},r^*_{U\cap A,(l+1)}).
+\]
+A weak-ranking chain is nested, with decreasing primal bounds and increasing dual bounds. Its contract is that it contains a valid certificate satisfying
+\[
+ X\le\max(N^{40}d,N^{-400}a),\qquad
+ Y\le\max(N^{40}e,N^{-400}z),
+ \tag{5.1}
+\]
+and that it can be constructed in \(O_\eta((s+K^3l^4)N^\eta)\) operations. The original rank-reduction routine is a fallback with cost \(K^4\).
+
+The key compression task is a two-color terminal reachability test. Give ordinary arcs of one color weight \(Q=\lceil K/l\rceil\), and the other color weight one. A report should be possible for each path using at most \(K\) arcs of the first color and at most \(l\) of the second. A report must be impossible across a directed no-outgoing cut with the reversed incoming bounds. The implementation uses a weighted leaf-tree decomposition with constant height and cut-extension loss \(\chi\). High blocks have tree weight at least \(Q\); at most \(P=3\chi K+6D\chi lQ+1\) trial routes are used for a terminal pair, where \(D=O(\log N)\) is the binary hierarchy depth. Routes crossing mixed clusters are charged to the at most \(6D\chi l\) such clusters, and all other routes are charged to directed tree-edge uses across the extended cut. A high-block traversal of length \(\delta\le K\) pays \(\max(1,\lceil\delta/Q\rceil)\).
+
+Batching \(q'=\max(1,\lfloor Q/2\rfloor)\) edge uses yields \(\softO(\chi l)\) high batches, \(\softO(\chi l^2)\) splits and \(\softO(\chi Kl)\) exposed states. Shared breadth-first forests and preorder minima provide the later-born terminal targets. The additive work for \(t'\) terminals is \((t')^2(Kl^4+l^7)\) up to subpolynomial factors. Taking \(t'=K N^{o(1)}\) and \(l^3\le K\) gives \(K^3l^4\). A separate requirement in this bound is that direction-use aggregation in the shared forest does not scan every original edge for every source cluster.
+
+Fitting potentials on this compressed graph and extending to the original graph produces a candidate primal \(u\) and slack vector \(\rho\). On their common positive support \(S=\{f:u_f\rho_f>0\}\), vary a threshold partition \(I\cup J=S\), with
+\[
+ D'=2d+\sum_{f\in I}u_f,\qquad E'=2Ne+\sum_{f\in J}\rho_f.
+\]
+Build a graph with forward arcs where \(\rho_f\le E'\) and reverse arcs where \(u_f>D'\). A forward arc within a strongly connected component is selected. Sign-compatible path and cycle comparisons give bounds \(X=(m+2)D'\), \(Y=2NE'\); monotonic movement of the partition gives the desired nested chain, and refinement absorbs polynomial losses. This produces (5.1).
+
+\paragraph{Adaptive directories.}
+The second ingredient is a chain of certificates arranged as decreasing primal and increasing dual bounds. A request \((a,b)\) identifies the consecutive interval
+\[
+       U(a,b)=\{i:X_i>a,\ Y_i>b\}.
+\]
+Its intersections satisfy \(U(a,b)\cap U(a',b')=U(\max(a,a'),\max(b,b'))\). Maintain threshold directories on the two axes; include \(0,\infty\). Each unresolved interval has weight, and if a gap's weight exceeds the current total weight divided by \(16M\), split at a weighted median, with \(M=2\lceil N/K\rceil\). A failed request with no insertion multiplies its weight by \(1+1/T\), with \(T=\lceil K/l\rceil\). The paid-history property is that at most \(\softO(N/l)\) updates need to be charged at a level, with at most \(\softO(N/K)\) new thresholds. The root procedure uses the same two ordered histories as the fixed grid; matching adjacent valid frames allows a failed round to be charged to separated groups of at least \(K+1\) ordinary coordinates or \(l+1\) erroneous coordinates.
+
+The directory mass calculation takes the following form. If \(A\) is the number of updates, \(B\) the number of already paid failures and \(P\) the number of insertions, and \(g=1+\lfloor\log_2m\rfloor\), the separated failures give
+\[
+ 3g(A-B)\le M\{g+2T(g+1)\log W\},\qquad
+ \log W\le\log(1+P)+A/(8MT).
+\]
+Thus \(A=\softO(N/l+B)\). In a phase with weight scale \(2^j\) use the potential \(\sum_G(w_G-2^j/(32M))_+\) over gaps \(G\); a median split reduces this potential by at least \(2^j/(32M)\). The resulting insertion bound is \(\softO(M)\). The unresolved frontier is an antichain; its physical intervals are disjoint by the intersection identity. A round without an insertion decreases the maximum remaining finite-threshold rank; an insertion increases it by at most one. Hence the ordinary work is still \(\softO(N^2/K)\).
+
+\paragraph{Balancing the hierarchy.}
+Each level uses independent histories and directories with the preceding update and insertion guarantees. The weak-ranking tests compose under contractions, since their projected comparison errors are kept explicitly. With \(p\) levels, \(l_0=1\), and \(C_i=K^3l_i^4\), the total cost is
+\[
+ \softO\left(\frac{N^2}{K}
+       +N\sum_{i=1}^p\frac{C_i}{l_{i-1}}
+       +\frac{NK^4}{l_p}\right)N^{O(\eta)}.
+ \tag{5.2}
+\]
+To derive (5.2), charge each completed lower-level trial to its own history. On a directory insertion interrupt the current round, rolling back only unfinished history edits; all completed lower trials remain committed, including committed historical candidates and directory keys; temporary keys of interrupted roots are discarded. At level \(i\), only the \(\softO(N/l_{i-1})\) charged attempts from the preceding level can invoke the routine of cost \(C_i\). A failed top-level attempt uses the reliable \(K^4\) fallback. Crucially, a failure must be associated with visible thresholds from the relevant local instance; treating arbitrary repeated root calls as free would invalidate (5.2).
+
+Writing \(z_0=4^{-p}\), choose
+\[
+ \beta_i=\frac{1-4^{-i}}{4-z_0},\quad
+ l_i=\lfloor K^{\beta_i}\rfloor,\quad
+ \sigma=\frac{15-3z_0}{4-z_0}.
+\]
+Then \(3+4\beta_i-\beta_{i-1}=4-\beta_p=\sigma\), and \(l_i^3\le K\). With \(K=\lceil N^{1/(1+\sigma)}\rceil\), the exponent in (5.2) is \(2-1/(1+\sigma)\). As the fixed integer \(p\) grows this tends to
+\[
+                         2-\frac{4}{19}=\frac{34}{19}.
+\]
+For any prescribed \(\varepsilon>0\), first fix a sufficiently large \(p\), then choose the exponent slack in the local subroutines. This establishes Theorem~\ref{thm:main}. It does not eliminate the quadratic frontier term \(N^2/K\), and thus is not an almost-linear bound.
+
+\section{Recovery, exactness and the arithmetic model}
+Once a certificate with both errors zero is obtained, restrict the primal feasibility problem to arcs in \(P\), and solve it using real feasibility. For the dual, integrate costs on a spanning forest of the tight equations for arcs in \(P\); solve the remaining difference constraints on the contracted graph. A feasible dual and feasible primal have equal objective values because each positive primal arc is tight. The cost of recovery is absorbed in the operation counts. If the initial feasibility test rejects the instance, the violated cut is a certificate. Lower bounds are restored by adding the original offsets.
+
+The algorithm never scales by a ratio of arbitrary real data, iterates over the bit length of a capacity, or assumes a positive gap between different real costs. Integer prefix operations have bounded polynomial ranges. For rational input, the arithmetic values stored persistently are balances and costs formed by sums and forest integration, certificate thresholds obtained by fixed polynomial factors and extrema, and bounded-integer weights. Products of the bounded history denominators have polynomial bit length because the number of updates is polynomial. Rational flow recovery can be performed on a forest by leaf elimination after sign-compatible cycle deletion. These observations are the required bit-length accounting for the stated ordered-field interfaces.
+
+\section{Discussion and technical status}
+The primal and dual errors play symmetric roles, but their numerical scales need not coincide. The useful invariant is a certificate that places these two kinds of large coordinates on opposite sides of a set. A local flow solver on its own would not give the subquadratic bound; the saving comes from contracting and deleting between nested certificates, then paying for exceptional local computations through histories. The fixed-grid and refined formulas tell us precisely where further improvement would be needed.
+
+The appendices give constructive proofs of the fixed-grid and multilevel interfaces, including the weighted terminal fitting, history bisection, and dynamic terminal table. The complexity analysis counts arithmetic operations and comparisons in the exact ordered-field model; the running time is independent of the numerical input range. The two mixed-data dependencies are recent preprints, and the extensions used here are not statements directly published there. Artificial-intelligence systems participated extensively in mathematical exploration, proof development, manuscript preparation, and textual editing. Finite tests check constituent combinatorial constructions, not the full large-scale running time.
+
+
+
+\appendix
+\section{Proof details for the fixed-grid interfaces}\label{app:local}
+This appendix records the constructive lemmas used in the \(9/5\) estimate. The original detailed derivations, including finite reproducibility checks, are publicly available in the \href{https://github.com/critno/algorithm-research-notes/tree/main/real-weight-network-optimization/real-cost-flow/subquadratic-all-real/outputs}{companion proof archive}. All uses of numerical packing below are in the ordered-field model, not unit-cost operations on bounded machine words.
+
+\subsection{The enlarged optimal face}
+Let \((f,q)\) be an exact proxy optimum for balances \(b_0\) and costs \(c_0\), and let \((x,p)\) be a comparison optimum for \(b_1,c_1\), with \(\|b_1-b_0\|_1/2\le D\) and \(\|c_1-c_0\|_\infty\le E\). Work on the directed graph \(J\) of proxy slacks at most \(NE\). Let \(M_a\) be the largest possible value of arc \(a\) over all nonnegative \(b_0\)-flows in \(J\), allowing infinity. For \(a\notin J\) put \(M_a=0\).
+
+To compute approximate maxima simultaneously, give all forward arcs of \(J\) infinite residual capacity and reverse arcs capacity \(f_a\). Let \(\lambda_a\) be the largest capacity threshold at which the endpoints of \(a\) lie in the same strongly connected component of the residual graph. Put \(Z_a=\max(f_a,\lambda_a)\) in \(J\), zero elsewhere. Then
+\[
+                 Z_a\le M_a\le(m+1)Z_a.
+\]
+For the first inequality, if \(\lambda_a>f_a\), the reverse copy of \(a\) is absent at that threshold; augment on a cycle using the forward copy. Infinite thresholds correspond to unbounded cycle augmentation. For the other inequality, a feasible comparison flow minus \(f\) has a sign-compatible decomposition into at most \(m\) simple cycles; each cycle increasing \(a\) has coefficient at most \(\lambda_a\). The thresholds for all arcs can be computed by offline incremental SCC divide and conquer: split the sorted insertion sequence at its midpoint, compute SCCs, propagate internal arcs into the lower-half recursion and contract their components in the upper-half recursion. Cross-component arcs already present are retained with the appropriate initial threshold. Each record is passed to only one recursive instance per depth; in addition to sorting this costs \(\softO(s)\).
+
+For fixed costs, the nearest optimum for a second feasible balance differs from a given optimum by a sign-compatible collection of paths, with total mass at most half the \(\ell_1\) balance difference. Indeed any cycle in an \(\ell_1\)-minimum difference must have zero cost, by optimality at both ends; cancelling it contradicts the choice of nearest optimum. For fixed balances, differences decompose instead into cycles. Use these two facts in opposite orders. First move the comparison optimum to balance \(b_0\) while keeping costs \(c_1\). No positive arc of the resulting optimum lies outside \(J\): every improving simple residual cycle relative to \(f\) has \(c_0\)-cost at most \(NE\). Therefore \(x_a\le M_a+D\). Second, set the costs of \(J\) to \(B^\top q\) and keep proxy costs outside \(J\). Every \(b_0\)-feasible flow in \(J\) is now optimal. If \(Z_a>D\), choose one with more than \(D\) on \(a\); moving to balance \(b_1\) preserves positive flow on \(a\). The modified costs differ from \(c_1\) by at most \((N+1)E\), so every residual simple cycle used to compare with \(x\) costs at most \(N(N+1)E\) under \(c_1\). The comparison slack on \(a\) is bounded by that cycle cost, unless \(x_a>0\) in which case its slack is zero. We have proved the certificate implication
+\[
+    Z_a\le D\ \Longrightarrow\ x_a\le N^2D,\qquad
+    Z_a>D\ \Longrightarrow\ r_a\le N^3E.                  \tag{A.1}
+\]
+This covers self-loops, degenerate optima and arbitrarily large positive circulations.
+
+\subsection{Refining a certificate}
+Here are the numerical details of Lemma~\ref{lem:refine}. In fact a parameter \(h\ge1\) replaces the exponent 420 by \(h\), with cost \(O_\eta((1+h)sN^\eta)\).
+Contract the current \(P\) using its cost-integrated spanning forest. The comparison cost is the representative price gradient plus the original comparison slack on uncontracted arcs, so its distance from the visible reweighted costs is at most \(A=4N(Y+e)\). Add \(A\) to every visible reweighted cost. The resulting costs dominate the comparison costs and have no negative cycle. Compute the maximum partial transportation matching the signs and magnitudes of the visible projected balances. Its total supply \(S\) is at most \(NX+4d\), and its balance differs from the comparison balance by at most \(4d\) in \(\ell_1\). For the last claim, decompose a comparison flow and discard endpoint excesses relative to the visible balances; the total discarded mass is at most the original imbalance.
+
+A feasible flow with this partial balance has a cycle-free representative with every arc value at most \(S\). Round it down in units \(\rho=S/N^{h+60}\), then invoke R on the induced integer balances and shifted costs; if \(S=0\) use zero flow. Apply (A.1) with \(D=2d+N\rho\), \(E=2A\), and unite its certificate with \(P\). The resulting set \(W\) has
+\[
+ X_W\le N^2(2d+N\rho),\qquad Y_W\le Y+2N^3A.
+\]
+For the dual step, restrict to \(W\), integrate \(c+e\) along a spanning forest, and let \(\Gamma\) be the maximum absolute remaining cost; \(\Gamma\le N(Y_W+2e)\). Round costs up in units \(\sigma=\Gamma/N^{h+60}\). Compute the maximum partial transportation on \(W\) and use I with these rounded costs and its real balances. For \(\Gamma=0\) simply solve feasibility. Apply (A.1) with \(D=2(d+2NX_W)\), \(E=2e+\sigma\). On lifting, the outside error is at most \(\max(X_W,N^2D)\) and the inside error at most \(N^3E\). Substitution gives
+\[
+ X'\le\max(N^{20}d,N^{-h}X),\qquad
+ Y'\le\max(N^{20}e,N^{-h}Y).
+\]
+The rounded integer prefix length is \(O((1+h)\log N)\), not a function of the magnitude of \(S\) or \(\Gamma\).
+
+\subsection{Coarse rank fitting}
+For costs \(c\), solve the unit-capacity, zero-balance circulation with both orientations of each original record \(a\), of costs \(c_a,-c_a\). The dual minimizes \(\sum_a|c_a-(B^\top q)_a|\). Its residual graph is strongly connected inside each original weak component, because every nontrivial cut initially has the same total capacity in either direction and the circulation has zero net flow across the cut. Take a shortest-path price and a tight spanning forest. For any comparison potential \(p\), let \(\tau\) be the \((K+1)\)-st largest absolute residual. Delete the at most \(K\) exceptional forest edges. On each remaining piece the variation of \(p-q\) is at most \(n\tau\). Sort the representative values, and consider each adjacent gap greater than \(3n\tau\). For the corresponding union \(S\) of higher pieces, the directional derivative of the absolute-residual objective at \(q\) along \(\mathbf1_S\) is \(-1\) per crossing ordinary record and at most \(+1\) per exceptional record. Optimality implies at most \(K\) ordinary crossing records. There are at most \(K\) such gaps. All other ordinary records have residual at most \(6n^2\tau\). Thus the same computed forest price works for every comparison potential, simultaneously:
+\[
+ \#\{a:|c_a-(B^\top q)_a|>6n^2\tau\}\le K^2+K.
+\]
+This proof uses neither the hidden rank threshold nor a numerical approximation of the absolute-residual objective.
+
+\subsection{Weighted terminal compression}
+We give an implementation of the deterministic terminal compression, rather than assuming a full-size low-stretch tree oracle. Take \(F\) to be the \(K^2+K\) largest residual records of the coarse price and let \(J=E\setminus F\); give each vertex integer weight equal to its endpoint multiplicity in \(F\). The following decomposition is used on the undirected graph underlying \(J\). For initial vertex weights of total \(T\), find pieces \(C\) with only \(O(T)\) crossing records and
+\[
+ \min(d_C(S),d_C(C\setminus S))\le 8D_0|\partial_C S|,
+ \quad d_C(v)=d^0(v)+|E_J(v,\overline C)|,                 \tag{A.2}
+\]
+where \(D_0=\log^{O(1)}N\). This can be done in \((s+T^2)N^{O(\eta)}\) operations.
+
+For clarity, here is the cut-matching construction giving (A.2). At a recursive piece of current total weight \(t\ge2\), put \(2d(v)\) labels at each vertex. Start the \(r=2t\) label vectors at the standard basis. In each round choose a balanced label cut and average the pairs of a perfect matching across it. The potential \(\Psi=\sum_i\|u_i-\mathbf1/r\|^2\) can be reduced by a factor \(1-\Omega(1/\log^2 N)\) per round, irrespective of the matching. To see this, choose a label \(o\) minimizing total squared distance, which is at most \(2\Psi\). Write \(a^2=\Psi/r\). If labels at distance at least \(4a\) account for at least \(\Psi/16\) of that total, bisect by distance to \(o\): the median distance is at most \(2a\), so matched pairs crossing this cut account for a constant fraction of \(\Psi\). Otherwise no ball of radius \(a/4\) centered at a label contains \((1-1/128)r\) labels. If one did, split the squared-distance sum about its center into those inside the ball, the distant labels, and the remaining at most \(r/128\) labels. The resulting upper bound is less than \(\Psi\), contradicting the minimizing property of the mean. Grow balls in increments \(a/(4b)\), \(b=4096\lceil\log_2(64N)\rceil\), and remove the first ball with one-step growth at most \(1+1/1024\), reserving the outer annulus as buffer. Stop after the collected interiors have at least \(r/512\) labels. The interiors and remaining labels are both of constant-fraction size and separated by \(a/(4b)\); the buffer has fewer than half as many labels as the smaller target fraction. Pad the smaller separated set to a bisection. Every perfect matching pairs a constant fraction of these separated labels, so its energy drop is \(\Omega(\Psi/b^2)\).
+
+Only the Gram matrix is needed; matching averaging updates it in \(O(r^2)\), and squared distance comparisons need no square roots. After \(R=\log^{O(1)}N\) rounds, \(\Psi\le1/16\). For any label set \(S\) with \(|S|\le r/2\), at most \(|S|^2/r+|S|\sqrt\Psi\le3|S|/4\) of its initial unit mass remains inside. Each crossing matching edge can transfer at most one unit, so the union of matchings has expansion \(|\partial S|\ge |S|/4\).
+
+Realize each matching by an integer maximum flow from the left labels to right labels, using capacity \(h_0=2^{24}R\lceil\log_2(64N)\rceil\) on each physical orientation. If at least \(\nu r\) labels are unmatched, with \(\nu=1/(1024R)\), the cut yields two pieces each having at least \(\nu t\) old weight and cuts at most \(2t/h_0\) physical records. Recurse on both, including newly exposed boundary weight. Otherwise complete the partial matching with arbitrary virtual edges; if \(a(v)\) counts their endpoint occurrences, \(a(V')\le t/256\). The congestion of all real routes is \(D_0=Rh_0\). The expansion inequality implies \(d(S)/2\le a(S)+D_0|\partial S|\) whenever \(d(S)\le t/2\). Compute by one minimum cut the set \(P\) minimizing
+\[
+ a(V'\setminus P)+2D_0|\partial P|+d(P)/8.
+\]
+Comparing with the empty set yields \(d(P)\le t/32\) and \(|\partial P|\le t/(512D_0)\). Output \(C=V'\setminus P\) and recurse on \(P\). Optimality against \(P\cup S\), for \(S\subseteq C\), gives
+\[
+ a(S)+2D_0|E(S,P)|\le2D_0|E(S,C\setminus S)|+d(S)/8.
+\]
+Combining with expansion gives (A.2), using the side of weight at most \(t/2\). Each recursive piece loses at least a \(\nu/2\) fraction of its parent's current weight. Total weight across a layer increases by at most \(1+4/h_0\), so through at most \(O(\log N/\nu)\) layers it stays below \(2T\); all cut records total \(O(T)\). The physical graph size summed per layer is \(O(s)\), and the label squared sizes sum to \(O(T^2)\). This proves the required complexity.
+
+Contract each piece, retaining all \(F\) and the crossing \(J\) records, even loops. This produces an \(O(K^2)\)-size quotient. Delete the at most \(K\) hidden bad records in \(J\) for the analysis; within any remaining connected piece the comparison price minus the coarse price varies by at most \(n(6n^2+1)\tau\). In each contracted piece choose the largest \(d_C\)-weight component as its representative. By (A.2), all nonrepresentative components in all pieces have total weight at most \(16D_0K\). Thus all but \(K'=(1+16D_0)K\) quotient records have a comparison residual at most \(15n^3\tau\).
+
+For this smaller quotient one can use a direct randomized-style multiplicative-weights argument with deterministic tree responses. At each round let \(w_a>0\) be normalized record weights, \(\sum w_a=1\), and give records lengths \(w_a+1/m'\), where \(m'\) is the quotient number of records. Recursively split connected pieces into closed shortest-path balls of radius between one quarter and one half of the parent's radius; choose each radius by the standard volume-growth inequality. At parent radius \(R_j\), a ball can be selected with boundary at most
+\[
+ \frac{8\lceil\log_2(4m'+2)\rceil}{R_j}
+ \left(\frac1{m'}+2\sum_{a\text{ touching ball}}(w_a+1/m')\right).
+\]
+For the inequality, define a continuous accumulated volume by adding, for each encountered edge with closer endpoint at distance \(p_a\), its full length plus \(\min(l_a,r-p_a)\). Its logarithm grows by at most \(\log(1+4m')\), and its derivative dominates the boundary size. A radius violating the inequality throughout the interval would contradict that growth. Implement the search by Dijkstra with tied distances grouped together. Parent-to-child connections are shortest paths in the parent piece, forming an auxiliary rooted tree on whose leaves the quotient vertices sit. Its depth \(J_0=O(\log N)\) follows from the positive lower bound on edge lengths. The tree route for any record has at most \(2n'J_0\) physical steps, including repetitions; the total weighted load \(\sum_a w_a B_a\) is bounded by \(C_0=O(\log^2 N)\) by charging a separated record at the level of its first split. Compute each \(B_a\) using tree path differences and leaf-to-root accumulation in the parent's shortest-path tree, without listing every route.
+
+Set \(W=8C_0K'\), and in \(2W\lceil\log_2(4m'+2)\rceil\) rounds update unnormalized weights \(u_a\gets u_a(1+\min(B_a,W)/W)\). The total-weight and individual-weight logarithmic estimates show that every record's mean clipped load is at most \(4C_0\). For any fixed set of \(K'\) bad records some round has total bad load at most \(4C_0K'\), and none is clipped. Therefore only \((1+4C_0)K'\) records are bad or have routes encountering a bad record. Integrating the true costs along the auxiliary tree gives all other records residual at most \(1+2n'J_0\) times the comparison threshold. Choose the round minimizing the \(((1+4C_0)K'+1)\)-st residual, independently of the unknown bad set. Lift its price to the original pieces. The fitting cost is \(\softO(K^3)\) in the quotient; the dominant term \(\softO(K^4)\) comes from the Gram matrices. The output has \(K\log^{O(1)}N\) exceptional records and polynomial-factor residual error. This derivation corresponds to the companion notes E/07, D/07 and F/06.
+
+\subsection{Bounded-hop terminal relations}
+Contract strong components of the graph of nonexceptional arcs. For the resulting DAG with \(k'\) source labels and a length bound \(L\le N\), let \(B_0=2^{a(L+2)}\), \(a=\lceil\log_2N\rceil\), \(D_0=B_0^{k'+2}\), and in topological order set
+\[
+   Z_v=\sum_{i:s_i=v}B_0^i+\sum_{u\to v}D_0^{-1}Z_u.
+\]
+The coefficient corresponding to paths from source \(i\) of length \(j\) is at most \(N^j\). The integer part of \(D_0^{L}Z_v\) therefore encodes all coefficients with \(j\le L\) in disjoint slots of length \(a(L+2)\). The long-path tail has absolute value at most \(2N^{L+1}/B_0^2<1\). Extract this integer part by descending powers of two, using comparisons and subtractions only. With \(q'\) targets, the cost is \(O(N+k'q'(L+1)^2\log N)\), and the intermediate bit lengths are polynomial in \(N\). On contracting SCCs every reported relation is an actual reachability relation, and all paths of physical length at most \(L\) are covered. Taking \(k',q'=K\log^{O(1)}N\), \(L=K\) gives \(\softO(s+K^4)\). This deliberately does not claim the same complexity in the word RAM.
+
+\subsection{Lifting the terminal instance}
+For a local comparison pair with rank scales \(a=x_{(K+1)},z=r_{(K+1)}\), select the exceptional endpoints and the \(2K\) vertices of largest absolute visible balance as terminals. Write \(\epsilon_0\) for the nonexceptional residual bound plus the initial cost error. Keep exceptional arcs and add a link for every reported terminal pair of the nonexceptional graph. By the preceding lemma the terminal graph covers all residual path portions of length at most \(K\). The sign-compatible path and cycle decomposition of \(x\) loses at most \(J=N^3(a+d)\) total coefficient mass when discarding portions using a small arc or a nonterminal endpoint. Every remaining simple path or cycle has length at most \(K\), so compress its nonexceptional portions into terminal links. Pure nonexceptional cycles may be set aside. The terminal comparison balances differ from visible terminal balances by at most \(d+2J\). Assign to links the uniform upper cost \(N\epsilon_0\), and to exceptional arcs their visible reweighted costs plus \(e\). The comparison costs are the original shortest-path residual costs on links and the true reweighted costs on exceptional arcs; their difference is at most \(2N\epsilon_0\).
+
+Solve the maximum partial transportation on the terminal graph and optimize it exactly. This small graph has \(O(K^2\log^{O(1)}N)\) arcs and \(O(K\log^{O(1)}N)\) vertices. One may obtain its exact solution by the small-cell algorithm (with the prediction empty and trial parameter four times its size), costing \(\softO(K^4)N^\eta\). From the enlarged face compute all \(Z_a\) and sort them. Expand a prefix of links by adding one unit of balance at the tail and minus one at the head of each link, and taking the union of all feasible supports in the nonexceptional graph. One exact feasible flow plus residual SCCs computes this union; include exceptional prefix arcs and all nonexceptional directed cycles. This expansion is nested with prefix length. The unknown cutoff \(Z_a>2(d+2J)\) has outside flow bounded by \(N^9(a+d)\). Inside it, each nonexceptional arc has an integer witness of flow at least one and total arc mass at most \(N(h+1)\), where \(h\) is the terminal arc count; the complementarity identity telescopes the price over this witness, giving slack bounded by \(N^{10}\epsilon_0\). The same bound on exceptional prefix arcs follows from (A.1). Binary search for the largest prefix \(R\) admitting a price \(y\) with \(c-B^\top y\ge -N^{11}\epsilon_0\) everywhere and \(c-B^\top y\le N^{11}\epsilon_0\) on \(R\). This contains the unknown cutoff. Take maximum partial transport on \(R\) and change costs there to \(B^\top y\), elsewhere to \(\max(c,B^\top y)\). The transport and \(y\) are now optimal; their data differ from the comparison pair by at most \(N^{11}(a+d)\) and \(N^{12}\epsilon_0\). Applying (A.1) gives outside error \(N^{13}(a+d)\) and inside error \(N^{15}\epsilon_0\). One high-precision refinement as above absorbs the polynomial fitting loss to prove (3.4).
+
+\subsection{Predictions and their amortized correction}
+For a prediction \(A\), write \(X=\max_{E\setminus A}x_a\), \(Y=\max_A r_a\). These values need not be known. Find the maximum partial transportation on \(A\), with balance \(\beta\). The visible value \(D=\|b-\beta\|_1+d\) satisfies \(D\le4d+6NX\). Add reverse copies of arcs in \(A\) with reversed costs; give every direction capacity one and solve the zero-balance minimum-cost circulation with R. If its cost is \(-W\), then \(0\le W\le2N(e+Y)\): under the comparison price, every forward cost is at least \(-e\) and every reverse cost at least \(-e-Y\). Every simple negative cycle has cost at least \(-W\), since sending one unit around it is feasible. Adding \(W\) to all arcs permits an exact feasible potential \(u\). Hence \(c^0=B^\top u\) on \(A\), \(c^0=\max(c,B^\top u)\) elsewhere differs from the comparison costs by at most \(W+e\). It has the partial transport and \(u\) as an optimum. Apply (A.1) and then refine with \(h=420\); the new certificate satisfies the local (3.3) inequalities with \(N^{-400}X,N^{-400}Y\). Use this as the cell rule on a \(q\)-by-\(q\) grid, always restricting the \emph{original} prediction \(A\) to the currently active \(U\). The local recurrence is (4.1) with the order statistics replaced by \(\max_{U\setminus A}x\) and \(\max_{U\cap A}r\), with additive \(N^{40}d,N^{40}e\). Finish by refining on the original local instance with \(h=40(q+1)+1\). If the primal bound still exceeds \(D=N^{20}d\), its pre-refinement bound exceeds \(N^hD\). Walking backwards, a west step lowers the scale by at most 40 powers of \(N\); otherwise a north step supplies \(f\in U\setminus A\) with \(N^{400}X_{ij}\le x_f\le X_{i-1,j}\). The walk stays above \(D\) and makes exactly \(q\) north steps. Keep a north step when \(N^{200}X_{ij}\) is at least the largest previously visited finite certificate. At most \(q/5\) north steps are discarded, since each discarded step spends at least 200 powers of \(N\) of the accumulated drop. Output the left endpoints of the kept intervals. They are visible and separated; the witnesses are distinct and their identities are not needed. The dual case is symmetric. At \(q=4s\) such failure is impossible. The grid's total record count is at most \(2qs\); it costs \(\softO(qs)N^\eta\).
+
+For completeness, history weights start empty. Every failed cell's last unsuccessful test supplies its threshold list, inserted with unit weight on each original active record, and the final successful test of that same cell supplies the feedback. For each record, predict by comparing suffix weight above \(D\) in its flow history and above \(E_0\) in its slack history. Clear the inconsistent suffix and double the other compared suffix on an erroneous prediction. Every doubling is paid for by clearing at least that much weight. If \(L_h\) bounds the number of insertions per record, total weight is at most \(L_h\), and true anchors are never removed. Let \(g=1+\lfloor\log_2m\rfloor\) and \(D_h=\lceil\log_2(2+L_h)\rceil\). An anchor with value above the floor doubles at most \(D_h\) times before being replaced. Otherwise consider the new separated threshold as a replacement, and accept it only if it halves the number of true values between the anchor and the witness. For a separated list, the failures of this halving test imply \(H_i>2H_{i-1}\), where \(H_i\) counts true values between the current floor and the \(i\)-th witness, so at most \(g\) exceptions occur per list. Thus
+\[
+ \sum_j h_j\le2m((g+1)D_h+g)+gF_h.
+\]
+Here \(h_j\ge q_j/2\), \(q_j\ge4g\), and \(F_h\) counts paid failures. Absorbing \(gF_h\) gives (4.2). Each history uses a balanced search tree keyed by threshold and insertion index, with suffix sums, lazy doubling and split-and-join deletion. It takes logarithmic overhead per insertion or suffix operation. The bound \(L_h\) is polynomial before amortization, because the grid has polynomially many cells and \(q\le4s\). Consequently \(D_h=O(\log N)\). The last failed trial and the final successful trial must use the same initial prediction and floors; otherwise the accounting is invalid.
+
+The companion archive includes independent small-instance checks of the certificate comparisons, rank-fitting cut construction, packing, and weighted histories. These are not benchmark measurements of the nearly linear mixed-data solver implementations.
+
+
+\section{Near-linear exceptional fitting for the weak table}\label{app:weak-fit}
+The fixed-grid rank routine in Appendix~\ref{app:local} permits a \(K^4\) overhead. This is too large for the multilevel construction. Here we give the sharper fitting component; its use is distinct from the subsequent weak terminal-table construction.
+
+\paragraph{Weighted leaf trees.}
+We use the static construction in Matoya~\cite{matoya}, Section 4.2(ii), not the matching algorithm as a black box. Give physical records positive integer weights \(w_a\le N\). For each fixed \(\gamma>0\) this constructs, in \(O_\gamma(sN^\gamma)\) operations, a forest whose leaves are physical vertices and whose height \(J=O_\gamma(1)\) is constant. A tree edge \(j\) has capacity \(a_j=w(\partial C_j)\), where \(C_j\) consists of its descendant leaves. Every physical cut \(S\) has a tree extension \(Y\) with the same leaf labels and
+\[
+ w(\partial S)\le\sum_{j\in\partial Y}a_j\le \chi w(\partial S),
+ \qquad\chi=O_\gamma(N^\gamma).
+\]
+The exact static parameter substitution is as follows. Use zero costs, \(F_0=\varnothing\), and zero initial potential, satisfying part (i) of Matoya's local construction. Choose a fixed depth parameter \(D\) large enough relative to \(\gamma\), \(M\) the first power of two above \(\max(64N,2^{5D})\), \(L=\log_2M\), and \(U\) as in the construction so \(M<U^D\le2^{5D}M\). Use a one-step epoch, local budget \(N_{\mathrm{loc}}=3m_1+2\) for a component with \(m_1\) records, and integer bit allowance \(128L\). Total capacity is at most \(sN\le M^3\), and individual capacities are at least one. The construction permits nonbipartite internal graphs. It gives height \(14D+1\), initialization \(\operatorname{poly}_D(L+2)U^4N_{\mathrm{loc}}\), and a cut-extension factor at most \(\operatorname{poly}_D(L+2)U\). Its real-valued extension guarantee applied to the leaf indicator, truncated to \([0,1]\) and thresholded, proves the binary cut statement by integration. The lower bound follows because each crossing physical record has a tree route crossing the extended cut. To build both color boundary tables, add each record on the path from each endpoint to the common ancestor. The total length is \(O(Js)\) without expanding integer weights into copies. Discard zero-capacity tree edges and treat weak components separately.
+
+\paragraph{Exceptional compression.}
+Obtain the coarse absolute-residual minimizing forest price \(q\) from Appendix A.3. Let \(H\) be the largest \(K^2+K\) residual records and \(E_0=E\setminus H\). The same price satisfies the strengthened bound
+\[
+ \tau:=\max_{E_0}|c-B^\top q|\le n\lambda,\qquad
+ \lambda=(|c-B^\top p|)_{(K+1)}
+\]
+for every hidden comparison price \(p\). Indeed, sort \(z=p-q\) within each component and cut at every consecutive gap greater than \(\lambda\). There are at most \(K\) gaps, since a tight forest must connect the groups and each forest edge crossing any gap is exceptional for \(p\). The directional derivative of the absolute-residual objective at \(q\) shows that at most \(K\) ordinary physical edges cross each gap. Every ordinary edge crossing no such gap has residual at most \(n\lambda\).
+
+Build the unit-weight leaf tree of \(E_0\), prune branches with no endpoint of \(H\), and introduce a quotient graph consisting of the remaining tree edges of cost zero and weight \(a_j\), together with the original \(H\) arcs of cost \(c_a-(B^\top q)_a\) and unit weight. It contains \(O(JK^2)\) records and vertices; zero-weight links do not enter fitting. Let \(\sigma=\lambda+\tau\). For analysis, partition physical vertices by sorted \(z\)-values with consecutive gaps at most \(\sigma\); each group has diameter at most \(n\sigma\). Every \(E_0\) edge crossing between groups is exceptional for \(p\). Thus the sum of group boundary sizes is at most \(2K\). Extend each group indicator using the leaf-tree lemma and assign each internal tree vertex to the lowest indexed group whose extension contains it, or a fixed group if none does. The leaf labels are unchanged, and every tree edge connecting two different groups is cut by at least one extension. Their total weight is at most \(2\chi K\). Give each group the \(z\)-value of one of its physical representatives. In the quotient this comparison price has absolute residual at most \(\lambda+2n\sigma\) on all except total record weight
+\[
+                         K'=(1+2\chi)K.
+\]
+All thresholds and comparison labels in this argument are used only in the analysis.
+
+Apply the weighted path-tree response version of Appendix A.4 to the \(O(JK^2)\)-size quotient, now with integer multiplicities \(a_j\). To obtain the weighted response, use length \((w'_a+1/m')/a_j\) for normalized multiplicative weights \(w'_a\), and let \(B_a\) count route load with record multiplicities. The ball-growth proof bounds \(\sum w'_a B_a/a_j\) by \(C=\log^{O(1)}N\). Update by \(1+\min(B_a/a_j,8CK')/(8CK')\) for \(O(CK'\log N)\) rounds. For any fixed bad set of total multiplicity at most \(K'\), a round has \(\sum_{a\ \mathrm{bad}}B_a\le4CK'\). Integrating quotient costs on its auxiliary tree, all but total multiplicity \((1+4C)K'\) of records have residual at most \((1+2n'J')(\lambda+2n\sigma)\), where \(J'=O(\log N)\) bounds the response tree height. Select the round whose weighted rank residual is smallest. Restore the pruned branches by a constant extension of their incident price. An original \(E_0\) edge whose tree path encounters a bad tree edge may be exceptional: the number of such physical records is at most the sum of the bad tree-edge multiplicities. Otherwise the residual bound after lifting increases by only a factor \(O(J)\); exceptional \(H\) records are included separately. The output original price therefore has \(O_\gamma(KN^\gamma\log^{O(1)}N)\) exceptional records and residual at most \(N^{O(1)}\lambda\) elsewhere. Its total cost, including tree construction and multiplicative weights, is
+\[
+                   O_\eta((s+K^3)N^\eta)
+\]
+for arbitrarily small fixed \(\eta>0\). This is the fitting bound used by the weak ranking chain. Unlike the \(K^4\) fixed-grid compression, it does not form the large endpoint Gram matrix. The source derivations are A/07 and review/09 in the companion proof archive; the weighted response admits repeated route records and hence does not require a low-stretch spanning-tree oracle.
+
+% Supplementary proofs for the 34/19 hierarchy.
+\section{Full-prefix approximation}\label{app:prefix-full}
+Let \({\cal Z}\) denote either \(\{x\ge0:Bx=b\}\) or \(\{r\ge0:r=c-B^\top p\}\), assumed nonempty. Fix distinct priority records \(a_1,\ldots,a_k\); write \(L_j=\{a_1,\ldots,a_j\}\), \(\lambda_j=\min_{z\in{\cal Z}}\max_{L_j}z_f\).
+\begin{lemma}\label{lem:full-prefix}
+For fixed \(h\ge1\), in \(O_{h,\eta}(s^{1+1/h+\eta})\) work we obtain estimates \(\lambda_j\le u_j\le N^{12h}\lambda_j\) and one feasible vector \(\widehat z\) with \(\max_{L_j}\widehat z_f\le N^{12h+1}\lambda_j\) for all prefixes.
+\end{lemma}
+\begin{proof}
+Choose the lexicographic minimum \(z^\ell\) for this priority order. Compare with an optimum \(y\) for prefix \(L_j\). Decompose \(y-z^\ell\) sign-compatibly into at most \(m\) signed simple cycles on the flow side, or at most \(n-1\) signed level cuts of the price difference on the slack side. Every component's first nonzero priority coordinate must be positive, by lexicographic optimality. Thus a component decreasing a coordinate in \(L_j\) has weight at most \(\lambda_j\), as its earlier positive coordinate is in \(L_j\). Summation gives \(\max_{L_j}z^\ell_f\le N\lambda_j\). Once the estimates are obtained, impose \(z_{a_j}\le Nu_j\) in one feasibility or difference-constraints solve.
+ 
+To compute the estimates, split each priority list into \(q=\lceil s^{1/h}\rceil\) consecutive nearly equal groups, where \(s\) is the initial size. Let the right endpoints be \(h_i\); put \(A_i=L_{h_i}\), and compute a feasible vector \(z^i\) minimizing \(t_i=\sum_{A_i}z_f\), with \(t_0=0\) and arbitrary feasible \(z^0\). We have \(\lambda_{h_i}\le t_i\le N\lambda_{h_i}\). Construct supersets \(P_i\supseteq A_i\), set \(Q_i=\bigcup_{\ell\le i}P_\ell,\ Q_0=\varnothing,\ J_i=Q_i\setminus Q_{i-1}\), and give child \(i\) only records \(J_i\) with priority list restricted to group \(i\). Its prefix optimum \(\lambda'_j\), for \(h_{i-1}<j\le h_i\), will satisfy
+\[
+ \lambda'_j\le N^8\lambda_j,\qquad
+ \lambda_j\le\max(2N^2t_{i-1},\lambda'_j). \tag{A1}
+\]
+Recursively set \(u_j=\max(2N^2t_{i-1},u'_j)\). Singleton groups use their boundary estimates directly.
+
+On the slack side the boundary objective is obtained via R with integer balance \(B\mathbf1_{A_i}\); directed cycles can be removed and capacities bounded above by total positive balance plus one, ensuring zero cap multipliers. Write \(r^i=c-B^\top p^i\). Include forward arcs with \(r_f^i\le Nt_i\) and reverse arcs of \(A_i\); let \(P_i\) consist of forward arcs in strong components. Then \(A_i\subseteq P_i\). For arbitrary feasible \(r\), a simple cycle through \(f\in P_i\) proves \(r_f\le N^2(t_i+\max_{A_i}r)\); this extends to \(Q_i\). Contract components of \(Q_{i-1}\), and use \(r^{i-1}_{J_i}\) as child costs. They are nonnegative. For a comparison attaining \(\lambda_j\), the range of \(p-p^{i-1}\) within each contracted component is at most \(4N^4\lambda_j\). Choosing one representative per component yields tentative child slacks differing from \(r_{J_i}\) by at most \(8N^4\lambda_j\). A supersource shortest-distance correction, of range at most \(8N^5\lambda_j\), makes them nonnegative. This gives the first part of (A1). Conversely lift a child price to \(Q_i\) by adding component potentials to \(p^{i-1}\); it is feasible there and bounds \(L_j\) by \(W=\max(2N^2t_{i-1},\lambda'_j)\). For a global extension, consider forward costs \(c_f\) and reverse costs \(W-c_f\) on \(L_j\). Reweight by \(p^i\); forward costs are nonnegative and reverse costs are at least \(-t_i\). Hence any negative simple cycle has forward costs at most \(Nt_i\), and all its records lie in \(P_i\subseteq Q_i\). This contradicts the price already constructed there.
+
+On the flow side compute \(x^i\) with unit costs on \(A_i\) via I. Put forward arcs outside \(A_i\), reverse arcs with \(x^i_f>t_i\), and let \(H_i\) be the forward arcs within strong components; set \(P_i=F\setminus H_i\). We have \(A_i\subseteq P_i\), and every feasible \(x\) satisfies
+\[
+ x_f\le N\max(t_i,\max_{A_i}x)\quad(f\in Q_i). \tag{A2}
+\]
+For \(f\in P_i\), \(x_f^i\le t_i\); if the bound failed then a sign-compatible cycle of \(x-x^i\) through \(f\) would have weight larger than both bounds, with forward arcs outside \(A_i\) and reverse arcs having \(x^i>t_i\), contradicting \(f\notin H_i\). Prefix unions preserve the bound. Contract weak components of \(F\setminus Q_i\), delete \(Q_{i-1}\), and give the child the projected balance of \(x^{i-1}_{J_i}\). For a comparison attaining \(\lambda_j\), the difference of projected balances has half one-norm at most \(N^3\lambda_j\), by (A2). Apply only the path part of the sign-compatible difference to \(x^{i-1}_{J_i}\); each coordinate changes by at most this amount. This proves projection. Conversely adjoin \(x^{i-1}\) on \(Q_{i-1}\) to a child optimum, obtaining a feasible projected flow \(y\) bounded by \(W=\max(Nt_{i-1},\lambda'_j)\) on \(L_j\). Further contract \(H_i\); retain from the sign-compatible cycle decomposition of \(y_{P_i}-x^i_{P_i}\) just the cycles containing a negative priority coordinate. Their total weight is at most \(t_i\), and after their application each priority coordinate is at most \(y_f\). Lift each simple quotient cycle through the strong components defining \(H_i\). Each connecting path can be simple, and every reverse arc used has \(x_f^i>t_i\); a simple quotient cycle visits each component at most once. Thus lifting all retained cycles preserves nonnegativity and proves (A1).
+
+Each node requires \(O(q)\) boundary solves and scans, and children have disjoint record sets. Depth is at most \(h\), so the claimed complexity follows. For rational input, remove undirected positive-support cycles from solutions, recomputing flows by leaf elimination, and use shortest-distance forest sums for prices; cross-node inputs are bounded linear combinations of original quantities.
+\end{proof}
+
+\section{Fixed-prediction weak chains}\label{app:weak-full}
+Put \(a=\max(x_{(K+1)},x_{F\setminus A,(l+1)})\), \(z=\max(r_{(K+1)},r_{A,(l+1)})\). Exceptional fitting supplies \(H,q\), terminals \(T\) containing the endpoints of \(H\) and the first \(2K\) vertices by absolute observed balance, with \(\xi=e+\max_{f\notin H}|c_f-(B^\top q)_f|\le 2N^6(z+e)\). On \(F\setminus H\), use the weak terminal table proved below: it covers paths with at most \(K\) predicted and \(l\) nonpredicted arcs and excludes outward links across a no-outgoing-arc cut having at most \(l\) predicted and \(K\) nonpredicted incoming arcs.
+\begin{lemma}\label{lem:fixed-pred-chain}
+For fixed \(h\), these data give a nested chain containing a certificate with bounds \(X\le N^{100+60h}(a+d)\), \(Y\le N^{100+60h}(z+e)\), in \(O_{h,\eta}(s^{1+1/h+\eta})\) work beyond fitting, table construction and one exact reduced terminal problem; \(s\) includes the table size.
+\end{lemma}
+\begin{proof}
+Let \(y=p-q,\ \omega=z+\xi\). Every reported link \(ij\) satisfies \(y_i-y_j\le N\omega\); otherwise a gap greater than \(\omega\) between consecutive price levels defines a high-side cut with no outgoing nonexceptional arc and incoming slacks above \(z\). The ranks defining \(z\) make this a forbidden cut.
+
+Discard comparison path/cycle components passing through a record \(x_f\le a\) or whose path endpoints are not terminals. Their weight is at most \(J=d+\sum_{v\notin T}|b_v|+ma\le N^3(a+d)\), since at most \(2K\) vertices touch a flow above \(a\). The remaining segments project to reported links of the terminal graph except same-terminal segments and pure nonexceptional cycles, kept separately in the analysis. The resulting flow \(f^1\) is optimal for induced balance \(b^1\), costs \(c^1\): use comparison reweighted costs on \(H\) and link costs \(\max(-N\xi,y_i-y_j)\). Used links are tight because all used physical segments are tight, have cost sum at least \(-N\xi\), and \(y\) is feasible on the reduced graph.
+
+Take actual balance \(b^0\) by maximum partial transportation of the observed terminal demands. Use observed reweighted costs on \(H\) and zero on links; uniformly increase costs by the negative of the minimum unit-capacity circulation value. The resulting \(c^0\) has no negative cycles. Trimming comparison transport paths gives \(D=\tfrac12\|b^1-b^0\|_1\le2(d+2J)\le N^4(a+d)\), and the reweighting and unit circulation construction give \(\|c^0-c^1\|_\infty\le N^3\omega\). Let \(g\) be an exact optimum for \((b^0,c^0)\). In a sign-compatible decomposition of \(g-f^1\), paths have total weight at most \(D\). If \(g_j>D, f_j^1=0\), a forward cycle through \(j\) has nonpositive cost under \(c^0\), and cost equal to its forward comparison slacks under \(c^1\). Thus \(r_j^1\le N^5\omega\); it also holds if \(f_j^1>0\).
+
+Build the union of physical graph and links, with physical costs \(c-B^\top q+e\mathbf1\) and link costs zero. The physical graph alone has no negative cycle. Let \(W\) be the negative of the minimum unit-cap circulation value on the union; \(0\le W\le N^3\omega\) by reweighting with \(y\). Increasing link costs alone by \(W\) removes all negative cycles. Apply Lemma~\ref{lem:full-prefix} to the slack side, on terminal records ordered by decreasing \(g\), obtaining slack \(\rho\) on the union. The comparison \(y\) can be made feasible on the union by shortest-distance correction of range \(N^2\omega\), so its slacks where \(g>D\) are at most \(N^6\omega\). Writing \(L=N^{24h+2}\), the output satisfies \(g_j>D\Rightarrow\rho_j\le LN^6\omega\).
+
+Decompose \(f^1-g\) sign-compatibly. If \(f^1_j>N^3D\) and \(g_j\le D\), some forward cycle has weight greater than \(D\); all its reverse arcs have \(g>D\). Summing along it shows \(\rho_j\le LN^8\omega\). Components passing through smaller \(f^1\)-positions have total weight at most \(N^5D\). Along every surviving physical segment the slack sum is the link slack plus the physical cost sum minus \(W\); same-endpoint segments and pure physical cycles are bounded directly by their cost sums. Hence \(x_f>B_0:=J+N^5D\Rightarrow \rho_f\le E_0:=LN^9\omega\).
+
+On the physical graph take maximum feasible partial observed transport of balance \(\beta\); trimming comparison paths proves \(\|\beta-b^*\|_1\le4d\). A comparison flow for \(\beta\) differing from \(x\) by at most \(2d\) per record exists by retaining the path part of the difference with a feasible transport. Apply Lemma~\ref{lem:full-prefix} on the flow side, ordered by decreasing physical \(\rho\); then \(u_f\le L(B_0+2d)\) wherever \(\rho_f>E_0\).
+
+Set \(S=\{f:u_f\rho_f>0\}\), split \(S=I\sqcup J'\), define \(D'=2d+\sum_Iu_f,\ E'=2Ne+\sum_{J'}\rho_f\). In a sign-compatible decomposition of \(x-u\), discard paths of weight at most \(2d\) and cycles using reverse arcs in \(I\) of weight at most \(\sum_Iu_f\). Every remaining cycle obeys \(\sum_{\rm forward}\rho_f+\sum_{\rm reverse}r_f\le E'\), from the physical cost error interval \([0,2e]\). It follows that \(x_f>D'\Rightarrow\rho_f\le E'\) and \(u_f>D'\Rightarrow r_f\le E'\). In the first implication if \(f\in I\), then \(x_f>D'\ge u_f\), so no discarded cycle uses it in reverse and its own \(u_f\) is not counted twice. Include forward arcs with \(\rho_f\le E'\) and reverse arcs with \(u_f>D'\), and select internal forward arcs of strongly connected components. If \(x_f>(m+2)D'\), either both directions occur directly or there is a forward cycle of weight greater than \(D'\), whose forward and reverse records all satisfy these conditions. Conversely each selected record lies on a simple cycle giving \(r_f\le2NE'\). Thus \(X=(m+2)D',Y=2NE'\) certify the selected set. Move \(S\) from \(I\) to \(J'\) by increasing \(\rho\) (ties together): both auxiliary arc sets grow monotonically. At the unknown split immediately after \(\rho\le E_0\) the claimed estimates follow. Offline incremental SCC by median-time splitting, contraction for later events and recursion inside strong components for earlier events has linear aggregate size per level, and outputs all first-entry times in \(O(s\log s)\).
+\end{proof}
+
+To refine a whole chain with exponent \(h_0\), put \(A_0=h_0+100\). Greedily sparsify in decreasing \(X\) and then reverse \(Y\), retaining representatives each time a factor \(N^{A_0}\) is crossed. The two monotone maps lose at most that factor in the corresponding bound and preserve spacing. For each retained representative \(j\), contract \(P_{j-3}\), delete outside \(P_{j+3}\); use empty/full sentinels as necessary. Local errors are at most \(d+2N^{1-3A_0}X_j\) and \(4N(e+N^{-3A_0}Y_j)\). Refine this local frame by factor \(N^{-A_0-h_0-5}\) on the same input, then lift back, obtaining bounds \(\max(N^{40}d,N^{-A_0-h_0}X_j)\) and the symmetric bound. Prefix unions restore nesting and undoing sparsification loses at most \(N^{A_0}\). Every arc lies in at most six windows. Component balances and forest offsets are maintained by disjoint-set union, so the total is \(O_\eta(((1+h_0)s+t)N^\eta)\) for \(t\) frames. With a sufficiently large fixed \(h_0\), Lemma~\ref{lem:fixed-pred-chain} yields the required hidden rank factors \(N^{-400}\).
+
+\section{Weak terminal table implementation}\label{app:weak-table-full}
+The weighted leaf-tree lemma supplies a constant-height tree, \(J=O_\gamma(1)\), whose leaves are physical vertices and edge weights equal physical cut weights, with binary cut-extension loss \(\chi=O_\gamma(N^\gamma)\). Give \(A\)-arcs weight \(Q=\lceil K/l\rceil\), others weight one; both directions of each tree edge have independent capacity equal to its weight. High edges have weight at least \(Q\), and constitute high blocks; remaining edges are low. A physical \(A\)-arc is wholly within a high block. Order low children before high children. Within each block use a binary interval hierarchy on its preorder of all tree points, of depth \(D=O(\log N)\), initially activating only its whole-block cluster. Split each nonsingleton active cluster after \(Q\) exterior-route uses.
+
+Fix an allowed cut and a binary tree extension of cut weight at most \(\chi(K+lQ)\le3\chi K\). At most \(3\chi l\) high edges are cut. Preorder label changes inside high blocks number at most twice that; at each hierarchy depth each mixed cluster contains a different change. At most \(6D\chi l\) clusters across the hierarchy are mixed.
+
+For each ordered terminal pair try \(P=3\chi K+6D\chi lQ+1\) routes. High directions are used in batches of \(q'=\max(1,\lfloor Q/2\rfloor)\) routes; at batch start disable those with residual capacity below \(q'\). Remove high edges with a disabled direction, contracting remaining high-edge components into high pieces. In a block the static graph has these pieces as vertices, crossing physical \(A\)-arcs and remaining directions of removed high edges. Between distinct active clusters \(X,Y\) in the block use a static link when the distance \(\delta(X,Y)\) from a piece meeting \(X\) to one meeting \(Y\) is at most \(K\); give it exterior length \(\max(1,\lceil\delta/Q\rceil)\). Contract unexposed low edges (which always retain both directions) into atoms. The exterior graph uses physical \(B\)-arcs, exposed low directions, and static connections, with unit length for the first two types. A trial seeks a shortest exterior route of length at most \(3l+1\).
+
+Expand each static segment through its actual high-piece path, with the high-piece representatives and intact high-tree paths as connectors. No free movement inside clusters is allowed in a static segment. In the exterior graph use free movement inside an active cluster and the unexposed low paths to join the segments. Any simple tree path uses at most \(2J\) edges. Thus the weighted exterior route length bounds the actual high steps by \(O_J(K)\), and exterior touched clusters and low steps by \(O_J(l)\). Charge each distinct exterior touched nonsingleton cluster and low direction once per route. At batch end, if \(u\le q'\) routes succeeded and high direction \(a\) occurred \(B_a\) times, charge \(\min(u,B_a)\), at least the number of distinct routes using it and at most its available batch-start capacity.
+
+A required physical path has at most \(l\) \(B\)-arcs and \(l+1\) \(A\)-segments. A segment of length \(d_0\) projects to a link of length at most \(1+d_0/Q\), or zero if both endpoints lie in one cluster. Its entire projection therefore has length at most \(2l+1+K/Q\le3l+1\) at every trial, irrespective of direction deletions or splits. For a forbidden terminal pair at most \(6D\chi lQ\) routes touch a mixed exterior cluster before those clusters split. Every remaining outward route must use an outward tree direction, since physical arcs cannot leave the cut and free movement in a pure cluster cannot change its label. By the charging rule at most \(3\chi K\) further routes can succeed. Reporting only after \(P\) routes proves both table requirements.
+
+We next bound actual work, avoiding a rescan of the physical graph for each pair. Removed high edges have lost at least half their initial weight in some direction. The total high charge is \(O_J(PK)\), so removed-edge counts and their physical \(A\)-boundary list sizes are \(O_J(PK/Q)\). The total weight of low edges losing a direction is \(O_J(Pl)\), and cluster splits number \(O_J(Pl/Q)\). Let
+\[
+ B_0=\widetilde O_J(\chi l),\quad F=\widetilde O_J(\chi l^2),\quad C=\widetilde O_J(\chi Kl)
+\]
+bound batches, one plus the split count, and all explicit record and high-piece counts. Blocks with no split or high-edge removal stay implicit, not enumerated per pair.
+
+At each batch start build the relevant static graphs from the removed high-edge boundary lists, deduplicated by physical identity. Split each relevant block preorder at removed-edge child-subtree boundaries; each resulting contiguous segment belongs to one high piece, and there are \(O(C)\) segments. Once per source cluster per batch, run multi-source breadth-first search from the pieces meeting the cluster, retaining its shortest forest. Label all preorder segments with the corresponding distances, and use interval minima to retrieve the minimum distance and a witness segment for any target cluster, even one born after the BFS. An intersection point of the returned segment with the target supplies its exact endpoint. Retain forests of split clusters until batch end. When a route selects a static connection, increment a target-piece counter of its forest and separately register the two endpoint-to-representative paths. At batch end a bottom-up pass accumulates counts on every forest arc; each corresponds to \(O_J(1)\) actual high directions or physical steps. This computes all charges with \(\widetilde O_J(B_0FC+Pl)=\widetilde O_J(\chi^3Kl^4)\) work per pair.
+
+Begin an exterior stage at each high-batch start or cluster split. Expose all disabled low edges and the low ancestor paths of the previously split blocks and the source/target blocks. Their total weight is \(O_J(Pl+(F+2)Q)=O(C)\). During a stage expose a newly disabled low edge but not its ancestors. Remove exposed low edges in the block tree; each remaining component has anchor its shallowest block. Only anchors can have split. An active cluster of an anchor gives one atom, together with the unexposed low branches attached at its points. Find atom membership via ancestor paths and the cluster interval dictionary.
+
+Enumerate physical \(B\)-arcs crossing exposed low edges from their boundary lists, deduplicate, and store each explicitly. There are \(O(C)\) such records. Any remaining crossing \(B\)-arc lies between distinct clusters of one split anchor. The low-first DFS ordering makes all leaves attached to a high-block preorder interval \(X\) occupy a contiguous interval \(I_X\); it includes downward low subtrees even if exposed. Count the physical arcs in \(I_X\times I_Y\), subtract explicitly stored records, and represent any remaining nonempty rectangle by one actual arc. A stored record is subtracted from at most one such rectangle, whose anchor must be the least common ancestor of its endpoint blocks. Check the two ancestor paths to find it. One global three-dimensional orthogonal count index on endpoint leaf orders and physical record identifier, implemented by recursive binary decomposition in each dimension, answers rectangle counts and identifier-prefix counts, so a witness is found by binary search. Maintain per-rectangle identifier dictionaries for explicit records to subtract. The total initialization of rectangle links, subtracting buckets and witnesses is \(\widetilde O_J(C+F^2)\).
+
+When a previously unexposed low edge loses capacity in one direction, split its atom, with new anchor an unsplit block. Enumerate its crossing records, subtract them from the corresponding rectangle, replacing witnesses if needed. The old static and rectangle links on split anchors do not migrate. Explicit record endpoints and exposed low directions, however, may have to migrate. Keep endpoint preorder identifiers in separate atom dictionaries; extract just those in the detached subtree interval, and reassign them. Any endpoint moves down at least one anchor level each time, hence at most \(J\) times during a stage. The total arc versions, including moved endpoints and replaced witnesses, are consequently \(\widetilde O_J(C+F^2)\).
+
+Maintain integer distances from the source truncated at \(3l+2\); when an atom splits, new atoms inherit the old label. Each new arc projects to an old arc of no larger length, or to a single vertex. In particular a newly explicit physical arc was either represented by its old rectangle or internal to the old atom. Thus inherited distances are lower bounds satisfying all triangle inequalities. At each non-source vertex maintain the minimum incoming distance-plus-length key, truncated at \(3l+2\), and whenever its label is smaller, raise it to this minimum and propagate changes to outgoing keys via a queue. At stability, every finite non-source label has a tight predecessor of strictly smaller label. The labels are exact and permit shortest-path recovery. A vertex label increases only \(O(l)\) times, so each arc version is processed \(O(l)\) times. Only a new high batch or cluster split requires a full rebuild. All exterior work per pair is therefore
+\[
+ \widetilde O_J((B_0+F)(C+F^2)l+Pl)
+ =\widetilde O_J(\chi^2Kl^4+\chi^3l^7).
+\]
+The common tree, its boundary lists, all cluster intervals and the physical range index are preprocessed once. Choosing small fixed \(\gamma\) yields total \(O_\eta((s+t^2(Kl^4+l^7))N^\eta)\) for \(t\) terminals. Every counter and length is a bounded integer; all rounding uses bounded comparisons.
+
+\section{Separated witnesses and historical bisection}\label{app:paid-full}
+Set \(D=N^{40}d,E=N^{40}e\), \(g=1+\lfloor\log_2 m\rfloor\). A chain has decreasing finite \(X\ge D\), increasing finite \(Y\ge E\), and two sentinels \((\varnothing,\infty,0),(F,0,\infty)\). For two neighboring frames \(P_i\subseteq P_j\), contract \(P_i\), remove outside \(P_j\). For \(U=P_j\setminus P_i\), a weak fixed-prediction chain lifted back to the parent gives some frame satisfying
+\[
+ X\le\max(N^{50}\max(d,X_j),N^{-400}a_U),\quad
+ Y\le\max(N^{50}\max(e,Y_i),N^{-400}z_U). \tag{A4}
+\]
+Here \(a_U,z_U\) are the two predicted ranks restricted to \(U\).
+
+One advancement carries out \(10\lceil\log_2(m+2)\rceil+10\) merge rounds. Test all adjacent nonsentinel frame pairs, matching a maximal set of passing pairs, where passing means that a computed frame satisfies \(X\le N^{50}X_j,Y\le N^{50}Y_i\). Replace the matched pairs by those frames, retaining singletons. Use the looser bounds temporarily on every merged or singleton interval; simultaneously refine by \(N^{-100}\). Each new frame is associated to a contiguous interval \([i,j]\) of old indices and dominates \((X_j,Y_i)\). After all rounds, test every frame pair at index distance at most three, allowing sentinels; combine candidates and original frames by sorting on \(Y\), taking prefix unions and the prefix minimum of \(X\), then refine by \(N^{-100}\). All formerly covered targets remain covered.
+
+If \((u,v)\) with \(u\ge D,v\ge E\) remains uncovered, let \(a_0\) be the last original index with \(Y\le v\) and \(b_0\) the first with \(X\le u\). Then \(a_0<b_0\). Suppose there are neither \(K+1\) ordinary flow coordinates nor \(l+1\) nonpredicted flow coordinates in \((N^{200}u,X_{a_0}]\), and the analogue holds in slack interval \((N^{200}v,Y_{b_0}]\), with predicted slack errors. Every difference between the current frames containing the endpoints then satisfies \(a_U\le N^{200}u,z_U\le N^{200}v\). Every consecutive strictly interior pair passes the merge test by (A4). If \(w\) interior frames remain, the matching deletes at least \((w-1)/3\), since every passing edge touches a matched edge and each matched edge touches at most three passing edges. Endpoint merges introduce no new interior frames. Eventually at most two interior frames remain. The endpoint pair is then tested after the merge rounds, and (A4) plus refinement covers \((u,v)\), a contradiction.
+
+Inductively after \(q_0\) advancements an uncovered target yields \(q_0\) groups, separated in increasing true-value order on each side. For example, if the last advancement newly gives a flow group with finite upper endpoint \(X_{a_0}\), use the earlier uncovered target \((\max(u,N^{-100}X_{a_0}),v)\). Earlier flow lower endpoints are at least \(N^{100}X_{a_0}>X_{a_0}\). The earlier slack groups are unchanged. If the upper endpoint is the sentinelled infinity, take an earlier finite target above all true flow values, so that all earlier witnesses are on the slack side. The slack step is symmetric. For a zero target use the smallest positive finite bound divided by \(N\), or one if none exists, leaving coverage unchanged. Possible positive lower endpoints are enumerated from the target multiplied by \(N^{200}\) and intermediate finite chain bounds multiplied by \(N^{100}\). There are \(O(q_0(m+1))\) possible keys and the algorithm never needs identify the actual groups or their types.
+
+Each advancement queries disjoint adjacent differences, and the final constant-width pairs overlap constantly many times. The candidates store parent prefix indices and local first-entry indices, rather than whole sets. Their first entry in the final cumulative union is the minimum of the first relevant parent prefix and the first relevant local inclusion, obtainable by suffix minima on the sorted candidate indices. Aggregate work apart from the actual local oracle calls is thus near-linear times polylogarithms.
+
+\subsection{Feedback at a historical crossing}
+For every physical record keep two positive weighted key histories. During a single root call do not insert any new keys until the root is complete. For a threshold \(H_0\), compare flow key mass at least \(H_0\) with slack mass progressively unlocked above \(E\) in decreasing order; ties predict flow. The predictions \(A_0,\ldots,A_t\) change at keys \(w_1>\cdots>w_t>E\), with \(A_0=F,w_{t+1}=E\). For each tested prediction perform \(8g\) advancements. Take \(Q_j\), the first frame with \(X<H_0\) (or terminal sentinel), and let \(y_j\) be its slack bound. If \(y_t\le E\), keep the chain. Otherwise binary-search the predicate \(y_j<w_{j+1}\) to find adjacent passing and failing endpoints, using a virtual passing endpoint at the start. This does not require monotonicity: it maintains endpoints with distinct truth values. Thus \(y_{j-1}<w_j,\ y_j\ge w_{j+1}\), omitting the first inequality for \(j=0\).
+
+For records in \(Q_{j-1}\setminus A_j\) clear slack keys at least \(w_j\) and double flow keys at least \(H_0\). For records in \(A_j\setminus Q_j\) clear flow keys at least \(H_0\) and double slack keys above \(w_{j+1}\). The sets are disjoint; deletion is safe by the indicated certificates and added mass is at most removed mass by the prediction rule. If the final test succeeds, use the final prediction and slack threshold \(E\) for both feedback directions when feedback is needed.
+
+At a failed crossing with predecessor \(X_-\ge H_0\), first-passing \(X_+<H_0\) and \(Y_+>E\), apply the separated-witness lemma to \((\max(D,X_-/N),\max(E,Y_+/N))\). The flow lower keys are at least \(N^{199}X_-\) and slack lower keys at least \(N^{199}Y_+\); if a sentinel is involved use the finite side only. A prediction-error group whose old true anchor participates in the prediction receives doubling feedback in the above appropriate set. Otherwise try replacing its anchor by the visible lower endpoint, which is a valid true key. For the analysis, each record-side anchor is a key not exceeding that true coordinate, initially zero, and such keys are never cleared.
+
+A replacement is charged only if rank distance from the anchor to the true coordinate (counting global coordinate multiplicities) is at least halved. In a separated ordered batch at most \(g\) groups cannot replace all their nonparticipating anchors: writing \(H_i\) for the number of global true coordinates from the threshold to the maximum of group \(i\), the old distance for a record in group \(i\) is bounded below by the analogous count up to its own value. The new distance is at most that count minus \(H_{i-1}\). Failure implies the record's count, and thus \(H_i\), exceeds \(2H_{i-1}\). This proves the bound including tied coordinates. Each record changes anchors \(O(\log N)\) times; between changes it doubles only \(O(\log(2+L))\) times, because its mass is bounded by \(L\), the total inserted key count. A node admitting \(2g\) same-side payable prediction-error groups is called payable. Charge a root containing such nodes to only one. Each charged group has \(l+1\) records and after exceptions the charged root still pays \(\Omega(l)\) distinct events. The total charged roots are \(\widetilde O(N/l)\); keys are inserted after each full root and true anchors cannot be deleted by its other feedback.
+
+\subsection{Searching the historical flow keys}
+Perform recursion over a half-open historical interval \([L_0,H)\), starting \([0,\infty)\), on a graph with local errors \(\delta,\epsilon_0\). Use the root analysis values \(\theta=\max(d,x_{(K+1)})\), \(\phi=\max(e,r_{(K+1)})\). Assuming no payable node, we show a proof path at depth \(j\) with
+\[
+ \theta<H,\quad \max(\delta,L_0)\le N^{60j}\theta,\quad
+ \epsilon_0\le N^{60j}\phi. \tag{A5}
+\]
+At a median historical key \(B_1\in(L_0,H)\), if \(B_1\le N^{40}\delta\), recurse unchanged on \([B_1,H)\). Otherwise use crossing threshold \(H_0=B_1\) as above, obtaining a frame \(P\) with \(X<B_1\). If \(\theta<B_1\), then \(Y\le\max(N^{40}\epsilon_0,\phi)\): otherwise all \(8g\) separated groups exceed the root ordinary ranks, so all are prediction errors and at least \(4g\) are on one side, making the node payable. At \(Y=\infty\) use solely the finite side. Recurse on \(P\) with interval \([B_1,H)\) and errors \((\delta+2NX,\epsilon_0)\), and contract \(P\) to recurse on its complement with interval \([L_0,B_1)\), errors \((\delta,4N(\epsilon_0+Y))\). For \(\theta\ge B_1\) the first child preserves (A5); otherwise the preceding slack guarantee gives the second child. Actual execution takes both without knowing the proof path. Lift their frames, taking maxima with the appropriate parent bounds, and concatenate. When \(Y=\infty\), the second child is empty.
+
+At a leaf there is no historical key strictly between \(L_0\) and \(H\). If \(H\le N^{40}\delta\), use the first \(X\le N^{40}\delta\) crossing, with strictly larger flow keys, and the same argument gives the slack guarantee. Otherwise use threshold \(H\) and retain the whole selected chain. Let \(u_0=\max(\theta,L_0,N^{40}\delta)\), \(v_0=\max(\phi,N^{40}\epsilon_0)\); then \(u_0<H\). If no frame covers \((u_0,v_0)\), let \(R\) be the first with \(X\le u_0\), and \(S\) its predecessor. Apply separated witnesses at
+\[
+ (\max(N^{40}\delta,L_0,X_S/N),\max(N^{40}\epsilon_0,Y_R/N)).
+\]
+All groups again exceed ordinary ranks. Slack feedback covers contributing old anchors because \(Y_R\ge y_j\). Flow lower keys exceed \(L_0\); any old true anchor strictly above \(L_0\) must be at least \(H\), since there is no intervening historical key, so it receives flow feedback. The remaining anchors use the rank-halving rule with threshold \(L_0\). The resulting payable batch is a contradiction. Zero targets and infinity sentinels use the same conventions as advancement.
+
+Depth \(O(\log N)\) suffices for polynomially many historical keys. Lifting the proof-path certificates gives root bounds at most \(N^{60(O(\log N)+2)}\theta\) and the analogous multiple of \(\phi\). Refining the entire chain in its original root instance with that exponent plus a fixed extra margin yields the claimed ordinary-rank certificate, with factor \(N^{-400}\), except for \(\widetilde O(N/l)\) roots.
+
+\subsection{Shared histories and their actual cost}
+Insert every new visible candidate key once globally, implicitly assigning a unit-weight copy to every physical identifier. This strengthens the true-anchor argument, and per-identifier total mass is still at most the number of global arrivals. Maintain one persistent balanced search tree per side indexed by arrival time, storing prefix counts \(C_t(I)\) of keys in any ordered key interval \(I\). For every physical record and side, maintain a leaf-oriented balanced interval tree whose partition boundaries are the thresholds previously used for that record. A node stores its current time, mass and a delayed list of interval clear/double edits. Advance a node from time \(t\) to \(t'\) by adding \(C_{t'}(I)-C_t(I)\); a clear resets its delayed list, and a positive doubling appends an edit. Doubling a zero mass can be treated as a clear. Each delayed list has at most one clear followed by \(O(\log(2+L))\) positive doublings, since any surviving copy has mass at most \(L\).
+
+Push a list to the children chronologically, bringing each to the parent time. When splitting a leaf, initialize two empty children at time zero and replay the list. Before rotating or rebalancing a tree, push the delayed operations of all affected intervals. The rules reproduce individual-key updates by induction: a new arrival has unit weight, and all earlier edits apply only to copies existing at their respective times. Each suffix query, clear or double uses polylogarithmic work via interval-tree descent and persistent count queries. An unlock key at which the suffix mass first exceeds a given value is found by descending the interval tree and then binary-searching keys inside its terminal leaf, summing its delayed events using persistent counts. Equality is handled by tagged interval endpoints and equal-key multiplicity, with no numerical perturbation. New keys therefore cost polylogarithmic work per key, not per physical record-key pair. Each tested difference costs only polylogarithmic work per physical record beyond its actual chain construction.
+
+\section{Reliable fallback and interrupted calls}\label{app:fallback-full}
+For a reliable trial use the ordinary ranking oracle with additive cost \(K^4\). Construct an internal \(t\times t\) grid, \(t=2q_0\), where \(q_0=8g\). The upper boundary is empty, the left one full, with known comparison bounds \(U,V\) in the respective exterior coordinate. If \(A\) is the physical difference between the upper and left sets in a cell, ordinary-rank solving followed by lifting gives
+\[
+ X_{ij}\le\max(B^{40}d,B^{40}X_{i,j-1},B^{-400}x_{A,(K+1)}),
+\]
+and the symmetric slack inequality using the upper neighbor, where \(B=N^6\) accommodates isolated-vertex padding of smaller cells if needed. Refine the final frame in the initial local instance to \(X'=\max(N^{20}d,N^{-h}X_{tt})\), \(h=240(t+1)+1\), and analogously for slacks.
+
+If \(X'>N^{20}d\), trace from the last cell backwards: go left whenever its value is at most \(B^{40}\) times its left neighbor; otherwise go up. The current value always exceeds \(B^{40}d\), being at least \(B^{-40t}X_{tt}\). Thus the trace cannot exit at the left boundary and has exactly \(t\) upward steps. An upward step produces \(K+1\) actual flow coordinates in the visible interval \([B^{400}X_{ij},X_{i-1,j}]\). Retain a step when \(B^{200}X_{ij}\) is no smaller than the greatest value encountered so far. The logarithmic deficit (base \(B\)) from the running maximum increases by at most 40 per left step and decreases by at least 200 per unretained upward step. At least \(4t/5\) upward steps are retained, with separated increasing intervals, strictly above the target lower scale and within the original upper bound. Select \(q_0\) of them. The slack direction is identical with the axes interchanged. If neither side fails its floor, the certificate is successful. This reliable procedure costs \(O_\eta((s+K^4)N^\eta)\) because the inner grid uses polylogarithmically many ordinary-rank calls and scans. Its witness table can be reused for repeated weight increases without re-solving.
+
+Each hierarchy level logs writes to its own prediction history for the current unfinished root, including tree rotations, delayed edits, allocations and root pointers. A root commits when complete. Recursion strictly decreases the level, so no unfinished root nests another at the same level. When a lower directory inserts a threshold, reverse just the unfinished roots' own logs and discard their uncommitted candidates and temporary frames. Completed roots, including lower roots and earlier roots of the interrupted outer trial, remain committed; so do all directory updates and the independent small-cell history. This makes each level's committed history a serial adaptive sequence of complete root calls, to which the exceptional-root accounting applies. An unguaranteed directory update arises only from a completed failed trial, and thus can be charged to a distinct committed exceptional root of its own level. Rollback work is linear in the actual writes. Every recursive projection retains physical identifiers and only increases comparison-error budgets, hence all visible separating groups still belong to the same original two open threshold gaps. No auxiliary grid or numerical scale search is introduced.
+
+\begingroup\small
+\begin{thebibliography}{99}
+\bibitem{orlin} J. B. Orlin. A faster strongly polynomial minimum cost flow algorithm. \emph{Operations Research}, 41(2):338--350, 1993.
+\bibitem{cklp} L. Chen, R. Kyng, Y. P. Liu, R. Peng, M. Probst Gutenberg, and S. Sachdeva. Maximum Flow and Minimum-Cost Flow in Almost-Linear Time. FOCS, 2022. \href{https://arxiv.org/abs/2203.00671}{arXiv:2203.00671}.
+\bibitem{detmcf} J. van den Brand, L. Chen, R. Kyng, Y. P. Liu, R. Peng, M. Probst Gutenberg, S. Sachdeva, and A. Sidford. A Deterministic Almost-Linear Time Algorithm for Minimum-Cost Flow. FOCS, 2023. \href{https://arxiv.org/abs/2309.16629}{arXiv:2309.16629}.
+\bibitem{wice} A. Wice. Maximum Flow and Minimum-Cost Flow in Near-Linear Time. December 2026. \href{https://arxiv.org/abs/2612.21496}{arXiv:2612.21496}. 
+\bibitem{sy} Z. Song and S. Yue. Deterministic Strongly Polynomial Maximum Flow in Almost-Linear Time. December 2026. \href{https://hexagonmath.org/2612.06531v1}{Hexagon 2612.06531v1}.
+\bibitem{matoya} K. Matoya. Strongly Polynomial Weighted Bipartite Matching in \(O_\varepsilon(m^{1+\varepsilon})\) Operations by Binary Isolation. December 2026. \href{https://hexagonmath.org/2612.06996v1}{Hexagon 2612.06996v1}.
+\bibitem{ls} J. Li and T. Saranurak. Deterministic Weighted Expander Decomposition, 2021. \href{https://arxiv.org/abs/2106.01567}{arXiv:2106.01567}.
+\end{thebibliography}
+\endgroup
+
+\end{document}
+

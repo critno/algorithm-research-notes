@@ -1,5 +1,7 @@
 # 更快的实数权最小代价树形图
 
+[公开论文（Hexagon v1）](https://hexagonmath.org/2612.11904v1) · [论文源码](hexagon-v1/main.tex)
+
 ## 摘要
 
 研究任意实数弧代价的有向图上精确最小代价生成树形图。算法将问题归约到零权覆盖终端的隐式度量上，在同一持久的真实反向图中实现度量球收缩，并用惰性左偏堆维护候选代价。使用局部打包前缀搜索引擎时，确定性运行时间为 O(n + m sqrt(log n) (log log n)^(1/4))；较简单版本为 O(n + m sqrt(log n log log n))。计算模型允许精确实数加减、比较及组合元数据上的普通字操作。
@@ -36,4 +38,3 @@
 
 - [局部动态树形图与权值分拆](LOCAL-DYNAMIC-ARBORESCENCE-WEIGHT-SPLIT.md)：维护同一根的最优树及 graphic/partition matroid 权值分拆，单弧改权、插入、删除（动态序列保持可行）；局部逆向 Dijkstra 前缀 p 控制更新，top-tree 版最坏 O((p+1) log(2(m+n)))、线性空间、常数费用查询，p 在坏情况下可达 Θ(m+n)。另有同一入边行的批改、一般分区块、单单位 quota transfer，以及基于快速 SSSP 的独立全图次排序更新界；不把局部界写成无条件 polylog 更新时间。局部/全图混合需要原稿注明的线性 top-tree 初始化前提。
 - [对齐 Monge 和树度量的动态/静态树形图](../../combinatorial-optimization/monge-matrices/graph-applications/README.md)：这些需结构化隐式权值输入，统一放在 Monge 目录。
-

@@ -33,12 +33,12 @@
 
 ### 2026 年 12 月 28 日
 
-- **[全动态精确全局最小割](graphs/dynamic-global-mincut/README.md)**：这里处理一般无向无权简单图上的全动态问题。更新为确定性最坏 \(n^{2/3+o(1)}\)，割值查询为 \(O(1)\)。如果预先知道全程边数上界 \(M\)，时间界为 \(\min\{n^{2/3},\sqrt M\}n^{o(1)}\)（研究稿）。
-- **[全动态极大匹配](graphs/dynamic-maximal-matching/README.md)**：隐式维护为确定性最坏 \(\min\{n^{1/2+o(1)},(m+1)^{1/3+o(1)}\operatorname{polylog}n\}\)。如果要显式维护实际的匹配边集，时间为 \(\widetilde O(\min\{n^{3/4},M^{3/7}\})\)，其中 \(M\) 是全程边数上界（研究稿）。
+- **[全动态精确全局最小割](graphs/dynamic-global-mincut/README.md)**：这里处理一般无向无权简单图上的全动态问题。更新为确定性最坏 \(n^{2/3+o(1)}\)，割值查询为 \(O(1)\)。如果预先知道全程边数上界 \(M\)，时间界为 \(\min\{n^{2/3},\sqrt M\}n^{o(1)}\)（研究稿）。 [预印本](https://hexagonmath.org/2612.11899v1)
+- **[全动态极大匹配](graphs/dynamic-maximal-matching/README.md)**：隐式维护为确定性最坏 \(\min\{n^{1/2+o(1)},(m+1)^{1/3+o(1)}\operatorname{polylog}n\}\)。如果要显式维护实际的匹配边集，时间为 \(\widetilde O(\min\{n^{3/4},M^{3/7}\})\)，其中 \(M\) 是全程边数上界（研究稿）。 [预印本](https://hexagonmath.org/2612.11900v1)
 
 ### 2026 年 12 月 27 日
 
-- **[一般实数最小费用流](real-weight-network-optimization/real-cost-flow/subquadratic-all-real/README.md)**：费用、容量和供需都可以是任意实数。这份研究稿给出确定性强多项式 \(O_\varepsilon(N^{9/5+\varepsilon})\) 算法。它依赖两类混合模型近线性子程序的推广，并给出完整的原始对偶求解及证明。
+- **[一般实数最小费用流](real-weight-network-optimization/real-cost-flow/subquadratic-all-real/README.md)**：费用、容量和供需都可以是任意实数。[公开预印本](https://hexagonmath.org/2612.11890v1) 给出确定性强多项式 \(O_\varepsilon(N^{34/19+\varepsilon})\) 算法。它依赖两类混合模型近线性子程序的推广，并给出完整的原始对偶求解及证明。
 - **[最小文法（SGP）](strings/smallest-grammar-approximation/README.md)**：本结果给出确定性线性时间的 \(O(R/\log R)\) 近似算法，其中 \(R=1+\lceil\log(n/g)\rceil\)，\(g\) 为最优文法大小。另给出它与多目标加法链之间的双向近似规约。[论文](strings/smallest-grammar-approximation/latest-approximation/main.pdf)
 - **[四维动态最大内积](geometry/4d-mips/README.md)**：坐标可以是任意实数。精确最坏查询和摊还更新均为 \(O(N^{1/3-\epsilon})\)。三维欧氏最近邻也有同样的界，异色最近点对的摊还更新时间同阶。显式指数的证明仍在核验。
 - **[平面实数费用流](real-weight-network-optimization/planar-flow/README.md)**：允许实数费用、容量及供需，给出确定性强多项式 \(N^{11/7+o(1)}\) 算法（研究稿）。
@@ -46,14 +46,14 @@
 ### 12 月 26 日
 
 - **[实权网络优化](real-weight-network-optimization/README.md)**：本结果将 Matoya 算法的时间改善到 \(N2^{O((\log N)^{2/3}(\log\log N)^{1/3})}\)，子指数额外因子从 \(3/4\) 降至 \(2/3\)。下面几个问题也都有相应改进：实费用、多项式有界整数容量与供需的费用流，实权二分匹配，以及任意实权最短路。
-- **[最小平均权环与比率环](real-weight-network-optimization/cuts-and-ratio/mean-cycle/README.md)**：在 Matoya 实权匹配的基础上，得到期望 \(O_\epsilon((n+m)^{3/2+\epsilon})\) 的 Las Vegas 强多项式算法。如果进一步允许通行时间为任意非负实数，对应的[比率环](real-weight-network-optimization/cuts-and-ratio/real-ratio/README.md)问题有确定性强多项式 \(N2^{O((\log N)^{3/4}(\log\log N)^{1/4})}\) 的研究方案；该方案依赖动态实现引理。
+- **[最小平均权环与比率环](real-weight-network-optimization/cuts-and-ratio/mean-cycle/README.md)**：在 Matoya 实权匹配的基础上，得到期望 \(O_\epsilon((n+m)^{3/2+\epsilon})\) 的 Las Vegas 强多项式算法。如果进一步允许通行时间为任意非负实数，对应的[比率环](real-weight-network-optimization/cuts-and-ratio/real-ratio/README.md)问题有确定性强多项式 \(N2^{O((\log N)^{3/4}(\log\log N)^{1/4})}\) 的近线性确定性强多项式算法（[公开预印本](https://hexagonmath.org/2612.11893v1)，伴随证明见专题）。
 - **[统一动态字符串结构](strings/dynamic-classical-strings/README.md)**：用同一套上下文、字符串顺序和周期结构，支持 AC、SAM、CDAWG、Lyndon 及重复串相关查询。修改为确定性摊还多对数时间。
   - **[动态本质不同子串数](strings/dynamic-classical-strings/dynamic-distinct-substrings/README.md)**：单字符修改为确定性摊还 \(O(\log^5 N\,\mathrm{polyloglog}\,N)\)，块修改多一重对数，查询为 \(O(1)\)。
   - **[动态 Lyndon 分解](strings/dynamic-classical-strings/dynamic-lyndon-factorization/README.md)**：块修改与内部查询均为确定性最坏 \(O(\log^{2+o(1)}N)\)。
 - **[动态 LZ77](strings/dynamic-lz77/README.md)**：更新为确定性最坏 \(\widetilde O(n^{2/3})\)，查询为多对数时间，空间为 \(\widetilde O(z)\) 字。
 - **[二维动态最近邻与异色最近点对](geometry/dynamic-nearest-neighbor/README.md)**：坐标可以是任意实数。精确更新为确定性最坏多对数时间；最近邻查询为 \(O(\log^2 N)\)，异色最近点对查询为 \(O(1)\)，空间为线性。
 - **[带权树 \(k\)-center](combinatorial-optimization/weighted-tree-k-center/README.md)**：中心可以放在边上任意位置（连续模型），也可以只放在顶点上（离散模型）。在两种模型下，对任意 \(k\) 和任意点权，都有确定性 \(O(n)\) 算法。
-- **[实权最小树形图](graphs/minimum-cost-arborescence/README.md)**：给出确定性 \(O(n+m\sqrt{\log n}(\log\log n)^{1/4})\) 算法，突破了排序界（研究稿）。
+- **[实权最小树形图](graphs/minimum-cost-arborescence/README.md)**：给出确定性 \(O(n+m\sqrt{\log n}(\log\log n)^{1/4})\) 算法，突破了排序界（研究稿）。 [预印本](https://hexagonmath.org/2612.11904v1)
 - **[固定点对多边失效可达性](graphs/fixed-pair-fault-oracles/README.md)**：对一对固定的点，询问若干条边失效后它们是否仍然可达。对任意固定的故障数 \(k\)，预处理为确定性 \(O_k(n+m)\)，空间为 \(O_k(n)\) 字，查询为最坏 \(O_k(1)\)。
 
 ### 12 月 25 日

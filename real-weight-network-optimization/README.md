@@ -8,7 +8,7 @@
 
 令 \(N\) 为图及扩展模型的规模。计算模型以实 RAM 上的精确算术运算和比较为主；需要整数边界或更强算术模型的地方，各证明中都有明确说明。
 
-- **一般图上的任意实数费用、容量与供需**：有一份确定性强多项式 \(O_\varepsilon(N^{9/5+\varepsilon})\) 的研究稿，混合模型子程序的推广见证明。入口：[突破平方界](real-cost-flow/subquadratic-all-real/README.md)
+- **一般图上的任意实数费用、容量与供需**：公开预印本给出确定性强多项式 \(O_\varepsilon(N^{34/19+\varepsilon})\) 算法，混合模型子程序的推广见证明。入口：[突破平方界](real-cost-flow/subquadratic-all-real/README.md)
 - **实数费用、多项式有界整数容量和供需的费用流；实权二分匹配**：确定性强多项式 \(N2^{O((\log N)^{2/3}(\log\log N)^{1/3})}\)。任意实数权的单源最短路（SSSP）也达到同阶。入口：[Matoya 2/3 指数与完整推导](real-cost-flow/matoya-two-thirds/00_研究结论.md)
 - **任意实数容量、供需，多项式有界整数费用**：确定性精确 \(N^{1+o(1)}\)，与 Song–Yue 的流与支撑恢复技术相衔接。入口：[实数容量及整数费用](real-cost-flow/real-capacity-integer-cost/START-HERE.md)
 - **平面图上任意实数成本、容量、供需的费用流**：最新的完整数学稿给出确定性强多项式 \(N^{11/7+o(1)}\)，属于研究稿，尚待独立审读。入口：[平面流与动态 Monge](planar-flow/README.md)

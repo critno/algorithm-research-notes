@@ -1,0 +1,274 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,array}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\Ot}{\widetilde O}
+\newcommand{\subp}{n^{o(1)}}
+\newcommand{\cut}{\operatorname{cut}}
+\newcommand{\vol}{\operatorname{vol}}
+\newcommand{\wt}{\operatorname{wt}}
+\title{A Deterministic Sublinear Worst-Case Algorithm for Fully Dynamic Exact Global Minimum Cut}
+\author{Xiangle Chen\\Tsinghua University}
+\date{December 28, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study the maintenance of the exact global minimum-cut value of a simple unweighted undirected graph under online edge insertions and deletions. We present a deterministic data structure with \(n^{2/3+o(1)}\) worst-case update time and constant query time. If an upper bound \(M\) on the number of edges throughout the update sequence is supplied, the update time improves to \(\min\{n^{2/3},\sqrt M\}n^{o(1)}\). The algorithm combines a staged deterministic supply of cut-covering guide trees with a continuously maintained pinned quotient. The quotient allows vertex-level changes without changing ordinary tree-cut coordinates. A finite-epoch minimum-cut search uses certified low-mass records, exact numerical Monge searches, and an explicit accounting of historical changes. We state the precise interfaces, prove the parameter integration, and provide the detailed constructions in a companion proof supplement. The result concerns the exact value, not output-sensitive reporting of the edges of a minimum cut.
+\end{abstract}
+
+\section{Introduction}
+Let \(G=(V,E)\) be a simple undirected graph, and let \(\lambda(G)\) be its edge connectivity. Fully dynamic edge connectivity asks for \(\lambda(G)\) after each insertion or deletion. The difficulty of the exact problem differs markedly across values of \(\lambda(G)\). A tree packing is particularly effective at low connectivity, while contractions preserve nontrivial minimum cuts in sufficiently dense graphs. The intermediate range is difficult because neither a low-connectivity algorithm nor a straightforward contraction leaves few enough operations.
+
+Kenneth-Mordoch and Krauthgamer~\cite{KM} obtain randomized worst-case update and query time \(\Ot(n^{12/13})\) on simple graphs, as well as deterministic \(n^{1+o(1)}\) worst-case time. De Vos and Christiansen~\cite{dVC} give a deterministic worst-case bound of \(\Ot(\sqrt n\,c^{11/2})\) for edge connectivity bounded by \(c\). For sufficiently low connectivity stronger bounds are known~\cite{JST,EHLZ}. Our goal is a single deterministic worst-case bound for all connectivity scales.
+
+\begin{theorem}[Main result]\label{thm:main}
+For a simple unweighted undirected graph on a fixed set of \(n\ge2\) vertices subject to arbitrary online edge insertions and deletions, the exact global minimum-cut value can be maintained deterministically in \(n^{2/3+o(1)}\) worst-case update time and \(O(1)\) query time, with polynomial initialization and space in the word-RAM model. Given at initialization an upper bound \(M\) on the maximum number of edges over the sequence, the update bound becomes
+\[
+ \min\{n^{2/3},\sqrt M\}n^{o(1)}.
+\]
+\end{theorem}
+The sequence may be adaptive. We do not assert this bound in terms of the instantaneous edge count; nor do we assert the same bound for multigraphs or arbitrary weighted input graphs. Auxiliary integral weighted records are used internally. The case \(M<n-1\) is immediate since the graph is always disconnected.
+
+The key observation of the algorithm is that a slowly changing coordinate system, rather than a slowly changing physical graph, is sufficient for efficient search. Physically moving an edge endpoint from a core label to its own vertex label can preserve every ordinary tree-cut coordinate. This decouples the comparatively expensive migration of physical incidence records from the considerably smaller history of changes to the guide tree and its search index.
+
+\paragraph{Organization and proof supplement.}
+Sections~\ref{sec:framework}--\ref{sec:scales} give the proof architecture and the exact time ledger, including the density-sensitive refinement. Appendix~\ref{app:interfaces} specifies the primitive constructions and the companion files containing their full technical proofs. The companion construction notes are part of the proof, not an invocation of an unpublished dynamic graph oracle as a black box. Earlier provisional bounds stated in those notes are superseded by the final query ledger. In particular, no randomized tree supplier and no capped comparison version of SMAWK are assumed.
+
+\section{Framework and preliminary tools}\label{sec:framework}
+A physical record is an unordered pair of labeled endpoints with a positive integral weight. Distinct records may have the same endpoints. Loops have zero cut contribution. We represent a weighted record by its multiplicity rather than its expanded unit copies, except in applications of a short-lifetime unweighted oracle where the total expanded weight fits the accounted time bound. All labels and weights, including guards, are polynomially bounded. The \(n^{o(1)}\) factors below are uniform over the maintained scales.
+
+\subsection{Cut caps and scale selection}
+For a scale \(L\), maintain the union \(X_L\) of \(8L\) sequential maximal forests (an NI certificate). This graph is simple, has \(O(nL)\) edges, and preserves every cut of size at most \(8L\); every other cut has size at least \(8L\). Indeed, every forest intersects a cut with residual crossing edges, so if any crossing edge is omitted, the packing already contains at least \(8L\) crossings. The deterministic dynamic forest implementation uses \(L n^{o(1)}\) worst-case work and at most two union-record changes per unit graph edit; see~\cite[Lemma 2.7 and Appendix B]{KM} and the deterministic dynamic MSF algorithm of~\cite{CGLLNPS}. At a useful scale, \(\lambda(G)\) is between \(L/2\) and \(2L\). Thus \(\lambda(X_L)=\lambda(G)\), with its minimum cuts preserved. A constant overlap of dyadic scales absorbs changes of one in \(\lambda\). We maintain the minimum original degree separately to handle singleton shores.
+
+We use weighted deterministic expander decomposition~\cite[Corollary 2.5]{LS} and worst-case expander pruning~\cite{MPGS}. To make the subpolynomial losses explicit, choose \(r=\lceil\log^{1/10}N\rceil\), where \(N=n^{O(1)}\) bounds auxiliary sizes and weights. The decomposition loss
+\[
+ B=(\log N)^{O(r^4)}\log N=N^{o(1)}
+\]
+and construction cost \(N^{1+o(1)}\) (or \(m^{1+o(1)}\) on \(m\) records) follow from the stated parameter dependence. When the required lower conductance is \(\phi\), the decomposition is invoked with input accuracy parameter \(B\phi\), not with \(\phi\). Its crossing bound is \(B\phi\) times the total demand. This is legitimate for the scales used below; small scales are dispatched separately. Pruning uses the guaranteed lower conductance \(\phi\) and costs \(\Ot(\phi^{-2})\) worst-case work per deletion, including a polylogarithmic loss in the residual expansion. The cumulative initial-volume charge is \(\Ot(T/\phi)\) over \(T\) edits (Appendix~\ref{app:interfaces}).
+
+\subsection{Guide coordinates}
+Let \(T\) be a tree on the current labels, not necessarily a subgraph of the physical graph. For a tree edge \(e\), let \(E_e\) be the set of physical records whose tree paths cross \(e\). Define
+\[
+ d_e=\wt(E_e),\qquad p_{ef}=\wt(E_e\cap E_f).
+\]
+The value of the cut respecting just \(e\) is \(d_e\); the value of the cut respecting two distinct edges \(e,f\) is
+\begin{equation}\label{eq:cut}
+ D(e,f)=d_e+d_f-2p_{ef}.
+\end{equation}
+This follows because a record crosses the two-edge shore partition precisely when its tree path contains exactly one of the two edges. Distinct edges ensure a nontrivial partition of tree labels.
+
+Suppose \(D(e,f)=\lambda>0\) and \(\lambda\) is the global optimum among all physically admissible cuts. If each single-edge cut is admissible, \(d_e,d_f\ge\lambda\), whence
+\begin{equation}\label{eq:interest}
+ p_{ef}\ge d_e/2,\qquad p_{ef}\ge d_f/2.
+\end{equation}
+The search uses this mutual-interest property only to retain global-optimal pairs; it need not find every low cut on an individual noncovering guide. This distinction is important. Every returned candidate is an actual admissible cut, and at least one guide contains a global optimum.
+
+\section{Deterministic guides and pinned quotients}\label{sec:pin}
+The guide-tree supplier differs from an explicit dynamic expander hierarchy: a small amount of maintained shadow information is enough to supply actual original-terminal paths. We use the following construction, whose scheduler, path recourse, rounding, and packing proofs are included in the companion (Appendix~\ref{app:interfaces}).
+
+\begin{lemma}[Staged guide supplier]\label{lem:guide}
+At a scale \(L\), a deterministic structure on \(X_L\) supplies \(n^{o(1)}\) spanning guide trees. Whenever the scale is useful, every minimum cut is 1- or 2-respected by one guide. One unit input edit uses \((L+1)n^{o(1)}\) worst-case computation and causes only \(n^{o(1)}\) actual guide-edge exchanges. At a vertex \(v\) the total guide incidence is at most \(n^{o(1)}(1+d_{X_L}(v)/L)\). The supply remains maintained outside the useful band.
+\end{lemma}
+The construction uses the expander hierarchy methodology of~\cite{GRST}, not a supposed guarantee that all changes to a single explicit hierarchy have worst-case low recourse. It maintains compatible old and new linked partitions during staged publication. A valid complete version is retained while the next one is prepared, exposed and migrated. Only published boundary records propagate to the next shadow level; scans of entire pruned regions are charged locally. The terminal proxy assigns bounded rounded incidence quotas and maintains deterministic greedy packing on the proxy. The actual owned terminal paths and guide edges change only \(n^{o(1)}\) times per input edit. In the companion this separation of computational cost from record recourse is proved before the materialized guides are used.
+
+\subsection{Continuous pinned quotient}
+The robust-core construction based on the fixed-scale NI graph \(X_L\) uses a coarse generation of age \(O(\phi^2(m_0+1)+1)\), where \(m_0\) is the snapshot edge count and
+\(\phi=\operatorname{polylog}(n)/L\), with a sufficiently large polylogarithmic numerator. A retained core is monochromatic in every nontrivial useful minimum cut, using the original simplicity and the degree lower bound at useful scale. The initial static decomposition and cumulative pruning account for total exposed support of
+\[
+ n^{o(1)}\bigl(\phi m_0+T/\phi+T+n\bigr)
+\]
+at age \(T\). If \(m_0\) is too small for a useful band ever to occur during the life of this generation, the generation may be skipped. More precisely \(m_0+O(T)<nL/4\) is sufficient for skipping; there is a corresponding insertion-incidence test for initial vertices of degree below \(L/4\). Otherwise \(m_0=\Omega(nL)\), and all \(n\) alias pins fit in the size bound.
+
+For each initially retained core \(C\), introduce a label \(c\), and each vertex \(v\) retains a separate shadow label. A pin \(cv\) has weight \(16L\) and is live as long as \(v\) is assigned to \(C\). Set \(K=8L\). Initially physical incidences use the core labels. When damage makes a vertex eligible for extraction, new incidences use its shadow label; its old incidences move gradually. Remove its pin only after the moves finish. The last pin at a core is retained so that no label is left as an isolated, empty alias.
+
+A cut of weight at most \(K\) cannot cross a live pin. Consequently every such quotient cut lifts to an original cut of the same weight, and every core-monochromatic original cut gives such a label cut if its weight is at most \(K\). Preserve original guide coverage by mapping guide endpoint records through the same routing labels, adjoining the live pins, and maintaining a spanning tree with pins preferred. Contracting pins yields a connected image of the original guide; taking a spanning tree cannot increase the count of crossing guide edges. The minimum-degree comparison accounts for singleton cuts of the original graph that are not preserved by core contraction.
+
+\begin{lemma}[Pinned quotient and recourse]\label{lem:pin}
+For a viable useful generation in the pinned band there are \(n^{1+o(1)}\) nonloop physical records and fixed polynomially many labels. Coarse construction and worst-case pruning cost \(L^2n^{o(1)}\) per input update. Physical endpoint migration costs \(Ln^{o(1)}\) per input update, while original unit-record changes, projected guide exchanges, and extracted-pins marks total \(n^{o(1)}\) per update. Every nontrivial useful original minimum cut is preserved and is 1- or 2-respected by a projected guide.
+\end{lemma}
+To see why the migration bound is worst-case, charge lost support incidences and insertions monotonically to vertex damage. Start migration before the core safety threshold is reached. Physical incidence tasks have size \(O(d_0(v))\); guide tasks have size \(n^{o(1)}d_0(v)/L\) by Lemma~\ref{lem:guide}. The scheduler allocates credits proportionate to damage increments, between two strictly separated damage deadlines. A largest-credit service rule controls outstanding credit by \(O(\log n)\) via the top-\(k\) average bound. Adding slack of this size to each task ensures completion before the deadline; separate unit extraction tasks prevent a simultaneous pin-release burst. This yields the two distinct recourse bounds in the lemma. Actual physical endpoint positions are maintained in a current two-dimensional range index.
+
+\begin{lemma}[Ordinary-coordinate invariance]\label{lem:invariant}
+Fix a snapshot projected tree \(T_0\). Permanently forbid the coordinates of all snapshot live pins in its ordinary domain. Physical migration along such a pin does not change the membership bit of any physical record in any ordinary coordinate.
+\end{lemma}
+\begin{proof}
+For an endpoint changed from \(c\) to \(v\), the symmetric difference of the old and new record paths in \(T_0\) is the unique tree path from \(c\) to \(v\). Since the pin is preferred, this path is just the forbidden edge \(cv\). Thus every retained bit, and every ordinary unary or pair value derived from those bits, is invariant. Removal of the pin record itself also affects only a forbidden coordinate. An extracted pin that remains represented by a tree edge is handled as a separate singleton marked coordinate, rather than reintroduced into the old ordinary caches. The argument uses \(T_0\), so subsequent guide exchanges have no effect on it.
+\end{proof}
+The distinction permits a finite-epoch index to count only true ordinary record edits and changes in projected guide topology. It must still update the physical range index on every endpoint move.
+
+\section{Finite-epoch guide search}\label{sec:oracle}
+We now describe the exact query structure underlying the pinned band. The physical graph is fixed on its label universe, with \(Q\) records and labels at the snapshot. The initial guide \(T_0\) and its sparse numeric Monge, range-search and unary minimum indexes occupy \(Q^{1+o(1)}\) construction work and space. We denote by \(t\) the ordinary signed record history, and by \(h\) the number of current exchange and extra marks. Both are bounded by a history parameter \(H_q\). These counts exclude migrations covered by Lemma~\ref{lem:invariant}.
+
+\subsection{Reference components and exact history}
+In the immutable tree form the minimal subtree \(B_0\) containing all exchange and special endpoints, both endpoints of every signed history record (including the endpoint positions at deletion), and an anchor. Store the virtual tree and its heavy-path subdivisions rather than enumerating its vertices. This gives \(b=\Ot(t+h+1)\) pieces. Away from \(B_0\) ordinary path bits are unchanged under topology exchanges and have zero ordinary history for every logged update. On each retained canonical piece a record's actual bit is its snapshot bit XOR a constant determined by the reference components. The middle of the piece has no marked attachment; forbidden holes are removed from its ordered edge-coordinate list but not from the underlying tree topology.
+
+Both unchanged coordinates are searched by static exact rectangle minima corrected for signed history, with \(\Ot(t+b)\) work. The same bound holds for pairs within a single retained segment, where the XOR correction cancels. Split the ordered coordinate domain at all history interval endpoints; corrections are constant on elementary products. A dyadic separation of two distinct edge coordinates converts the cross-segment search into ordered Monge block minima. One-respecting queries are maintained by unary minima and capped certificate reports. Exact numerical values, not thresholded comparisons, are essential.
+
+The remaining branches involve an affected piece paired with a second affected piece or with a hanging unchanged coordinate. For clarity, the final oracle combines the following two search bounds.
+
+\begin{lemma}[Finite-epoch oracle]\label{lem:oracle}
+In the above setting, assume a cap \(K\) and positive polynomially bounded integral record weights. There is a deterministic guide decision search of worst-case cost
+\[
+ \Ot\bigl(H_q^2+h(K+1)+1\bigr)n^{o(1)},
+\]
+with the convention that \(h\) includes the necessary reference-piece marks up to polylogarithmic factors. The refined search has cost
+\[
+ \Ot\bigl((H_q+1)(K+1)\bigr)n^{o(1)}.
+\]
+For a tested integer threshold \(k\le K\), a reported cut is a genuine allowed cut of value at most \(k\); a globally optimal allowed 1- or 2-respecting cut of value at most \(k\) is never missed. Ordinary edits are supported in \(n^{o(1)}\) work, and physical endpoint writes can be processed independently in \(n^{o(1)}\) work per write. The snapshot construction uses \(Q^{1+o(1)}\) work.
+\end{lemma}
+
+We give the structural proof below, with the exact compact matrix and filtered reporting implementations in the supplement. In the first bound, the number of marks can equivalently be replaced by \(H_q\) to avoid any convention about empty histories. In the second bound, it is vital that no hidden quadratic marked-pair table, clipped-width report, or repeated column-history expansion is used.
+
+\subsection{A simple cut-matrix geometry}
+Consider disjoint actual simple path axes \(P,Q'\), oriented outward from their unique connector, with nearest allowed edges \(p_0,q_0\). Let
+\[
+ R_f=E_f\cap E_{q_0},\quad S_g=E_g\cap E_{p_0},\quad
+ s_f=\wt(R_f),\quad t_g=\wt(S_g).
+\]
+The two families are nested decreasing along their axes, and \(E_f\cap E_g=R_f\cap S_g\). Every physical record intersecting both axes must cross their nearest edges, and its intersection with each axis is a prefix. Define \(u_f=d_f-s_f\) and \(v_g=d_g-t_g\). Thus
+\begin{equation}\label{eq:cross}
+ D(f,g)=u_f+v_g+\wt(R_f\mathbin{\triangle}S_g).
+\end{equation}
+In particular \(D(f,g)\le k\) implies \(u_f,v_g\le k\) and \(|s_f-t_g|\le k\). The interaction term \(-2p_{fg}\) is a sum of negative weighted prefix rectangles and is Monge. Adding unary terms preserves Monge. Taking exact minima over disjoint ordered row and column blocks likewise preserves Monge: choose minimizing corners of the crossed products and apply the inequality to their ordered coordinates.
+
+For the initial bound, use exact marked boundary counts, \(\Ot(h^2)\) work. Divide canonical blocks into long blocks of mass width \(>k\) and short blocks of width at most \(k\). Long intervals have disjoint interiors and their \(k\)-expansions have constant ply. Consequently there are only linearly many compatible long-involving products (including long--short products); check these individually by capped nonnegative-family reporting. Short blocks can be grouped in buckets of their minimum cross mass divided by \(k+1\). All coordinates in one group span at most \(2k\) cross-mass change. Only groups within two bucket indices can interact with a cut of value \(\le k\). Report the cross-record differences at group extremes and split each group at their at most \(2k\) unit switches. The remaining interaction families are constant on these intervals. Compute each retained interval's exact minimum filtered unary value \(u_f\) or \(v_g\) when at most \(k\); discard an entire interval only if its unary minimum exceeds the cap. For the surviving intervals the true numeric block minimum is given by~\eqref{eq:cross}, even when it exceeds \(k\). Exact Monge search is now valid. Simply returning a common infinity for all unknown high entries would not preserve the comparison property needed for SMAWK. This construction, including the filtered unary reporter with large common mass subtracted at an exact marked reference, is detailed in \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/CAPPED-SMAWK-REPAIR.md}{capped smawk repair}.
+
+\subsection{Removing the quadratic marked-table cost}
+The refined oracle replaces the marked boundary table by explicit certificates. The split-single certificate preserves each selected piece's single-edge load, clipped at \(k+1\), using exact internal loads and at most \(\Ot(k+1)\) external units per piece. External records group into nested prefix, nested suffix and full families. Its common discovery sample is the per-record maximum of the local samples; it preserves sufficient mutual interest from~\eqref{eq:interest}. Weighted dyadic mass quantiles on the two endpoint orders discover \(\Ot(b)\) total candidate path-block incidences, up to polylogarithmic factors. This uses actual records only, not exact high-load counts.
+
+A second ordered forest certificate guarantees that for a candidate with selected weight \(\le k\), every omitted crossing record is either internal to a chosen middle or variable in \emph{both} moving coordinates. The proof uses \(k+1\) residual maximal forests ordered by the active endpoint projection, and deterministic separating-prime copies to eliminate incompatible record-class IDs. An omitted variable-only crossing record would have a path of earlier selected records in each layer, with at least one selected crossing unit in that layer. These units are disjoint across layers; hence the purported selected weight would exceed \(k\). The constant-record case follows from the corresponding selector. Internal records are accounted for exactly. Taking the per-record maximum of the two certificates gives a physical lower-bound graph of \(\Ot(b(k+1))\) units; it can be shared across the path-list contexts. The construction and ordered cut argument are in \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/SPLIT-SINGLE-CERTIFICATE.md}{split single certificate}, \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/FILTERED-MSF.md}{filtered msf}, and \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/ORDERED-CERTIFICATE.md}{ordered certificate}.
+
+For separated affected pieces, evaluate numeric Monge minima in this explicit subgraph plus the exact internal terms. The true cut is at least this lower cut. Test a low candidate by reporting residual crossing records, excluding the internal terms already counted. Exhaustion certifies an actual low cut; otherwise add the missing units to the private lower graph. By the ordered certificate these units change the full cross-mass widths of \emph{both} their blocks. First search all rows against short column blocks; then short row blocks against all columns. Whenever a block's width becomes \(>k\), remove it from that short pass. Charge each exposure in the first pass to the short column block, and in the second to the short row block. Each charged block acquires \(O(k+1)\) units including the last batch. Exact physical additions only increase lower cut weights. Hence a previously excluded low domain cannot regain a candidate. This gives \(\Ot(b(k+1))\) work for the short passes, multiplied by the deterministic subpolynomial MSF and reporting cost.
+
+For the remaining long--long products use the selected cross-mass intervals, whose \(k\)-expansions have constant ply. Only linearly many partner intervals remain. The filtered reporter recovers the missing nonnegative families relevant to the restricted product, using clipping of monotone groups and exact extreme-endpoint reports. The numerical snapshot interaction matrix has both correction-sign variants prepared. Split each restricted axis at the revealed fee switches and history endpoints and add the exact correction to its snapshot rectangle minimum. The correction is constant on a product of two such blocks. Constant ply bounds the number of restrictions containing a given history endpoint. Thus the total work is \(\Ot(t+b(k+1))n^{o(1)}\), including exact (not clipped) Monge search.
+
+\subsection{Affected against unchanged: the two cases}
+Let \(F\) be a canonical affected piece with middle \(M_F\). For a true optimal pair \(f\in F,g\) outside \(M_F\), any internal record of \(M_F\) crossing \(f\) cannot cross \(g\), and its total contribution is at most \(k\). Keep a split-single external sample at cap \(3k+1\). When the single load at \(f\) is high, the sample contains external weight \(2k+1\), of which at most \(k\) units fail to cross \(g\). When it is low, the sample contains all relevant external support, and mutual interest gives the same majority conclusion. A nonempty nested family in the sample therefore has a constant fraction of its endpoint mass in the away shore of \(g\). Constant many weighted quantiles at dyadic mass levels locate a representative in that shore. A path to the anchor of \(B_0\) then contains \(g\), identifying polylogarithmically many hanging path targets per \(F\). Evaluate their exact local products using the filtered reporter. No signed history can split a hanging column off the enlarged \(B_0\), so repeated selection of the same column does not repeat a long history scan.
+
+If \(g\) is in \(M_F\), use a bad-record tag for both endpoints in that middle. Each record has polylogarithmically many such canonical tags (by heavy-path and dyadic decomposition), so separating-prime filtered MSFs can exclude the internal family. Let \(e_f\) be the external load. If \(e_f>2k\), use the same majority discovery. For the low rows \(e_f\le2k\), the union \(U\) of externally crossing records consists of maximal nested prefixes, suffixes, and the full family; its total weight is \(O(k)\). On low rows all these records are represented exactly, and the cut is
+\begin{equation}\label{eq:near}
+ D(f,g)=J_F(f)+d_g-2p_{\rm int}(f,g)
+           +e_f-2\wt(U_f\cap E_g).
+\end{equation}
+Here \(J_F\) and \(p_{\rm int}\) count only internal records, while \(d_g\) is the full single load of \(g\).
+The static sparse Monge cache for the first three terms is indexed by the canonical row piece and its hanging chains. Subdivide the row domain at external switch points, and split hanging attachment regions at their projected endpoints. Distinct row and attachment leaves are processed at their first distinct dyadic children. A record projected into the opposite child has a constant row bit, yielding independent row and column fees on these cross-child products. Each revealed external unit is charged once per dyadic level. Same-gap products use a static two-dimensional range-minimum index over descendant row nodes and attachment positions, with uniform signed row corrections. Where a dyadic node crosses a correction boundary, reverse mutual interest supplies the candidate hanging chains, restricted to their actual forward labels. This ensures no repeated all-column scan. Full details and treatment of forbidden holes are in \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/ALL-BRANCHES-LEDGER.md}{all branches ledger}; this proof includes the enlarged \(B_0\) history-mark repair.
+
+\paragraph{Completeness and cost.}
+All admissible one- and two-edge cuts fall into the unchanged, same-segment, separated affected, or affected--hanging branches. Every returned value is checked against real physical records and corresponds to a cut avoiding live pins. The global optimum survives mutual-interest discovery and all cap rejections. Using exact numerical searches only on fully specified values, the total refined ledger is
+\[
+\begin{array}{ll}
+\text{reference construction, unchanged, same segment}&\Ot(t+b),\\
+\text{certificates, separated affected pairs}&\Ot((t+b(k+1))n^{o(1)}),\\
+\text{affected--hanging, outside or inside the middle}&\Ot((t+b(k+1))n^{o(1)}),\\
+\text{affected singles}&\Ot(b(k+1)n^{o(1)}).
+\end{array}
+\]
+This proves the claimed bound using the constructions in the supplement. For the simpler oracle the marked counts, lazy pair-history catch-up, and low-near products give \(\Ot(H_q^2+h(K+1))\). For thresholds below the true optimum no guide can return a real cut. At every threshold at or above the true optimum a covering guide returns one, or the original minimum-degree comparison is already exact. Thus threshold search across covering guides is valid even though individual guides are not complete for nonoptimal pairs, and logarithmic search overhead is absorbed.
+
+\section{Integrating all connectivity scales}\label{sec:scales}
+We prove Theorem~\ref{thm:main} by combining the finite-epoch and contraction mechanisms. Maintain independent scale structures simultaneously; the previous exact value selects the new query scale because a unit edit changes connectivity by at most one.
+
+\subsection{Global \(n^{2/3+o(1)}\) bound}
+\paragraph{Low band.} Let \(L_0=\lceil n^{1/40}\rceil\). Maintain the low-cut algorithm of~\cite{dVC} on a capped NI graph with \(O(L_0)\) forest layers. Its edge connectivity is \(O(L_0)\) by the average degree bound. It preserves every small true cut and cannot create a false cut below its cap. The update bound is
+\[
+ n^{1/2+11/80+o(1)}=n^{51/80+o(1)}<n^{2/3+o(1)}.
+\]
+It handles connectivity zero and low scale boundaries.
+
+\paragraph{Pinned band \(L_0\lesssim L\lesssim n^{1/3}\).}
+Use Lemmas~\ref{lem:guide} and~\ref{lem:pin}. A useful coarse generation has \(m_0=\Omega(nL)\); its age is of order \(\phi^2 m_0\), hence about \(n/L\) up to polylogarithms, much longer than a finite epoch of \(H=\lfloor n^{1/3}\rfloor\) real edits. Build a fresh finite snapshot in the background over \(H\) edits. The history and marks of the current published index are at most \(H_q=Hn^{o(1)}\), with \(K=8L\). The first oracle bound yields
+\[
+ n^{o(1)}(n/H+H^2+HL+L^2+L)=n^{2/3+o(1)}.
+\]
+The \(L^2\) term is coarse rebuilding/pruning, and \(L\) is the physical migration and terminal guide work. Pins and ordinary histories do not charge \(HL\) physical moves as \(HL\) ordinary history entries.
+
+\paragraph{Middle band \(n^{1/3}\lesssim L\lesssim n^{2/3}\).}
+Use frozen robust-core quotients without the pinned-guide search. Choose
+\[
+ \phi=\max\{n^{-1/3},C\log^c n/L\}.
+\]
+The exact quotient at a useful snapshot has crossing mass \(O(\phi nL)n^{o(1)}\). Its number of nonempty quotient vertices is \(O(\phi n)n^{o(1)}\): every quotient vertex has cut value at least the useful connectivity, unless there is a single quotient class, in which case singleton comparison suffices. Prepare an exact short-lifetime minimum-cut oracle of~\cite[Theorem 2.1]{KM} at intervals of \(c_0L\) edits. It has near-linear construction work in the quotient mass and near-linear query work in the quotient vertex count, with ordinary unit edits replayed chronologically. The robust core construction preserves all nontrivial current optimum cuts over the padded short lifetime. Computation per edit, including the NI certificate, is
+\[
+ n^{o(1)}(\phi^{-2}+\phi n+L)=n^{2/3+o(1)}.
+\]
+The bounded-degree fiber construction uses simplicity to show that local minority counts cannot support enough distinct internal neighbors when a nontrivial small cut splits an eligible robust core.
+
+\paragraph{High band \(L\gtrsim n^{2/3}\).}
+The raw demand-cell construction avoids maintaining \(8L\) forests. It uses the original graph and raw hierarchy, with no \(O(L)\) terminal proxy charge. Take \(\phi=n^{-1/3}\) and split into low support and high-degree raw classes, applying weighted demand decomposition to the latter. A majority attachment for each high support vertex and the current exceptional adjacency counts determine the frozen exact quotient. Its crossing mass is
+\[
+ Q_{\rm mass}\le n^{o(1)}(\phi nL+n/\phi),
+\]
+with construction scans \(n^{1+o(1)}+Q_{\rm mass}\) per grid lifecycle and query cost \(\Ot(Q_{\rm mass}/L)\). The raw cell proof in \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/25-RAW-DEMAND-HIGH-CUT-CELLS-SIMPLE.md}{25 raw demand high cut cells simple} guarantees safety for every nontrivial current optimum cut in the short lifetime. The resulting per-edit bound is
+\[
+ n^{o(1)}\left(\phi^{-2}+n/L+\phi n+\frac{n}{\phi L}\right)
+ \le n^{2/3+o(1)}.
+\]
+This analysis uses the distinct-neighbor property of the original graph and cannot be directly applied to arbitrary real-weighted input.
+
+\subsection{Density-sensitive refinement}
+If \(M\ge n^{4/3}\), the global bound is already within \(\sqrt M n^{o(1)}\). Assume \(n-1\le M<n^{4/3}\). At every useful scale,
+\[
+ L=O(M/n)=O(M^{1/4})=O(n^{1/3}),
+\]
+where the first relation follows from average degree and the others use \(M<n^{4/3}\). There are no middle or high bands that need new algorithms.
+
+Choose a dyadic \(n^{o(1)}\) cutoff \(L'_0\) dominating the hierarchy, guard-rounding, and decomposition losses. For example, in the explicit staged hierarchy use a sufficiently padded
+\(\exp((\log N)^{0.98})\), since the inherited losses are at most \(\exp(O((\log N)^{0.95}\operatorname{polylog}\log N))\).
+The low structure then costs \(\sqrt n\,n^{o(1)}\le\sqrt M n^{o(1)}\). All larger useful scales use the pinned quotient and the refined oracle. Choose a real-edit epoch length
+\[
+ H=\max\{1,\lfloor\sqrt{n/(L+1)}\rfloor\}.
+\]
+The snapshot construction and query budgets are respectively \(n^{1+o(1)}/H\) and \(H(L+1)n^{o(1)}\). Coarse preparation/pruning and physical migration add \(L^2n^{o(1)}+Ln^{o(1)}\). Therefore
+\[
+ \begin{aligned}
+ T_{\rm update}
+ &\le n^{o(1)}\{n/H+H(L+1)+L^2+L\}\\
+ &\le n^{o(1)}\{\sqrt{n(L+1)}+L^2\}\\
+ &\le \sqrt M n^{o(1)}.
+ \end{aligned}
+\]
+The inequality \(L\lesssim H\) up to constant and subpolynomial factors also holds in this band, so legacy cap assumptions in the fixed-tree indexes do not impose an additional numerical loss. When a useful generation is viable its coarse lifespan is about \(n/L\) up to subpolynomial factors; with a sufficiently padded polylogarithmic conductance numerator this admits the finite epoch pipeline of length \(H\).
+
+\subsection{Worst-case scheduling, correctness, and queries}
+Use constant-overlap preparation, replay, publication, and retirement stages. Each replacement begins with an immutable snapshot, and the old index is maintained until the new one has caught up by strictly faster chronological replay. Jobs are budgeted per real edit, not charged amortized to the next scale transition. The first finite snapshot of a new coarse generation is built late enough in the prepared live prefix that its published history is at most a constant number of finite epochs. The process uses the independent physical-write and ordinary-history recourse bounds. Static work, migration work, and the query work are all included in the displayed budgets; there is no unaccounted synchronous rebuild.
+
+Maintain all useful dyadic scale copies, including the low structure; their number is logarithmic. With an arbitrary initial graph polynomial preprocessing is allowed; an initially empty graph starts with the exact value zero. Immediately after an update, the preceding exact answer determines a band whose new connectivity is covered. For a frozen band the previous answer and the one-edit Lipschitz property guarantee that the latest relevant short-lifetime snapshot was activated early enough. For a pinned band the viability tests ensure no generation that could contain a useful state was skipped. Every eligible contracted cut lifts to a true cut; every nontrivial true optimum survives one of the covering constructions, and the degree heap preserves all singleton cuts. The new minimum is therefore exact. Store it and answer each subsequent value query by a single read. This induction proves correctness for arbitrary online sequences. The number and size of live structures are polynomial; all arithmetic and comparisons use polynomially bounded integer records. This completes the theorem.
+
+\section{Discussion}
+The improvement is a worst-case deterministic guarantee, not an amortization of rare high-cost rebuilds nor a probabilistic success bound. It is useful across the intermediate connectivity and density ranges, rather than specializing to the small-connectivity algorithms of~\cite{JST,EHLZ}. For example, when \(M=n^{6/5}\) the density-sensitive bound is \(n^{3/5+o(1)}\). On a linear-edge graph the small-connectivity algorithms already give stronger bounds; our square-root bound should not be read as an improvement in that special regime.
+
+The finite-epoch query may retain a pair of guide coordinates certifying the minimum, but the theorem only bounds value queries. Enumerating the original cut edges output-sensitively would require a separate analysis of the lifting and reporting structure. Extending the all-scale result to general weighted graphs or multigraphs would likewise require replacing the simple-graph robust-core arguments.
+
+\appendix
+\section{Technical proof interfaces and supplement}\label{app:interfaces}
+The exact construction notes accompanying this paper are published in the \texttt{proof/} directory of the public research repository~\cite{notes}. For readers following the detailed proof, the dependency order is below. The published companion notes provide the specialized constructions rather than treating them as assumed primitives. The final density and all-branches notes take precedence wherever an earlier note uses an older bound or a preliminary case split.
+\begin{enumerate}
+\item Fixed-scale robust quotient, forest updates, pruning and high band: notes 02, 03, 22, 25. The cumulative pruner accounting in 22 and the dynamic demand-cell construction in 25 are required for the numerical middle/high band bounds.
+\item Deterministic guide construction: notes 14, 15, 17, 18, 18B. Note 18B contains the staged shadow hierarchy and local recourse proof; 17 specifies rounded terminal-only proxy operations. The supplied primitive is stronger than assuming a dynamic approximate expander hierarchy.
+\item Pinned quotient and cache invariance: note 23. This includes early proposal scan, monotone damage accounting, extraction and alias safety, and preferred-pin projected spanning trees.
+\item Finite-history static geometry: notes 05, 07, 20, 21, 26, 27, 28B, \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/LOW-NEAR-QUERY.md}{low near query}, and \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/CAPPED-SMAWK-REPAIR.md}{capped smawk repair}. These supply sparse static exact Monge matrices, rectangle minima, middle/variable-family definitions and the first oracle bound.
+\item Refined finite-history query: \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/UNCHANGED-EPOCH-RECTANGLES.md}{unchanged epoch rectangles}, \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/SPLIT-SINGLE-CERTIFICATE.md}{split single certificate}, \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/FILTERED-MSF.md}{filtered msf}, \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/ORDERED-CERTIFICATE.md}{ordered certificate}, \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/ALL-BRANCHES-LEDGER.md}{all branches ledger}. Use the latter's final history-mark repair; any preliminary note of repeated column history is resolved by enlarging \(B_0\) to include every ordinary history endpoint. The ordered-certificate proof and all-times numeric Monge searches replace the marked-pair table.
+\item Final theorem integration: \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/28-INTEGRATED-DETERMINISTIC-MINCUT-TWO-THIRDS.md}{28 integrated deterministic mincut two thirds}, \href{https://github.com/critno/algorithm-research-notes/blob/main/graphs/dynamic-global-mincut/proof/DENSITY-SQRT-M-COMPLETE.md}{density sqrt m complete}, and note 53. The density note uses an explicitly subpolynomial low cutoff rather than the polynomial cutoff of the all-scale theorem.
+\end{enumerate}
+The short-lifetime oracle, deterministic MSF, decomposition, pruning, and low-cut algorithms are published or publicly available external ingredients. The staged guide, pinned migration, and finite-epoch oracle are the constructions developed in the present work; their correctness and complexity depend on the detailed proofs just identified.
+
+\begin{thebibliography}{99}
+\bibitem{KM} Y. Kenneth-Mordoch and R. Krauthgamer. Fully Dynamic Edge Connectivity in \(\widetilde O(n^{12/13})\) Time. \href{https://arxiv.org/abs/2607.10689}{arXiv:2607.10689}, 2026.
+\bibitem{dVC} T. de Vos and A. B. G. Christiansen. Tree-Packing Revisited: Faster Fully Dynamic Min-Cut and Arboricity. SODA 2025; Algorithmica; \href{https://arxiv.org/abs/2405.09141}{arXiv:2405.09141}.
+\bibitem{JST} W. Jin, X. Sun, and M. Thorup. Fully Dynamic Min-Cut of Superconstant Size in Subpolynomial Time. SODA 2024. \href{https://arxiv.org/abs/2401.09700}{arXiv:2401.09700}.
+\bibitem{EHLZ} A. El-Hayek, M. Henzinger, D. R. Lolck, and D. W. Zheng. Fully Dynamic Exact Minimum Cut in Graphs with Low Edge Connectivity. \href{https://arxiv.org/abs/2612.37916}{arXiv:2612.37916}, 2026.
+\bibitem{NI} H. Nagamochi and T. Ibaraki. A linear-time algorithm for finding a sparse \(k\)-connected spanning subgraph of a \(k\)-connected graph. Algorithmica 7, 1992.
+\bibitem{CGLLNPS} J. Chuzhoy, Y. Gao, J. Li, D. Nanongkai, R. Peng, and T. Saranurak. A Deterministic Algorithm for Balanced Cut with Applications to Dynamic Connectivity, Flows, and Beyond. FOCS 2020. \href{https://arxiv.org/abs/1910.08025}{arXiv:1910.08025}.
+\bibitem{LS} J. Li and T. Saranurak. Deterministic Weighted Expander Decomposition in Almost-linear Time. \href{https://arxiv.org/abs/2106.01567}{arXiv:2106.01567}, 2021.
+\bibitem{MPGS} S. Meierhans, M. Probst Gutenberg, and T. Saranurak. Expander Pruning with Polylogarithmic Worst-Case Recourse and Update Time. \href{https://arxiv.org/abs/2504.00544}{arXiv:2504.00544}, 2025.
+\bibitem{GRST} G. Goranci, H. R\"acke, T. Saranurak, and Z. Tan. The Expander Hierarchy and its Applications to Dynamic Graph Algorithms. SODA 2021. \href{https://arxiv.org/abs/2005.02369}{arXiv:2005.02369}.
+\bibitem{SMAWK} A. Aggarwal, M. M. Klawe, S. Moran, P. Shor, and R. Wilber. Geometric applications of a matrix-searching algorithm. Algorithmica 2, 1987.
+\bibitem{notes} X. Chen. Fully Dynamic Exact Global Minimum Cut: Construction Notes. \href{https://github.com/critno/algorithm-research-notes/tree/main/graphs/dynamic-global-mincut}{Companion proof archive}, December 2026.
+\end{thebibliography}
+\end{document}

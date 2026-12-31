@@ -1,0 +1,249 @@
+\documentclass[11pt]{article}
+\usepackage[hmargin=1in,vmargin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\Ot}{\widetilde O}
+\newcommand{\defi}{\mathop{\rm def}}
+\title{Density-Sensitive Deterministic Algorithms for Fully Dynamic Maximal Matching}
+\author{Xiangle Chen\\Tsinghua University}
+\date{December 28, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give two deterministic algorithms for maximal matching in fully dynamic simple undirected graphs. In the mate-query model the worst-case update time is
+\[
+ \min\{n^{1/2+o(1)},(m+1)^{1/3+o(1)}\operatorname{polylog}n\},
+\]
+with polylogarithmic query time, where \(m\) is the current edge count. This algorithm may replace the entire matching at a scheduled handoff. In the explicit model, in which all changes to the maintained matching are performed individually, we obtain worst-case update time
+\(\widetilde O(\min\{n^{3/4},(M+1)^{3/7}\})\)
+and recourse \(\widetilde O(n^{1/4})\) or \(\widetilde O((M+1)^{1/7})\), respectively, where \(M\) is a supplied bound on the edge count. The first algorithm deamortizes a hierarchy of subgraph systems using reversible repair chains and a scheduler for alternating path blocks. The second replaces expensive local high-degree searches in an edge-degree-constrained subgraph by dynamically maintained sparse degree-gap certificates. Both bounds hold for arbitrary adaptive update sequences.
+\end{abstract}
+\section{Introduction}
+A matching is maximal if no edge can be added to it; equivalently, its uncovered vertices are independent. The equivalence suggests a simple dynamic algorithm: upon deleting a matched edge, inspect the neighbors of its two endpoints. The challenge is finding uncovered neighbors or changing the matching without scanning an entire high-degree neighborhood.
+
+In deterministic worst-case time, Neiman and Solomon~\cite{NS} achieve \(O(\sqrt m)\) updates, and maintain a stronger matching approximation guarantee. Bernstein, Bhattacharya, Kiss and Saranurak~\cite{BBKS} obtain a deterministic sublinear-in-\(n\) amortized bound, and discuss the difficulty of converting two maximal matchings into one another incrementally. Chuzhoy, Khanna and Song~\cite{CKS} obtain \(n^{1/2+o(1)}\) amortized time using a multilayer subgraph system. Our first result keeps their central combinatorial object but changes the way its support matching is refreshed. Our second uses the EDCS approach of~\cite{BBKS,GSSU} to maintain an explicit output throughout.
+
+\begin{theorem}\label{thm:implicit}
+For an initially empty, fixed \(n\)-vertex graph, there is a deterministic fully dynamic data structure whose worst-case update time is
+\[
+\min\{n^{1/2+o(1)},(m+1)^{1/3+o(1)}\operatorname{polylog}n\}.
+\]
+It answers the mate of any vertex in \(\operatorname{polylog}n\) time, relative to one actual maximal matching at each completed update. Space is polynomial in \(n\).
+\end{theorem}
+\begin{theorem}\label{thm:explicit}
+Under the same graph model, there is a deterministic algorithm explicitly maintaining a maximal matching in \(\Ot(n^{3/4})\) worst-case time and \(\Ot(n^{1/4})\) worst-case recourse. Given an upper bound \(M\) on the number of edges throughout the sequence, an alternative algorithm takes \(\Ot((M+1)^{3/7})\) worst-case time and \(\Ot((M+1)^{1/7})\) worst-case recourse. The algorithm can choose the better bound before processing the sequence.
+\end{theorem}
+Here \(m\) can be measured before or after an update, \(\Ot\) suppresses only fixed polylogarithmic factors, and recourse is the number of changes to the output edge set. All internal operations are deterministic word-RAM operations on polynomially bounded indices. Queries are at the boundaries of complete edits; no query observes a partially executed path flip. Arbitrary initial graphs can also be handled with polynomial preprocessing.
+
+The distinction between the two theorems is important: Theorem~\ref{thm:implicit} returns consistent real mates, not merely a certificate of existence, but does not claim that a change of instance pointer has small recourse. Theorem~\ref{thm:explicit} never changes the output by such a pointer switch. Neither theorem asserts a better approximation to maximum matching than that already implied by maximality.
+
+\section{The fixed subgraph system}
+We use the subgraph system of~\cite[Definition 4.1 and Sections 5.1--5.2]{CKS}. We recall precisely the properties used. The original graph has a partition \(V=S\sqcup U\), where \(S=A_1\sqcup\cdots\sqcup A_k\sqcup B\), and \(k=O(\log n)\). There are nested sets \(R_i\), containing \(U=R_k\), of vertices below layer \(i\). The support graph admits \(z+1\) matching colors with total initial \(S\)-miss incidences \(O(n(k+1))\). No support edge joins \(A_1\cup\cdots\cup A_i\) to \(R_i\). For \(v\in A_i\), the old-edge list \(L(v)=N_{\mathrm{old}}(v)\cap R_i\) is maintained by handles; for \(u\in U\) the old neighbors in \(B\cup U\) form a list of length \(O(z)\). Long lists need not be rebuilt.
+
+Write \(q=\lceil n/z\rceil\). Within a fixed system we allow at most \(n\) insertions and deletions. An old edge is considered dead permanently once deleted; reinsertions are maintained separately. The following elementary indices are as in~\cite[Section 5.1]{CKS}. A list contains all actual free vertices of \(S\). A directed index stores free \(U\)-neighbors of vertices in \(B\cup U\), using the short old lists of \(U\). Inserted edges are stored by endpoint; vertices with at least \(z\) incident insertions during the system's lifetime are marked bad, at most \(2n/z\) in number. On becoming bad, build a list of free inserted neighbors by scanning its at most \(z\) current inserted edges. Thereafter a coverage change can update each bad neighbor by testing adjacency to the \(O(q)\) bad vertices, while a good vertex searches at most \(z\) inserted edges itself. One old or inserted edge edit and one actual free-bit notification take \(\Ot(z+q)\) time (for old-list edits use the subgraph-system representation of~\cite{CKS}). These indices depend on coverage, not on the identity of the mate.
+
+\subsection{Reversible chains}
+Let \(L\) be a logical matching on surviving support edges, and \(P\) the actual matching. Denote by \(D\) the number of vertices of \(S\) uncovered by \(L\). Give \(B\cup U\) layer \(k+1\).
+We represent \(P\) using disjoint alternating chains
+\[
+v_0,u_0,v_1,u_1,\ldots,u_{\ell-1},v_\ell .
+\]
+Here \(v_0\in A_1\cup\cdots\cup A_k\) is \(L\)-free, the edges \(u_jv_{j+1}\) are in \(L\) but not \(P\), the edges \(v_ju_j\) are in \(P\), and the layers of the \(v_j\)'s strictly increase. Logical edges off the chains are intact in \(P\). Unused logical-free vertices and chain terminals are called holes; the remaining actual edges form a neutral matching among holes. There are at most \(D\) chains, at most \(2kD\) internal chain vertices, and at most \(2D\) holes in \(S\).
+
+\begin{lemma}\label{lem:settle}
+Any actual free vertex can be settled (matched, or with all neighbors matched), preserving previously settled vertices, in \(\Ot(k(kD+z+q+1))\) time with \(O(k)\) actual edge changes, without changing \(L\).
+\end{lemma}
+\begin{proof}
+A free vertex in \(B\cup U\) uses the indices above: inspect free old \(U\)-neighbors through the directed index, the at most \(2D\) free \(S\)-vertices by adjacency, and inserted neighbors through the good/bad index. Match to a free neighbor if one exists, by a neutral edge.
+
+For a free hole \(v\in A_i\), inspect the first \(2kD+2D+1\) entries of \(L(v)\) or the entire list if shorter. Reject internal chain vertices and vertices neutrally matched to a hole in \(A_1\cup\cdots\cup A_i\). There are at most \(2kD+2D\) rejected entries. An eligible free neighbor is joined neutrally. If an eligible neighbor \(u\) has a neutral mate \(u'\), replace \(uu'\) by \(vu\) and recursively settle \(u'\); its layer is strictly larger. If \(u\) has an intact logical edge \(uu'\), replace it only in \(P\) by \(vu\), appending \((v,u,u')\) to the chain ending at \(v\), or creating a chain at \(v\) if it was a standalone hole. The support property implies that \(u'\) has layer greater than \(i\). Disjointness is preserved because the stolen edge was intact. Recurse on \(u'\). If no eligible list entry exists, the entire list has been inspected, hence there is no free old \(U\)-neighbor. Search the free \(S\) list and inserted-edge index as before. Every recursion increases the layer and uses only a single recursive call.
+
+Each step either settles a free vertex, matches two holes, or matches the current free vertex and exposes only the next vertex. Induction on the recursion depth settles every newly exposed vertex. A previously settled free vertex cannot acquire a still-free neighbor: that neighbor, if newly exposed, was settled by the recursion. Previously matched vertices only become free at such recursive calls. This proves settlement preservation and the stated time and recourse.
+\end{proof}
+
+A chain can be dissolved in \(O(k)\) changes by removing its actual chain edges, removing a possible neutral edge at its terminal, and restoring its still-valid missing logical edges. This frees at most its root and the old neutral partner (plus the endpoints of any removed logical edge). To delete a logical edge, dissolve its chain if stolen, and remove the logical pair; to insert a logical edge, dissolve any chains rooted at the two previously logical-free endpoints and remove their conflicting neutral edges before installing the pair. In either case only constantly many new holes can become free. A physical deletion of a nonlogical chain edge is handled by dissolving its chain, a neutral deletion simply frees both endpoints, and other deletions need no actual changes. Physical insertions between two free vertices are matched neutrally. After these edits invoke Lemma~\ref{lem:settle} on the newly free vertices still free. The logical deficit increases only from prescribed logical removals, never from a repair. All chains and mate arrays are directly stored.
+
+\subsection{Refreshing the logical matching}
+At most two missing-color incidences accrue per physical deletion, since the support colors are disjoint. Maintaining counters gives a surviving color \(T\) missing \(Q=O(kq)\) cared vertices throughout the lifetime. Divide updates into phases of \(q\) steps. Freeze the current logical matching \(L_0\) and such a color \(T\) at phase start, by persistent mate arrays. Let \(D_0\) be the starting deficit. Among the alternating components of \(L_0\triangle T\), choose the paths having an \(S\)-endpoint free in \(L_0\) and covered by \(T\), except those whose other endpoint is an \(S\)-vertex covered only by \(L_0\). There are at most \(D_0\) chosen paths. If all are flipped, at most \(Q\) cared holes remain: a skipped hole is either already free in \(T\), or can be charged to the opposite, distinct \(T\)-free cared endpoint of its skipped path.
+
+Partition each chosen path's ordered target edges into blocks of at most \(z\) consecutive positions. There are \(p_0=O(n/z+D_0)\) blocks. To process a block, mark all its target positions selected, remove old logical edges conflicting with the selected target positions, and add surviving selected target edges. Any deleted snapshot record stays dead even after reinsertion. In the ideal matching ignoring deletions, a processed block creates at most two new uncovered boundary vertices. Deletions contribute at most a constant number of additional uncovered vertices apiece. Thus for \(p\) processed blocks and \(r\) real edits so far,
+\begin{equation}\label{eq:deficit}
+D\le D_0+Q+2p+O(r),\qquad D_{\mathrm{end}}\le Q+O(r).
+\end{equation}
+In particular, processing can occur in arbitrary order, and the deficit is reset at the end.
+
+Naively processing a block by individual repairs is too expensive. Mark each target position incident to a vertex of a current chain (including its root and terminal), and positions incident to a dead snapshot edge. Marks may overcount; there are at most \(O(kD+r)\) of them. Maintain counts in range-sum trees, with pending blocks stored as disjoint intervals and minimum-count priority structures. An update to a chain changes \(O(k)\) marks, a deletion changes \(O(1)\). A split or point update is polylogarithmic.
+
+\begin{lemma}\label{lem:block}
+A block of length at most \(z\) and count \(b\) can be processed in \(\Ot(z+(1+b)k^2(kD+z+q+1))\) time, with \(O(z+\operatorname{poly}(k)(b+1))\) actual edge changes and \(\operatorname{poly}(k)(b+1)\) net changed coverage bits.
+\end{lemma}
+\begin{proof}
+Scan the block's positions and discover chains touching removed logical edges or newly covered roots. There are \(O(b)\) such chains. Dissolve each once; remove conflicting logical and neutral edges, and install surviving target edges. All old edges conflicting with a selected target position are found by mate access. An interior target endpoint had an old logical edge unless a dead snapshot edge was incident to it: a previously processed outside block cannot touch an interior old edge. Thus neutral conflicts outside affected chains can arise only at block endpoints or marked damage positions. Apart from these exceptions, the block's interior vertices remain covered. Only \(O(k(b+1))\) actual coverage bits can differ after the batch. Save the pre-batch bits of the touched vertices, update mate pointers explicitly, and notify only the net changes to the expensive free-status indices. Then settle newly free holes. Each settlement costs Lemma~\ref{lem:settle}, changes \(O(k)\) edges and changes at most two net coverage bits. The mate edits and scans cost \(O(z+kb)\) up to polylogarithms. This proves all claims.
+\end{proof}
+
+\subsection{Dyadic scheduling}
+A block is light when its count is at most \(E=K(k+1)(1+\lceil\log_2 z\rceil)\), where \(K\) is a sufficiently large constant. Work in increasing split depth. At each depth process a light block if one exists; otherwise split a heavy block into halves to be considered at the next depth. A singleton has constant marks and is light. When splitting, only range sums and interval records change. No new block enters a depth once that depth starts.
+
+If \(s\) splits and \(p\) processings have occurred, \(p\le p_0+s\) and \(T_s=s+p\le p_0+2s\). At the first all-heavy instant at each depth, its remaining block count is at most \(O(kD+r)/E\), and that depth will never get additional blocks. By~\eqref{eq:deficit}, over any prefix with at most \(q\) real edits,
+\[
+s \le \frac{C(k+1)(1+\lceil\log_2 z\rceil)}{E}
+(D_0+Q+q+T_s).
+\]
+Choose \(K\ge 100C\). The displayed inequalities imply \(T_s=O(p_0+D_0+Q+q)\) for every prefix. This bound does not assume that blocker counts remain fixed; it uses only their instantaneous sum. Since \(D_0=\Ot(q)\), the entire schedule has \(\Ot(q)\) tasks and always \(D=\Ot(q)\).
+
+The initial plan requires \(O(n\operatorname{polylog}n)\) work, performed during the first half of the phase at \(\Ot(z)\) work per edit using frozen snapshots. Store intervening deletions. At the completion of preparation, initializing marks on current chains and dead records costs \(\Ot(q)\). Execute a sufficiently large fixed polylogarithmic number of tasks on each edit of the other half. The prefix task bound guarantees completion by the end of the phase, and~\eqref{eq:deficit} resets \(D_0\). Small \(q\) allows a synchronous plan with the same bound.
+
+\begin{lemma}[Fixed-system engine]\label{lem:fixed}
+For a given \(k\)-layer \(z\)-subgraph system, a deterministic matcher can process at most \(n\) real edge edits with \(\Ot(z+n/z)\) worst-case time per edit, \(\Ot(z)\) explicit recourse, and only polylogarithmically many net changed vertex coverage bits per edit. It initializes in \(n^{1+o(1)}z+\Ot(n(z+n/z))\) time, in addition to the construction of the supplied system.
+\end{lemma}
+\begin{proof}
+Color the support graph and choose a least-deficient color as the initial logical matching using the initialization of~\cite{CKS}. Extend to an actual maximal matching by settling initially free vertices, with the data structures described above. The initialization cost follows from \(D=\Ot(q)\), the coloring bound used in~\cite{CKS}, and Lemma~\ref{lem:settle}. Thereafter an ordinary edit uses a constant number of dissolutions and repairs, and a polylogarithmic number of scheduled light blocks; both have the stated time and recourse by the previous lemmas. Record all free-bit notifications and report only the net changes at the end of the edit. Phase preparation does not change the matching. Maximality is maintained after each real edit and each processed block.
+\end{proof}
+
+\section{Rolling subgraph systems}
+The two static construction results from~\cite[Theorems 4.3--4.4]{CKS} are used as follows. A one-layer system can be constructed in \(\Ot(n+m)\) time. Given a parent \(z_p\)-system of depth \(i-1\) and sets \(E_D,E_I\) of required deletions and insertions, construct a child \(z_c\)-system, \(z_c<z_p\), with the deletions delayed on a subset \(E_c\subseteq E_D\), \(|E_c|\le(z_c/z_p)|E_D|\). The child graph is \((G_p\cup E_I)\setminus(E_D\setminus E_c)\). Construction takes \(n^{1+o(1)}z_p+O(|E_D|+|E_I|)\) time, allowing modification of the representation of the parent in place. We implement these modifications on a persistent fork, so long unchanged lists need not be copied.
+
+Round the vertex bound up to a power of two. Set \(z_1=n,\ z_{i+1}=z_i/2\), with \(z_k\in[\sqrt n,2\sqrt n)\). Let \(\eta\) be the largest power of two at most \(n/[100(k+1)z_k]\); for sufficiently large \(n\), \(\eta=\Theta(\sqrt n/\log n)\). Set the period \(P_i=\eta z_i\). At each time \(t\) divisible by \(P_i\), launch an independent job for the snapshot at \(t\), which must finish by \(t+P_i\).
+
+At level one build directly in \(\Ot(n^2)\) time; its per-update budget is \(\Ot(n/\eta)\). At level \(i\), take the latest completed parent snapshot, of age at most \(2P_{i-1}\). Comparing edges in the parent delayed set and the log of real changes suffices to compute the net difference. Inductively the child delayed set has size
+\[
+|E_i|\le 2(i-1)P_i:
+\]
+the parent discrepancy is at most \(2(i-2)P_{i-1}\), plus at most \(2P_{i-1}\) real deletions, and the child retains at most half. The required work divided by \(P_i\) is \(n^{1+o(1)}/\eta\). All these budgets are \(n^{1/2+o(1)}\).
+
+A bottom job first constructs its system and initializes Lemma~\ref{lem:fixed} during the first half of \(P_k\), of order \(n/\log n\). The work is \(n^{3/2+o(1)}\). It then replays its delayed deletions and the real edit log at a sufficiently large \(O(k)\) speed during the other half, until its graph equals the live graph. Its total lifetime includes at most \(2kP_k<n\) auxiliary edits, counting the next service interval. Both jobs have a real maximal matching at handoff; switch the public mate-query pointer to the new complete instance. At all times an older live instance answers queries, including if input stops before a background deadline. For an empty initial graph all hierarchy levels can initially use their empty systems. An arbitrary snapshot can be initialized with \(n^{2+o(1)}\) work.
+
+A standard path-copying representation of a RAM dictionary simulates each memory operation with polylogarithmic overhead; it permits constant-size snapshot roots, time slicing, and independent child writes. There are only \(O(\log n)\) running jobs and relevant completed versions (including parent references). Reclaim retired persistent nodes incrementally at the rate of allocation, using reference counts and an explicit queue. The resulting space is polynomial: the live roots each reach polynomially many nodes, and any unreclaimed nodes are bounded by a polynomial backlog because allocation is balanced by reclamation whenever the queue is nonempty. The edit history is needed for only \(O(P_1)\) steps. This proves the \(n\)-dependent part of Theorem~\ref{thm:implicit}.
+
+\section{A degree-staged density reduction}
+\begin{lemma}\label{lem:density}
+Suppose a matching engine on \(h\) fixed vertices maintains maximality with worst-case update time \(T(h)\) and reports at most \(b(h)\) net coverage changes after every atomic update. For an edge cap \(M\), a threshold \(a\ge16\), and \(h=O(M/a+1)\), the engine can be composed with a residual matcher using \(\Ot(a(b(h)+1))\) additional update time and \(O(1)\) engine edits per real update. If the engine changes all of its output at a scheduled handoff, the composition is valid provided the entire residual matcher is replayed and handed off with each engine instance.
+\end{lemma}
+\begin{proof}
+Maintain states Cold, Rise, Hot, Fall for each physical vertex. All but Cold own an abstract core slot. Hot vertices must have all edges to other Hot vertices represented in the core. Start a Rise when the degree reaches \(2a\), allocating an isolated slot. On every incident real event, scan the next 16 neighbors in increasing label order; represent their edges to active non-Fall vertices. A new edge between active non-Fall endpoints is represented immediately. When the cursor reaches the end declare the vertex Hot. When the degree of a Hot vertex falls to \(a\), enter Fall, forbid new core edges incident to it, and remove up to 16 remaining core edges per incident event until its slot is empty and released. Cold and unfinished states are light; only Hot is heavy.
+
+An unfinished Rise after \(r\) events has scanned \(16r\) distinct labels, among at most \(2a+r+O(1)\) labels present at some point, so it finishes within \(O(a/15)\) incidents. Fall removes its at most \(a\) initial represented edges in \(O(a/16)\) incidents. Degree changes by at most one per incident, giving light degree at most \(3a\) and every active degree at least \(a/2\), even if updates to an unfinished vertex stop forever. Thus \(O(M/a+1)\) slots suffice. For a current Hot--Hot edge, examine the later activation: the edge was either added on insertion while the endpoints were active, or scanned before that Rise completed. Hence every such edge is represented. Slot reuse is safe because a released slot has no edges. Each real edit performs only a constant number of core edits and state changes; heavy/light switches take place at degree \(O(a)\).
+
+Let \(P_H\) be the core maximal matching and maintain a greedy maximal matching \(R\) on the vertices not covered by \(P_H\). All residual physical edges have at least one light endpoint: otherwise a Hot--Hot edge would violate core maximality. For every heavy vertex maintain its list of actually free light neighbors. A light coverage change or a classification switch updates the affected lists by a degree-\(O(a)\) scan. A free heavy vertex can find a free neighbor from its list, and a free light vertex by scanning.
+
+Process the entire core transaction first, collecting the net physical coverage changes, translating slots using their mappings at each event. There are \(O(b(h)+1)\) affected vertices. Delete residual pairs conflicting with newly core-covered vertices or the physical deletion. Update free-bit and class indices by the final states, then greedily repair all newly free endpoints and the inserted edge's endpoints. Repairs only add residual edges; hence no new free endpoints arise during the last step. A remaining free-free edge would be either newly inserted or incident to a newly free endpoint, and both cases are inspected. The matching \(P_H\cup R\) is maximal, and the stated time follows. Class-list changes are processed once as a batch, not followed by a separate repair per neighbor. If the core maintains explicit edge deltas, the composed matcher exports them plus the \(O(b(h)+1)\) residual changes.
+\end{proof}
+
+For the implicit engine, apply the rolling construction on \(h=\Theta(M/a+1)\) slots, with the periods measured in real updates. Each real update produces at most a constant \(C_0\) core edits; use \(100(C_0+1)(k+1)\) in the denominator defining \(\eta\). Delayed-set bounds multiply by \(C_0\) and the fixed-engine lifetime stays below \(h\) auxiliary edits. In a bottom job, first replay all delayed deletions in the isolated core engine. Only then interpret core slots according to the original snapshot's physical labels: stale delayed edges may otherwise correspond to old slot assignments. Initialize \(R\) and its lists by scanning the \(O(M)\) physical edges of that snapshot. This is charged over \(\Theta(h/\log h)\) real updates. Replay the original state-machine events (which are independent of the matching) together with the residual repairs of Lemma~\ref{lem:density}. When the complete version has caught up, switch the whole query pointer, not just the core pointer. Initializing sparse label dictionaries does not require enumerating isolated vertices. The result costs
+\[
+h^{1/2+o(1)}+\Ot(a)+\Ot(M/h).
+\]
+Choosing \(a=\Theta(M^{1/3})\) gives the cap bound \(M^{1/3+o(1)}\operatorname{polylog}n\).
+
+To remove the supplied cap, at an epoch boundary with \(m_j\) edges set \(\mu_j=m_j+32,\ s_j=\max(1,\lfloor\mu_j/16\rfloor)\), and prepare a new engine with cap \(4\mu_j\) for \(s_j\) updates. Initialize it from the snapshot in the first half, using \(\Ot(M)+h^{2+o(1)}=M^{4/3+o(1)}\operatorname{polylog}n\) work. Replay updates at constant accelerated speed in the second half, generating the new state machine's events and carrying out its background tasks. After handoff it serves until the next epoch's end. The edge count changes by at most one per update; therefore throughout the two epochs an engine's cap and the current \(m+1\) are comparable up to constants, and its cap is never exceeded. The alternative \(n\)-engine can be chosen whenever \(\mu_j\ge n^{3/2}\), since its \(n^{2+o(1)}\) initialization fits in \(s_j\) time slices of size \(n^{1/2+o(1)}\). Otherwise use the density engine. Both running and preparing engines obey the claimed minimum bound up to constant factors and polylogarithms. This proves Theorem~\ref{thm:implicit}.
+
+\section{A short-trail data structure}
+For the explicit algorithm we need a deterministic replacement for expensive high-degree augmenting searches.
+
+\begin{lemma}\label{lem:trail}
+In a directed multigraph with a sink \(t\) of outdegree zero, suppose every other vertex satisfies \(d^-\le(1-\lambda)d^+\), for \(0<\lambda<1\). If the number of arcs is at most \(N\), let \(D=2+\lceil\ln(N+1)/\lambda\rceil\). A batch of \(p\) individual arc edits can be processed in \(O(pD\log(N+2))\) worst-case time, after which a vertex with an outgoing arc has a trail of length less than \(D\) to the sink, reportable in \(O(D+\log(N+2))\) time. The intermediate batch states need not satisfy the degree inequality.
+\end{lemma}
+\begin{proof}
+Maintain every arc's label in \([1,D]\). Pair incoming arcs bijectively with the smallest-label \(d^-\) outgoing arcs at each nonsink vertex, using distinct IDs to break ties; unpaired outgoing arcs start trails. For an arc entering the sink the label is 1; otherwise it is one plus the label of its successor, capped at \(D\). If there are \(t_j\) outgoing arcs of label at least \(j\) at a vertex, at most \(\max(0,t_j-d^++d^-)\le(1-\lambda)t_j\) of these are used in pairs. Writing \(m_j\) for the total arc count with label at least \(j\), we obtain \(m_{j+1}\le(1-\lambda)m_j\) for \(j<D\). Hence \(m_D=0\). Following successors decreases the label strictly and reaches the sink.
+
+For maintenance, allow surplus incoming arcs to have no successor and assign them label \(D\). Use two ordered trees of paired and unpaired outgoing arcs and arbitrary pairing pointers. A single outgoing label change from \(x\) to \(y\) changes membership in the paired set by at most one exchange. If the arc leaves that set, its predecessor is reassigned to the newly entering one; if the arc enters, the displaced arc's predecessor is reassigned to it. Otherwise only its predecessor can be affected. Thus at most one incoming label needs correction, and its old and new values, unless equal, are both at least \(\min(D,1+\min(x,y))\). This follows because the substitute's label lies between \(x\) and \(y\). The minimum of old and new changed labels strictly increases along a propagation, so there are at most \(D\) notifications even in the presence of cycles.
+
+For arc edits, treat an arc as two ports joined by a label-transmission link. Disconnect a deleted arc's link first, freezing its outgoing-port label; remove its incoming port, transferring the released outgoing partner to an unpaired incoming port or moving the predecessor of the largest paired outgoing port if necessary. Remove its outgoing port, transferring its predecessor to the smallest available unpaired outgoing port or to no successor. Each port operation changes at most one existing incoming label. An insertion reverses this process, with its new outgoing port initially labelled \(D\), and connects the link after both ports are installed. A disconnected port's label does not propagate; the new link creates at most one additional notification chain. Each notification updates ordered trees and pointers in logarithmic time. At the end of the batch the equations hold and the degree contraction proves the trail guarantee. Following a trail and erasing cycles can also produce a simple path in linear time in its length.
+\end{proof}
+
+\section{Dynamic degree thinning}
+We next give the detailed sparse-certificate primitive. The underlying bipartite graph has fixed rows of degree \(X\), and right degrees at most \((1-g)X\), \(0<g\le1/2\). Updates replace one edge of a row by another. During a batch a one-unit excess at a right vertex is allowed. For the applications, \(X\) is sufficiently larger than \(1/g\); small \(X\) uses the original graph directly.
+
+\begin{lemma}\label{lem:thin}
+There is a nested-subgraph data structure whose final graph has exact row degree \(k=\Theta(1/g)\) and right degree at most \((1-\Omega(g))k\). Row replacement costs \(\Ot(g^{-2})\) worst-case time and changes \(\Ot(g^{-1})\) final edges. For input right degree at most \((1+C_0g)X\), with fixed constant \(C_0\) and sufficiently small \(g\), the same bounds hold with output right degree at most \((1+O(g))k\). In both cases initialization is polynomial.
+\end{lemma}
+\begin{proof}
+Take \(K=\lceil2048/g\rceil\), and, when \(X\ge2K\), \(h=\lfloor\log_2(X/K)\rfloor\). Define weights and integer group sizes by
+\[
+\tau_i=\frac g{64}(h^{-1}+(3/4)^{h-i}),\quad
+w_h=1,\quad w_{i-1}=2(1+2\tau_i)w_i,\quad
+u_i=\frac{Xw_i}{\sum_jw_j},
+\]
+\[
+d_i=\left\lfloor\sum_{j=i}^hu_j\right\rfloor,\qquad
+e_i=d_i-d_{i+1},\qquad d_{h+1}=0.
+\]
+In the below-one case set \(A_i=1-g+4\sum_{j=1}^i\tau_j\); in the above-one case set \(A_i=1+C_0g+8\sum_{j=1}^i\tau_j\). Set \(B_i=\lceil A_ie_i\rceil+\mathbf1_{i=0}\), \(b_i=\sum_{j=i}^hB_j\) and \(c_i=B_i/e_i\).
+
+Maintain \(H_0\supset H_1\supset\cdots\supset H_h\), row degree \(d_i\) and right degrees \(f_i(r)\le b_i\) in \(H_i\). Write \(E_i=H_i\setminus H_{i+1}\), with \(H_{h+1}=\emptyset\). The initial right bound including the one-unit excess is at most \(b_0\). Since \(\sum\tau_i\le5g/64\), the weight sum lies between \(2^h\) and \(3\cdot2^h\). Thus \(K/3\le u_h<2K,\ |e_i-u_i|<1,\ u_i\ge 2^{h-i}K/3,\ \tau_i u_i>10\). Consequently below-one \(c_i\le1-g/2\) and \(c_i-c_{i-1}\ge3.8\tau_i\). Above-one \(c_i\le1+O(g)\le2\) and \(c_i-c_{i-1}\ge7.8\tau_i\). These follow from rounding error at most \(2/e_{i-1}\) in a difference and at most \(2/e_i\) in an upper bound. In particular \(k=d_h=\Theta(1/g)\) and the claimed final right bound follows.
+
+For \(1\le i\le h\), maintain a directed graph using one forward copy of each edge of \(E_{i-1}\) (promotion), two backward copies of each edge of \(E_i\) (demotion), and \(4\min(z,t)\) arcs from each right vertex to the universal sink, where \(z=b_i-f_i(r)\) and \(t=f_{i-1}(r)-f_i(r)\). Only groups \(i-1,i\) are involved; deeper edges are protected. The left outdegree/indegree ratio is at least
+\[
+\frac{e_{i-1}-1}{2(e_i+1)}\ge 1+\tau_i
+\]
+even if one edge is missing from a group. To see this use \(u_{i-1}=2(1+2\tau_i)u_i\), \(|e_j-u_j|<1\), and \(1/u_i\le\tau_i/10\). Also \(e_{i-1}/(2e_i)\le1+2.5\tau_i\). If \(z\ge t\), sink arcs alone dominate twice the indegree. Otherwise right outdegree is at least \(2c_ie_i+2z\) and indegree at most \(c_{i-1}e_{i-1}+z\), by \(f_{i+1}\le b_{i+1}\) and \(f_{i-1}\le b_{i-1}\). In either case the ratio is at least \(1+\tau_i\): the group differences and upper bounds imply \(c_i/c_{i-1}\ge1+3.8\tau_i\) in the first case and \(1+3.9\tau_i\) in the second, and
+\((1+3.8\tau_i)/(1+2.5\tau_i)\ge1+\tau_i\).
+Lemma~\ref{lem:trail} therefore applies, with \(\lambda=\tau_i/2\) and uniform path bound \(D=O(g^{-1}\log^2 n)\), assuming polynomial input size.
+
+A row replacement deletes an edge from groups up to its former deepest layer \(j\) and installs the new edge in \(E_0\). Only that row lacks one edge in each of \(H_1,\ldots,H_j\). In increasing order repair layer \(i\) by taking a short simple path from the deficient row in the corresponding directed graph to the sink. Along it swap promotions and demotions: other rows and internal right vertices retain their layer degrees; the start row gains one edge, the terminal right vertex has a spare unit. No deeper layer changes. Each layer is repaired once, and only the arc indices of neighboring layers are updated. Every group edit or change in \(f_i(r)\) by one produces \(O(1)\) changed directed arcs. Hence the total arc edits are \(O(hD)\), each costing \(O(D\log n)\); the final-layer recourse is \(O(D)\). Between path flips the required one-unit row deficiency and right bounds are maintained, and during each flip Lemma~\ref{lem:trail} permits arbitrary temporary imbalance.
+
+Initialize using \(X\) distinct private dummy points per row, dividing its edges into groups of prescribed sizes. Replace these by the desired edges one at a time; each right degree is within its final cap, and all paths used by initialization are valid. The space, including dummy points and all arc indices, is polynomial. For \(X<2K\) use the original graph (in the relevant application \(X=\Omega(1/g)\)). Finally, row replacement batches whose endpoints respect the right cap can be ordered by decomposing the right-degree transfers into directed paths from initially decreasing to initially increasing vertices and directed cycles. Along each path execute transfers in forward order (one extra incoming unit may transiently accumulate), and start a cycle anywhere. Such an ordering exceeds the maximum of the two endpoint degrees by at most one. This uses the extra unit in \(b_0\) and proves the batch version.
+\end{proof}
+
+\section{Explicit matching with live degree certificates}
+Use a deterministic live EDCS \(H\) of \(G\), of parameters \((B,(1-\epsilon)B)\), \(\epsilon=\delta/C\), for a sufficiently large absolute \(C\). Thus every edge of \(H\) has degree sum at most \(B\), every edge outside has sum at least \((1-\epsilon)B\). The alternating-repair implementation in~\cite{GSSU}, also used in~\cite[Theorem 2.2]{BBKS}, takes \(O(n/(\epsilon B)+1/\epsilon)\) worst-case time, changes \(O(1/\epsilon)\) edges, and changes only constantly many vertex degrees permanently by \(O(1)\). These endpoint properties follow from the alternating insertions and deletions along its repair paths. We use only completed EDCS states.
+
+Call a vertex low if \(d_H<(1/2-\delta)B\), high if \(d_H\ge X=\lceil(1/2+\delta-\epsilon)B\rceil\), and medium otherwise; choose parameters with \(\delta B\) sufficiently large. Every high neighbor in \(H\) has degree at most \(B-X\). Choose an eligibility threshold \(r=B-X+\delta B/4\), with rounding, strictly smaller than \(X\). Any edge of \(G\) between a low and a nonhigh vertex is in \(H\) because the sum is less than \((1-\epsilon)B\).
+
+\subsection{A small dynamic high-degree certificate}
+Create a bipartite candidate graph on row and right copies of the physical vertices. For each potential row of degree \(d\), select
+\[
+p(d)=\left\lfloor X\frac{\min\{w,\max(0,d-X+w)\}}w\right\rfloor,\qquad
+w=\lfloor(2X-B)/2\rfloor
+\]
+real neighbors in \(H\), and \(X-p(d)\) private dummy points. The formula is at most \(d\) and reaches \(X\) for high vertices. A real selected edge comes from a row of degree \(>X-w\), so its right point has physical degree at most \(B-X+w\le X-\Omega(\delta X)\). Every real right degree across all potential rows respects this bound because a physical neighbor is selected at most once per row. Apply Lemma~\ref{lem:thin} with \(g=\Theta(\delta)\). Restrict the terminal graph to active high rows to obtain a graph \(S_H\) with exact left degree \(k=\Theta(\delta^{-1})\), right degree \(b\le(1-\Omega(\delta))k\), no dummies.
+
+To update the candidate graph, do not scan a row of degree \(B\). Maintain selected and unselected neighbors by list handles. The \(O(1/\delta)\) changed physical EDCS edges cause at most this many replacements of selected positions. Only \(O(1)\) permanent degree changes occur; each changes \(p(d)\) by \(O(1/\delta)\). Process these quota changes only after the entire EDCS transaction, avoiding any charge for temporary fluctuations in degree. Thus \(O(1/\delta)\) candidate row replacements suffice, with the batch ordering of Lemma~\ref{lem:thin}. A high-role switch changes only the \(k\) edges of its sparse active row. The cost of maintaining \(S_H\) is \(\Ot(\delta^{-3})\) and its edit count \(\Ot(\delta^{-2})\) per physical edit. Maintain forward and reverse sparse adjacency.
+
+Maintain an actual base matching \(A\) containing no low--low pair, covering every high vertex with a nonhigh eligible mate of degree at most \(r\). It is not required that its high pairs remain edges of \(H\) or of \(S_H\): if their physical edges survive and their mates remain eligible, retain them. Let \(A_{\rm hi}\) be its high pairs. For every active sparse edge from high \(u\) to right point \(v\), create a residual directed arc from \(u\) to the high mate of \(v\) in \(A_{\rm hi}\), or to a sink if \(v\) is \(A_{\rm hi}\)-free. Every active row has outdegree \(k\); its indegree is at most \(b\), by the reverse list of its unique right mate. An unmatched row has indegree zero. This holds even for stale high pairs, because the indegree restriction applies to every right point. Loops cause no problem for Lemma~\ref{lem:trail}.
+
+After a physical edit remove invalid base edges (deleted physical edges, newly ineligible high pairs, and newly low--low pairs). There are constantly many, since only constantly many roles or degrees change. Update \(S_H\) and the residual graph, including changed right mates; each such mate change redirects at most \(b\) arcs. Thus the whole graph transition is \(\Ot(\delta^{-2})\) arc edits. After it, each unmatched high can take a trail of length \(\Ot(\delta^{-1})\) to the sink by Lemma~\ref{lem:trail}. Erasing closed portions gives a simple augmenting path in the high-to-nonhigh matching instance. The final free right point may be matched in a nonhigh base pair; in that case drop that pair first. Flip the path to cover the high vertex. The internal covered statuses do not change; the new pairs are eligible. Redirect the arcs from changed right mates, at most \(\Ot(k/\delta)=\Ot(\delta^{-2})\) arc edits. A constant number of augmentations covers all highs again. The total maintenance and flip cost is \(\Ot(\delta^{-3})\); actual recourse is \(\Ot(\delta^{-1})\); only constantly many vertices change their base coverage status. The same arc bound applies to any prescribed path flip of length \(\Ot(\delta^{-1})\) that preserves high coverage and eligibility.
+
+\subsection{Covering most medium vertices}
+We construct a second independently thinned graph for reference matching snapshots. For all desired vertices \(U_*=\{u:d_H(u)\ge X'\}\), \(X'=\lceil(1/2-\delta)B\rceil\), use the same potential-row ramp with quota \(X'\) and width \(\lfloor\delta B\rfloor\). A real selected right degree is at most \(B-X'+\lfloor\delta B\rfloor\le(1+O(\delta))X'\). Apply the above-one version of Lemma~\ref{lem:thin}, again with \(g=\Theta(\delta)\), and restrict to desired rows. The terminal graph is a directed selection of \(k=\Theta(\delta^{-1})\) distinct actual neighbors for every desired vertex, with indegree at most \((1+O(\delta))k\). Its underlying simple graph has \(O(n/\delta)\) edges. Updating it has cost \(\Ot(\delta^{-3})\) by the same transaction argument; maintain its snapshot representation persistently.
+
+\begin{lemma}\label{lem:coverage}
+Suppose a directed selection has \(k\) distinct outneighbors per desired vertex \(U_*\), no arcs from other vertices, and indegree at most \((1+\rho)k\). Its underlying undirected graph admits a matching missing at most \(\rho n+n/(k+1)+1\) desired vertices.
+\end{lemma}
+\begin{proof}
+For analysis only add a clique on \(V\setminus U_*\). For any set \(Z\) removed, at most one surviving connected component contains nondesired vertices. Every other component consists solely of desired vertices. If its size \(c\le k\), its vertices send at least \(c(k-c+1)\ge k\) arcs to \(Z\). Different components charge disjoint incoming arcs; at most \((1+\rho)|Z|\) such small components exist. Larger components number at most \(n/(k+1)\). Hence the number of odd components minus \(|Z|\) is at most \(\rho n+n/(k+1)+1\), for all \(Z\). The Tutte--Berge formula yields a matching with at most this many unmatched vertices. Removing matching edges added by the clique does not uncover any desired vertex.
+\end{proof}
+
+Give each sparse snapshot edge weight equal to the number of its desired endpoints. By Lemma~\ref{lem:coverage} a maximum-weight matching covers all but \(O(\delta n)\) desired vertices, and the deterministic \((1-\delta)\)-approximation of Duan and Pettie~\cite{DP} finds a reference \(T\) with the same asymptotic deficiency in \(\Ot(n\delta^{-2})\) time, since all weights are 1 or 2. Filter reference edges as physical edges disappear, high eligibility fails, or both endpoints become low; only constantly many are invalidated per edit. An \(O(\delta n)\)-old reference still misses \(O(\delta n)\) desired vertices. A reference edge need not remain selected by either sparsifier.
+
+Maintain \(A\triangle T\) as vertex-disjoint alternating paths and cycles in a dynamic sequence tree, with endpoints, length, roles and whether flipping loses any high vertex. These attributes depend only on the endpoints; link, cut and endpoint changes take logarithmic time, and an ordered index gives the shortest path of positive medium gain that loses no high vertex. Let \(F_A\) count uncovered medium vertices in \(A\). Total medium gain of the components is \(F_A-F_T\); at most \(O(\delta n)\) components lose a high vertex, because a lost high is absent from \(T\), and each component gains at most two medium endpoints. If \(F_A>K_0\delta n\) for a sufficiently large constant \(K_0\), there are \(\Omega(\delta n)\) positive-gain paths losing no high. They are disjoint and have total length at most \(n\); a shortest has length \(O(1/\delta)\). Flip it in \(A\) using the sparse residual interface. It reduces \(F_A\) by at least one and preserves eligibility (all new pairs belong to filtered \(T\)). Since an edit raises the deficit by only a constant, a constant number of these flips restores the bound and costs \(\Ot(\delta^{-3})\).
+
+The next reference and its symmetric-difference structure are prepared on a persistent snapshot over \(\Theta(\delta n)\) real edits. Enumerate the sparse graph, compute the approximation, and form its alternating structure against the frozen base \(A\); then replay recorded base edge edits and reference invalidations at accelerated speed. The reference work \(\Ot(n\delta^{-2})\) and the replay of \(\Ot(\delta n\cdot\delta^{-1})=\Ot(n)\) base edge changes fit a worst-case budget \(\Ot(\delta^{-3})\). Both references have bounded age; replacing the auxiliary reference pointer at a phase boundary does not replace \(A\). Initializing with a polynomial-time computation of the certificate and a near-cover reference, then augmenting highs and correcting the medium deficit, suffices for arbitrary initial graphs. For an empty initial graph the base is empty and the same invariants hold.
+
+\subsection{The adjunct matching and bounds}
+Maintain a greedy maximal matching \(J\) on vertices not covered by \(A\). None is high. An uncovered low vertex may search its entire \(H\)-adjacency, of size at most \(B\). An uncovered medium vertex may search its \(H\)-adjacency and the list of all \(A\)-free medium vertices (size \(O(\delta n)\)), testing actual graph adjacency. There are no missing \(H\) edges from a low to a nonhigh vertex. Thus a free-neighbor search in this induced graph costs \(\Ot(B+\delta n)\).
+
+After each edit and the base transaction, remove adjunct edges incident to newly base-covered endpoints or deleted from \(G\). Since the base's net changed coverage count is constant, only constantly many adjunct deletions, insertions and searches occur, using the same greedy repair argument as Lemma~\ref{lem:density}. The actual matching \(A\cup J\) is maximal. Its edge changes, including base path flips, are individually maintained, and its net changed coverage count remains \(O(1)\).
+
+Summing all work gives
+\[
+\Ot\left(\delta^{-3}+\frac{n}{\delta B}+B+\delta n\right).
+\]
+Take \(\delta=\Theta(n^{-1/4})\) and \(B=\Theta(n^{1/2})\) with sufficiently large constants (or a polylogarithmic factor) to meet the certificate rounding margins. This yields \(\Ot(n^{3/4})\) worst-case update time and \(\Ot(n^{1/4})\) recourse, with \(O(1)\) net coverage changes. Initialization and space are polynomial. Applying Lemma~\ref{lem:density} with \(a=\Theta((M+1)^{3/7})\) and this explicit engine gives
+\[
+\Ot\big(a+(M/a+1)^{3/4}\big)=\Ot((M+1)^{3/7})
+\]
+and recourse \(\Ot((M+1)^{1/7})\) (the residual matcher adds a constant number of edge changes). Slot recycling occurs only when isolated, so the internal algorithm sees only ordinary edge edits. There is no output pointer switch in this version. This concludes Theorem~\ref{thm:explicit}.
+
+\section{Conclusion}
+The fixed-system and explicit algorithms eliminate two different sources of worst-case work. Reversible chains allow logical support to evolve without permanently losing support coverage, and batching limits the number of expensive free-bit notifications. Degree thinning makes explicit short augmentations affordable even at high-degree vertices. A remaining problem is to combine the square-root update bound with small explicit recourse across incompatible subgraph systems, without the pointer replacement used here. Similarly, the explicit density bound uses a supplied edge cap rather than a current-edge-count handoff.
+
+\begin{thebibliography}{9}
+\bibitem{NS} O. Neiman and S. Solomon. Simple deterministic algorithms for fully dynamic maximal matching. STOC 2013. \url{https://arxiv.org/abs/1207.1277}.
+\bibitem{BBKS} A. Bernstein, S. Bhattacharya, P. Kiss and T. Saranurak. Deterministic dynamic maximal matching in sublinear update time. STOC 2025. \url{https://arxiv.org/abs/2504.20780}.
+\bibitem{CKS} J. Chuzhoy, S. Khanna and J. Song. A faster deterministic algorithm for fully dynamic maximal matching. STOC 2026. \url{https://arxiv.org/abs/2605.00797}.
+\bibitem{GSSU} F. Grandoni, C. Schwiegelshohn, S. Solomon and A. Uzrad. Maintaining an EDCS in general graphs: Simpler, density-sensitive and with worst-case time bounds. \url{https://arxiv.org/abs/2108.08825}.
+\bibitem{DP} R. Duan and S. Pettie. Linear-time approximation for maximum weight matching. Journal of the ACM, 2014. \url{https://web.eecs.umich.edu/~pettie/papers/ApproxMWM-JACM.pdf}.
+\end{thebibliography}
+\end{document}

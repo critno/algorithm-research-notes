@@ -1,0 +1,275 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,microtype,hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\norm}[1]{\lVert#1\rVert_w}
+\newcommand{\R}{\mathbb R}
+\title{An Almost-Linear Strongly Polynomial Algorithm for Minimum Cost-to-Time Ratio Cycles}
+\author{Xiangle Chen\\Tsinghua University}
+\date{December 28, 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We give a deterministic filtering algorithm for the minimum cost-to-time ratio cycle problem with arbitrary real costs and nonnegative real transit times. The algorithm requires
+\(N2^{O((\log N)^{3/4}(\log\log N)^{1/4})}\) exact ordered-field operations, where \(N=n+m+2\). Instead of moving a trial ratio by repeated cycle optimization, the filter preserves every optimal positive-time cycle through weighted residual updates. A correction to the fitted price guarantees both a positive weighted gain and a nonpositive change on every such cycle, without a bound on its total transit time. We give the outer proof, the arbitrary-real-column static protection, recursive lifting, and signal reporting implementation. The complexity analysis uses the companion grouped decomposition and simultaneous truncated-fitting lemmas. The result therefore relies on these companion proofs, rather than merely on the previously published matching theorem. We also derive the endpoints of the feasible interval for signed transit times.
+\end{abstract}
+\section{Introduction}
+Let \(G\) be a directed multigraph, including loops. Each arc has a real cost \(c_e\) and nonnegative real transit time \(t_e\). For a directed simple cycle \(C\), write \(c(C)=\sum_{e\in C}c_e\), \(t(C)=\sum_{e\in C}t_e\). We seek
+\[
+  \lambda_*=\min_{C:t(C)>0}\frac{c(C)}{t(C)}.
+\]
+The minimum mean cycle problem is the special case \(t_e=1\) and admits Karp's \(O(nm)\) algorithm \cite{karp}. Arbitrary times are a different problem: Bringmann, Hansen and Krinninger \cite{bhk} give strongly polynomial bounds \(\widetilde O(m^{3/4}n^{3/2})\) and \(n^3/2^{\Omega(\sqrt{\log n})}\). See also Megiddo \cite{megiddo} and accelerated Newton--Dinkelbach methods \cite{dadush}.
+
+Discard arcs between strongly connected components and components without internal positive-transit arcs. Assume there is no negative-cost cycle in the zero-transit subgraph of the retained components. This is automatic if all times are positive. Section \ref{sec:zero} explains why the assumption matters for simple cycles and how to detect violations.
+
+\begin{theorem}[Main result]\label{thm:main}
+A minimum cost-to-time ratio cycle and its exact ratio, or the exceptional certificate described below, can be computed deterministically in
+\[
+ N2^{O((\log N)^{3/4}(\log\log N)^{1/4})}
+\]
+arithmetic, comparison and ordinary record operations, with polynomial intermediate bit lengths for rational inputs. The algorithm reports absence of a positive-time cycle, or returns a negative-cost zero-time cycle in a relevant component when the standard precondition fails. It uses the companion decomposition and dynamic fitting lemmas stated in Section \ref{sec:decomp}.
+\end{theorem}
+The outer reduction is independent of the implementation of these lemmas. Their underlying grouping and repair proofs are given in the cited companion notes \cite{framework}; they have not been reproduced in full or formally verified here. The assertion is about ordered-field operations, not word-RAM time or bit complexity. It does not claim a polylogarithmic overhead.
+
+\section{Query interface}
+Let \(M\) be the least power of two at least \(\max(2^{16},N)\); put \(L=\log_2 M\). On active arcs, set \((Bp)_{uv}=p_u-p_v\) and \(\norm z=\sum_e w_e|z_e|\), with positive weights \(w\). Required queries with a common loss \(1\le K\le M\) are:
+\begin{align}
+ h&=c-Bp-\lambda t,\qquad \norm h\le\Gamma\le K\norm{c-Bx-\mu t}\quad(\forall x,\mu),\label{eq:fit}\\
+ H_w&=w^\top h,\qquad A_w=w^\top t,\\
+ \norm{Bd}&\le J,\quad \alpha=w^\top Bd/J\ge0,\quad J>0,\qquad
+ |w^\top Bx|\le K\alpha\norm{Bx}\quad(\forall x).\label{eq:dir}
+\end{align}
+Prices and directions are implicit; the direction must be a pure potential direction, with no extra transit component. Zero direction uses \(J=1\). The respective absolute path masses of their linear signal representations are at most \(\Gamma,J\). A shared root source can send \(a t\) at mass \(|a|A_w\). After a total-mass-\(\eta\) update, an unreported edge satisfies \(w_e|s_e-s_e^0|<\eta\), where \(s_e^0\) is its last reset. For \(Q\) updates the number of true reports is at most \(2Q\).
+
+\section{A corrected residual}
+Since every cycle has nonnegative \(c-\lambda_*t\) cost, distances to a common sink provide a potential \(p^*\) with \(r^*=c-Bp^*-\lambda_*t\ge0\). Every optimal cycle has zero residual on all its arcs. These are fixed analysis objects, not algorithm inputs. Set \(\delta=(32K^2)^{-1}\), \(\eta=\delta/64\).
+When \(\Gamma=0\), stop. When \(\alpha\ge\delta\), send \(\Delta=\eta Bd/J\). Otherwise define
+\[
+ \nu=\frac{H_w-\Gamma/(2K)}{A_w},\qquad
+ \widehat\lambda=\lambda+\nu,\qquad z=h-\nu t .
+\]
+\begin{lemma}
+If an optimal positive-time cycle survives, \(\Gamma>0\), and \(\alpha<\delta\), then
+\[
+ \widehat\lambda>\lambda_*,\quad w^\top z=\Gamma/(2K),\quad
+ \Gamma+|\nu|A_w\le(2+1/(2K))\Gamma .
+\]
+\end{lemma}
+\begin{proof}
+The surviving cycle implies \(A_w>0\). Put \(F_*=w^\top r^*=\norm{r^*}\), so \(\Gamma\le KF_*\). Let \(b=\lambda_*-\lambda\), \(D=B(p^*-p)\) and \(V=H_w-bA_w=F_*+w^\top D\).
+By \eqref{eq:dir}, \(|w^\top D|\le\epsilon\norm D\) with \(\epsilon=1/(32K)\), and
+\[
+ \norm D\le\Gamma+F_*+|b|A_w\le 2\Gamma+F_*+|V|.
+\]
+Thus \(V+\epsilon|V|\ge (1-\epsilon)F_*-2\epsilon\Gamma\ge(29/32)F_*>0\).
+Consequently \(V\ge(29/33)F_*>\Gamma/(2K)\), and \(A_w(\widehat\lambda-\lambda_*)=V-\Gamma/(2K)>0\).
+The remaining assertions follow from the definition and \(|H_w|\le\Gamma\).
+\end{proof}
+In the second branch send \(\Delta=\eta h/(4\Gamma)-\eta\nu t/(4\Gamma)\) as two separate signals. Their total mass is at most \(5\eta/8\) and their gain is \(\eta/(8K)\). Both branches have mass at most \(\eta\) and \(w^\top\Delta\ge\eta\delta\). For every surviving optimal cycle, the first branch has sum zero and the second branch has sum
+\[
+ \Delta(C)=\frac{\eta}{4\Gamma}(\lambda_*-\widehat\lambda)t(C)<0.
+\]
+This correction is essential: the uncorrected residual need not select a parameter above the optimum.
+
+\section{Potential and exact termination}
+Initialize \(s_e=w_e=1\). At a report freeze and delete an edge with \(s_e>M^4\); otherwise reset
+\[
+ a(s)=\max(1/4,s),\quad w_e=M^{-30}\lfloor M^{30}/a(s_e)\rfloor .
+\]
+The floor is obtained by bounded integer binary search. Define
+\(f(s)=\log a(s)+(s-a(s))/a(s)\) and \(\Phi=\sum_{e\text{ initial}}f(s_e)\), retaining frozen terms. Logarithms are analytical only. At reset \(|w_ea(s_e^0)-1|\le M^{-26}\); the reporting invariant gives
+\[
+ M^{-4}/2\le w_e\le4,\qquad |1/a(s_e)-w_e|\le(\delta/8)w_e.
+\]
+Indeed the relative product error is at most \(2\eta\). The unreported displacement and the next displacement are each at most \(2\eta M^4\); every scale, including at deletion, is at most \(4M^4\).
+
+Since \(f'=1/a\), if \(|v|\le a(s)/2\), then \(f(s+v)-f(s)\ge v/a(s)-2(v/a(s))^2\) (integrate the derivative). We have \(\sum_e|\Delta_e|/a(s_e)\le2\eta\); hence
+\[
+ \Phi_{\rm new}-\Phi_{\rm old}\ge(7/8)\eta\delta-8\eta^2\ge\eta\delta/2.
+\]
+For nonnegative scales \(f(s)\le7L\); for negative scales \(f(s)\le-4|s|\). Therefore
+\[
+ 0\le\Phi\le 7ML-4\sum_e\max(0,-s_e).
+\]
+Meanwhile, each optimal cycle remains protected by \(\sum_{e\in C}s_e\le |C|\). At the first attempted deletion of any arc \(e\) of an optimal cycle (before deleting the batch),
+\[
+ s_e\le |C|+\sum_{f\in C\setminus\{e\}}\max(0,-s_f)\le n+7ML/4<M^4,
+\]
+a contradiction. This preserves every optimal cycle, and \(A_w>0\) whenever needed. The potential bound forces termination in at most \(Q=14ML/(\eta\delta)=O(MLK^4)\) updates. Then \(\Gamma=0\) implies \(c=Bp+\lambda t\) on the survivors; a surviving optimal cycle proves \(\lambda=\lambda_*\). Find any positive-transit arc inside a surviving SCC and a simple return path, and evaluate the original cost/time sums. This proves the complete outer reduction with at most \(2Q\) reports, independently of the dynamic implementation.
+
+\section{Decomposition ingredients}\label{sec:decomp}
+We state the precise companion results used. The window, vector and dynamic repair lemmas are in \cite{framework}, \texttt{proofs/phase2/MAIN\_PROOF.md}, \texttt{WINDOWS.md}, \texttt{local/VECTOR.md}, and \texttt{proofs/DYNAMIC.md}. They extend graph decomposition and filtering ideas of Matoya \cite{matoya} and Song--Yue \cite{songyue} but are not those papers' main theorems.
+
+For at most \(M^2\) records and short dyadic auxiliary weights \(a_e\in[M^{-8},1]\), a simultaneous truncated fit returns \(p_c,p_t\), independent of the projection and threshold, satisfying
+\begin{equation}\label{eq:truncated}
+ \sum_e a_e\min(s,|c_e-\lambda t_e-B(p_c-\lambda p_t)_e|)
+ \le A\sum_e a_e\min(s,|c_e-\lambda t_e-(Bx)_e|)
+\end{equation}
+for all \(s>0,\lambda,x\). This extends from an integer second column to a real one: the vector proofs use actual selected samples or path sums. For a collection of \((c,t)\) vectors, pair outer quarters sorted by \(t\), interpolate their lines on the central interval and take endpoint medians, then choose a central sample nearest the connecting line. If \(95\%\) of all samples lie in any projected strip, both medians and the line segment are in the strip (more than half of the paired lines are good); a good central sample bounds the selected sample's projection error within three times the strip radius. Equal-coordinate intervals use an ordinary median. This proves the simultaneous factor \(60\) for truncated sample loss. For anchor selection the companion construction repeatedly removes a pair of maximum absolute determinant; every remaining vector has each basis coefficient at most one in absolute value. Thus each prior pair has an element with projection magnitude at least half that of any later vector. Weighting the \(j\)-th removed batch by a dyadic upper bound on \(1/j\) gives a simultaneous harmonic bound. Collinear remnants use a maximum coordinate. All operations work over real columns, and actual selected outputs have no interpolation denominators. The grouped game, repair, and window construction combining these facts into \eqref{eq:truncated} is used from the companion proof.
+
+For decremental ordinary arcs \(O\), there is a refinement tree of height \(h_{\rm tr}\) with nodes \(X\) representing vertex sets and \(a_X=w(\partial_O X)\). Every potential \(z\) extends to tree values \(y\) with leaf values \(z\) and
+\[
+ \sum_Xa_X|y_X-y_{\operatorname{par}(X)}|\le\chi\lVert Bz\rVert_{w,O},\qquad\chi\le A.
+\]
+Mark endpoints of all exceptional records. Active nodes have saved sets \(\widehat X\supseteq X\) with the same marked intersection and capacities \(w(\partial_O\widehat X)\le b_X\le2a_X\). Other nodes have empty saved sets and zero capacities. Define
+\[
+ \mathcal Ly'=y'_o{\bf1}+\sum_{X\text{ active}}(y'_X-y'_{\operatorname{par}(X)}){\bf1}_{\widehat X}.
+\]
+This equals the leaf value at every marked vertex. We use the companion local repair cost and event bounds, specified in Section \ref{sec:count}. Their underlying graph-decomposition proof is not independently repeated here.
+
+\section{Static protection for arbitrary real slopes}
+A phase has edit budget \(k\), initial weights in \([M^{-5},M^3]\). We seek \(p_0,\lambda_0,F_c\), with \(|F_c|\le Ik\), where \(I\ge 2^{12}(L+1)A\), satisfying for every \(x,\mu,S\) with \(|S|\le k\)
+\begin{equation}\label{eq:protect}
+ \sum_{E\setminus F_c}w|c-Bp_0-\lambda_0t|\le ID,\qquad
+ D=\sum_{E\setminus S}w|c-Bx-\mu t|.
+\end{equation}
+If the budget covers all records, list all as exceptions. Obtain a unit-weight fit from \eqref{eq:truncated}, and let \(u=c-Bp_c,v=t-Bp_t\). With \(q=A(k+1)\) (round \(A\) up to an integer), let \(Q(\mu)\) be the \((q+1)\)-st largest absolute entry of \(u-\mu v\). Applying \eqref{eq:truncated} at \(s=Q(\mu)>0\) gives
+\[
+ (q+1)Q(\mu)\le A(kQ(\mu)+M^5D),\quad Q(\mu)\le M^5D .
+\]
+If \(|E|\le3q+1\) list all as exceptions; otherwise select the \(2q+1\) largest nonzero \(|v_e|\), or all nonzero entries if fewer. In the former case let \(\lambda_b\) be the median of their roots \(u_e/v_e\); in the latter take zero. Set aside these records and the \(q\) largest residuals at \(\lambda_b\) among those remaining; call the remaining largest error \(\Theta\). If \(v_0\) is the minimum chosen absolute slope, at least \(q+1\) chosen roots lie within \(Q(\mu)/v_0\) of \(\mu\). Other slopes have magnitude at most \(v_0\). Thus \(\Theta\le2Q(\mu)\le2M^5D\); the insufficient-slope case is immediate. The coarse candidate has at most \(7Ak\) exceptions and remaining total mass at most \(M^5\Theta\). A zero \(\Theta\) suffices.
+
+For each \(T=2^i\Theta/M^8,\ 0\le i\le13L\), perform the following independently. Unless the coarse candidate suffices, there exists such a \(T\) with \(D\le kT\le2D\). For \(0\le j\le8L\) set \(s_j=2^{-j}M^5T\), \(a_{ej}=\min(1,w_es_j/T)\); invoke \eqref{eq:truncated} to obtain residual columns \(u_{ej},v_{ej}\). Define
+\[
+ U_j(\lambda)=\sum_e a_{ej}\min(1,|u_{ej}-\lambda v_{ej}|/s_j),\quad P_0=M^7T,
+ \qquad \mathcal H(\lambda)=\#\{e:|u_e-\lambda v_e|>P_0\}+\sum_j U_j(\lambda).
+\]
+For \(D\le kT\), \(\mathcal H(\mu)\le C=(16L+4)Ak\). Sort breakpoints at zero and the positive and negative thresholds, scan slopes and intercepts, and at a counting discontinuity use the value admitting equality. The outer intervals are constant, so a minimizer is found at an event (or zero if none), in \(O(|E|(L+1)\log M)\) additional operations. Skip candidates exceeding \(C\). Remove the counted records. Put \(d=c-\lambda_0t-Bp(\lambda_0)\), so \(|d_e|\le P_0\). Let \(f_j\) be the difference of the \(j\)-th projected potential and \(p(\lambda_0)\). Translate and cap consecutive gaps between its sorted coordinates at \(P_0\); this cannot increase any residual because a changed endpoint difference retains its sign and has magnitude at least \(P_0\).
+
+Set \(a_e(s)=\min(w_e/T,1/s)\), \(F_s(p)=\sum_e\min(1,a_e(s)|d_e-(Bp)_e|)\).
+Start at \(f_0\); at each halving \(s=s_j\) search a common shift \(\xi\in[0,2s)\) for
+\[
+ p^+_v=f_j(v)+2s\left\lfloor\frac{p_v-f_j(v)+\xi}{2s}\right\rfloor.
+\]
+Some shift gives \(F_s(p^+)\le F_{2s}(p)+2U_j(\lambda_0)\). For an edge let old residual be \(r\), residual of \(f_j\) be \(z\), and \(Y=(B(p^+-f_j))_e\). A uniform shift puts \(Y\) on neighboring multiples of \(2s\) surrounding \(z-r\), with \(\mathbb E|Y|=|z-r|\), \(|Y-(z-r)|<2s\). Put \(a=a_e(s),b=a_e(2s)\). If \(b|r|\ge1\), the old term pays one. For \(|z|<s\),
+\(\min(1,a|z-Y|)\le a|z|+b|Y|\): either \(a=b\), or any nonzero \(Y\) gives \(b|Y|\ge1\). Taking expectations gives at most \(b|r|+2a|z|\). For \(|z|\ge s\), use \(|z-Y|\le |r|+2s\) if \(a=b\), or \(1\le2sa\) otherwise. Summation proves the claim. The best shift is found by sorting at most one jump per vertex. The capped range is at most \(M^2P_0\), smallest scale \(T/M^3\); all quotients are polynomially bounded, so rounding uses bounded integer comparisons.
+
+At the final scale \(a_e(s_{8L})=w_e/T\). The objective is at most \(2C\). Add saturated terms to the exceptions, obtaining at most \(3C\) exceptions and mass at most \(2CT\le4CD/k\le ID\). Select the accepted candidate with smallest remaining mass, including the coarse candidate. This proves \eqref{eq:protect} simultaneously for every competitor. A zero second column gives single-column protection.
+
+\section{Recursive price and direction queries}
+At phase start apply joint protection with budget \(k\) and single-column transit protection with budget \(2Ik\). Let \(F_t\) be the latter exceptions and \(O_0=E\setminus(F_c\cup F_t)\). Define
+\[
+ r=c-Bp_0-\lambda_0t,\quad s=t-Bp_t,\quad
+ R_0=\sum_{O_0}w|r|,\quad T_0=\sum_{O_0}w|s|.
+\]
+These budgets remain fixed during the phase, even after ordinary deletions. New versions are exceptional, with at most \(I_Ek\) initial exceptions, \(I_E=I+2I^2\).
+For a current competitor \(x,\lambda\), put \(\mu=\lambda-\lambda_0,\ z=x-p_0+\mu p_t,\ S=\norm{c-Bx-\lambda t}\). Applying protection with deleted initial records as exceptions gives
+\begin{equation}\label{eq:cost}
+ R_0\le IS,\quad T_0|\mu|\le I(1+I)S,\quad
+ \lVert Bz\rVert_{w,O}\le(1+I)^2S.
+\end{equation}
+For the middle bound use deleted records together with \(F_c\) as exceptions in the transit fit and compare with \((p_0-x)/\mu\) when \(\mu\ne0\). The relevant residual multiplied by \(\mu\) is the difference of \(r\) and the competitor residual. The last bound follows by subtraction.
+
+Construct a child graph containing exceptional arcs between marked leaves with labels \((r_e,s_e)\), zero-label saved tree edges of weight \(b_X>0\), and if \(T_0>0\), one loop of weight one and labels \((0,T_0)\). For child results \(p',\lambda',h',\Gamma'\), lift by
+\[
+ p=p_0+\mathcal Lp'-\lambda'p_t,\quad \lambda=\lambda_0+\lambda',\quad
+ \Gamma=R_0+\Gamma'.
+\]
+Define \(P\) by copying exceptional rows, using oriented saved-cut incidence for ordinary rows in tree columns and \(s_e/T_0\) for their loop column. Then
+\[
+ h={\bf1}_Or+Ph',\quad \sum_e w_e|P_{ef}|\le w'_f .
+\]
+If \(T_0=0\), all ordinary \(s_e=0\) and the loop is omitted. Signed intermediate transit labels are permitted. The child competitor obtained by extending \(z\) as in Section \ref{sec:decomp}, with scalar \(\mu\), has mass at most
+\(S+2\chi(1+I)^2S+I(1+I)S\le(2+2\chi)(1+I)^2S\).
+Thus \(K_p\le I+(2+2\chi)(1+I)^2 K_p'\). The column bound also pays all pre-cancellation signal mass.
+
+For direction queries set root \(g=B^\top w\) and propagate \(g'=\mathcal L^\top g\).
+Since \(B\mathcal L=PB'\) (the additional loop has zero incidence), each child gain lies in the transposed incidence image. Choose the best absolute gain-to-mass ratio among the lifted child direction and local \(v_X={\bf1}_X-{\bf1}_{\widehat X}\), with denominator \(J_X=a_X+b_X\). Zero denominators have zero gain. For any \(z\), the extension gives
+\[
+ z=\mathcal Ly'+\sum_X(y_X-y_{\operatorname{par}(X)})v_X .
+\]
+The weighted denominator sum of the latter terms is at most \(3\chi\norm{Bz}\), while child variation is at most \((1+2\chi)\norm{Bz}\). Therefore \(K_d\le3\chi+(1+2\chi)K_d'\). Orient the winning direction positively.
+
+At the bottom take a maximum-weight undirected spanning forest; integrate the two columns, obtaining residual columns \(u,s\). Pick a nontree arc \(j\) maximizing \(w_j|s_j|\); take \(\lambda=u_j/s_j\) if positive maximum, else zero. Each basic cycle of a nontree arc has forest weights at least that arc's, so \(w_e|u_e-\mu s_e|\le S\); correction by the maximizing arc adds at most another \(S\) per arc. The price loss is at most \(2m_0\). Directions use the maximum gain over basic forest cuts, whose weight is at most \(m_0\) times the corresponding tree edge weight. Expanding along tree differences proves loss \(m_0\). A direct cubic scan suffices.
+
+For the signed total maintain \(C_w=w^\top c,A_w=w^\top t,g=B^\top w\) at the root. Each level maintains \(D_c=g^\top p_0,D_t=g^\top p_t\), using phase-start scans and constant extra work per gain edit. From child \(D'_p=g'^\top p'\) compute \(D_p=D_c+D'_p-\lambda'D_t\). Return \(H_w=C_w-D_p-\lambda A_w\) without expanding the implicit price. Zero-weight saved edges still require gain records.
+
+\section{Exact dynamic signals}
+A signal sends signed and absolute pairs \((X,A)\); a line multiplier \(v\) transmits \((vX,|v|A)\). Price queries inject scalars into each phase's fixed ordinary residual source and bottom output. The transfer column bound pays their mass. The separate correction source connects directly to each original edge with multiplier \(t_e\), without rewriting coefficients when \(A_w\) changes. Direction signals inject the winning local cut pair or bottom output.
+
+Maintain current and saved vertex memberships at each height. Ordinary edges have two current and two saved endpoint memberships per height plus the phase residual and loop inputs. Identical endpoint memberships cancel before wiring. Exceptional rows copy a child input. Thus at most \(b_{\rm in}=4h_{\rm tr}+2\) input positions per row and level are required. Unroll the signal DAG into forest copies indexed by input-position suffixes: a line in position \(i\) maps suffix \(\sigma\) to \(i\sigma\). At depth \(H\) this gives at most \(F=b_{\rm in}^H+1\) leaf copies per root edge, including the direct correction. Inject into a designated copy at each source; each original signal path appears exactly once. Record line readings by \(X_j=vX_i+\beta,\ A_j=|v|A_i+\gamma\). Rewiring recomputes offsets from the old readings so that historical values remain unchanged.
+
+At a leaf with threshold \(\theta\), the test is \(A_j-\theta\ge0\). A child test \(A_j+x\ge0\) reduces to \(A_i+(\gamma+x)/|v|\ge0\). Each parent keeps maximum converted offsets and witnesses in a balanced dictionary; a zero virtual root provides overdue leaf search. Injections, resets and rewiring modify ancestor paths only. Each original line change affects at most \(F\) copies.
+
+Each root edge has central signed and absolute counters. After all injections, whenever a leaf's \(w_eA_{ei}\ge\eta/(2F)\), move its readings to the central counter and clear it. On central mass at least \(\eta/2\), read all copies and record the exact scale, temporarily disable that edge's leaves, finish the batch, then reset or delete. Otherwise all unreported displacement is strictly below \(\eta/2+F\eta/(2F)=\eta\). Each wakeup consumes mass at least \(\eta/(2F)\), and each true report consumes mass at least \(\eta/2\). Weights change only after clearing counters. Thus \(Q\) updates entail at most \(2FQ\) wakeups and \(2Q\) true reports, regardless of the sizes of the real line multipliers.
+
+\section{Operation count and rational bit sizes}\label{sec:count}
+Let \(\ell=\lceil\log_2(L+2)\rceil\), \(H=\max\{j\ge1:j^4\ell\le L\}\), \(g_{\rm game}=8H\), \(b=8L\), \(B_0=2^{64}(L+1)\), and
+\begin{align*}
+ U&=2^{5+\lfloor L/H^2\rfloor},& W&=2^{5+\lfloor L/H\rfloor},& R&=U^H,\\
+ h_{\rm tr}&=14H^2+1,& I&=UB_0^{640H(g_{\rm game}+1)},&
+ F&=(4h_{\rm tr}+2)^H+1 .
+\end{align*}
+Set \(m_H=M,\ k_i=W^{i-1},\ m_{i-1}=(2h_{\rm tr}+1)(I_E+1)k_i+1,\ N_i=3m_i+k_i+1\). Take \(K\) as the next power of two above \(2m_0(1+40I^3)^H\).
+
+Here the companion window proof partitions the same input point set \(H\) times per group and contracts only at group end, for \(14H\) groups. It assigns each point initial degree mass and the endpoint mass of all later partition boundaries, preserving that mass under deletions and splitting. Its local repair lemma yields the inverse expansion bound; the cumulative light-side mass is bounded by the total invested mass times \(O(L)\) via the integer potential \(\sum_{a=1}^z\lfloor\log_2 a\rfloor\) for each block of mass \(z\). In one group this gives \(C_i\le2NU^{H-i}\) for the cumulative layer-\(i\) unit boundaries, \(C_H\le N\), and the median/variation and simultaneous truncated-price bounds of the window lemma. Across groups its loss satisfies
+\[
+ D_0=0,\qquad D_{j+1}=1+A_{\rm loc}+(1+A_{\rm loc}/U)D_j,\quad
+ A_{\rm loc}\le UB_0^{24(g_{\rm game}+1)+14}.
+\]
+Consequently \(I\) dominates \(2^{12}(L+1)A\) and \(\chi\) for \(14H\) groups. The exact repair, game, and window proofs are available in the companion material; no min-cost flow oracle is invoked. The preceding price and direction loss recursions fit within \(K\).
+
+The resulting phase cost is
+\[
+ N_iW^{O(1)}B_0^{O((g_{\rm game}+1)^2)}\operatorname{poly}(L+1).
+\]
+The dynamic event lemma uses current and saved partitions with light-side naming. An ordinary deletion can lead to a mark-free split without rewriting the old saved cut; if a mark moves, or actual cut weight falls below half the saved weight, refresh it. Every mark moves to a smaller side at most \(O(L)\) times per height; between mark events positive capacities halve at most \(O(L)\) times. Only exceptional versions, mark events, parent changes and these refreshes require child edge edits. Ordinary record moves, gain changes, and signal rewiring are separately charged; gains also track zero-weight slots. These are the companion decremental event lemma's accounting rules.
+
+For clarity, let \(Y_i\) count phases times \(k_i\), and \(G_i\) count point gain updates. Choose \(Z\) dominating all polynomial factors, \(I_E,F,m_0\), so \(\log Z=O(L/H^2)\). The event lemma gives
+\begin{align*}
+ Y_H&\le k_H+4Q, &G_H&\le8Q+O(M),\\
+ Y_{i-1}&\le(1+Z^2)Y_i,&G_{i-1}&\le Z^3G_i+10Z^4WY_i,\\
+ N_i&\le5ZWk_i.&&
+\end{align*}
+The additional weight-one loop changes only once on opening/closing a phase. Summing the first recurrence and then the second, \(W\) appears only in the nonhomogeneous term. Each bottom query or edit costs \(Z^{O(1)}\). The signal forest adds at most \(F\) copies per changed line and polynomial dictionary overhead; all true reports are \(O(Q)\), not \(O(FQ)\). Hence
+\[
+ T\le(M+Q+1)W^{O(1)}Z^{O(H)}B_0^{O((g_{\rm game}+1)^2)}.
+\]
+Now \(\log W,\log K=O(L/H)\), \(\log Z,\log I=O(L/H^2)\), \(Q=O(MLK^4)\). Thus \(T=M2^{O(L/H)}\); \(H=\Theta((L/\log L)^{1/4})\) gives the claimed exponent. Before starting, check \(H\ge2,\ g_{\rm game}\le b,\ 5H^2\le L,\ U\le W\le M,\ R\le\min(M,W^2),\ K\le M,\ 6F\le M,\ N_i\le M^2\). These hold for all sufficiently large \(L\), and bound all dynamic weights and slots as required by the lemmas. Otherwise enumerate simple cycles. This fallback is restricted to a finite range of graph sizes independent of data magnitudes.
+
+For rational inputs, control weights are fixed-grid dyadics. Assume phase input columns have a common denominator and numerator bit length at most \(B_i\). Actual vector prices use actual samples and path sums, while interpolation and determinant comparisons create only constant-degree temporary expressions. The coarse candidate is a selected ratio, trial scales dyadic multiples, each chosen parameter a selected breakpoint. Shift scans use bounded integer quotients. Consequently phase base prices, residual labels, budgets and child inputs can share a denominator which is a bounded-power product of the previous common denominator, a constant number of selected ratios' denominators, and control powers of two. Reopening a child draws from its active parent phase, never from its discarded internal prices. Thus \(B_{i-1}\le C B_i+\operatorname{poly}(N)\) with an absolute constant \(C\); since \(H=O(\log N)\), all sizes are polynomial in the input length. Upward recursion adds at most \(H+1\) returned scalars and multiplies them only by fixed phase values.
+
+For historical signals, fix the execution and list every actual line multiplier, inverse, source signal, and threshold. All already have polynomial bit sizes independent of the history readings; continuous feedback passes only through the short reset grid and discrete choices. The history computation uses additions, subtractions, comparisons and multiplication by those fixed coefficients. The product of all listed denominators raised to the number of operations bounds the intermediate denominators; absolute magnitudes grow at most geometrically in that number. Numerator and denominator bit lengths are therefore polynomial. This proves strong polynomiality separately from the field-operation bound.
+
+\section{Zero transit and signed transit}\label{sec:zero}
+If no retained component has a positive-transit arc, there is no positive-time simple cycle. The standard precondition can be checked on the zero-transit subgraph by assigning every arc temporary time one and invoking the strictly positive-time algorithm. A negative ratio is exactly a negative-cost zero-time cycle, which is returned as an exceptional certificate; it is not declared the optimum of the unrestricted positive-time simple-cycle problem. Indeed a zero-time negative cycle in a relevant component makes the infimum over positive-time \emph{closed walks} equal to \(-\infty\), not over simple cycles. If there is no such cycle, decomposition of closed walks into simple cycles proves equality of the two optima. The normalization LP \(B^\top x=0,x\ge0,t^\top x=1\) additionally requires testing zero-time negative cycles in all components. The unrestricted simple-cycle variant with arbitrary zero-transit negative cycles is NP-hard: give all arcs of an input graph cost \(-1\), time zero, and add a distinguished return arc from a designated destination to a designated origin, cost zero and time one. Optimizing its positive-time simple cycles solves longest simple paths between the designated points.
+
+For signed transit labels consider instead
+\[
+ \mathcal I=\{\lambda:c-Bp-\lambda t\ge0\text{ for some }p\}.
+\]
+The cycle inequalities characterize a closed interval, possibly empty or unbounded. If it is nonempty with finite upper endpoint \(\lambda_*\), protect positive-time tight cycles; finiteness ensures one exists. Keep a second copy of the price engine with columns \(t,0\), returning \(q,T=t-Bq,L_t\) with \(\norm T\le L_t\le K\inf_x\norm{t-Bx}\) and \(A=w^\top T\). Its signal mass is at most \(L_t\). Use \(d_t=(100K^2)^{-1},d_B=d_t/(100K),\gamma=(20000K^4)^{-1},\eta=\gamma/64\). If \(\alpha\ge d_B/K\), use the original pure direction. Otherwise set \(\epsilon_B=K\alpha<d_B\), \(b=\lambda_*-\lambda\), \(D=B(p^*-p+bq)\). With \(F_*=w^\top r^*, V=H_w-bA=F_*+w^\top D\),
+\[
+ h=r^*+D+bT,\quad |b|L_t\le K(\Gamma+F_*),\quad
+ |w^\top D|\le\epsilon_B\norm D .
+\]
+The quotient inequality follows from \(\norm{h-r^*}\) bounding the distance of \(bt\) from gradients. A protected positive-time cycle implies \(L_t>0\).
+
+If \(A\le-d_tL_t\), send \(-\eta T/L_t\), gain at least \(\eta d_t\), negative sum on protected cycles. If \(A\ge d_tL_t\), then
+\(\norm D\le(1+1/d_t)\Gamma+F_*+|V|/d_t\).
+Consequently
+\[
+ V+(\epsilon_B/d_t)|V|\ge(1-\epsilon_B)F_*-\epsilon_B(1+1/d_t)\Gamma>0.97F_*,
+\]
+so \(V>F_*/2\ge\Gamma/(2K)\). Take \(\nu=(H_w-\Gamma/(4K))/A>b\) and send \(\eta(h-\nu T)/[(1+2/d_t)\Gamma]\). The separate signals have mass at most \(\eta\), gain at least \(\eta\gamma\), and nonpositive protected cycle sum. In the remaining case \(|A|<d_tL_t\),
+\[
+ |H_w-F_*|\le[\epsilon_B(K+1)+d_tK](\Gamma+F_*) .
+\]
+The bracket is at most \(0.012/K\). Since \(|H_w|\le\Gamma\), this gives \(F_*\le2\Gamma\), \(H_w\ge F_*/2\). Take \(\nu=3K\Gamma/L_t\ge b\). The signal \(h-\nu T\) has gain at least \(\Gamma/(4K)\), mass at most \((1+3K)\Gamma\), and nonpositive protected cycle sum. Send \(\eta(h-\nu T)/[(1+3K)\Gamma]\). All cases have gain at least \(\eta\gamma\); the same potential reasoning proves \(O(MK^8\log M)\) updates and the same exponent. Synchronizing the two engines costs a constant factor.
+
+Remove the nonempty promise by testing ordinary negative cycles on \(-t,t\) to detect positive- and negative-time cycles, respectively. If neither exists, test \(c\) to return the line or empty set. If positive-time cycles exist, attempt the upper-endpoint algorithm with the iteration and dynamic work caps, declaring failure on an invalid invariant, empty active graph, division by zero, or nontermination. On every nonempty promised instance the proof guarantees success. Verify any result by testing the original graph on \(c-\lambda t\). Failure or rejection implies emptiness by contraposition; acceptance establishes nonemptiness and hence the promised correctness. Apply to \(-t\) for the lower endpoint if negative-time cycles exist. A missing sign gives the corresponding infinite bound. Negative-cycle queries may use the original nonnegative-time ratio solver with all times one. This solves the feasible interval problem, not an unrestricted signed-time simple-cycle optimization problem without feasibility.
+
+\section{Discussion}
+The outer filter provides a scale-free reduction with a substitutable query engine. In particular its proof does not require a bound on the minimum positive transit time or any exact ratio separation. The new real-column price fitting, upward and direction lifts, and signed signal correction build on the grouped deterministic decomposition. The companion proofs for that decomposition and its dynamic repair accounting remain the most substantial dependency; the algorithm and time bound here have not been formally verified end to end. Finite exact-rational tests in the companion materials check the outer inequalities, lifting, and filtering on widely separated two-loop scales; they are not a substitute for the dynamic analysis.
+
+\begin{thebibliography}{9}
+\bibitem{karp} R. M. Karp. A characterization of the minimum cycle mean in a digraph. \emph{Discrete Mathematics}, 23(3):309--311, 1978.
+\bibitem{megiddo} N. Megiddo. Applying parallel computation algorithms in the design of serial algorithms. \emph{Journal of the ACM}, 30(4):852--865, 1983.
+\bibitem{bhk} K. Bringmann, T. D. Hansen and S. Krinninger. Improved algorithms for computing the cycle of minimum cost-to-time ratio in directed graphs. \emph{ICALP}, LIPIcs 80, 124:1--124:16, 2017. \href{https://arxiv.org/abs/1704.08122}{arXiv:1704.08122}.
+\bibitem{dadush} D. Dadush, Z. K. Koh, B. Natura and L. A. V\'egh. An accelerated Newton--Dinkelbach method and its application to two variables per inequality systems. \href{https://arxiv.org/abs/2004.08634}{arXiv:2004.08634}, 2020.
+\bibitem{matoya} K. Matoya. Strongly polynomial weighted bipartite matching in \(O_\varepsilon(m^{1+\varepsilon})\) operations by binary isolation. Hexagon preprint, 2026. \href{https://hexagonmath.org/2612.06996v1}{2612.06996v1}.
+\bibitem{songyue} Z. Song and S. Yue. Deterministic strongly polynomial maximum flow in almost-linear time. Hexagon preprint, 2026. \href{https://hexagonmath.org/2612.06531v1}{2612.06531v1}.
+\bibitem{framework} X. Chen. Algorithm Research Notes: network-optimization framework. December 2026. \url{https://github.com/critno/algorithm-research-notes}. Companion proof paths: \texttt{real-weight-network-optimization/proofs/phase2}, in particular \texttt{MAIN\_PROOF.md} (Sections 2--5), \texttt{WINDOWS.md} (Sections 1--5), \texttt{local/VECTOR.md} (V2--V4); \texttt{proofs/DYNAMIC.md} (Sections 1--4); \texttt{proofs/03\_report} (exact reporting). Ratio-specific proofs: \texttt{cuts-and-ratio/real-ratio}.
+\end{thebibliography}
+\end{document}
