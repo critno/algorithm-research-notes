@@ -15,6 +15,7 @@
 - **[变量次数多项式的精确 floor sum](polynomial-floor-sum/README.md)**：设数值范围位长为 \(b\)、多项式次数为 \(d\)，精确 Turing 时间 \(2^{O(b\sqrt{d+1}/\sqrt{\log b})}\operatorname{poly}(A+b)\)，其中 \(A\) 为系数输入长度；依赖 Ni 计数引擎。
 - **[Euler 变换与积性函数求和](multiplicative-function-summation/euler-transform/README.md)**：最终非负 Euler 指数子类，时间 \(2^{O(b/(\log b)^{1/(2s)})}\operatorname{poly}(b)\)，不取代原更广模型。
 - **[快速多项式和集合幂级数运算](fast-polynomial-and-set-series/README.md)**：确定性统一实际算法，时间为 \(O(n\log^{1/2+\varepsilon}n)\)，空间为线性。专题中区分了已知的电路界与程序构造。
+- **[正特征环上的多项式乘法与 Taylor 平移](positive-characteristic-ring-arithmetic/README.md)**：系数环可以含零因子、幂零元，甚至不交换。对固定正特征 \(c\)，乘法与中心平移均为确定性 \(O_{c,\varepsilon}(n\log^{1/2+\varepsilon}n)\) 环运算、线性空间，不要求输入系数可逆。
 - **[真正实时的在线卷积](realtime-online-convolution/README.md)**：每读入一个输入，就要立即输出下一个卷积系数。在小素域 \(p\le\operatorname{poly}(\log n)\) 的 word-RAM 上，每步时间为确定性最坏 \(O((1+\log p)\exp(O(\sqrt{\log\log n})))\)，空间为线性。
 
 [返回首页](../README.md)

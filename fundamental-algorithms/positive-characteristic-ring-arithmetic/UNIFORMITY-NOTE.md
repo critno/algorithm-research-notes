@@ -1,0 +1,17 @@
+# Uniform multiplication for a known growing prime-power characteristic
+
+This note makes explicit the setup accounting in [§3c of the multiplication proof](PROOF.md). For fixed characteristic there is no extra issue. When the root input length is \(n\) and the known characteristic \(c=p^r\le n^C\) may grow, one must not inductively re-assume \(c\le s^C\) at a recursive length \(s\).
+
+Use root-scale address words of \(O_C(\log n)\) bits and the same coefficient ring throughout. Round each recursively multiplied operand length up to a power of two, preserving its exact required product by zero padding. Each rounded length is less than twice the original, so this changes the normalized recursive operation cost by at most a constant and enlarges the upper bound on a recursive child length from \(6 e r_{\rm jet}\) to at most \(12 e r_{\rm jet}\). The exponent recurrence is unchanged. There are \(O(\log n)\) possible rounded lengths. The top call may also be rounded.
+
+For a rounded length \(s\), the short-axis words, scalar roots, inverses, fixed central polynomials, packing descriptors, and their central coefficient embeddings are functions solely of \(s,p,r\) and the fixed exponent slack, not of the input coefficients. Build them once on first use, and cache the short descriptors and constants read-only, *not* full volume-size arrays, wide scaling tables or products of input coefficients. The local parameter \(B(s)=O(\log s)\) determines which of the two preprocessing branches is used. In the small-\(p\) branch \(p\le100B(s)^2\), all polynomial-\(p\) loops remain bounded by a polynomial in \(\log n\); in the large-\(p\) branch none is polynomial in \(p\)'s numerical value. Operations on known residue constants cost at most a polynomial in \(\log c\), and embedding each initial integer into the coefficient ring likewise costs \(O(\log c)\). Thus each short setup, including embeddings, costs a polynomial in \(e(s),B(s),\log c\), with fixed degree independent of \(p,r\), where \(\log e(s)=O((\log s)^{4/5}\log\log s)\). Since \(s\le O(n)\) and \(\log c=O_C(\log n)\), the bound for all setup lengths together is \(n^{o(1)}\) in root-scale operations and storage, uniformly for fixed \(C\). The bounded-size base cases use direct ring multiplication and no characteristic-dependent constant generation.
+
+Remove those one-time setup costs from the per-call execution function. All actual operations on volume-size arrays, recursive products including wide scalar-prefix generation, and address traversal remain charged on every call. The proof's execution recurrence, allowing a larger absolute constant for padding, is
+
+\[
+\Gamma(s)/s\le C_\beta(1+\log T)\bigl((1+T)^\beta+\mu(12e(s)r_{\rm jet}(s))\bigr),
+\qquad
+\mu(u)=1+\max_{j\le u}\Gamma(j)/j,\quad T=\lceil\log s\rceil.
+\]
+
+Here the maximum may range over allowed rounded sizes; padding and a constant additive linear term are absorbed in \(C_\beta\). All data operations use genuine ring arithmetic (not modular arithmetic on hidden input coefficients). Because \(\log(12 e(s)r_{\rm jet}(s))=O(T^{4/5}\log T)\), the same induction with \(1/2<\beta<\alpha\) yields \(\Gamma(s)=O_\alpha(s\log^\alpha s)\) uniformly, independent of the characteristic. Adding the one-time \(n^{o(1)}\) setup cost proves the root-length theorem. Read-only setup cache plus the sequential geometric recursion space remains \(O(n)\). This argument is specific to multiplication; the Taylor local-window constants in §§4–6 may grow with \(p,r\), so it does not give a growing-characteristic Taylor theorem.

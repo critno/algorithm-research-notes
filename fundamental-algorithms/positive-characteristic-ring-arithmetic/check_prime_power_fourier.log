@@ -1,0 +1,4 @@
+Lifted roots and unit difference tests: 11
+Noncommutative matrix cyclic products: 55 with detectable reversed order error: 55
+Prime-axis resolvent unit cases: 4; endpoint jet root cases: 24
+PASS (central constants and exact finite algebra identities; no complexity benchmark)

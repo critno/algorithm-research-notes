@@ -1,0 +1,5 @@
+Locality formula beyond window: cases 720
+Full Pascal products tested: 96 quadratic nonunit shift tests: 312
+Actual local commutators created: 9 adjacent swaps executed: 64 max layers: 8
+Random local nilpotent circuits: 24 new commutators: 154 swaps: 1149 max layers: 25
+PASS (exact arithmetic/local schedule, not fast tensor timing)

@@ -11,6 +11,7 @@
 ### 2026 年 12 月 31 日
 
 - **[全动态精确四元环计数](graphs/dynamic-four-cycle-counting/README.md)**：一般无向简单图任意边插删，确定性最坏 \(\widetilde O((m+1)^{0.589})\) 更新，维护整个图的四元环总数；此前 [Assadi–Shah 2025](https://arxiv.org/abs/2504.10748) 的界为 \(O(m^{0.65686})\)。 此界依赖 [Uznański 2026 预印本](https://arxiv.org/html/2610.10494v2) 的矩形乘法界；原 \(0.603\) 版本只用 2025 年上界。
+- **[动态四元团精确计数](graphs/dynamic-four-clique-counting/README.md)**：一般无向图，插入或删除一条边后，维护四个顶点两两相连的四元团总数。确定性最坏更新 \(\widetilde O(m^{0.940})\)，查询 \(O(1)\)。此前组合算法的线性条件下界不限制这里使用的快速矩阵乘法。指数仅使用 SODA 2025 的矩形乘法界。
 - **[动态一维集合覆盖与区间图算法](graphs/dynamic-interval-graphs/README.md)**：数轴上的点和闭区间都可以任意插入、删除。目标是始终维护精确的最优集合覆盖，也就是用最少的区间盖住全部点。例如，点为 1、4、6，区间为 \([0,2]\)、\([1,5]\)、\([4,7]\) 时，最优值是 2；再插入 \([0,7]\) 后，最优值变成 1。本结果的更新为确定性摊还 \(O(\log^6 n)\)，查询最优值为 \(O(1)\)，最优解成员询问为 \(O(\log^3 n)\)。在相同的查询模型下，此前的 [SODA 2022 算法](https://arxiv.org/abs/2111.01196) 给出的是 \((1+\varepsilon)\) 近似。方法从动态区间图的精确距离出发，给出一种动态维护周期单调贪心的方式。动态区间图距离、最小支配集和固定半径距离支配集也都是这一结构的应用。
 - **[完全动态最短覆盖串](strings/dynamic-shortest-cover/README.md)**：如果字符串的每个位置都落在子串 \(C\) 的某次出现之内，就说 \(C\) 覆盖了这个字符串。例如 `aba` 覆盖 `abaaba`。本结果支持任意单字符插入、删除和修改，更新为最坏 \(\widetilde O(K)\)；对当前串中任意长为 \(m\) 的子串，查询时间为 \(\widetilde O(1+m/K)\)。更新与查询之间可以通过 \(K\) 权衡。此外，还能以压缩形式表示全部覆盖长度。
 - **[动态最短低频子串](strings/dynamic-rare-substrings/README.md)**：支持多对数时间的点编辑。每次给定区间与阈值，找覆盖该区间且在全串中出现次数不超过阈值的最短子串。查询为确定性最坏 \(\widetilde O(\sqrt n)\)。另有[动态不同回文串与频次、长度统计](strings/dynamic-palindromes/README.md)。
@@ -18,6 +19,7 @@
 - **[大光滑模数的素数乘积与 LCM](fundamental-algorithms/prime-products/README.md)**：这里求素数乘积与 LCM 对一个大模数的余数。当模数位长为 \(O(\log N)\)、最大素因子为 \(N^{o(1)}\) 时，可以确定性地在 \(N^{o(1)}\) 时间内求模，其中包括素数乘积模 \(2^{\Theta(\log N)}\)。算法不需要预先给定模数的分解。
 - **[实时在线卷积](fundamental-algorithms/realtime-online-convolution/README.md)**：输入序列逐项给出，每读入一项，就要立刻输出下一个卷积系数。这里两个输入序列都可以依赖此前的输出。在固定小素域上的 word-RAM 中，每个系数的计算时间为确定性最坏 \(\log^{o(1)} n\)，空间为线性。
 - **[快速子集卷积及集合幂级数](fundamental-algorithms/fast-polynomial-and-set-series/README.md)**：子集卷积要对 \(k\) 元集合的所有子集 \(S\) 计算 \(h(S)=\sum_{T\subseteq S} f(T)g(S\setminus T)\)。在小素域 word-RAM 上，子集卷积的时间为 \(O_\varepsilon(2^k k^\varepsilon)\)，集合幂级数复合及幂投影的时间为 \(O_\varepsilon(2^k k^\varepsilon+m)\)。另给出任意域上 Taylor shift 的统一实际算法。
+- **[正特征环上的多项式乘法与 Taylor 平移](fundamental-algorithms/positive-characteristic-ring-arithmetic/README.md)**：系数环可以含零因子、幂零元，甚至不交换。对固定正特征 \(c\)，乘法与中心平移均为确定性 \(O_{c,\varepsilon}(n\log^{1/2+\varepsilon}n)\) 环运算、线性空间，不要求输入系数可逆。
 
 以上均为研究稿。各专题附有完整的数学证明和精确参考测试；这些测试并不代表完整复杂度实现，也不代表同行评审。
 

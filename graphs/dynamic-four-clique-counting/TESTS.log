@@ -1,0 +1,18 @@
+activate 14562
+activation_order_inversion 7315
+base_base 12986
+create 20643
+delete 8953
+heavy_R 35057
+insert 11171
+light_direct 22121
+low_R 10096
+negative_delta 22744
+new_base 5802
+new_new 22949
+positive_delta 22409
+queries 63858
+repeated_edge 7822
+switch 800
+updates 20124
+ALL EXACT CHECKS PASSED
