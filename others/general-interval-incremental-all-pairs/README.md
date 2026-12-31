@@ -1,77 +1,124 @@
 # 一般区间图的增量任意点对边连通度
 
-## 摘要
+## 问题
 
-给定一组逐次插入的闭区间，其交图可能十分稠密，但输入只以区间形式给出。本文研究直接维护任意两个当前顶点之间的精确边连通度（最小割边数）。对于 \(N\) 次插入和 \(Q\) 次询问，算法的确定性总时间为 \(\widetilde O(N^{3/2}+Q)\)，数据结构空间为 \(\widetilde O(N)\)。插入端点坐标须预先登记，询问则可以按时间顺序在线回答。允许任意区间包含关系、相同端点及点区间，并不要求是真区间图。
+输入是一族逐次插入的闭区间。每个区间是图中的一个顶点，两个区间相交，就在对应顶点之间连一条边，所有边的容量都是 1。区间可以互相包含，可以端点相同，也可以是单点，不要求是真区间图。
 
-## 引言
+任务是随时回答：两个当前顶点之间的精确边连通度是多少，也就是最少删去多少条边，才能让它们不再连通。
 
-一般区间图的结构比任意图简单得多，然而它并不像真区间图那样可以仅靠端点间的公共间隙直接判定局部最小割。朴素地构造交图，边数可达二次；每次修改重新计算最小割则更加昂贵。因此，我们希望充分利用区间表示，避免显式构图，同时支持任意点对询问而不局限于全局最小割。
+交图可能非常稠密，但输入只以区间的形式给出，算法不显式构造这张图。
 
-方法从一个静态的一维 score 最小割公式出发。插入新区间相当于复制一个旧的数组位置，再对两侧分别施加非负单调增量。算法精确维护较小的增量，暂时略去较大的增量，得到始终有效的下界。核心改进是：在任何较小的 cut-score 附近，能够影响它的顶点数很少，因此可一次恢复整个根号大小的数组块。利用块内最小下界的单调性，昂贵的整块恢复总次数只有线性量级；相较此前的 \(\widetilde O(N^{5/3}+QN^{1/3})\) 结果，同时改善预处理/更新时间和询问项。
+### 例子
 
-需要区分总时间界与逐操作最坏时间界。一次询问可能触发多次整块恢复，故上述结果并非最坏 \(\operatorname{polylog}N\) 查询。参考 C++ 实现已通过 35,588 个独立原图最小割答案、56,437 次内部不变量检查；在双团加通用区间的敌手上，5 万次插入及近 5 万次询问耗时约 2.10 秒，峰值内存 31.6 MiB。一般随机图同规模耗时约 35.7 秒、41.0 MiB，说明复杂度已有实质改进，但常数仍不适合宣称能在紧时限下处理十万级竞赛数据。以下保留英文完整证明、源代码与原始实测表。
+- **稠密。** 如果 n 个区间都包含同一个点，交图就是 n 个点的完全图，有 n(n−1)/2 条边，而输入只有 n 个区间。
+- **一次插入改变许多答案。** 设 A、B 是相距很远的两组区间，每组三个，组内两两相交。此时 A 中的点与 B 中的点不连通，边连通度为 0。再插入一个覆盖两组的长区间 u。设 A 中有 a、a₂、a₃，B 中有 b、b₂、b₃，则 a 与 b 之间有 3 条边不交的路径：a–u–b、a–a₂–u–b₂–b、a–a₃–u–b₃–b。而 a 的度数只有 3，所以边连通度变为 3。插入 u 这一次，就同时改变了 A、B 之间所有点对的答案。
 
+## 为什么值得研究
+
+一般区间图的结构比任意图简单得多，但它不像真区间图那样，只靠端点之间的公共间隙就能判定局部最小割。朴素地构造交图，边数可达二次；每次修改都重新计算最小割，代价更高。
+
+因此，我们希望充分利用区间表示，避免显式构图，同时支持任意点对的询问，而不只是全局最小割。
+
+## 主要结果
+
+对 \(N\) 次插入和 \(Q\) 次询问：
+
+- 确定性总时间为 \(\widetilde O(N^{3/2}+Q)\)；
+- 数据结构空间为 \(\widetilde O(N)\)；
+- 插入区间的端点坐标须预先登记；询问不必事先知道，可以按时间顺序在线回答。
+
+此前的结果是 \(\widetilde O(N^{5/3}+QN^{1/3})\)。新结果同时改进了预处理/更新项和询问项。
+
+### 适用范围
+
+- **总时间与逐操作时间不同。** 一次询问可能触发多次整块恢复，所以上述结果是总时间（摊还）定理，不是每次更新或每次询问最坏 \(\operatorname{polylog}N\) 的界。
+- **连通度的种类。** 结构公式针对的是任意区间图上的局部边连通度，不是诱导子图的边连通度，也不是点连通度。
+- **不主张的内容。** 结果支持任意嵌套，但不主张：端点事先未知的一般区间完全在线、删除操作，或带权的边。
+- **真区间图。** 真区间图另有基于不同公式的更强结果：\(O(\log^2 N)\) 的精确在线算法。
+
+## 关键想法
+
+方法从一个静态的一维 score 最小割公式出发。
+
+1. **一维化。** 对每个顶点定义分数 \(x_v=\#\mathrm{finish}<\mathrm{start}(v)+\#\mathrm{start}\le\mathrm{finish}(v)\)，即右端点严格小于 v 起点的区间数，加上左端点不超过 v 终点的区间数。这样，局部割化为一个一维 hinge 函数 h 的最小值，以及两个终端的度数上限。
+2. **插入即复制。** 插入一个新区间，相当于复制分数数组中的一个格子：每个新值等于旧的对应值，再加上相关一侧的一个非负单调增量。
+3. **有效下界。** 精确维护较小的增量，暂时略去较大的增量，得到一个始终有效的下界。
+4. **密度界。** 若 \(h(z)\le N\)，则与 \(2z\) 相差在 \(O(\sqrt N)\) 以内的分数只有 \(O(\sqrt N)\) 个；这由对称二阶差分和全局非负性得到。于是，一整个秩块可以在 \(\widetilde O(\sqrt N)\) 时间内一次恢复。如果遇到的是稠密带，则可以证明该块的 h 值都超过 N，与答案无关。
+5. **按块最小下界摊还。** 若整块略去的增量至少为 \(\sqrt N\)，刷新会使这一块的最小下界至少增加 \(\sqrt N\)，或者让它永久封顶。在源块内复制格子不会降低这个最小值；块的分裂只产生 \(O(\sqrt N)\) 个块身份。只涉及部分格子的脏事件，另行计到 \(O(N)\) 次边界块更新上。因此昂贵的整块恢复总共只有线性多次。
+
+端点格的块大小、略去阈值和 h 块大小都取 \(\lceil\sqrt{N+1}\rceil\)，就得到上述总时间界。总的效果是：把可能二次多的单格修正，换成线性多次、每次根号大小的整块刷新。
 
 ## 后续加强：完全在线的固定阈值边连通度
 
-给定阈值 k，支持一般闭区间任意顺序在线插入，询问两点之间的边连通度是否至少为 k。端点无需预知。确定性直接算法总时间为 \(2^{O(k)}(N+Q)\operatorname{polylog}N\)；利用阈值保割稀疏化网络可进一步降为随机高概率 \(k^{O(1)}(N+Q)\operatorname{polylog}(N+Q)\)。另有明确使用 Sheng–Xiao（2026 年 12 月 14 日）预印本定理的确定性多项式参数版本。固定 K 时可以精确维护 \(\min(\lambda(s,t),K)\)，但不意味着任意大的 K 都有多对数时间。
+### 问题
 
-核心是小于 k 的割在高度数顶点的起点顺序中存在一个前缀分割；低度数相关边的显式出现次数总共只有 O(kN)。将高度数稠密边的跨缝隙数放到一条骨架链中，借助平衡树节点的边界保割摘要得到真正在线的算法。
+给定阈值 k。一般闭区间可以按任意顺序在线插入，端点无需预知。询问两点之间的边连通度是否至少为 k。
+
+### 结果
+
+- 确定性的直接算法：总时间 \(2^{O(k)}(N+Q)\operatorname{polylog}N\)。
+- 利用阈值保割的稀疏化网络：随机、高概率 \(k^{O(1)}(N+Q)\operatorname{polylog}(N+Q)\)。
+- 另有一个确定性的多项式参数版本，它明确使用了 Sheng–Xiao（2026 年 12 月 14 日）预印本中的定理。
+- 固定 K 时，可以精确维护 \(\min(\lambda(s,t),K)\)。这并不意味着任意大的 K 都有多对数时间。
+
+### 关键想法
+
+小于 k 的割，在高度数顶点的起点顺序中存在一个前缀分割；与低度数顶点相关的边，显式出现的总次数只有 O(kN)。把高度数稠密边跨过各缝隙的数量放进一条骨架链，再借助平衡树节点上的边界保割摘要，就得到真正在线的算法。
+
+### 证明与测试
 
 - [确定性直接 DP 完整证明](ONLINE-FIXED-THRESHOLD-FACTOR-DP.md)
 - [多项式参数骨架与保割摘要](ONLINE-POLYNOMIAL-THRESHOLD-BACKBONE-MIMIC.md)
-- 独立小规模测试：[直接 DP](verify_fixed_threshold.py) 49,605 次点对阈值询问、419,900 次证书割检查、4,720 次局部表与重建对拍；[骨架](verify_backbone_threshold.py) 19,620 次点对割对拍、15,775 次动态缝隙计数检查。完全在线 AVL 和保割摘要构造主要依靠证明，未提供大规模性能实测。
+- 独立的小规模测试：
+  - [直接 DP](verify_fixed_threshold.py)：49,605 次点对阈值询问、419,900 次证书割检查、4,720 次局部表与重建的对拍；
+  - [骨架](verify_backbone_threshold.py)：19,620 次点对割对拍、15,775 次动态缝隙计数检查。
 
-# Incremental all-pairs edge connectivity of interval graphs
+完全在线的 AVL 与保割摘要构造主要依靠证明，没有提供大规模的性能实测。
 
-## Abstract
+## 文件（增量任意点对部分）
 
-Given an incrementally growing family of arbitrary closed intervals, its (possibly dense) intersection graph is represented implicitly. We obtain a deterministic total time of \(\widetilde O(N^{3/2}+Q)\) for N vertex insertions and Q exact arbitrary-pair edge-connectivity queries, with \(\widetilde O(N)\) structure space. The insertion endpoint coordinates are registered in advance, but queries can be answered in chronological order and need not be known in advance. Intervals may contain one another, have identical endpoints, or be points. This is not restricted to proper interval graphs.
+- GENERAL-INTERVAL-ALL-PAIRS-BLOCK-REFRESH-3-2.md：主定理的完整证明，包括密度界、对相等情形安全的带报告、动态块标志，以及基于最小值的摊还。
+- GENERAL-INTERVAL-INCREMENTAL-ALL-PAIRS-SCORE-LAZY.md：此前的证明，包括分数数组的单调性、精确 hinge 更新、端点格和极端事件提取，得到较早的界 \(\widetilde O(N^{5/3}+QN^{1/3})\)。主定理使用其中的子程序。
+- ALL-PAIRS-SCORE-MINCUT-ORACLE.md：自成一体的静态分数公式，以及单位不可比图上割理想的结构证明。
+- DEGREE-VISIBILITY-AND-SPARSE-THRESHOLD.md：可选的独立结构补充。在阈值 k 下，滤去低度数顶点后，k-边连通分量在起点顺序中是连续的；度数可见边给出一个稀疏的值树证书。另含一个增量的 O(kN) 边阈值证书。
+- solver.cpp：3/2 算法的完整 C++17 实现，包括直接的带报告和 AVL 块序列。实现中端点用整数；数学定理只需要比较。默认模式下读入 q 条命令：`1 l r` 插入一个闭区间，编号为下一个插入编号；`2 s t` 询问两个已存在的不同编号。
+- baseline-5-3.cpp：此前单格惰性修正的完整原型，为可复现性而提供，不是主要结果。
+- bench_block_refresh.csv、bench_5_3.csv：两种算法的实测数据。测试生成器和验证代码在源文件中，没有存储大型合成图。
 
-The key reduction starts with the all-pairs score formula for interval-order incomparability graphs. An inserted interval duplicates one cell of the univariate score-hinge function h; old-to-new values only increase on either side. Maintaining small increments exactly and omitting large increments permits a lower-bound oracle. Our main new improvement is a density bound on the scores near any low h value, and a block-refresh amortization on the **minimum lower bound per block**. These replace a potentially quadratic number of single-cell corrections by only linearly many square-root-size block refreshes.
+## 实现检查
 
-## Files
+在 Linux 上编译：`g++ -std=c++17 -O3 solver.cpp -o solver`。在 MinGW 上，只有需要报告峰值内存时才加 `-lpsapi`。
 
-- GENERAL-INTERVAL-ALL-PAIRS-BLOCK-REFRESH-3-2.md: complete main proof, including density, equality-safe band reporting, dynamic block flags and minimum-based amortization.
-- GENERAL-INTERVAL-INCREMENTAL-ALL-PAIRS-SCORE-LAZY.md: preceding score-array monotonicity, exact hinge update, endpoint grid and extreme event extraction proof (the earlier bound \(\widetilde O(N^{5/3}+Q N^{1/3})\)); the main theorem uses these subroutines.
-- ALL-PAIRS-SCORE-MINCUT-ORACLE.md: self-contained static score formula and cut-ideal structural proof on unit incomparability graphs.
-- DEGREE-VISIBILITY-AND-SPARSE-THRESHOLD.md: optional independent structural supplement. At threshold k, k-edge-connected components are contiguous in the start order after filtering out low-degree vertices; degree-visibility edges give a sparse value-tree certificate. Also an incremental O(kN)-edge threshold certificate.
-- solver.cpp: full C++17 implementation of the 3/2 algorithm, including direct band reporting and AVL block sequence. Uses integer endpoints in the implementation (the mathematical theorem needs comparisons). In default mode reads q commands: "1 l r" inserts a closed interval with next insertion ID; "2 s t" queries two distinct existing IDs.
-- baseline-5-3.cpp: prior full prototype of single-cell lazy correction; provided for reproducibility, not primary result.
-- bench_block_refresh.csv, bench_5_3.csv: measured tests of the two algorithms. Test generators/verification live in the source files; no large synthetic graphs stored.
+运行 `./solver verify`，在随机的小规模实例上与原图最小割做穷举对照，覆盖任意包含、重复区间和单点区间，并改变端点格阈值和块大小。实际运行结果：**56,437 次精确的 score/h/下界/full-dirty 检查，35,588 个独立的原图最小割答案**，全部通过。基线实现另外通过了 54,591 次不变量检查和 34,568 个原图割。
 
-## Main proof ideas and precise guarantees
+这是对代码的经验验证，不能代替证明。
 
-The structural formula is for **local edge connectivity on arbitrary interval graphs**, not induced-subgraph edge connectivity or vertex connectivity. All graph edges have unit capacity; no explicit dense graph is generated. Four main mechanisms:
+## 对抗性实测
 
-1. Scores \(x_v=\#\mathrm{finish}<\mathrm{start}(v)+\#\mathrm{start}\le\mathrm{finish}(v)\) reduce local cuts to a 1D hinge minimum and two terminal degree caps.
-2. An insertion duplicates one score-array cell: every new value is its old mapped value plus a nonnegative monotone ramp on the relevant side.
-3. If \(h(z)\le N\), the number of scores within \(O(\sqrt N)\) of \(2z\) is \(O(\sqrt N)\), by symmetric second differences and global nonnegativity. This allows one entire rank block to be refreshed in \(\widetilde O(\sqrt N)\); a dense band instead certifies that the block's h-values exceed N and are irrelevant.
-4. If a whole block has an omitted increment of at least \(\sqrt N\), refreshing increases its minimum lower bound by at least \(\sqrt N\), or caps it permanently. Copying a cell in its source block cannot decrease this minimum; block splits create only \(O(\sqrt N)\) block identities. Partial dirty events are charged separately to the \(O(N)\) boundary-block updates.
+用 `./solver bench N B T seed mode` 复现，取 W=B。除第一次插入外，每次插入之后有一次局部询问。计时包括求解，不包括随机输入的生成和输出。
 
-With endpoint grid block size, omission threshold and h-block size all \(\lceil\sqrt{N+1}\rceil\), these yield the advertised total bound. A single query may trigger multiple refreshes; this is a total/amortized theorem, not worst-case polylog per update or per individual query. It supports arbitrary nesting, but does not claim general interval full online unknown endpoints, deletions, or weighted edges. Proper interval graphs still admit a stronger O(log² N) exact online algorithm by a different formula.
+测试族：
 
-## Implementation verification and adversarial measurements
+- **two-clique：** 交替向两个相距很远、互不相交的团插入区间，然后逐个插入覆盖一切的长区间。询问固定的两个团代表。连接之前边连通度为 0；插入 k>=1 个全覆盖顶点之后，边连通度为 k+min(两团原大小)-1。每个期望值都经过独立的显式路径构造和度数上限检验。这一族迫使算法真正修正过时的下界，包括整块和部分块的刷新，以及稠密带封顶事件。
+- **random、nested、ties、unit：** 覆盖任意嵌套和端点相等的情形。
+- **gadget：** 重复使用一个独立的五区间嵌套分隔器小构件。它的点对最小割，与「终端度数最小值」或「只看公共前缀」的公式给出的值不同。
 
-Compile on Linux: g++ -std=c++17 -O3 solver.cpp -o solver (on MinGW add -lpsapi only for peak-memory reporting). Execute ./solver verify for randomized small exhaustive original graph cuts, including arbitrary containment, duplicate and point intervals; grid thresholds and block sizes varied. Actual run: **56,437 exact score/h/lower-bound/full-dirty checks and 35,588 independent original-cut answers**, all passed. Baseline implementation separately passed 54,591 invariants and 34,568 original cuts. This is empirical validation of the code, not a replacement for the proofs.
+在一个 MinGW O3 实现上的观测结果：
 
-Reproduce benchmark via ./solver bench N B T seed mode; W=B. There is one local query after each insertion except first. Timing includes solving but not random input generation/printing. Cases:
-
-- two-clique: alternating two far disjoint cliques followed by universal containing intervals inserted one by one. Query fixed representatives of the two cliques. Before bridges connectivity0; after k>=1 universal vertices connectivity k+min(old clique sizes)-1. Independent explicit path construction/degree cap verifies each expected value. This forces true stale-bound corrections, both full and partial block refreshes, and dense-band cap events.
-- random, nested, ties, unit: arbitrary nesting and endpoint equality coverage.
-- gadget: repeated independent five-interval nested separator gadget whose pair mincut differs from min terminal degrees/common-prefix-only formula.
-
-Observed results on one MinGW O3 implementation:
-
-| n inserts + n-1 queries | family | 3/2 total s | block refreshes | peak RSS MiB |
+| n 次插入 + n-1 次询问 | 测试族 | 3/2 算法总秒数 | 块刷新次数 | 峰值 RSS（MiB） |
 |---:|---|---:|---:|---:|
-| 10,000 | two-clique | 0.151 | 88 (35 full, 53 partial) | 15.7 |
-| 50,000 | two-clique | 2.098 | 197 (82 full,115 partial) | 31.6 |
+| 10,000 | two-clique | 0.151 | 88（35 整块，53 部分） | 15.7 |
+| 50,000 | two-clique | 2.098 | 197（82 整块，115 部分） | 31.6 |
 | 10,000 | random | 1.447 | 0 | 18.7 |
 | 10,000 | unit | 0.874 | 0 | 16.4 |
-| 10,000 | nested | 0.162 | 1 (dense cap) | 15.7 |
+| 10,000 | nested | 0.162 | 1（稠密封顶） | 15.7 |
 | 10,000 | ties | 0.496 | 0 | 16.4 |
 | 50,000 | random | 35.704 | 0 | 41.0 |
 
-The arbitrary random case shows substantial constant factors in repeated top-score extraction, even without refreshes. We do not claim practical polylogarithmic operations or suitability for very tight contest limits at N=100,000. These are algorithmic research results with a reference implementation. The two-clique adversary shows the block refresh noticeably reduces work compared with 7,736 single-cell exact evaluations of the older prototype at N=10,000.
+### 解读
+
+- 在 two-clique 敌手上，N=10,000 时，块刷新只做了 88 次，而旧原型需要 7,736 次单格精确计算，工作量明显减少。
+- 一般随机情形即使没有刷新，反复提取最高分数的常数也很大。
+- 复杂度已有实质改进，但我们不声称各操作在实践中是多对数的，也不声称适合在很紧的时限下处理 N=100,000 规模的竞赛数据。
+
+这些是附带参考实现的算法研究结果。
