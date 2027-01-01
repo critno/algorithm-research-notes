@@ -5,7 +5,7 @@
 这里收集数论计数、多项式与幂级数运算、卷积等基本问题上的结果。很多问题看似简单，比如数一数某类素数有多少个，但要做到精确且远快于逐个枚举，并不容易。
 
 - **[固定正特征的形式幂级数复合](power-series-composition/README.md)**：给定两个形式幂级数，求复合结果的前 \(n\) 项。在任意固定正特征的交换环上，算法为确定性 \(O_{c,\varepsilon}(n\log^{7/6+\varepsilon}n)\) 时间、线性空间。（研究稿）
-- **[积性函数的精确求和](multiplicative-function-summation/README.md)**：积性函数在素数幂上的取值由输入整系数多项式指定，描述长度、次数和系数位长均为 \(\operatorname{poly}(\log n)\) 时，可以确定性地在 \(n^{o(1)}\) 时间内精确求和。如果规则由布尔电路给出，这个问题与一般 \(\#\mathrm{CircuitSAT}\) 的亚指数精确计数等价。
+- **[积性函数的精确与近似求和](multiplicative-function-summation/README.md)**：素数幂值由输入整系数多项式给出，且描述长度、次数与系数位长均为 \(\operatorname{poly}(\log n)\) 时，确定性精确求和为 \(n^{o(1)}\)；非负函数还有无条件 FPRAS（关于 \(\log n\) 的多项式时间），带符号函数则保证按绝对质量归一的加性误差。一般布尔电路的精确求和仍与 \(\#\mathrm{CircuitSAT}\) 的亚指数计数等价。
 - **[区间限制下矩阵秩与行列式精确计数](matrix-rank-determinant-counting/README.md)**：每个矩阵元素可独立取整数区间，模素数秩分布与模素数幂行列式余数区间计数为 \(2^{O(k^2b/\sqrt{\log b})}\) 位时间（省略多项式因子，维数 \(k\le b^{O(1)}\)，\(b\) 是模数位长）。依赖 Ni 计数网络。
 - **[确定性素数枚举](prime-enumeration/README.md)**：在 Word RAM 上输出前 \(k\) 个素数，时间为 \(O(k)\)。[预印本](https://arxiv.org/abs/2612.05929)
 - **[确定性矩阵乘法检验](matrix-product-verification/README.md)**：给定实矩阵，检验其乘积是否正确，给出确定性算法。[预印本](https://arxiv.org/abs/2611.34814)
